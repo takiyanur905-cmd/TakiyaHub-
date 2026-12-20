@@ -46,11 +46,10 @@ begin
   end;
 end $$;
 
-begin;
-
 -- A stale/mismatched payment journal key must not be accepted as a successful
 -- payment recognition. The payment and order state must roll back atomically.
 reset role;
+begin;
 insert into public.orders(
   order_number,customer_id,seller_id,feature_key,status,currency,
   subtotal_paisa,commission_paisa,total_paisa
