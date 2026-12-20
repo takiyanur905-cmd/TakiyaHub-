@@ -12,6 +12,8 @@ const sql = fs.readFileSync(
   'utf8'
 );
 const required = [
+  [/alter default privileges for role supabase_admin in schema public[\s\S]*?revoke truncate, trigger, references on tables from anon, authenticated/i, 'future-table default privilege hardening'],
+
   [/revoke truncate, trigger, references on all tables in schema public from anon, authenticated/i, 'global RLS-bypass privilege removal'],
 
   [/revoke all on table public\.refunds, public\.refund_reviews,[\s\S]*?public\.affiliate_commission_adjustments[\s\S]*?from anon, authenticated/i, 'remove broad client table privileges'],
