@@ -90,6 +90,10 @@ drop trigger if exists payout_events_immutable on public.payout_events;
 create trigger payout_events_immutable
 before update or delete on public.payout_events
 for each row execute function public.reject_payout_event_mutation();
+drop trigger if exists payout_events_no_truncate on public.payout_events;
+create trigger payout_events_no_truncate
+before truncate on public.payout_events
+for each statement execute function public.reject_payout_event_mutation();
 
 create or replace function public.capture_payout_event()
 returns trigger
@@ -131,11 +135,13 @@ as $$
 declare
   v public.payouts%rowtype;
   v_actor uuid := auth.uid();
+  v_seller_payable uuid;
+  v_cash_clearing uuid;
 begin
   if v_actor is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
   end if;
-  if p_decision not in ('approved','rejected','paid')
+  if p_decision is null or p_decision not in ('approved','rejected','paid')
      or length(trim(coalesce(p_reason,''))) < 5 then
     raise exception 'invalid payout decision or reason';
   end if;
@@ -177,6 +183,31 @@ begin
     if p_proof_uri is null or length(trim(p_proof_uri)) < 8 then
       raise exception 'external transfer proof is required';
     end if;
+    -- Require mapped seller liability and provider-clearing accounts; do not
+    -- record a paid transition without its balanced accounting journal.
+    select id into v_seller_payable
+      from public.ledger_accounts
+     where owner_user_id=v.seller_id and account_type='liability'
+       and is_active and currency='BDT'
+     for update;
+    select id into v_cash_clearing
+      from public.ledger_accounts
+     where account_code='cash_clearing' and account_type='asset'
+       and is_active and currency='BDT';
+    if v_seller_payable is null or v_cash_clearing is null then
+      raise exception 'seller payable or cash clearing ledger account is missing';
+    end if;
+
+    perform public.post_journal_entry(
+      'seller-payout:' || p_payout_id::text,
+      'seller_payout',p_payout_id,
+      'Externally verified seller payout ' || trim(p_proof_uri),
+      jsonb_build_array(
+        jsonb_build_object('account_id',v_seller_payable,'debit_paisa',v.amount_paisa,'credit_paisa',0),
+        jsonb_build_object('account_id',v_cash_clearing,'debit_paisa',0,'credit_paisa',v.amount_paisa)
+      )
+    );
+
     update public.payouts
        set status='paid', paid_by=v_actor, paid_at=now(),
            proof_uri=trim(p_proof_uri)
@@ -200,5 +231,7 @@ grant execute on function public.admin_review_payout(uuid,text,text,text)
 commit;
 
 -- This migration records an externally completed payout only. It does not
--- initiate a transfer. A provider integration and a reconciled ledger posting
--- are separate release gates. Do not enable settlement until both are tested.
+-- initiate a transfer. The journal call requires an existing seller-specific
+-- liability account and the cash_clearing asset account; this draft creates
+-- neither. A provider integration and two-admin end-to-end verification remain
+-- separate release gates. Do not enable settlement until all gates pass.
