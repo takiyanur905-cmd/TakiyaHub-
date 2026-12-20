@@ -57,6 +57,7 @@ function App() {
   const [digitalProductFile,setDigitalProductFile]=React.useState<File|null>(null);
   const [digitalProductBusy,setDigitalProductBusy]=React.useState(false);
   const [digitalProductNotice,setDigitalProductNotice]=React.useState("");
+  const [digitalProductDraftId,setDigitalProductDraftId]=React.useState<string|null>(null);
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
   const [digitalDeliveries,setDigitalDeliveries]=React.useState<Array<{id:string;order_id:string;product_id:string;download_count:number;download_limit:number;expires_at:string|null;created_at:string}>>([]);
   const [digitalDownloadNotice,setDigitalDownloadNotice]=React.useState("");
@@ -612,11 +613,12 @@ function App() {
       uploadedPath=user.id+"/"+crypto.randomUUID()+"-"+safeName;
       const {error:uploadError}=await supabase.storage.from("digital-deliveries").upload(uploadedPath,digitalProductFile,{upsert:false,contentType:digitalProductFile.type || "application/octet-stream"});
       if(uploadError) throw uploadError;
-      const {error:insertError}=await supabase.from("digital_products").insert({
+      const {data:createdProduct,error:insertError}=await supabase.from("digital_products").insert({
         seller_id:user.id,title:digitalProductTitle.trim(),description:digitalProductDescription.trim() || null,
         price_paisa:Math.round(taka*100),file_object_path:uploadedPath,version:1,status:"draft"
-      });
+      }).select("id").single();
       if(insertError) throw insertError;
+      setDigitalProductDraftId(createdProduct.id);
       setDigitalProductTitle("");setDigitalProductDescription("");setDigitalProductPrice("");setDigitalProductFile(null);
       const fileInput=document.getElementById("digital-product-file") as HTMLInputElement|null;
       if(fileInput) fileInput.value="";
@@ -627,6 +629,22 @@ function App() {
         ? "Upload denied. Confirm your seller account is approved."
         : "Could not save the digital product. Check the file, seller approval and connection.");
     } finally { setDigitalProductBusy(false); }
+  };
+
+  const submitDigitalProductForReview = async () => {
+    if(!supabase || !digitalProductDraftId || digitalProductBusy) return;
+    setDigitalProductBusy(true);setDigitalProductNotice("");
+    try{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user) throw new Error("Sign in required.");
+      const {error}=await supabase.from("digital_products").update({status:"pending_review"})
+        .eq("id",digitalProductDraftId).eq("seller_id",user.id).eq("status","draft");
+      if(error) throw error;
+      setDigitalProductDraftId(null);
+      setDigitalProductNotice("Product submitted for administrator review.");
+    }catch{
+      setDigitalProductNotice("Could not submit this draft. Confirm seller approval and that the draft is still editable.");
+    }finally{setDigitalProductBusy(false);}
   };
 
   const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -802,6 +820,7 @@ function App() {
             <label>Product file<input id="digital-product-file" type="file" onChange={(event)=>setDigitalProductFile(event.target.files?.[0]??null)} required /></label>
             <button className="auth-submit" type="submit" disabled={digitalProductBusy}>{digitalProductBusy?"Uploading securely…":"Upload and save as draft"}</button>
           </form>
+          {digitalProductDraftId && <button className="auth-submit" type="button" disabled={digitalProductBusy} onClick={()=>void submitDigitalProductForReview()}>{digitalProductBusy?"Submitting…":"Submit saved draft for review"}</button>}
           {digitalProductNotice && <div className="auth-message" role="status">{digitalProductNotice}</div>}
         </div>
         <span className="eyebrow">SELLER · LISTING WORKSPACE</span><h2>Create a service listing</h2>
