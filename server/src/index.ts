@@ -108,7 +108,11 @@ app.get("/api/v1/affiliate/statement", auth, wrap(async (req, res) => {
   if (error) { res.status(503).json({ error: { code: "AFFILIATE_STATEMENT_UNAVAILABLE" } }); return; }
   res.json({ data });
 }));
-app.get("/api/v1/admin/affiliate-reconciliation", auth, requireRoles(["super_admin","finance_admin","analyst"]), wrap(async (req, res) => {
+app.get("/api/v1/admin/affiliate-reconciliation", auth, wrap(async (req, res) => {
+  const { data: roles, error: roleError } = await req.db!.rpc("current_user_roles");
+  if (roleError || !(roles ?? []).some((role: string) => ["super_admin","finance_admin","analyst"].includes(role))) {
+    res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
+  }
   const { data, error } = await req.db!.rpc("admin_affiliate_reconciliation");
   if (error) { res.status(503).json({ error: { code: "AFFILIATE_RECONCILIATION_UNAVAILABLE" } }); return; }
   res.json({ data });
