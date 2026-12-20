@@ -87,3 +87,15 @@ A SELECT-only query file now exists at `supabase/ops/payout_legacy_read_only_pre
 ## Current status
 
 Payout maker-checker remains **NOT READY TO APPLY**. The new source checks are not a runtime security certification. The draft remains outside the active migrations directory and must not be run on Primary or Staging.
+
+## Revision 3 — reviewer attribution preserved
+
+A source-level consistency issue was found and corrected before any database execution:
+- Migration 009 writes the settlement actor into the legacy `reviewed_by` field while retaining the earlier `reviewed_at` timestamp. That makes the pair ambiguous for a paid request.
+- The draft now leaves `reviewed_by/reviewed_at` tied to the original approval reviewer/time when Finance B marks the payout paid. The dedicated `paid_by/paid_at` fields record Finance B separately.
+- The lifecycle constraint now requires approved rows to match `reviewed_by=approved_by` and `reviewed_at=approved_at`; rejected rows to match `reviewed_by=rejected_by` and `reviewed_at=rejected_at`; and paid rows to preserve the original approval attribution.
+- The source checker and database Release Gate assertions now check these relationships.
+
+The legacy preflight was also corrected: **every existing approved, rejected, or paid request is now listed for evidence-backed disposition**, even if old reviewer/timestamp/reference fields appear complete. Migration 009 cannot prove the new separate approver and payer identities from those legacy fields. Requested/cancelled rows are still checked for unexpected review or settlement data.
+
+This remains a source-only change. The SQL has not been parsed or applied by PostgreSQL, and the legacy preflight has not been executed. The draft remains NOT READY TO APPLY.
