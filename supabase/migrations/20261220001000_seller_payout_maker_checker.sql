@@ -202,7 +202,7 @@ begin
        set status='approved',
            admin_note=nullif(trim(p_admin_note),''),
            reviewed_by=v_actor,
-           approved_by=v_actor,
+           approved_by=auth.uid(),
            rejected_by=null,
            approved_at=now(),
            rejected_at=null,
@@ -238,7 +238,9 @@ begin
   if v_request.approved_by is null then
     raise exception 'A recorded approval is required before settlement';
   end if;
-  if v_request.approved_by=auth.uid() then
+  if v_request.approved_by <> auth.uid() then
+    null; -- a distinct administrator is required and has been verified
+  else
     raise exception 'A different finance administrator must confirm settlement';
   end if;
   if p_transfer_reference is null
@@ -290,7 +292,7 @@ begin
      set status='paid',
          transfer_reference=trim(p_transfer_reference),
          admin_note=nullif(trim(p_admin_note),''),
-         paid_by=v_actor,
+         paid_by=auth.uid(),
          paid_at=now(),
          updated_at=now()
    where id=p_request_id;
