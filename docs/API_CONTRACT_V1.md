@@ -27,7 +27,7 @@ All routes below are server-side contracts to implement. They are not live endpo
 - `GET /api/v1/seller/commissions` — approved, reversed and paid commission statement.
 - `GET /api/v1/seller/statement` — seller-only totals for pending, gross approved, refund adjustments, reserved payouts, paid payouts and available balance; backed by `seller_commission_statement()`.
 - `POST /api/v1/customer/campaign-checkout` — creates an idempotent manual-review payment order for an advertiser-owned advertising or sponsored campaign; does not activate a campaign.
-- `POST /api/v1/customer/payments/:paymentId/submit-evidence` — campaign owner submits provider reference and HTTPS payment proof; finance approval remains a separate step.
+- `POST /api/v1/customer/payments/:paymentId/submit-evidence` — customer submits `p_payment_method` (`bkash`, `rocket`, or `nagad`) and `p_transaction_id` after Send Money to the configured number; Finance must independently verify receipt before approval. Applies to advertising/sponsored campaigns and digital-product orders; this is manual review, not a payment gateway.
 - `GET /api/v1/admin/campaigns?status=pending&limit=100` — finance/content admin queue for advertising and sponsored campaigns.
 - `POST /api/v1/admin/campaigns/:campaignType/:campaignId/decision` — content/finance admin records approval, rejection or pause; activation requires both payment approval and content approval.
 - `POST /api/v1/affiliate/clicks` — authenticated referrer creates an active-program click using a SHA-256 token hash.
