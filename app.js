@@ -29,7 +29,12 @@ async function loadAccountActivity(){
  $('mySellerStatus').innerHTML=applications.error?'<p>আবেদনের অবস্থা পড়া যায়নি: '+esc(applications.error.message)+'</p>':(applications.data.length?applications.data.map(x=>'<article class="tile"><b>'+esc(x.shop_name)+'</b><p>অবস্থা: '+esc(x.status)+'</p>'+(x.review_note?'<p>'+esc(x.review_note)+'</p>':'')+'</article>').join(''):'এখনো কোনো বিক্রেতা আবেদন জমা হয়নি।');
  const uploaded=new Map((files.data||[]).map(x=>[x.product_id,x.original_name]));
  $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?(uploaded.has(x.id)?'<p>ফাইল সংযুক্ত: '+esc(uploaded.get(x.id))+'</p>':'<label class="field">প্রাইভেট ডিজিটাল ফাইল<input type="file" id="file-'+x.id+'"></label><button class="btn" data-upload-product="'+x.id+'">ফাইল নিরাপদে আপলোড</button>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
- $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(arguments[1].error.message)+'</p>':(orders.data?.length?orders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.total_minor)+'</p>'+(x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'')+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
+ let itemRows=[];
+ const paidIds=(orders.data||[]).filter(x=>['paid','processing','completed'].includes(x.status)).map(x=>x.id);
+ if(paidIds.length){const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot').in('order_id',paidIds);if(!q.error)itemRows=q.data||[];}
+ const itemsByOrder=new Map();
+ for(const item of itemRows){const list=itemsByOrder.get(item.order_id)||[];list.push(item);itemsByOrder.set(item.order_id,list);}
+ $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.total_minor)+'</p>'+(x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'')+((itemsByOrder.get(x.id)||[]).map(i=>'<p>'+esc(i.product_title_snapshot)+' <button class="btn" data-download-product="'+i.product_id+'">নিরাপদে ডাউনলোড</button></p>').join(''))+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
 }
 async function uploadProductFile(productId){
  const input=$('file-'+productId),file=input?.files?.[0];
@@ -43,6 +48,13 @@ async function uploadProductFile(productId){
  if(metaError){await db.storage.from('takiya-product-files').remove([path]);say('productMsg','ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
  say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন।');
  await loadAccountActivity();
+}
+async function downloadProductFile(productId){
+ const {data,error}=await db.rpc('get_entitled_product_file',{p_product_id:productId});
+ if(error||!data?.length){say('catalogMsg','ডাউনলোড অনুমতি পাওয়া যায়নি: '+(error?.message||'ফাইল পাওয়া যায়নি'));return;}
+ const {data:signed,error:signedError}=await db.storage.from(data[0].bucket_id).createSignedUrl(data[0].object_path,60);
+ if(signedError){say('catalogMsg','নিরাপদ ডাউনলোড লিংক তৈরি হয়নি: '+signedError.message);return;}
+ const link=document.createElement('a');link.href=signed.signedUrl;link.target='_blank';link.rel='noopener';link.download=data[0].original_name;document.body.appendChild(link);link.click();link.remove();
 }
 async function placeOrder(productId){
  if(!user){say('authMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
@@ -91,6 +103,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
+ if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
  if(b.dataset.buyProduct)return placeOrder(b.dataset.buyProduct);
  if(b.dataset.cancelOrder){const {data,error}=await db.rpc('cancel_unpaid_order',{p_order_id:b.dataset.cancelOrder});say('catalogMsg',error?'বাতিল হয়নি: '+error.message:(data?'অপরিশোধিত অর্ডার বাতিল হয়েছে।':'অর্ডারটি আর বাতিলযোগ্য নয়।'));return loadAccountActivity();}
  if(b.dataset.seller){const {error}=await db.rpc('review_seller_application',{p_application_id:b.dataset.seller,p_approve:b.dataset.approve==='true',p_note:b.dataset.approve==='true'?null:'অ্যাডমিন পর্যালোচনায় প্রত্যাখ্যাত'});say('adminMsg',error?.message||'বিক্রেতা আবেদনের সিদ্ধান্ত সংরক্ষিত।');return loadQueues();}
