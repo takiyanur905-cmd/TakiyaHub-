@@ -15,6 +15,8 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Digital-file approval guard verifies the actual private Storage object exists: `supabase/migrations/20261220000700_storage_object_approval_guard.sql`.
 - Seller-only accrued payable summary RPC and account display: `supabase/migrations/20261220000800_seller_payable_summary.sql`.
 - Seller payout requests, admin review and externally verified settlement journal (records settlement only after an external transfer is independently confirmed; it does not send money): `supabase/migrations/20261220000900_seller_payout_requests.sql`.
+- Profile column-level self-update restriction: `supabase/migrations/20261220001100_profiles_self_update_column_grants.sql`.
+- Seller application business identifiers and private evidence uploads: `supabase/migrations/20261220001200_seller_application_legal_documents.sql`.
 - First-admin one-time runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Staging checks: `supabase/tests/staging_verification.sql`, `supabase/tests/order_delivery_ledger_verification.sql`, and `supabase/tests/release_gate_assertions.sql`.
 - Static CI checks: `.github/workflows/quality.yml` and `scripts/check.js`.
@@ -34,12 +36,12 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Payment posting is restricted to a trusted service-role backend; ledger journals are append-only.
 
 ## Critical payment boundary
-No payment gateway is connected. The browser cannot mark an order paid. A trusted backend must verify the provider webhook signature, provider reference, currency (BDT), amount and idempotency before calling `record_verified_order_payment` with a service-role JWT; the RPC independently rejects non-BDT currency. Never place a service-role key in browser code. Commission amount is passed by that trusted backend; no commission rate or payment provider has been selected.
+No payment gateway is connected. The browser cannot mark an order paid. A trusted backend must verify the provider webhook signature, provider reference, currency (BDT), amount and idempotency before calling `record_verified_order_payment` with a service-role JWT; the RPC independently rejects non-BDT currency. Never place a service-role key in browser code. **Accounting release blocker:** the current main-schema payment RPC treats `p_commission_minor` as a marketplace fee and credits income account `4000`, while the owner's confirmed policy treats the order's commission field as Seller NET payable and keeps the residual in an unclassified liability/clearing account. The separate Staging accounting draft targets a different schema generation and is not a drop-in migration. This semantic mismatch and multi-seller allocation must be reconciled and tested before accepting funds or merging a release.
 
 A seller payout-request and externally verified settlement-accounting workflow exists, but automated payout execution and payout-destination verification do not. Refund execution and refund-ledger handling are not implemented. A commercial commission rate is not selected. Do not accept customer funds until a provider and business terms are selected, signed webhook handling and refund support are implemented, settlement is verified, and the full staging tests plus independent security review pass.
 
 ## Deployment and live verification limits
-Migrations 001–010 and the Staging-specific accounting/payout drafts are repository artifacts; CI applies them only to disposable PostgreSQL fixtures. They have not been applied to a canonical live Marketplace Staging project in this work session. The available Supabase connection denied the current read-only inspection request, so current live schema/migration state could not be re-verified. Existing audit notes identify schema-generation mismatches between the repository and previously inspected Supabase projects. Storage policies, RPCs and frontend workflows have not been verified end-to-end against the currently intended deployed project.
+The connected Supabase project `TakiyaHub` (`botosranvfrifjfudbtc`) has been converted to the Marketplace schema with migrations 001–010. Live migrations 011 (`profiles_self_update_column_grants`) and 012 (`seller_application_legal_documents`) are also applied and catalog-verified. The live public schema has 13 tables with RLS enabled; migration 012's private seller-evidence table and bucket are present. This confirms schema deployment only—not real Auth, JWT-role, email, browser, payment-provider, refund or payout journeys. CI applies migrations 001–012 to a disposable PostgreSQL schema and checks the seller-evidence table, private bucket, RPC ACLs and RLS.
 
 Not yet implemented or verified:
 - Secure first-admin bootstrap execution.
@@ -51,7 +53,7 @@ Not yet implemented or verified:
 
 ## Staging procedure
 1. Back up the staging project and independently review migrations 001 through 009 in order.
-2. Apply all nine migrations to a non-production Supabase project.
+2. Apply migrations 001 through 012 in order to a disposable or dedicated non-production Supabase project after backup and identity verification.
 3. Configure the deployment's `config.js` with the matching project URL and public anon/publishable key only. The committed template intentionally contains empty values.
 4. Create separate customer, seller and admin test accounts.
 5. Follow both SQL verification files using actual JWT sessions.
@@ -65,8 +67,9 @@ Not yet implemented or verified:
 - Mandatory owner decisions before refund accounting implementation: `supabase/ops/refund_accounting_policy_gate.md`.
 
 ## Latest verified repository CI (2026-12-21)
-- Commit `598f20aa82ede698a13319f5315eb98ea7c5f723`; GitHub Actions Run 697 completed with all six jobs successful: static checks, migration release gate, isolated payout maker-checker, full-schema PostgreSQL release gate, Staging-shaped payout/refund draft integration, and Seller NET/refund/future-debt lifecycle tests.
-- This is disposable-database evidence only. It does not prove live Supabase migration compatibility, provider integration, real Auth email delivery, or deployed browser behavior.
+- GitHub Actions Run `50693670707` passed all six jobs on commit `ff79a51e569e91e1dce2d3eabc054aebd72e6707`, including the full-schema disposable PostgreSQL path that applies migrations 001–012.
+- Follow-up commits `6ee428a` and `461f6b6` update the migration-step label and add a global SECURITY DEFINER boundary assertion (fixed `search_path`, no effective anon EXECUTE, and exactly 14 authenticated-callable public SECURITY DEFINER RPCs). A fresh run for the new head is still required before claiming those additions are CI-verified.
+- Disposable PostgreSQL evidence does not prove real Auth/email, JWT-role isolation, external browser behavior, provider integration, refunds, or payout execution.
 - PR #4 remains Draft/Open and unmerged. Do not report the Marketplace as released.
 
 ## Release Gate
