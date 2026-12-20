@@ -108,7 +108,7 @@ declare
   v_balance bigint;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_action not in ('approve','reject','mark_paid') then
+  if p_action is null or p_action not in ('approve','reject','mark_paid') then
     raise exception 'Unsupported payout action';
   end if;
   if p_admin_note is not null and length(trim(p_admin_note))>500 then
