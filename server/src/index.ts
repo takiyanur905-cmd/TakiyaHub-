@@ -140,6 +140,17 @@ app.get("/api/v1/customer/digital-deliveries", auth, wrap(async (req, res) => {
   res.json({ data: data ?? [] });
 }));
 
+
+app.get("/api/v1/customer/digital-deliveries/:deliveryId/download", auth, wrap(async (req,res)=>{
+  if(!id.safeParse(req.params.deliveryId).success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {data:delivery,error}=await req.db!.from("digital_product_deliveries")
+    .select("storage_object_path").eq("id",req.params.deliveryId).eq("customer_id",req.user!.id).maybeSingle();
+  if(error || !delivery){res.status(404).json({error:{code:"DELIVERY_NOT_FOUND"}});return;}
+  const {data,error:storageError}=await req.db!.storage.from("digital-deliveries").createSignedUrl(delivery.storage_object_path,60);
+  if(storageError || !data?.signedUrl){res.status(503).json({error:{code:"DOWNLOAD_UNAVAILABLE"}});return;}
+  res.json({data:{signed_url:data.signedUrl,expires_in_seconds:60}});
+}));
+
 app.get("/api/v1/seller/listings", auth, wrap(async (req, res) => {
   const [digital, services, physical] = await Promise.all([
     req.db!.from("digital_products").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id),
