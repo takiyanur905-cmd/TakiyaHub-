@@ -316,3 +316,24 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 - Post-change Supabase performance Advisor reports no performance warnings in the queried category; specifically the 72 `auth_rls_initplan` and 2 multiple-permissive-policy findings are cleared. Policy catalog read-back confirms the consolidated expressions.
 - This is catalog/linter verification only, not proof of runtime authorization equivalence. Real JWT tests across customer, seller, and admin roles remain required before release.
 - Staging only. Production remains unchanged; PR #1 remains Draft/unmerged; no paid services or access grants.
+
+
+## Release-gate checkpoint (2026-12-20, continued)
+
+### Verified in this batch
+- Supabase Staging project `gfayftyjrbpxnajxtcve` is `ACTIVE_HEALTHY`.
+- Security Advisor currently reports 30 authenticated-callable SECURITY DEFINER warnings. These are intentional API RPC candidates with source-reviewed role/ownership checks; the warning itself is not proof of a vulnerability. Four `rls_enabled_no_policy` INFO findings remain on internal finance/role tables, which have no API policies and had direct anon/authenticated grants revoked.
+- The `digital-product-download` Edge Function is ACTIVE, version 1, with platform JWT verification enabled. Source review confirms bearer-token user validation, customer-scoped delivery lookup, expiry/download-limit checks, private-bucket 60-second signed URL, and atomic service-role finalization before returning the URL.
+- Supabase connector currently exposes no Auth user creation/sign-in/session or function invocation action. No test users or credentials were created, and no signed-JWT runtime test was claimed.
+- PR #1 remains OPEN, DRAFT, UNMERGED, and `mergeable=false` (head `ef75f9336b182a8caeb2ebb78b98ff2e39bd9a55`). Its own description still says server-side financial operations and review are outstanding. Production remains unchanged.
+
+### Remaining release gates
+1. Provide a controlled way to create/verify separate customer, seller, and admin test identities and run real JWT/RLS tests (without exposing credentials in chat).
+2. Run authenticated browser smoke tests for sign-up/login/logout/password recovery/profile and core seller/customer flows.
+3. Exercise digital-delivery upload, ownership checks, expiry, download-limit concurrency, and signed-download end-to-end against Staging.
+4. Complete independent security review of privileged financial/admin RPCs and privacy scope for admin phone-number fields.
+5. Resolve main-vs-PR schema/frontend divergence with a reviewed migration and frontend cutover plan; do not merge/deploy while mergeable=false.
+6. Complete payment-provider/webhook and payout integration design only after provider capabilities and fees are verified; no paid service has been enabled.
+7. Complete final Production backup, migration ordering, rollback, monitoring, and release verification plan.
+
+No percentage-complete claim is made from static checks alone. These are material release gates; Staging-only work does not make Production ready.
