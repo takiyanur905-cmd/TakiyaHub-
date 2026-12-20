@@ -30,10 +30,10 @@ function App() {
       if (!alive) return;
       if (!session?.user) { setLoading(false); setNotice("Sign in to open your personal dashboard."); return; }
       setUserEmail(session.user.email ?? null);
-      const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", session.user.id);
+      const { data, error } = await supabase.rpc("current_user_roles");
       if (!alive) return;
-      if (error) setNotice("Signed in. Role lookup is waiting for the secure account-role API.");
-      else setRoles((data ?? []).map((r: {role: Role}) => r.role));
+      if (error) setNotice("Signed in. Secure role lookup is not available until the latest database migration is applied.");
+      else setRoles((data ?? []) as Role[]);
       setLoading(false);
     };
     void load();
