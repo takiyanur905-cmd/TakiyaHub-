@@ -766,7 +766,7 @@ function App() {
   const nav = isAdmin
     ? ["Overview","18 Income Features","Users & Sellers","Listings & Moderation","Orders & Payments","Commissions & Ledger","Refunds & Payouts","Reports","Audit & Security"]
     : isSeller
-      ? ["Overview","My Listings","Orders","Advertising & Promotion","Courses & Events","Appointments","Earnings & Commissions","Payout Requests","Store Settings"]
+      ? ["Overview","My Listings","Orders","Digital Products","Advertising & Promotion","Courses & Events","Appointments","Earnings & Commissions","Payout Requests","Store Settings"]
       : ["Overview","Explore Marketplace","My Orders","Advertising & Promotion","Digital Products","Memberships","Tickets & Bookings","Support","Profile & Security"];
 
   return <div className="app-shell">
@@ -820,7 +820,7 @@ function App() {
           <button disabled={adminUsersBusy || adminUsers.length < 50} onClick={() => void loadAdminUsers(adminUserOffset+50)}>Next</button>
         </div>
       </section>}
-      {userEmail && roles.includes("customer") && section === "Digital Products" && <section className="panel digital-marketplace-panel">
+      {userEmail && roles.includes("customer") && (section === "Digital Products" || section === "Explore Marketplace") && <section className="panel digital-marketplace-panel">
         <span className="eyebrow">CUSTOMER · DIGITAL PRODUCTS</span>
         <h2>Published digital products</h2>
         <p>Only administrator-approved products appear here. Checkout creates an order; payment stays unavailable until a verified payment method is configured.</p>
