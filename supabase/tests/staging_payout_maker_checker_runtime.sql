@@ -68,7 +68,40 @@ begin
   if n_journals<>1 or n_events<>3 or n_reviews<>2 then
     raise exception 'TEST FAILED: journal/events/reviews counts %, %, %',n_journals,n_events,n_reviews;
   end if;
-end $$;
+end $;
+
+-- Event records are immutable even for the table owner; ordinary authenticated
+-- users have no UPDATE privilege and cannot mutate their own event history.
+do $
+declare v_id uuid; v_message text;
+begin
+  select id into v_id from public.payout_events
+   where payout_id=(select id from public.payouts where idempotency_key='test-payout-key-0001')
+   order by occurred_at desc limit 1;
+  begin
+    update public.payout_events set new_status='tampered' where id=v_id;
+    raise exception 'TEST FAILED: payout event update succeeded';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'Payout events are append-only' then
+      raise exception 'TEST FAILED: unexpected event mutation error: %',v_message;
+    end if;
+  end;
+end $;
+
+do $
+declare v_message text;
+begin
+  begin
+    truncate public.payout_events;
+    raise exception 'TEST FAILED: payout event truncate succeeded';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'Payout events are append-only' then
+      raise exception 'TEST FAILED: unexpected truncate error: %',v_message;
+    end if;
+  end;
+end $;
 
 -- Rejected payout requires a reason and cannot be paid.
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
