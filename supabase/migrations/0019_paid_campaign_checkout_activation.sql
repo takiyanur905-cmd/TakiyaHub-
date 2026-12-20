@@ -228,6 +228,42 @@ begin
 end;
 $$;
 
+create or replace function public.submit_campaign_payment_evidence(
+  p_payment_id uuid,p_provider_reference text,p_evidence_uri text
+) returns void language plpgsql security definer set search_path=public,pg_temp
+as $
+declare v_payment public.payments%rowtype; v_customer uuid; v_campaign_type text;
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if length(trim(coalesce(p_provider_reference,'')))<4 or length(trim(p_provider_reference))>200
+    or trim(coalesce(p_evidence_uri,'')) !~ '^https://[^[:space:]]+
+revoke all on function public.sync_campaign_payment_approval() from public,anon,authenticated;
+revoke all on function public.admin_review_paid_campaign(text,uuid,text,text) from public,anon;
+grant execute on function public.request_campaign_checkout(text,uuid,text) to authenticated;
+grant execute on function public.submit_campaign_payment_evidence(uuid,text,text) to authenticated;
+grant execute on function public.admin_review_paid_campaign(text,uuid,text,text) to authenticated;
+
+commit;
+ then
+    raise exception 'valid provider reference and HTTPS evidence URL required';
+  end if;
+  select p.*,o.customer_id,o.metadata->>'billable_type'
+    into v_payment,v_customer,v_campaign_type
+    from public.payments p join public.orders o on o.id=p.order_id
+   where p.id=p_payment_id for update of p;
+  if not found or v_customer<>auth.uid() then raise exception 'payment not found'; end if;
+  if v_campaign_type not in ('advertising','sponsored_promotion')
+    or v_payment.provider<>'manual_review' then raise exception 'not a campaign payment'; end if;
+  if v_payment.status<>'pending' then raise exception 'payment is not awaiting evidence'; end if;
+  update public.payments set provider_reference=trim(p_provider_reference),
+    evidence_uri=trim(p_evidence_uri),status='submitted'
+    where id=p_payment_id;
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+  values(auth.uid(),'campaign.payment.evidence_submitted','payment',p_payment_id,
+    jsonb_build_object('provider_reference',trim(p_provider_reference),'campaign_type',v_campaign_type));
+end;
+$;
+
 revoke all on function public.request_campaign_checkout(text,uuid,text) from public,anon;
 revoke all on function public.sync_campaign_payment_approval() from public,anon,authenticated;
 revoke all on function public.admin_review_paid_campaign(text,uuid,text,text) from public,anon;
