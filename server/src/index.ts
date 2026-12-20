@@ -68,10 +68,27 @@ app.get("/api/v1/features", wrap(async (_req, res) => {
 
 // Customer workspace: every query is scoped to the authenticated customer.
 app.get("/api/v1/customer/orders", auth, list("orders", "id,order_number,feature_key,status,total_paisa,currency,created_at", "customer_id"));
+app.get("/api/v1/customer/orders/:orderId", auth, wrap(async (req, res) => {
+  if (!id.safeParse(req.params.orderId).success) {
+    res.status(400).json({ error: { code: "INVALID_INPUT" } }); return;
+  }
+  const { data, error } = await req.db!.from("orders")
+    .select("id,order_number,feature_key,status,total_paisa,currency,created_at,updated_at")
+    .eq("id", req.params.orderId).eq("customer_id", req.user!.id).maybeSingle();
+  if (error) { res.status(503).json({ error: { code: "ORDER_UNAVAILABLE" } }); return; }
+  if (!data) { res.status(404).json({ error: { code: "ORDER_NOT_FOUND" } }); return; }
+  res.json({ data });
+}));
 app.get("/api/v1/customer/payments", auth, wrap(async (req, res) => {
-  const { data, error } = await req.db!.from("payments").select("id,order_id,provider,status,amount_paisa,created_at,reviewed_at").in("order_id",
-    (await req.db!.from("orders").select("id").eq("customer_id", req.user!.id)).data?.map(x => x.id) ?? []);
-  if (error) { res.status(400).json({ error: { code: "QUERY_FAILED" } }); return; }
+  const { data: orders, error: orderError } = await req.db!.from("orders")
+    .select("id").eq("customer_id", req.user!.id);
+  if (orderError) { res.status(503).json({ error: { code: "ORDERS_UNAVAILABLE" } }); return; }
+  const orderIds = (orders ?? []).map((order) => order.id);
+  if (orderIds.length === 0) { res.json({ data: [] }); return; }
+  const { data, error } = await req.db!.from("payments")
+    .select("id,order_id,provider,status,amount_paisa,created_at,reviewed_at")
+    .in("order_id", orderIds);
+  if (error) { res.status(503).json({ error: { code: "PAYMENTS_UNAVAILABLE" } }); return; }
   res.json({ data: data ?? [] });
 }));
 app.post("/api/v1/customer/refunds", auth, callRpc("request_refund", z.object({
@@ -103,9 +120,14 @@ app.get("/api/v1/admin/payments", auth, wrap(async (req, res) => {
   if (roleError || !(roles ?? []).some((r: string) => ["super_admin", "finance_admin"].includes(r))) {
     res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
   }
-  const { data, error } = await req.db!.from("payments").select("id,order_id,provider,provider_reference,amount_paisa,status,evidence_uri,created_at").in("status", ["submitted"]).order("created_at").limit(100);
-  if (error) { res.status(400).json({ error: { code: "QUERY_FAILED" } }); return; }
-  res.json({ data: data ?? [] });
+  const { data, error } = await req.db!.from("payments")
+    .select("id,order_id,provider,provider_reference,amount_paisa,status,evidence_uri,created_at")
+    .in("status", ["submitted"]).order("created_at").limit(100);
+  if (error) { res.status(503).json({ error: { code: "PAYMENT_QUEUE_UNAVAILABLE" } }); return; }
+  // Evidence object paths are private; never return raw storage paths in the admin list.
+  res.json({ data: (data ?? []).map(({ evidence_uri, ...payment }) => ({
+    ...payment, evidence_submitted: Boolean(evidence_uri)
+  })) });
 }));
 app.post("/api/v1/admin/payments/:paymentId/decision", auth, requireRoles(["super_admin","finance_admin"]), wrap(async (req, res) => {
   const parsed = z.object({ p_decision: z.enum(["approved", "rejected"]), p_reason: z.string().trim().min(5).max(1000) }).safeParse(req.body);
@@ -151,13 +173,30 @@ app.get("/api/v1/customer/digital-deliveries/:deliveryId/download", auth, wrap(a
 }));
 
 app.get("/api/v1/seller/listings", auth, wrap(async (req, res) => {
-  const [digital, services, physical] = await Promise.all([
-    req.db!.from("digital_products").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id),
-    req.db!.from("service_listings").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id),
-    req.db!.from("physical_products").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id)
-  ]);
-  if (digital.error || services.error || physical.error) { res.status(400).json({ error: { code: "QUERY_FAILED" } }); return; }
-  res.json({ data: { digital_products: digital.data ?? [], services: services.data ?? [], physical_products: physical.data ?? [] } });
+  const domains = [
+    ["digital_products", "seller_id", "id,title,price_paisa,status,created_at"],
+    ["service_listings", "seller_id", "id,title,price_paisa,status,created_at"],
+    ["classified_listings", "seller_id", "id,title,price_paisa,status,created_at"],
+    ["physical_products", "seller_id", "id,title,price_paisa,status,created_at"],
+    ["courses", "instructor_id", "id,title,price_paisa,status,created_at"],
+    ["business_directory_entries", "owner_id", "id,business_name,status,created_at"],
+    ["job_posts", "employer_id", "id,title,listing_fee_paisa,status,created_at"],
+    ["events", "organizer_id", "id,title,status,starts_at,created_at"],
+    ["appointment_services", "provider_id", "id,title,price_paisa,status,created_at"],
+    ["reseller_offers", "reseller_id", "id,service_type,provider_name,plan_name,retail_price_paisa,status,created_at"],
+    ["print_products", "designer_id", "id,title,product_type,retail_price_paisa,status,created_at"],
+    ["lead_forms", "owner_id", "id,title,status,created_at"],
+    ["newsletters", "publisher_id", "id,title,price_paisa,cadence,status,created_at"]
+  ] as const;
+  const results = await Promise.all(domains.map(async ([table, ownerColumn, columns]) => ({
+    table,
+    result: await req.db!.from(table).select(columns).eq(ownerColumn, req.user!.id)
+      .order("created_at", { ascending: false }).limit(100)
+  })));
+  if (results.some(({ result }) => result.error)) {
+    res.status(503).json({ error: { code: "SELLER_LISTINGS_UNAVAILABLE" } }); return;
+  }
+  res.json({ data: Object.fromEntries(results.map(({ table, result }) => [table, result.data ?? []])) });
 }));
 app.post("/api/v1/seller/digital-deliveries", auth, callRpc("seller_deliver_digital_product", z.object({
   p_order_id: id, p_product_id: id, p_storage_object_path: z.string().trim().min(3).max(500),
