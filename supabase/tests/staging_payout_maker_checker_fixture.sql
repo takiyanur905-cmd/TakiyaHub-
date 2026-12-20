@@ -60,6 +60,7 @@ create table public.refund_reviews(
   reason text not null,
   unique(refund_id,decision)
 );
+grant select on public.refunds to authenticated;
 create table public.commissions(
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id),
@@ -83,6 +84,7 @@ create table public.audit_logs(
   entity_id uuid,
   after_data jsonb
 );
+grant select on public.payouts to authenticated;
 create table public.payout_reviews(
   id uuid primary key default gen_random_uuid(),
   payout_id uuid not null references public.payouts(id),
