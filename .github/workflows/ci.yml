@@ -54,6 +54,15 @@ jobs:
           test -s supabase/migrations/0011_auth_profile_bootstrap.sql
           test -s supabase/migrations/0012_seller_onboarding_workflow.sql
           test -s supabase/migrations/0013_admin_seller_review_queue.sql
+          test -s supabase/migrations/0014_verified_seller_write_access.sql
+          grep -q "is_approved_seller" supabase/migrations/0014_verified_seller_write_access.sql
+          grep -q "verification_status='approved'" supabase/migrations/0014_verified_seller_write_access.sql
+          grep -q 'User directory' src/main.tsx
+          grep -q 'admin_list_users' src/main.tsx
+          grep -q 'admin_set_user_role' src/main.tsx
+          grep -q 'Profile updated successfully' src/main.tsx
+          grep -q 'Create a service listing' src/main.tsx
+          grep -q 'service_listings' src/main.tsx
           grep -q "submit_seller_application" supabase/migrations/0012_seller_onboarding_workflow.sql
           grep -q "values(p_seller_id,'seller',auth.uid())" supabase/migrations/0012_seller_onboarding_workflow.sql
           grep -q "admin_list_seller_applications" supabase/migrations/0013_admin_seller_review_queue.sql
