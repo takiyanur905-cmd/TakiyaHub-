@@ -270,6 +270,26 @@ begin
   end if;
 
   -- Maker-checker payout controls must exist before any payout is enabled.
+  if not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='approved_at')
+     or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='rejected_at')
+     or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='rejection_reason') then
+    raise exception 'Payout lifecycle timestamps or rejection reason are missing';
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.seller_payout_requests'::regclass
+      and conname='seller_payout_approval_actor_time_pair' and convalidated
+  ) or not exists (
+    select 1 from pg_constraint
+    where conrelid='public.seller_payout_requests'::regclass
+      and conname='seller_payout_rejection_actor_time_reason' and convalidated
+  ) or not exists (
+    select 1 from pg_constraint
+    where conrelid='public.seller_payout_requests'::regclass
+      and conname='seller_payout_status_actor_consistency' and convalidated
+  ) then
+    raise exception 'Payout actor/time/status constraints are missing or not validated';
+  end if;
   if not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='approved_by')
      or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='paid_by')
      or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='rejected_by') then
@@ -301,6 +321,17 @@ begin
     where n.nspname='public' and c.relname='seller_payout_events'
       and tr.tgname='seller_payout_events_no_truncate' and not tr.tgisinternal
   ) then raise exception 'Payout audit history can be truncated'; end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='capture_seller_payout_event'
+      and pg_get_functiondef(p.oid) like '%if tg_op = ''INSERT'' then%'
+      and pg_get_functiondef(p.oid) like '%v_status_changed%'
+  ) then raise exception 'Payout event trigger does not safely capture initial INSERTs'; end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='admin_review_seller_payout'
+      and pg_get_functiondef(p.oid) like '%A rejection reason of at least 5 characters is required%'
+  ) then raise exception 'Payout rejection reason is not mandatory'; end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='capture_seller_payout_event'
