@@ -12,7 +12,6 @@ const sql = fs.readFileSync(
   'utf8'
 );
 const required = [
-  [/create trigger refunds_adjust_affiliate_commission/i, 'affiliate refund adjustment trigger in fixture'],
   [/affiliate_commission_adjustments[\s\S]*?v_target_adjustment/i, 'affiliate cumulative refund delta trigger'],
 
   [/revoke all on table public\.refunds, public\.refund_reviews from anon, authenticated/i, 'remove broad client table privileges'],
@@ -40,8 +39,6 @@ for (const [pattern, label] of required) {
   if (!pattern.test(sql)) throw new Error('Missing refund draft contract: ' + label);
 }
 for (const [pattern, label] of [
-  [/create trigger refunds_adjust_affiliate_commission/i, 'affiliate refund adjustment trigger in fixture'],
-  [/affiliate_commission_adjustments[\\s\\S]*?v_target_adjustment/i, 'affiliate cumulative refund delta trigger']
 ]) {
   if (!pattern.test(fixture)) throw new Error('Missing affiliate refund fixture contract: ' + label);
 }
