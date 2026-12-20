@@ -14,6 +14,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Trusted database-admin guard for one-time first-admin bootstrap: `supabase/migrations/20261220000600_admin_bootstrap_guard.sql`.
 - Digital-file approval guard verifies the actual private Storage object exists: `supabase/migrations/20261220000700_storage_object_approval_guard.sql`.
 - Seller-only accrued payable summary RPC and account display: `supabase/migrations/20261220000800_seller_payable_summary.sql`.
+- Seller payout requests, admin review and externally verified settlement journal: `supabase/migrations/20261220000900_seller_payout_requests.sql`.
 - First-admin one-time runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Staging checks: `supabase/tests/staging_verification.sql`, `supabase/tests/order_delivery_ledger_verification.sql`, and `supabase/tests/release_gate_assertions.sql`.
 - Static CI checks: `.github/workflows/quality.yml` and `scripts/check.js`.
@@ -36,7 +37,7 @@ No payment gateway is connected. The browser cannot mark an order paid. A truste
 Refunds, seller payouts and commercial commission policy are not implemented. Do not accept customer funds until a provider and business terms are selected, the webhook backend is implemented, and the full staging tests pass.
 
 ## Deployment and live verification limits
-Migrations 001–008 are committed to GitHub only; they have not been applied to Supabase in this work session. No live database credentials or connection were used. Storage policies, RPCs and frontend workflows have not been tested against a live project.
+Migrations 001–009 are committed to GitHub only; they have not been applied to Supabase in this work session. No live database credentials or connection were used. Storage policies, RPCs and frontend workflows have not been tested against a live project.
 
 Not yet implemented or verified:
 - Secure first-admin bootstrap execution.
@@ -45,8 +46,8 @@ Not yet implemented or verified:
 - Full automated database/security tests and deployed browser end-to-end tests.
 
 ## Staging procedure
-1. Back up the staging project and independently review migrations 001 through 008 in order.
-2. Apply all eight migrations to a non-production Supabase project.
+1. Back up the staging project and independently review migrations 001 through 009 in order.
+2. Apply all nine migrations to a non-production Supabase project.
 3. Configure `config.js` with the matching project URL and public anon/publishable key only.
 4. Create separate customer, seller and admin test accounts.
 5. Follow both SQL verification files using actual JWT sessions.
