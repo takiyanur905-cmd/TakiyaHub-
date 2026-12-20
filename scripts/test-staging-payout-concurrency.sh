@@ -3,6 +3,12 @@ set -euo pipefail
 export PGPASSWORD=postgres
 DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 
+# Fund this isolated race-test payout with a separate, balanced NET earning.
+# The preceding lifecycle test has already paid out its own 5,000-paisa balance.
+"${DB[@]}" -c "insert into public.journal_entries(idempotency_key,source_type,description) values('fixture-seller-race-net-earning-7500','seller_earning','Concurrent payout race NET earnings') on conflict(idempotency_key) do nothing"
+"${DB[@]}" -c "insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa) select e.id,a.id,0,7500 from public.journal_entries e cross join public.ledger_accounts a where e.idempotency_key='fixture-seller-race-net-earning-7500' and a.account_code='seller_payable_00000000000000000000000000000001' and not exists (select 1 from public.journal_lines l where l.journal_entry_id=e.id and l.account_id=a.id)"
+"${DB[@]}" -c "insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa) select e.id,a.id,7500,0 from public.journal_entries e cross join public.ledger_accounts a where e.idempotency_key='fixture-seller-race-net-earning-7500' and a.account_code='cash_clearing' and not exists (select 1 from public.journal_lines l where l.journal_entry_id=e.id and l.account_id=a.id)"
+
 # Prepare a new payout and approve it as Finance Admin A.
 "${DB[@]}" -c "insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked) values ('00000000-0000-0000-0000-000000000001','test-payout-race-0001',7500,'provider','***9999')"
 payout_id="$("${DB[@]}" -At -c "select id from public.payouts where idempotency_key='test-payout-race-0001'")"
