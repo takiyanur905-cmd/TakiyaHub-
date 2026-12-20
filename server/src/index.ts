@@ -115,6 +115,20 @@ app.post("/api/v1/customer/campaign-checkout", auth, callRpc("request_campaign_c
   p_campaign_id: id,
   p_idempotency_key: z.string().trim().min(12).max(128)
 })));
+app.get("/api/v1/admin/campaigns", auth, wrap(async(req,res)=>{
+  const status=typeof req.query.status==="string"?req.query.status:"pending";
+  const limit=Number(req.query.limit??100);
+  if(!["all","pending","approved","rejected"].includes(status)||!Number.isInteger(limit)||limit<1||limit>100){
+    res.status(400).json({error:{code:"INVALID_INPUT"}});return;
+  }
+  const {data:roles,error:roleError}=await req.db!.rpc("current_user_roles");
+  if(roleError||!(roles??[]).some((role:string)=>["super_admin","content_admin","finance_admin"].includes(role))){
+    res.status(403).json({error:{code:"FORBIDDEN"}});return;
+  }
+  const {data,error}=await req.db!.rpc("admin_list_paid_campaigns",{p_review_status:status,p_limit:limit});
+  if(error){res.status(503).json({error:{code:"CAMPAIGN_QUEUE_UNAVAILABLE"}});return;}
+  res.json({data:data??[]});
+}));
 app.post("/api/v1/admin/campaigns/:campaignType/:campaignId/decision", auth, wrap(async (req,res)=>{
   const type=z.enum(["advertising","sponsored_promotion"]).safeParse(req.params.campaignType);
   const campaignId=id.safeParse(req.params.campaignId);
