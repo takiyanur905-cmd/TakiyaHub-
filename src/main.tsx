@@ -27,6 +27,10 @@ function App() {
   const [displayName, setDisplayName] = React.useState("");
   const [authBusy, setAuthBusy] = React.useState(false);
   const [authNotice, setAuthNotice] = React.useState("");
+  const [sellerBusinessName, setSellerBusinessName] = React.useState("");
+  const [sellerApplicationStatus, setSellerApplicationStatus] = React.useState<string | null>(null);
+  const [sellerApplicationBusy, setSellerApplicationBusy] = React.useState(false);
+  const [sellerApplicationNotice, setSellerApplicationNotice] = React.useState("");
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -41,6 +45,14 @@ function App() {
       if (!alive) return;
       if (error) setNotice("Signed in. Secure role lookup is not available until the latest database migration is applied.");
       else setRoles((data ?? []) as Role[]);
+      const { data: sellerApplication } = await supabase.from("seller_profiles")
+        .select("business_name,verification_status").eq("user_id",session.user.id).maybeSingle();
+      if (alive && sellerApplication) {
+        setSellerBusinessName(sellerApplication.business_name ?? "");
+        setSellerApplicationStatus(sellerApplication.verification_status ?? null);
+      } else if (alive) {
+        setSellerApplicationStatus(null);
+      }
       setLoading(false);
     };
     void load();
@@ -91,6 +103,25 @@ function App() {
     }
   };
 
+  const submitSellerApplication = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || sellerApplicationBusy) return;
+    setSellerApplicationBusy(true);
+    setSellerApplicationNotice("");
+    try {
+      const { data, error } = await supabase.rpc("submit_seller_application", {
+        p_business_name: sellerBusinessName.trim()
+      });
+      if (error) throw error;
+      setSellerApplicationStatus(String(data));
+      setSellerApplicationNotice("Seller application submitted. Admin verification is required before seller tools are enabled.");
+    } catch (error) {
+      setSellerApplicationNotice(error instanceof Error ? error.message : "Could not submit seller application.");
+    } finally {
+      setSellerApplicationBusy(false);
+    }
+  };
+
   const signOut = async () => {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -134,6 +165,18 @@ function App() {
         </div>
       </section>}
       {userEmail && notice && <div className="notice">{notice}</div>}
+      {userEmail && !isAdmin && <section className="panel seller-apply-panel">
+        <span className="eyebrow">SELLER ONBOARDING</span>
+        <h2>{sellerApplicationStatus ? "Your seller application" : "Start selling on TakiyaHub"}</h2>
+        {sellerApplicationStatus ? <><p>Business: {sellerBusinessName || "Name not available"}</p><span className="tag">Status: {sellerApplicationStatus}</span></> : <form className="auth-form" onSubmit={(event) => void submitSellerApplication(event)}>
+          <label>Business or shop name<input value={sellerBusinessName} onChange={(event) => setSellerBusinessName(event.target.value)} minLength={2} maxLength={120} required /></label>
+          <button className="auth-submit" type="submit" disabled={sellerApplicationBusy}>{sellerApplicationBusy ? "Submitting…" : "Apply for seller verification"}</button>
+        </form>}
+        {sellerApplicationStatus === "rejected" && <button className="auth-submit seller-reapply" onClick={() => setSellerApplicationStatus(null)}>Update and reapply</button>}
+        {sellerApplicationNotice && <div className="auth-message" role="status">{sellerApplicationNotice}</div>}
+        <p>Seller features are enabled only after administrator approval. No payout or payment provider is activated here.</p>
+      </section>}
+
       <section className="welcome"><div><span className="eyebrow">ONE PLATFORM · 18 REVENUE STREAMS</span><h2>Build, manage and grow<br/>your legal income.</h2><p>One secure place for customers, sellers and administrators.</p></div><div className="welcome-stat"><strong>18</strong><span>approved income features</span></div></section>
       <section className="metric-grid">
         <article className="metric"><span>Income features</span><strong>18</strong><small>Approved platform scope</small></article>
