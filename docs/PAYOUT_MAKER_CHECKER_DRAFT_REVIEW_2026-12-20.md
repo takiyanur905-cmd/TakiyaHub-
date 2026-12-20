@@ -60,6 +60,25 @@ The actor inequality check prevents a row from having the same non-null approver
 4. Run authenticated tests with two separately controlled finance-admin identities, including same-actor rejection, distinct-actor success, rejection reason, duplicate reference, concurrent settlement, event immutability, and seller read isolation.
 5. Only after all results are reviewed, consider asking the owner to approve a canonical schema and any live migration. No live migration or payout activation is authorized by this review.
 
+## Revision 2 — source changes now present
+
+The current draft has since been revised to:
+- capture the initial request INSERT and later status changes, branching on `TG_OP` so `OLD` is not read on INSERT;
+- require a rejection reason of at least five characters and persist rejection actor/time/reason separately;
+- add approval actor/time, rejection actor/time/reason, and lifecycle-status consistency constraints;
+- validate those constraints before commit. This is intentionally fail-closed: legacy approved, paid, or rejected rows lacking truthful historical evidence will abort the migration. No actor identities or timestamps may be invented;
+- retain the different-approver-and-payer check and immutable event log.
+
+The source checker and database Release Gate assertions have been strengthened to check these controls.
+
+## Remaining blockers
+
+1. The SQL has not been parsed or applied by PostgreSQL. Dollar-quote balance and source-contract checks are not a SQL parser.
+2. Constraint validation will intentionally fail if any legacy rows violate the new lifecycle contract. A read-only count/status/evidence review in a disposable clone is required before considering the draft.
+3. Event trigger ownership, SECURITY DEFINER execution, RLS, seller event visibility, and trigger immutability need isolated runtime tests.
+4. Two-session concurrent settlement, duplicate reference, journal rollback, and exactly-once event/journal behavior remain untested.
+5. No live database has been changed; no real transfer or payout is activated.
+
 ## Current status
 
-Payout maker-checker draft remains **NOT READY TO APPLY**. Existing CI checks are static source-contract checks only. No live database writes, migrations, real transfers, or provider integrations were performed.
+Payout maker-checker remains **NOT READY TO APPLY**. The new source checks are not a runtime security certification. The draft remains outside the active migrations directory and must not be run on Primary or Staging.
