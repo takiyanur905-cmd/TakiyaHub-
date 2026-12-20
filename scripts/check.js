@@ -30,7 +30,8 @@ const migrations = [
   'supabase/migrations/20261220000400_admin_order_operations.sql',
   'supabase/migrations/20261220000500_seller_order_view.sql',
   'supabase/migrations/20261220000600_admin_bootstrap_guard.sql',
-  'supabase/migrations/20261220000700_storage_object_approval_guard.sql'
+  'supabase/migrations/20261220000700_storage_object_approval_guard.sql',
+  'supabase/migrations/20261220000800_seller_payable_summary.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -60,6 +61,10 @@ if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.obj
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
+if (!sql[7].includes('v_role <> \'seller\'') || !sql[7].includes('a.seller_id=v_user') || !js.includes('get_seller_payable_summary')) {
+  console.error('Seller payable summary is not seller-scoped or wired into the account UI.');
+  process.exit(1);
+}
 if (!sql[4].includes('where oi.seller_id=auth.uid()')) {
   console.error('Seller order RPC is missing seller ownership filter.');
   process.exit(1);
@@ -77,7 +82,7 @@ if (!fs.existsSync('supabase/tests/release_gate_assertions.sql')) {
   process.exit(1);
 }
 const releaseGate = fs.readFileSync('supabase/tests/release_gate_assertions.sql','utf8');
-for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','storage.objects','o.name=f.object_path']) {
+for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','get_seller_payable_summary','storage.objects','o.name=f.object_path']) {
   if (!releaseGate.includes(required)) {
     console.error('Database release gate is missing assertion:', required);
     process.exit(1);
