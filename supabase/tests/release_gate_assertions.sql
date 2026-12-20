@@ -182,6 +182,27 @@ begin
     raise exception 'Seller payable summary RPC security boundary is incorrect';
   end if;
 
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='ledger_accounts'
+      and column_name='seller_id'
+  ) or not exists (
+    select 1 from pg_indexes
+    where schemaname='public' and tablename='ledger_accounts'
+      and indexname='ledger_accounts_one_seller_payable'
+  ) then
+    raise exception 'Seller-specific payable ledger account schema is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='admin_review_seller_payout'
+      and pg_get_functiondef(p.oid) like '%account_type=''liability''%'
+      and pg_get_functiondef(p.oid) like '%ledger_transaction_is_balanced%'
+  ) then
+    raise exception 'Payout settlement must use seller liability account and balanced journal validation';
+  end if;
+
   if has_table_privilege('authenticated','public.seller_payout_requests','INSERT')
      or has_table_privilege('authenticated','public.seller_payout_requests','UPDATE')
      or has_table_privilege('authenticated','public.seller_payout_requests','DELETE')
