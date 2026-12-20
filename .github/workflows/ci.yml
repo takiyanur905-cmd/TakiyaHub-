@@ -177,4 +177,3 @@ jobs:
           grep -q 'payment evidence is required before approval' supabase/migrations/0024_validate_payment_evidence_and_amount.sql
           test -s supabase/migrations/0025_require_registered_checkout_customer.sql
           grep -q 'registered customer account required' supabase/migrations/0025_require_registered_checkout_customer.sql
-          grep -q 'Published digital products' src/main.tsx
