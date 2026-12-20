@@ -30,11 +30,6 @@ alter table public.commissions
 alter table public.commissions
   add constraint seller_net_commission_order_seller_unique unique(order_id,seller_id);
 
-create table public.seller_profiles(
-  user_id uuid primary key references auth.users(id),
-  verification_status text not null
-);
-
 create table public.payment_reviews(
   id uuid primary key default gen_random_uuid(),
   payment_id uuid not null references public.payments(id),
