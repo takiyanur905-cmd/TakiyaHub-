@@ -94,3 +94,14 @@ A source-level audit of the current `app.js` (main branch) identified the follow
 ### Activation implication
 
 A valid compatibility sign-off must check every table, column, RPC signature/return shape, enum/status value, RLS policy, Auth redirect/email setting, and Storage bucket/policy above against the selected canonical project. Checking table names alone is insufficient. The live Staging project’s `digital_products` / `payouts` generation does not satisfy the current browser’s `products` / `seller_payout_requests` contract by name, and the profile-role and amount-unit differences remain blockers. Do not enable the UI flags or populate production browser configuration until this full contract is reconciled and tested in an isolated database.
+
+
+## 2026-12-21 reconciliation update
+
+GitHub Actions run #445 (run ID 50662064990), commit 75e58ed7aa4276caa95cfd055274a5ad60989f27, completed successfully in all four jobs, including full-schema disposable PostgreSQL Release Gate and two-admin payout maker-checker/concurrency tests. This is not live Supabase or browser validation.
+
+A fresh read-only Staging inventory returned 44 public tables. The relevant exact table/column mapping and safe forward-only work sequence are documented in `docs/STAGING_TO_MAIN_SCHEMA_RECONCILIATION_PLAN_2026-12-21.md`.
+
+Amount-unit precision: `paisa` and generic `minor` can both mean 1/100 BDT. The observed difference is currently proven to be a column/contract naming difference, not proof of a numerical scale mismatch. Do not convert amounts until application conventions, constraints, sample values, and provider conventions are checked.
+
+No live database changes were made. No project was selected as canonical. Payout settlement and digital file transfer remain disabled.
