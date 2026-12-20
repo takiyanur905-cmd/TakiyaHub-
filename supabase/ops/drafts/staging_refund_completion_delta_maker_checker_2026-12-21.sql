@@ -107,6 +107,7 @@ declare
   v_payment_journal uuid;
   v_payment_seller_account uuid;
   v_seller_payable uuid;
+  v_expected_retained bigint;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -223,6 +224,10 @@ begin
    where account_code='marketplace_retained_clearing' and account_type='liability'
      and currency='BDT' and is_active;
 
+  v_expected_retained := v_payment.amount_paisa
+    - case when v_order.seller_id is null
+           then 0 else coalesce(v_order.commission_paisa,0) end;
+
   if (select coalesce(sum(debit_paisa),0)
         from public.journal_lines
        where journal_entry_id=v_payment_journal and account_id=v_cash)
@@ -230,8 +235,7 @@ begin
      or (select coalesce(sum(credit_paisa),0)
            from public.journal_lines
           where journal_entry_id=v_payment_journal and account_id=v_retained_clearing)
-       <> v_payment.amount_paisa-case when v_order.seller_id is null
-                                       then 0 else coalesce(v_order.commission_paisa,0) end then
+       <> v_expected_retained then
     raise exception 'original customer payment journal does not reconcile to captured gross and retained residual';
   end if;
 
