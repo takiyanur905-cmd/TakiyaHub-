@@ -41,7 +41,7 @@ if (releaseGateRequiresMakerChecker && missingActiveColumns.length) {
   process.exit(1);
 }
 
-if (releaseGateRequiresMakerChecker && !/paid_by\\s*=\\s*auth\\.uid\\(\\)/i.test(activeSql)) {
+if (releaseGateRequiresMakerChecker && !/paid_by\s*=\s*auth\.uid\(\)/i.test(activeSql)) {
   console.error('PAYOUT RELEASE GATE: BLOCKED');
   console.error('Active payout settlement does not record a distinct paid_by actor.');
   process.exit(1);
