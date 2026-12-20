@@ -34,13 +34,35 @@ create table public.payouts(
 );
 create table public.orders(
   id uuid primary key default gen_random_uuid(),
+  order_number text not null default ('FIX-'||gen_random_uuid()::text),
   customer_id uuid not null references auth.users(id),
-  seller_id uuid references auth.users(id)
+  seller_id uuid references auth.users(id),
+  status text not null default 'awaiting_payment',
+  currency char(3) not null default 'BDT',
+  subtotal_paisa bigint not null default 0,
+  commission_paisa bigint not null default 0,
+  total_paisa bigint not null default 0,
+  updated_at timestamptz not null default now()
 );
 create table public.payments(
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id),
-  amount_paisa bigint not null
+  provider text not null default 'manual_review',
+  provider_reference text,
+  idempotency_key text not null default ('fixture-'||gen_random_uuid()::text) unique,
+  amount_paisa bigint not null,
+  status text not null default 'submitted',
+  evidence_uri text,
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table public.payment_reviews(
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid not null references public.payments(id),
+  decision text not null,
+  reviewer_id uuid not null references auth.users(id),
+  reason text not null
 );
 create table public.refunds(
   id uuid primary key default gen_random_uuid(),
@@ -154,7 +176,7 @@ insert into public.user_roles(user_id,role) values
  ('00000000-0000-0000-0000-000000000004','finance_admin');
 insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id)
 values
- ('seller-payable-1','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
+ ('seller-payable:00000000-0000-0000-0000-000000000001','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
  ('cash_clearing','Provider clearing','asset',null),
  ('refunds_payable','Refunds payable','liability',null),
  ('seller_commission_reversal','Seller commission reversal','expense',null);
