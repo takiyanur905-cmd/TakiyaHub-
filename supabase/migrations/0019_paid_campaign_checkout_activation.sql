@@ -1,0 +1,168 @@
+-- Paid campaign checkout and two-key activation: finance payment approval plus content review.
+begin;
+
+alter table public.ad_campaigns
+  add column if not exists payment_order_id uuid unique references public.orders(id),
+  add column if not exists payment_status text not null default 'unpaid'
+    check(payment_status in ('unpaid','pending','paid','failed')),
+  add column if not exists review_status text not null default 'pending'
+    check(review_status in ('pending','approved','rejected'));
+alter table public.sponsored_campaigns
+  add column if not exists payment_order_id uuid unique references public.orders(id),
+  add column if not exists payment_status text not null default 'unpaid'
+    check(payment_status in ('unpaid','pending','paid','failed')),
+  add column if not exists review_status text not null default 'pending'
+    check(review_status in ('pending','approved','rejected'));
+
+create index if not exists ad_campaigns_owner_created_idx on public.ad_campaigns(owner_id,created_at desc);
+create index if not exists sponsored_campaigns_owner_created_idx on public.sponsored_campaigns(sponsor_id,created_at desc);
+
+create or replace function public.request_campaign_checkout(
+  p_campaign_type text,p_campaign_id uuid,p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path=public,pg_temp
+as $$
+declare
+  v_owner uuid; v_amount bigint; v_title text; v_order_id uuid; v_payment_id uuid;
+  v_feature text; v_existing_order uuid; v_status text;
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if p_campaign_type not in ('advertising','sponsored_promotion')
+     or length(trim(coalesce(p_idempotency_key,'')))<12
+     or length(trim(p_idempotency_key))>128 then raise exception 'invalid campaign checkout'; end if;
+
+  perform pg_advisory_xact_lock(hashtext('campaign-checkout'),hashtext(p_idempotency_key));
+
+  if p_campaign_type='advertising' then
+    select owner_id,budget_paisa,title,payment_order_id,status
+      into v_owner,v_amount,v_title,v_existing_order,v_status
+      from public.ad_campaigns where id=p_campaign_id for update;
+  else
+    select sponsor_id,price_paisa,title,payment_order_id,status
+      into v_owner,v_amount,v_title,v_existing_order,v_status
+      from public.sponsored_campaigns where id=p_campaign_id for update;
+  end if;
+  if not found or v_owner<>auth.uid() then raise exception 'campaign not found'; end if;
+  if v_status in ('active','completed','rejected','paused') then raise exception 'campaign cannot be checked out in current state'; end if;
+  if v_amount is null or v_amount<=0 then raise exception 'campaign amount must be greater than zero'; end if;
+
+  if v_existing_order is not null then
+    select p.id into v_payment_id from public.payments p where p.order_id=v_existing_order;
+    return jsonb_build_object('order_id',v_existing_order,'payment_id',v_payment_id,'reused',true);
+  end if;
+
+  v_feature:=case when p_campaign_type='advertising' then 'advertising' else 'sponsored_promotion' end;
+  insert into public.orders(order_number,customer_id,seller_id,feature_key,status,currency,
+    subtotal_paisa,commission_paisa,total_paisa,metadata)
+  values('TH-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+    auth.uid(),null,v_feature,'awaiting_payment','BDT',v_amount,0,v_amount,
+    jsonb_build_object('billable_type',p_campaign_type,'campaign_id',p_campaign_id))
+  returning id into v_order_id;
+
+  insert into public.payments(order_id,provider,idempotency_key,amount_paisa,status)
+  values(v_order_id,'manual_review',trim(p_idempotency_key),v_amount,'pending')
+  returning id into v_payment_id;
+
+  if p_campaign_type='advertising' then
+    update public.ad_campaigns set payment_order_id=v_order_id,payment_status='pending' where id=p_campaign_id;
+  else
+    update public.sponsored_campaigns set payment_order_id=v_order_id,payment_status='pending' where id=p_campaign_id;
+  end if;
+
+  return jsonb_build_object('order_id',v_order_id,'payment_id',v_payment_id,'amount_paisa',v_amount,'reused',false);
+end;
+$$;
+
+create or replace function public.sync_campaign_payment_approval()
+returns trigger language plpgsql security definer set search_path=public,pg_temp
+as $$
+declare v_order public.orders%rowtype; v_type text; v_campaign_id uuid;
+begin
+  if new.status='approved' and old.status is distinct from new.status then
+    select * into v_order from public.orders where id=new.order_id;
+    v_type:=v_order.metadata->>'billable_type';
+    begin v_campaign_id:=(v_order.metadata->>'campaign_id')::uuid;
+    exception when others then v_campaign_id:=null; end;
+    if v_type='advertising' and v_campaign_id is not null then
+      update public.ad_campaigns set payment_status='paid',
+        status=case when review_status='approved'
+          and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
+          then 'active' else status end
+      where id=v_campaign_id and payment_order_id=new.order_id;
+    elsif v_type='sponsored_promotion' and v_campaign_id is not null then
+      update public.sponsored_campaigns set payment_status='paid',
+        status=case when review_status='approved'
+          and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
+          then 'active' else 'approved' end
+      where id=v_campaign_id and payment_order_id=new.order_id;
+    end if;
+  elsif new.status in ('rejected','failed') and old.status is distinct from new.status then
+    update public.ad_campaigns set payment_status='failed'
+      where payment_order_id=new.order_id;
+    update public.sponsored_campaigns set payment_status='failed'
+      where payment_order_id=new.order_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists payments_sync_campaign_activation on public.payments;
+create trigger payments_sync_campaign_activation
+after update of status on public.payments
+for each row execute function public.sync_campaign_payment_approval();
+
+create or replace function public.admin_review_paid_campaign(
+  p_campaign_type text,p_campaign_id uuid,p_decision text,p_reason text
+) returns void language plpgsql security definer set search_path=public,pg_temp
+as $$
+declare v_owner uuid; v_before text; v_payment text; v_order uuid; v_new_status text;
+begin
+  if auth.uid() is null or not public.has_any_role(array['super_admin','content_admin','finance_admin']) then
+    raise exception 'campaign administrator required';
+  end if;
+  if p_campaign_type not in ('advertising','sponsored_promotion')
+    or p_decision not in ('approved','rejected','paused')
+    or length(trim(coalesce(p_reason,'')))<5 then raise exception 'invalid campaign review'; end if;
+
+  if p_campaign_type='advertising' then
+    select owner_id,review_status,payment_status,payment_order_id
+      into v_owner,v_before,v_payment,v_order
+      from public.ad_campaigns where id=p_campaign_id for update;
+  else
+    select sponsor_id,review_status,payment_status,payment_order_id
+      into v_owner,v_before,v_payment,v_order
+      from public.sponsored_campaigns where id=p_campaign_id for update;
+  end if;
+  if not found then raise exception 'campaign not found'; end if;
+  if v_owner=auth.uid() then raise exception 'campaign owner cannot review own campaign'; end if;
+  if p_decision='approved' and v_before not in ('pending','approved') then raise exception 'campaign is not reviewable'; end if;
+  if p_decision='rejected' and v_before<>'pending' then raise exception 'campaign is not pending review'; end if;
+  if p_decision='paused' and v_before<>'approved' then raise exception 'only approved campaigns can be paused'; end if;
+
+  if p_decision='approved' then
+    v_new_status:=case when v_payment='paid' then 'active' else 'approved' end;
+  elsif p_decision='rejected' then v_new_status:='rejected';
+  else v_new_status:='paused'; end if;
+
+  if p_campaign_type='advertising' then
+    update public.ad_campaigns set review_status=p_decision,
+      status=case when p_decision='approved' and v_payment<>'paid' then 'pending_review' else v_new_status end
+      where id=p_campaign_id;
+  else
+    update public.sponsored_campaigns set review_status=p_decision,status=v_new_status where id=p_campaign_id;
+  end if;
+
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,before_data,after_data)
+  values(auth.uid(),'campaign.review.'||p_decision,p_campaign_type||'_campaign',p_campaign_id,
+    jsonb_build_object('review_status',v_before,'payment_status',v_payment),
+    jsonb_build_object('review_status',p_decision,'payment_status',v_payment,'reason',trim(p_reason)));
+end;
+$$;
+
+revoke all on function public.request_campaign_checkout(text,uuid,text) from public,anon;
+revoke all on function public.sync_campaign_payment_approval() from public,anon,authenticated;
+revoke all on function public.admin_review_paid_campaign(text,uuid,text,text) from public,anon;
+grant execute on function public.request_campaign_checkout(text,uuid,text) to authenticated;
+grant execute on function public.admin_review_paid_campaign(text,uuid,text,text) to authenticated;
+
+commit;
