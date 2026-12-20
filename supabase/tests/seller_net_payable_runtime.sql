@@ -44,7 +44,7 @@ begin
       raise exception 'TEST FAILED: unexpected duplicate payment error: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
 -- A stale/mismatched payment journal key must not be accepted as a successful
 -- payment recognition. The payment and order state must roll back atomically.
@@ -71,7 +71,7 @@ select 'customer-payment:'||p.id::text,'wrong_source',p.id,'Pre-existing mismatc
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -86,10 +86,10 @@ begin
       raise exception 'TEST FAILED: unexpected payment collision rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 reset role;
 
-do $
+do $$
 declare v_payment_status text; v_order_status text; v_lines int;
 begin
   select p.status,o.status into v_payment_status,v_order_status
@@ -103,7 +103,7 @@ begin
     raise exception 'TEST FAILED: payment collision changed payment/order or posted lines %, %, %',
       v_payment_status,v_order_status,v_lines;
   end if;
-end $;
+end $$;
 
 -- The payout row is test fixture setup, not a direct authenticated write.
 -- The actual approval and paid-state transitions below run as separate admins.
