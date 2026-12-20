@@ -18,7 +18,7 @@ The live migration history and schema must be inspected before any cleanup or de
 
 ## New reviewed migration generation
 
-The nine reviewed migrations introduce a different schema generation:
+The ten reviewed migrations introduce a different schema generation:
 
 1. `20261220000100_core_marketplace.sql` — typed enums, current profiles/products/orders/ledger model, signup and moderation RPCs.
 2. `20261220000200_security_hardening.sql` — privileges and direct-write restrictions for current RPCs.
@@ -29,6 +29,7 @@ The nine reviewed migrations introduce a different schema generation:
 7. `20261220000700_storage_object_approval_guard.sql` — verifies a real private Storage object before digital listing approval.
 8. `20261220000800_seller_payable_summary.sql` — seller-scoped accrued payable summary.
 9. `20261220000900_seller_payout_requests.sql` — payout request and accounting record after external transfer verification; does not send money.
+10. `20261220001000_seller_payout_maker_checker.sql` — separate approval/payer attribution, rejection evidence, immutable payout lifecycle events, and fail-closed status constraints. Existing legacy approved/paid/rejected rows without truthful evidence cause validation to fail; they must be dispositioned before applying.
 
 ## Required reconciliation before changing files
 
@@ -37,7 +38,7 @@ The nine reviewed migrations introduce a different schema generation:
 3. For each legacy migration version, compare the exact applied history record. Do not infer from the presence of tables alone.
 4. If any legacy migration was applied, inventory its data, constraints, indexes, triggers, RLS policies, grants, RPC definitions and callers before drafting forward-only changes.
 5. If none were applied, a separate reviewed change may move the six legacy files out of the active migration directory; do not silently delete them.
-6. Apply the reviewed migration set only to a disposable staging project first. Run the SQL verification suite and role-based/browser tests there.
+6. Apply the reviewed ten-file migration set only to a disposable staging project first. Run the SQL verification suite and role-based/browser tests there.
 7. Keep production release blocked until staging evidence and owner sign-off exist.
 
 ## Explicit non-actions
