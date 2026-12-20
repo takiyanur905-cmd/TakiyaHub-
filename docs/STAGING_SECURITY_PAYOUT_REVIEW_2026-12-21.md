@@ -83,3 +83,13 @@ Read-only Storage inspection found one private bucket, `digital-deliveries`, wit
 - The existing Staging ledger inventory has a global `cash_clearing` asset account but no observed seller-specific liability accounts. The new draft therefore blocks paid transition until each seller's liability account is correctly provisioned and the balanced journal path is tested.
 - Staging-to-main schema reconciliation and canonical project selection remain open.
 - Auth lifecycle browser tests and two real Admin-account tests remain unrun.
+
+## Additional refund maker-checker finding and draft fix
+
+Read-only inspection also found that the current Staging `admin_complete_refund` function checks finance-admin membership and records a completion review, but does not require the completing administrator to differ from `refunds.approved_by`. This is a second two-person-control gap for money movement.
+
+The Staging-specific draft now adds `completed_by` and `completed_at`, enforces a different completion actor, and retains the existing balanced refund and commission-reversal journal logic. It aborts if legacy completed refunds exist without attributable completion evidence. The disposable fixture/runtime test now includes an Admin A approval / Admin A denial / Admin B completion case. This draft remains non-active until its dedicated CI job passes.
+
+## Updated CI work
+
+The first dedicated Staging CI attempts exposed test-harness defects (the runtime test applied the migration twice, then the fixture had an unterminated dollar-quoted function body). These are test-only issues, not live database changes. The duplicate application was removed and the fixture delimiter corrected. A later CI run is in progress; no success claim is made until that run completes.
