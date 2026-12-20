@@ -129,6 +129,36 @@ app.get("/api/v1/admin/payments", auth, wrap(async (req, res) => {
     ...payment, evidence_submitted: Boolean(evidence_uri)
   })) });
 }));
+app.get("/api/v1/admin/refunds", auth, requireRoles(["super_admin","finance_admin","support_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({status:z.enum(["open","requested","approved","processing","completed","rejected","failed"]).default("open"),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).default(0)}).safeParse(req.query);
+  if(!parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  let query=req.db!.from("refunds").select("id,payment_id,amount_paisa,reason,status,requested_by,approved_by,created_at").order("created_at",{ascending:true}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
+  if(parsed.data.status==="open") query=query.in("status",["requested","approved","processing"]);
+  else query=query.eq("status",parsed.data.status);
+  const {data,error}=await query;
+  if(error){res.status(503).json({error:{code:"REFUND_QUEUE_UNAVAILABLE"}});return;}
+  res.json({data:data ?? []});
+}));
+app.get("/api/v1/admin/payouts", auth, requireRoles(["super_admin","finance_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({status:z.enum(["open","requested","under_review","approved","processing","paid","rejected","failed"]).default("open"),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).default(0)}).safeParse(req.query);
+  if(!parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  let query=req.db!.from("payouts").select("id,seller_id,amount_paisa,method,destination_masked,status,proof_uri,requested_at,reviewed_at,paid_at").order("requested_at",{ascending:true}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
+  if(parsed.data.status==="open") query=query.in("status",["requested","under_review","approved","processing"]);
+  else query=query.eq("status",parsed.data.status);
+  const {data,error}=await query;
+  if(error){res.status(503).json({error:{code:"PAYOUT_QUEUE_UNAVAILABLE"}});return;}
+  res.json({data:data ?? []});
+}));
+app.get("/api/v1/admin/orders", auth, requireRoles(["super_admin","finance_admin","support_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({status:z.enum(["all","pending","awaiting_payment","paid","processing","fulfilled","cancelled","refunded","partially_refunded"]).default("all"),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).default(0)}).safeParse(req.query);
+  if(!parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  let query=req.db!.from("orders").select("id,order_number,feature_key,status,total_paisa,currency,created_at").order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
+  if(parsed.data.status!=="all") query=query.eq("status",parsed.data.status);
+  const {data,error}=await query;
+  if(error){res.status(503).json({error:{code:"ORDER_QUEUE_UNAVAILABLE"}});return;}
+  res.json({data:data ?? []});
+}));
+
 app.post("/api/v1/admin/payments/:paymentId/decision", auth, requireRoles(["super_admin","finance_admin"]), wrap(async (req, res) => {
   const parsed = z.object({ p_decision: z.enum(["approved", "rejected"]), p_reason: z.string().trim().min(5).max(1000) }).safeParse(req.body);
   if (!id.safeParse(req.params.paymentId).success || !parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT" } }); return; }
