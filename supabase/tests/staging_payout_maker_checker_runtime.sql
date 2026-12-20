@@ -221,14 +221,17 @@ end $test$;
 
 -- Refund approval and provider completion must also be performed by different
 -- finance administrators.
-insert into public.orders(customer_id,seller_id)
-values('00000000-0000-0000-0000-000000000001',null);
+insert into public.orders(customer_id,seller_id,subtotal_paisa,total_paisa)
+values('00000000-0000-0000-0000-000000000001',
+       '00000000-0000-0000-0000-000000000001',5000,5000);
 select id as refund_order_id from public.orders order by id desc limit 1 \gset
-insert into public.payments(order_id,amount_paisa)
-values(:'refund_order_id'::uuid,5000);
+insert into public.payments(order_id,provider,idempotency_key,amount_paisa)
+values(:'refund_order_id'::uuid,'test-provider','test-refund-payment-0001',5000);
+insert into public.commissions(order_id,seller_id,amount_paisa,rate_bps,status)
+values(:'refund_order_id'::uuid,'00000000-0000-0000-0000-000000000001',1000,2000,'approved');
 select id as refund_payment_id from public.payments order by id desc limit 1 \gset
 insert into public.refunds(payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by)
-values(:'refund_payment_id'::uuid,'test-refund-key-0001',1200,
+values(:'refund_payment_id'::uuid,'test-refund-key-0001',1000,
        'Customer requested refund','approved',
        '00000000-0000-0000-0000-000000000001',
        '00000000-0000-0000-0000-000000000002');
@@ -279,6 +282,52 @@ begin
   select count(*) into n from public.journal_entries
    where idempotency_key='refund:'||v.id::text;
   if n<>1 then raise exception 'TEST FAILED: refund journal missing or duplicated'; end if;
+end $test$;
+
+-- Second partial refund is 30% of the same captured payment. The cumulative
+-- commission target is 500 paisa, so this refund must post only the 300 delta.
+insert into public.refunds(payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by)
+values(:'refund_payment_id'::uuid,'test-refund-key-0002',1500,
+       'Second partial refund','approved',
+       '00000000-0000-0000-0000-000000000001',
+       '00000000-0000-0000-0000-000000000002');
+insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+select id,'approved','00000000-0000-0000-0000-000000000002',
+       'Second partial refund approved'
+  from public.refunds where idempotency_key='test-refund-key-0002';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+select public.admin_complete_refund(
+  (select id from public.refunds where idempotency_key='test-refund-key-0002'),
+  'provider-ref-456','https://proof.example/refund-456',
+  'Second partial refund provider transfer confirmed'
+);
+reset role;
+
+do $test$
+declare v_comm uuid; v_total bigint; v_first bigint; v_second bigint; v_journal bigint;
+begin
+  select id into v_comm from public.commissions
+   where order_id=:'refund_order_id'::uuid
+     and seller_id='00000000-0000-0000-0000-000000000001';
+  select coalesce(sum(amount_paisa),0) into v_total
+    from public.commission_adjustments where commission_id=v_comm;
+  select amount_paisa into v_first from public.commission_adjustments
+   where commission_id=v_comm
+     and refund_id=(select id from public.refunds where idempotency_key='test-refund-key-0001');
+  select amount_paisa into v_second from public.commission_adjustments
+   where commission_id=v_comm
+     and refund_id=(select id from public.refunds where idempotency_key='test-refund-key-0002');
+  select coalesce(sum(jl.debit_paisa),0) into v_journal
+    from public.journal_lines jl
+    join public.journal_entries je on je.id=jl.journal_entry_id
+   where je.source_type='commission_refund'
+     and je.source_id in (select id from public.refunds where idempotency_key in ('test-refund-key-0001','test-refund-key-0002'));
+  if v_first<>200 or v_second<>300 or v_total<>500 or v_journal<>500 then
+    raise exception 'TEST FAILED: expected commission deltas 200+300=500; got first %, second %, total %, journal %',
+      v_first,v_second,v_total,v_journal;
+  end if;
 end $test$;
 
 \echo 'Staging payout and refund maker-checker runtime tests passed.'
