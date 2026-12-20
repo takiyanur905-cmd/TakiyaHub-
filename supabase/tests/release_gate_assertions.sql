@@ -155,6 +155,14 @@ begin
   end if;
 
   if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='guard_profile_update'
+      and pg_get_functiondef(p.oid) like '%current_user not in%'
+  ) then
+    raise exception 'Trusted database-admin profile bootstrap guard is missing';
+  end if;
+
+  if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='order_status_events'
       and policyname='order_status_events_admin_read'
