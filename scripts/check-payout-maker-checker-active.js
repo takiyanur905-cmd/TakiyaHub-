@@ -28,9 +28,10 @@ const releaseGateRequiresMakerChecker =
   releaseGate.includes('seller_payout_rejection_actor_time_reason') &&
   releaseGate.includes('seller_payout_status_actor_consistency');
 
-const payoutFunctionMatch = activeSql.match(
-  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$/i
-);
+const payoutFunctionMatches = [...activeSql.matchAll(
+  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$/gi
+)];
+const payoutFunctionMatch = payoutFunctionMatches.at(-1) || null;
 const payoutFunction = payoutFunctionMatch ? payoutFunctionMatch[1] : '';
 const missingFunctionGuards = [
   ['approval actor attribution', /approved_by\s*=\s*auth\.uid\(\)/i],
