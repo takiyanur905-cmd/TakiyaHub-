@@ -106,15 +106,15 @@ end $$;
 update public.seller_payout_requests
 set admin_note='metadata-only audit annotation'
 where id='60000000-0000-0000-0000-000000000001';
-do $ begin
+do $$ begin
  if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001')<>3 then
   raise exception 'metadata-only update created an extra payout lifecycle event';
  end if;
-end $;
+end $$;
 -- Retrying a paid transition must not create a second journal or event.
 set role authenticated;
 select set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  begin
   perform public.admin_review_seller_payout('60000000-0000-0000-0000-000000000001','mark_paid',null,'BANK-REF-RETRY-01');
   raise exception 'paid payout retry unexpectedly succeeded';
@@ -122,12 +122,12 @@ do $ begin
   if sqlerrm='paid payout retry unexpectedly succeeded' then raise; end if;
   if sqlerrm not like '%Only approved payouts can be marked paid%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
-do $ begin
+do $$ begin
  if (select count(*) from public.ledger_transactions where reference_type='seller_payout' and reference_id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'paid retry created a duplicate payout journal'; end if;
  if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001')<>3 then raise exception 'paid retry created a duplicate event'; end if;
-end $;
+end $$;
 -- Exercise the real seller request and cancellation RPCs.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
@@ -136,7 +136,7 @@ select public.request_seller_payout(1000,'isolated cancellation test') as payout
 select public.cancel_seller_payout_request((select payout_id from seller_cancel_test));
 select public.cancel_seller_payout_request('60000000-0000-0000-0000-000000000001');
 reset role;
-do $ begin
+do $$ begin
  if (select r.status from public.seller_payout_requests r join seller_cancel_test t on t.payout_id=r.id)<>'cancelled' then
   raise exception 'seller cancellation RPC did not cancel own requested payout';
  end if;
@@ -150,9 +150,9 @@ do $ begin
  if (select status from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000001')<>'paid' then
   raise exception 'seller cancellation changed an already-paid payout';
  end if;
-end $;
+end $$;
 -- Even the disposable database owner cannot truncate the append-only event log.
-do $ begin
+do $$ begin
  begin
   execute 'truncate table public.seller_payout_events';
   raise exception 'payout event truncate unexpectedly succeeded';
@@ -160,5 +160,5 @@ do $ begin
   if sqlerrm='payout event truncate unexpectedly succeeded' then raise; end if;
   if sqlerrm not like '%Payout audit events are append-only%' then raise; end if;
  end;
-end $;
+end $$;
 select 'full-schema payout maker-checker runtime checks passed' as result;
