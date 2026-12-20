@@ -76,6 +76,7 @@ Do not call TakiyaHub 100% complete until:
 ## Run locally
 Open `index.html` in a modern browser after setting `config.js`. Without valid Supabase configuration, the app intentionally displays a setup notice and does not pretend real marketplace operations are available.
 
-### Migration inventory release blocker
+### Migration and live-database release blocker
 
-- [Migration inventory blocker](supabase/ops/migration_inventory_blocker.md) documents six older SQL migration files that must be reconciled against the live Supabase migration history before any migration is applied. the dedicated Migration Release Gate job now fails the workflow while those extra files remain in the active migrations directory.
+- Six legacy SQL files are preserved under `supabase/legacy_migrations/` and are excluded from the active migration directory. The active migration inventory is checked by the dedicated CI release-gate job.
+- [Migration and live-database reconciliation](supabase/ops/migration_inventory_blocker.md) records the verified mismatch between the connected Supabase project's game/demo-wallet schema and this repository's marketplace schema. Do not apply the marketplace migrations to that project until a reviewed staging/baseline plan is approved.
