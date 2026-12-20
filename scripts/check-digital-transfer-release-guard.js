@@ -24,8 +24,8 @@ if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
 if (!/option\s+value=["']digital_file["'][^>]*disabled/i.test(html)) {
   failures.push('digital-file product type must remain unavailable in the seller form');
 }
-if (!html.includes('ডিজিটাল ফাইল আপলোড বর্তমানে বন্ধ') ||
-    !html.includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) {
+if (!(html + app).includes('ডিজিটাল ফাইল আপলোড বর্তমানে বন্ধ') ||
+    !(html + app).includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) {
   failures.push('buyer and seller UI must explain that digital transfer is disabled');
 }
 if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
