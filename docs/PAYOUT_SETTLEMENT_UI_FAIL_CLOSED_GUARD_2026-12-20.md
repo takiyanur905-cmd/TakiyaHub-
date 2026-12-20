@@ -9,8 +9,8 @@ The action label, when deliberately enabled after the release criteria are met, 
 
 ## Why this is necessary
 - Active migration 009 allows the same admin actor to approve and mark a payout paid.
-- The maker-checker SQL remains a draft and has not been applied or validated in PostgreSQL.
-- The live primary and staging schemas do not match the main frontend contract.
+- Active migration `20261220001000_seller_payout_maker_checker.sql` now contains the maker-checker controls and has passed disposable PostgreSQL parse/apply, full-schema assertions, RLS/lifecycle, and concurrent settlement tests in GitHub Actions runs `50659483776` and `50659507938`. It has not been applied to a live Supabase project.
+- The last read-only environment recheck found the Primary and Staging schemas incompatible with the main frontend contract; re-confirm before selecting a deployment target. The frontend `config.js` still has empty Supabase URL and anon key.
 - A frontend guard is only a temporary fail-closed safeguard. Database RPC authorization, actor attribution, constraints, ledger checks, and isolated runtime tests remain mandatory.
 
 ## Re-enable criteria
@@ -22,6 +22,6 @@ Do not change the flag to `true` until all are true:
 5. The SQL Release Gate and authenticated browser lifecycle tests pass.
 
 ## Verification
-CI runs `scripts/check-payout-ui-settlement-guard.js` to assert the default-off flag, guarded click handler, and user-facing explanation. This source check does not prove the database security controls or live browser behavior.
+CI runs `scripts/check-payout-ui-settlement-guard.js` to assert the default-off flag, guarded click handler, and user-facing explanation. This source check does not prove live database security controls or browser behavior. CI success applies only to disposable PostgreSQL fixtures; it does not clear the production legacy-row preflight.
 
 No database, payment provider, payout, or production setting was changed.
