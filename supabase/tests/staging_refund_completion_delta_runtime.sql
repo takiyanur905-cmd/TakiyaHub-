@@ -4,6 +4,15 @@
 
 begin;
 
+-- The integrated Seller NET job runs a prior payment fixture that already
+-- contributes 2,000 paisa to retained clearing; the isolated Staging job does not.
+-- Capture the starting balance so this refund test asserts only its own delta.
+create temporary table refund_retained_baseline on commit drop as
+select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint as balance_paisa
+  from public.journal_lines jl
+  join public.ledger_accounts la on la.id=jl.account_id
+ where la.account_code='marketplace_retained_clearing';
+
 -- Use a dedicated seller so prior NET payment/payout fixtures cannot contaminate this debt test.
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000005'),
@@ -412,8 +421,9 @@ begin
   if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
         from public.journal_lines jl
         join public.ledger_accounts la on la.id=jl.account_id
-       where la.account_code='marketplace_retained_clearing') <> 5400 then
-    raise exception 'expected retained clearing credit balance 5,400 after 4,000 refund and 400 seller NET reversal; actual balance %',
+       where la.account_code='marketplace_retained_clearing')
+       <> (select balance_paisa+5400 from pg_temp.refund_retained_baseline) then
+    raise exception 'retained clearing balance mismatch: expected baseline plus 5,400 after 4,000 refund and 400 seller NET reversal; actual balance %',
       (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
          from public.journal_lines jl
          join public.ledger_accounts la on la.id=jl.account_id
