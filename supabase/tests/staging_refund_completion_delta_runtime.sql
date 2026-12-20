@@ -229,7 +229,7 @@ select public.admin_review_refund('40000000-0000-0000-0000-000000000003','approv
 select public.admin_review_refund('40000000-0000-0000-0000-000000000004','approved','approved test');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 
-do $
+do $$
 declare v_message text;
 begin
   begin
