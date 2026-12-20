@@ -107,6 +107,26 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/seller/listings")).status).toBe(401);
   });
 
+  it("affiliate click creation requires authentication", async () => {
+    expect((await call("/api/v1/affiliate/clicks", undefined, {
+      method: "POST", body: JSON.stringify({ p_program_id: "00000000-0000-0000-0000-000000000000", p_click_token_hash: "a".repeat(64) })
+    })).status).toBe(401);
+  });
+
+  it("affiliate order attribution requires authentication", async () => {
+    expect((await call("/api/v1/affiliate/attribute-order", undefined, {
+      method: "POST", body: JSON.stringify({ p_order_id: "00000000-0000-0000-0000-000000000000", p_click_token_hash: "a".repeat(64) })
+    })).status).toBe(401);
+  });
+
+  it("affiliate statement requires authentication", async () => {
+    expect((await call("/api/v1/affiliate/statement")).status).toBe(401);
+  });
+
+  it("affiliate finance reconciliation requires authentication", async () => {
+    expect((await call("/api/v1/admin/affiliate-reconciliation")).status).toBe(401);
+  });
+
   it("seller commission statement is protected", async () => {
     expect((await call("/api/v1/seller/statement")).status).toBe(401);
   });
