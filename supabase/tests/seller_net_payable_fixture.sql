@@ -7,7 +7,6 @@ alter table public.orders
   add column status text not null default 'pending',
   add column currency char(3) not null default 'BDT',
   add column subtotal_paisa bigint not null default 10000,
-  add column commission_paisa bigint not null default 0,
   add column total_paisa bigint not null default 10000,
   add column metadata jsonb not null default '{}'::jsonb,
   add column created_at timestamptz not null default now(),
