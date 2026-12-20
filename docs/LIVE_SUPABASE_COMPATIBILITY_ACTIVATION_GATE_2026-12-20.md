@@ -12,6 +12,8 @@ The full-schema job bootstrapped disposable Auth/Storage catalog stubs, applied 
 
 ## Latest CI verification
 
+GitHub Actions run 50661939133 (run #444, commit 95c34625190cc346e66d5e5a312a94138260c4bc) completed successfully in all four jobs: full-schema-postgres-release-gate, payout-maker-checker-postgres-test, static-checks, and migration-release-gate. This confirms the documentation-only commit did not break CI; it remains disposable CI evidence, not live Supabase/browser validation.
+
 GitHub Actions run 50661679680 (run #442) completed successfully in all four jobs: static-checks, migration-release-gate, full-schema-postgres-release-gate, and payout-maker-checker-postgres-test. The full-schema job applied migrations 001–010 to a disposable PostgreSQL database, then passed release assertions, payout lifecycle/RLS checks, and a concurrent settlement race. The maker-checker job passed its two-admin lifecycle/RLS and concurrent settlement tests. This remains disposable CI evidence only; it does not validate either live Supabase project or real browser sessions.
 
 ## Read-only live project inventory
