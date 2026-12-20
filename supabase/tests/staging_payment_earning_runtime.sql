@@ -69,6 +69,37 @@ begin
 end
 $test$;
 
+-- A retry cannot create a second commission or seller earning journal.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $test$
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payment(
+      (select id from public.payments where idempotency_key='test-payment-earning-001'),
+      'approved','Retry must not duplicate earning'
+    );
+    raise exception 'TEST FAILED: approved payment accepted a duplicate review';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message<>'payment is not awaiting review' then
+      raise exception 'TEST FAILED: unexpected duplicate payment error: %',v_message;
+    end if;
+  end;
+end
+$test$;
+reset role;
+
+do $test$
+begin
+  if (select count(*) from public.journal_entries
+      where idempotency_key like 'seller-earning:%')<>1 then
+    raise exception 'TEST FAILED: payment retry created a duplicate seller earning journal';
+  end if;
+end
+$test$;
+
 -- An amount mismatch must fail closed and leave payment and order untouched.
 insert into public.orders(
   order_number,customer_id,seller_id,status,currency,
