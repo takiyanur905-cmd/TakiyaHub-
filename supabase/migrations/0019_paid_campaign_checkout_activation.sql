@@ -38,7 +38,7 @@ begin
     return new;
   end if;
 
-  if auth.uid()=v_owner and not public.has_any_role(array['super_admin','content_admin','finance_admin']) then
+  if auth.uid()=v_owner then
     if new.payment_order_id is distinct from old.payment_order_id
       or new.payment_status is distinct from old.payment_status
       or new.review_status is distinct from old.review_status then
