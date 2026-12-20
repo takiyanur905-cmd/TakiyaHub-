@@ -44,7 +44,7 @@ if (!settlement.includes('reviewed_at=coalesce(reviewed_at,now())')) {
 for (const phrase of [
   'The original approver is not recoverable from the old row after overwrite',
   'A separate trustworthy approval record is required',
-  'must not be cancelled or recreated',
+  'not an unpaid request that can safely be cancelled or recreated',
   'owner-approved',
   'No database was queried or changed'
 ]) {
@@ -62,7 +62,7 @@ for (const phrase of [
 if (/set\s+approved_by\s*=\s*reviewed_by/i.test(draft) || /set\s+paid_by\s*=\s*reviewed_by/i.test(draft)) {
   failures.push('draft contains an unsafe blanket actor backfill from the legacy reviewer field');
 }
-if (!draft.includes('DRAFT ONLY') || !draft.includes('never invent historical actor identities')) {
+if (!draft.includes('DRAFT ONLY') || !draft.includes('never invent historical approver/payer IDs')) {
   failures.push('maker-checker draft no longer states its fail-closed legacy boundary');
 }
 
