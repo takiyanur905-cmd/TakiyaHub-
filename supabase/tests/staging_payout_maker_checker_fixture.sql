@@ -158,10 +158,27 @@ insert into public.user_roles(user_id,role) values
  ('00000000-0000-0000-0000-000000000004','finance_admin');
 insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id)
 values
- ('seller-payable-1','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
+ ('seller_payable_00000000000000000000000000000001','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
  ('cash_clearing','Provider clearing','asset',null),
  ('refunds_payable','Refunds payable','liability',null),
  ('seller_commission_reversal','Seller commission reversal','expense',null);
+
+-- Seed the seller's already-earned NET payable so the payout settlement test
+-- verifies a real funded liability, not merely a status transition.
+insert into public.journal_entries(idempotency_key,source_type,description)
+values('fixture-seller-net-earning-5000','seller_earning','Fixture seller NET earnings');
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,0,5000
+  from public.journal_entries e
+  cross join public.ledger_accounts a
+ where e.idempotency_key='fixture-seller-net-earning-5000'
+   and a.account_code='seller_payable_00000000000000000000000000000001';
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,5000,0
+  from public.journal_entries e
+  cross join public.ledger_accounts a
+ where e.idempotency_key='fixture-seller-net-earning-5000'
+   and a.account_code='cash_clearing';
 
 
 -- Match the production helper contract in the isolated refund fixture.
