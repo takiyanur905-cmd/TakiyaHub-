@@ -145,10 +145,10 @@ if (!sql[2].includes("auth.role() is distinct from 'service_role'") || !sql[2].i
   process.exit(1);
 }
 const paymentFnStart = sql[2].indexOf('create or replace function public.record_verified_order_payment');
-const paymentFnEnd = sql[2].indexOf('end $;', paymentFnStart) + 7;
+const paymentFnEnd = sql[2].indexOf('end $$;', paymentFnStart) + 7;
 const paymentFn = sql[2].slice(paymentFnStart, paymentFnEnd);
 const cancelFnStart = sql[2].indexOf('create or replace function public.cancel_unpaid_order');
-const cancelFnEnd = sql[2].indexOf('end $;', cancelFnStart) + 7;
+const cancelFnEnd = sql[2].indexOf('end $$;', cancelFnStart) + 7;
 const cancelFn = sql[2].slice(cancelFnStart, cancelFnEnd);
 if (paymentFnStart < 0 || paymentFnEnd < 7 ||
     !paymentFn.includes('where id=p_order_id for update') ||
@@ -174,7 +174,7 @@ if (cancelFnStart < 0 || cancelFnEnd < 7 ||
   process.exit(1);
 }
 const createOrderStart = sql[2].indexOf('create or replace function public.create_order');
-const createOrderEnd = sql[2].indexOf('end $;', createOrderStart) + 7;
+const createOrderEnd = sql[2].indexOf('end $$;', createOrderStart) + 7;
 const createOrderFn = sql[2].slice(createOrderStart, createOrderEnd);
 if (createOrderStart < 0 || createOrderEnd < 7 ||
     !createOrderFn.includes("v_role <> 'customer'") ||
