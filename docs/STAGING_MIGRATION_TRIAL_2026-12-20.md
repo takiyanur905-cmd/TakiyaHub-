@@ -307,3 +307,12 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 - The advisor now reports 56 unused indexes. This is expected in an empty, no-traffic Staging database and is not evidence that the new indexes are harmful. Do not remove indexes solely on this scan; reassess with representative query plans and workload after seed/JWT tests.
 - The 72 RLS initialization-plan warnings remain. No mass policy rewrite was applied: policy expressions need exact review and regression tests before optimization.
 - Staging only; Production untouched, PR #1 remains Draft/unmerged, no paid services or new access grants.
+
+
+## RLS policy performance optimization (2026-12-20)
+
+- Updated Staging public RLS policy expressions to wrap direct `auth.uid()` calls in scalar SELECTs, preserving the existing ownership and role conditions. This addresses per-row re-evaluation identified by Supabase's `auth_rls_initplan` linter.
+- Consolidated the two duplicate-permissive SELECT policy pairs on `affiliate_clicks` and `affiliate_programs` into single equivalent OR expressions, preserving referrer, program-owner, active-program, and administrator visibility semantics.
+- Post-change Supabase performance Advisor reports no performance warnings in the queried category; specifically the 72 `auth_rls_initplan` and 2 multiple-permissive-policy findings are cleared. Policy catalog read-back confirms the consolidated expressions.
+- This is catalog/linter verification only, not proof of runtime authorization equivalence. Real JWT tests across customer, seller, and admin roles remain required before release.
+- Staging only. Production remains unchanged; PR #1 remains Draft/unmerged; no paid services or access grants.
