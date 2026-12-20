@@ -55,6 +55,8 @@ function App() {
   const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string}>>([]);
   const [sellerStatement,setSellerStatement]=React.useState<{totals?:{pending_paisa?:number;approved_gross_paisa?:number;approved_adjustments_paisa?:number;paid_commission_paisa?:number;payout_reserved_paisa?:number;payout_paid_paisa?:number;available_paisa?:number};items?:Array<{commission_id:string;order_id:string;amount_paisa:number;adjustments_paisa:number;net_paisa:number;status:string;created_at:string}>}|null>(null);
   const [sellerStatementNotice,setSellerStatementNotice]=React.useState("");
+  const [affiliateStatement,setAffiliateStatement]=React.useState<{totals?:{approved_gross_paisa?:number;adjustments_paisa?:number;net_approved_paisa?:number;reversed_gross_paisa?:number};items?:Array<{commission_id:string;order_id:string;amount_paisa:number;adjustments_paisa:number;net_paisa:number;status:string;created_at:string}>}|null>(null);
+  const [affiliateStatementNotice,setAffiliateStatementNotice]=React.useState("");
   const [ordersNotice, setOrdersNotice] = React.useState("");
   const [financeSummary, setFinanceSummary] = React.useState<{
     payments?: {submitted_count?:number;approved_total_paisa?:number};
@@ -90,6 +92,11 @@ function App() {
       if (!session?.user) { setLoading(false); setNotice("Sign in to open your personal dashboard."); return; }
       setUserEmail(session.user.email ?? null);
       setNotice("");
+      const {data: affiliateData,error: affiliateError}=await supabase.rpc("affiliate_commission_statement");
+      if(alive){
+        if(affiliateError) setAffiliateStatementNotice("Affiliate earnings are not available until migration 0017 is applied.");
+        else setAffiliateStatement(affiliateData as typeof affiliateStatement);
+      }
       const { data, error } = await supabase.rpc("current_user_roles");
       if (!alive) return;
       const loadedRoles = error ? [] : (data ?? []) as Role[];
@@ -593,6 +600,21 @@ function App() {
         {serviceListings.map((item) => <article className="seller-queue-item" key={item.id}>
           <div><strong>{item.title}</strong><small>৳{(item.price_paisa/100).toFixed(2)} · {item.status}</small></div>
           {item.status === "draft" && <button className="seller-submit-review" disabled={serviceBusy} onClick={() => void submitServiceForReview(item.id)}>Submit for review</button>}
+        </article>)}
+      </section>}
+      {userEmail && <section className="panel seller-workspace-panel">
+        <span className="eyebrow">AFFILIATE · REFERRAL EARNINGS</span>
+        <h2>Affiliate commission statement</h2>
+        {affiliateStatementNotice && <div className="auth-message" role="status">{affiliateStatementNotice}</div>}
+        {affiliateStatement?.totals && <div className="metric-grid">
+          <article className="metric"><span>Gross commission</span><strong>৳{((affiliateStatement.totals.approved_gross_paisa??0)/100).toFixed(2)}</strong></article>
+          <article className="metric"><span>Refund adjustments</span><strong>৳{((affiliateStatement.totals.adjustments_paisa??0)/100).toFixed(2)}</strong></article>
+          <article className="metric"><span>Net affiliate earnings</span><strong>৳{((affiliateStatement.totals.net_approved_paisa??0)/100).toFixed(2)}</strong></article>
+          <article className="metric"><span>Reversed commission</span><strong>৳{((affiliateStatement.totals.reversed_gross_paisa??0)/100).toFixed(2)}</strong></article>
+        </div>}
+        {!affiliateStatement?.items?.length ? <p>No affiliate conversions yet. Eligible paid orders will appear here after referral attribution.</p> : affiliateStatement.items.map(item=><article className="seller-queue-item" key={item.commission_id}>
+          <div><strong>Order {item.order_id}</strong><small>{item.status} · {new Date(item.created_at).toLocaleDateString()} · Refund adjustment ৳{(item.adjustments_paisa/100).toFixed(2)}</small></div>
+          <strong>৳{(item.net_paisa/100).toFixed(2)}</strong>
         </article>)}
       </section>}
       {userEmail && !isAdmin && <section className="panel profile-panel">
