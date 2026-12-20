@@ -71,6 +71,11 @@ The current draft has since been revised to:
 
 The source checker and database Release Gate assertions have been strengthened to check these controls.
 
+
+## Read-only legacy preflight added
+
+A SELECT-only query file now exists at `supabase/ops/payout_legacy_read_only_preflight.sql`. It reports aggregate status/evidence counts and identifies legacy rows that would block the new lifecycle constraints. It must be run only on a disposable clone after migrations 001–009. It has not been run against Primary, Staging, or Production. Any returned row requires an evidence-backed disposition; historical actors/timestamps must never be guessed.
+
 ## Remaining blockers
 
 1. The SQL has not been parsed or applied by PostgreSQL. Dollar-quote balance and source-contract checks are not a SQL parser.
