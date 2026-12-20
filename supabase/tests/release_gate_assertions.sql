@@ -1,5 +1,6 @@
 -- TakiyaHub automated database Release Gate assertions.
--- Run only after migrations 001-009 on a dedicated staging Supabase project.
+-- Run only on a disposable isolated PostgreSQL clone after the canonical main migrations
+-- and separately reviewed maker-checker migration have been applied.
 -- This script fails loudly when required security boundaries are missing.
 -- It does not replace real JWT role tests, payment provider tests or external review.
 
@@ -283,6 +284,9 @@ begin
       and pg_get_constraintdef(oid) like '%reviewed_at = approved_at%'
       and pg_get_constraintdef(oid) like '%reviewed_by = rejected_by%'
       and pg_get_constraintdef(oid) like '%reviewed_at = rejected_at%'
+      and pg_get_constraintdef(oid) like '%paid_by IS NOT NULL%'
+      and pg_get_constraintdef(oid) like '%paid_at IS NOT NULL%'
+      and pg_get_constraintdef(oid) like '%approved_by <> paid_by%'
   ) then
     raise exception 'Legacy reviewer fields must preserve approval/rejection attribution after settlement';
   end if;
