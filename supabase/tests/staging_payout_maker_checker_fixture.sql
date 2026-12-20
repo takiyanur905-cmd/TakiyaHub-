@@ -64,7 +64,14 @@ create table public.refund_reviews(
   reason text not null,
   unique(refund_id,decision)
 );
-grant select on public.refunds to authenticated;
+grant all on public.refund_reviews to anon, authenticated;
+alter table public.refunds enable row level security;
+alter table public.refund_reviews enable row level security;
+create policy refunds_read_requester on public.refunds for select to authenticated
+  using (requested_by=auth.uid() or public.is_finance_admin());
+create policy refund_reviews_finance_read on public.refund_reviews for select to authenticated
+  using (public.is_finance_admin());
+grant all on public.refunds to anon, authenticated;
 create table public.commissions(
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id),
