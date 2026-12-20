@@ -12,11 +12,12 @@ insert into auth.users(id) values
 insert into public.user_roles(user_id,role)
 values('00000000-0000-0000-0000-000000000006','finance_admin')
 on conflict do nothing;
-insert into public.orders(id,customer_id,seller_id)
+insert into public.orders(id,customer_id,seller_id,commission_paisa)
 values(
  '10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000005'
+ '00000000-0000-0000-0000-000000000005',
+ 1000
 );
 
 insert into public.payments(id,order_id,amount_paisa)
@@ -53,6 +54,27 @@ values(
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 -- Refund completion creates/reuses the seller payable account through the helper.
 select public.ensure_seller_payable_account('00000000-0000-0000-0000-000000000005');
+
+-- Seed the complete original payment recognition journal. Refund completion
+-- must verify this exact captured-gross / seller-NET / retained-liability split.
+insert into public.journal_entries(
+  idempotency_key,source_type,source_id,description,posted_by
+) values (
+  'customer-payment:20000000-0000-0000-0000-000000000001',
+  'customer_payment','20000000-0000-0000-0000-000000000001',
+  'Original captured payment recognition',
+  '00000000-0000-0000-0000-000000000002'
+);
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select je.id,la.id,x.debit,x.credit
+from (values
+ ('cash_clearing',10000::bigint,0::bigint),
+ ('seller_payable_00000000000000000000000000000005',0::bigint,1000::bigint),
+ ('marketplace_retained_clearing',0::bigint,9000::bigint)
+) x(account_code,debit,credit)
+join public.journal_entries je
+  on je.idempotency_key='customer-payment:20000000-0000-0000-0000-000000000001'
+join public.ledger_accounts la on la.account_code=x.account_code;
 
 insert into public.journal_entries(idempotency_key,source_type,description)
 values
