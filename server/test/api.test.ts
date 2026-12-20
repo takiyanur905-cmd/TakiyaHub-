@@ -102,15 +102,15 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/seller/listings")).status).toBe(401);
   });
 
-  it("campaign payment evidence submission requires authentication", async () => {
+  it("manual Send Money submission requires authentication", async () => {
     expect((await call("/api/v1/customer/payments/00000000-0000-0000-0000-000000000000/submit-evidence",undefined,{
-      method:"POST",body:JSON.stringify({p_provider_reference:"REF-1234",p_evidence_uri:"https://example.com/proof"})
+      method:"POST",body:JSON.stringify({p_payment_method:"bkash",p_transaction_id:"TXN-1234"})
     })).status).toBe(401);
   });
 
-  it.skipIf(!userToken)("campaign payment evidence rejects non-HTTPS proof URLs", async () => {
+  it.skipIf(!userToken)("manual Send Money rejects unsupported payment methods", async () => {
     expect((await call("/api/v1/customer/payments/00000000-0000-0000-0000-000000000000/submit-evidence",userToken,{
-      method:"POST",body:JSON.stringify({p_provider_reference:"REF-1234",p_evidence_uri:"http://example.com/proof"})
+      method:"POST",body:JSON.stringify({p_payment_method:"cash",p_transaction_id:"TXN-1234"})
     })).status).toBe(400);
   });
 
