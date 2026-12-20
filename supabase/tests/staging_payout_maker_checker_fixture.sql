@@ -17,6 +17,10 @@ create or replace function public.is_finance_admin()
 returns boolean language sql stable security definer set search_path=''
 as $$ select exists(select 1 from public.user_roles where user_id=auth.uid() and role in ('super_admin','finance_admin')) $$;
 
+create table public.seller_profiles(
+  user_id uuid primary key references auth.users(id),
+  verification_status text not null
+);
 create table public.payouts(
   id uuid primary key default gen_random_uuid(),
   seller_id uuid not null references auth.users(id),
