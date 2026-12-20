@@ -48,7 +48,7 @@ Disallow browser updates to payment/order financial state. Define allowed order 
 
 ## 5. Refund and partial-refund requirements
 
-Refunds are not implemented yet. Before launch, add a separate migration and trusted backend flow that:
+Refunds are not implemented yet. The owner policy decisions in `refund_accounting_policy_gate.md` must be approved before writing the refund migration or ledger-posting RPC. In particular, seller recovery after prior payout and entitlement after full/partial refund must not be guessed. After approval, add a separate migration and trusted backend flow that:
 
 - Allows refund initiation only for an eligible verified payment and only under an approved admin/customer-support policy.
 - Uses a server-side refund request with a unique idempotency key; never sends a refund directly from browser code.
@@ -96,7 +96,11 @@ Use provider sandbox and synthetic accounts only:
 - Cross-customer and cross-seller data access is denied by RLS and API authorization.
 - Concurrency tests show no duplicate charges, duplicate ledger posts, over-refunds or over-payout reservations.
 
-## 9. Launch blockers
+## 9. Refund accounting policy gate
+
+See `refund_accounting_policy_gate.md` for the required owner decisions, non-negotiable invariants and implementation sequence. This is a design gate only; it does not create refund functionality.
+
+## 10. Launch blockers
 
 Do not accept live customer funds until:
 - Provider and fees are approved in writing.
