@@ -128,6 +128,7 @@ select public.admin_review_payout(
   'rejected','Release test reservation after refund guard assertion',null
 );
 reset role;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 
 select public.admin_complete_refund(
  '40000000-0000-0000-0000-000000000001',
