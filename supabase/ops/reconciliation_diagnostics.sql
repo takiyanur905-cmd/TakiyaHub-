@@ -62,22 +62,29 @@ having count(distinct t.id) <> 1
 order by p.created_at;
 
 -- 5) Seller payable balances and open reservations.
--- Open requests (requested/approved) reserve available payable; paid requests are
--- already reflected as debit entries in the immutable seller payout journal.
+-- Aggregate ledger and requests separately to avoid join fan-out/double counting.
+with payable as (
+  select a.id as account_id, a.seller_id, a.code,
+         coalesce(sum(e.credit_minor-e.debit_minor),0)::bigint as ledger_payable_minor
+  from public.ledger_accounts a
+  left join public.ledger_entries e on e.account_id=a.id
+  where a.seller_id is not null
+  group by a.id, a.seller_id, a.code
+), reservations as (
+  select seller_id,
+         coalesce(sum(amount_minor),0)::bigint as open_reserved_minor
+  from public.seller_payout_requests
+  where status in ('requested','approved')
+  group by seller_id
+)
 select
-  a.seller_id, a.code,
-  coalesce(sum(e.credit_minor-e.debit_minor),0)::bigint as ledger_payable_minor,
-  coalesce(sum(r.amount_minor) filter (where r.status in ('requested','approved')),0)::bigint
-    as open_reserved_minor,
-  (coalesce(sum(e.credit_minor-e.debit_minor),0)
-   - coalesce(sum(r.amount_minor) filter (where r.status in ('requested','approved')),0))::bigint
+  p.seller_id, p.code, p.ledger_payable_minor,
+  coalesce(r.open_reserved_minor,0)::bigint as open_reserved_minor,
+  (p.ledger_payable_minor-coalesce(r.open_reserved_minor,0))::bigint
     as available_after_reservations_minor
-from public.ledger_accounts a
-left join public.ledger_entries e on e.account_id=a.id
-left join public.seller_payout_requests r on r.seller_id=a.seller_id
-where a.seller_id is not null
-group by a.id, a.seller_id, a.code
-order by a.seller_id;
+from payable p
+left join reservations r on r.seller_id=p.seller_id
+order by p.seller_id;
 
 -- 6) Paid payout requests without a corresponding payout journal, or with a
 -- mismatched seller-payable debit. Expected result: zero rows.
