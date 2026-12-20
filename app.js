@@ -7,6 +7,9 @@ let db=null, user=null, profile=null, recoveryMode=false;
 // Fail closed: settlement recording stays disabled until the active database schema
 // enforces two-person approval and the isolated release gate has passed.
 const PAYOUT_SETTLEMENT_ENABLED = false;
+// Digital file transfers remain fail-closed until server-side type/content validation,
+// current-state entitlement revocation, and isolated runtime tests pass.
+const DIGITAL_FILE_TRANSFER_ENABLED = false;
 const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -39,15 +42,16 @@ async function loadAccountActivity(){
   $('sellerOrders').innerHTML=sellerOrders.error?'<p>বিক্রেতার অর্ডার লোড হয়নি: '+esc(sellerOrders.error.message)+'</p>':(sellerOrders.data?.length?sellerOrders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>'+esc(x.product_title)+' · '+x.quantity+' টি · '+money(x.line_total_minor)+'</p><p>অর্ডারের অবস্থা: '+esc(x.status)+'</p></article>').join(''):'আপনার পণ্যের কোনো অর্ডার নেই।');
  } else {$('sellerOrders').replaceChildren();$('sellerPayable').textContent='বিক্রেতা অ্যাকাউন্টে এই হিসাব দেখা যাবে।';$('sellerPayoutHistory').replaceChildren();}
 
- $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?(uploaded.has(x.id)?'<p>ফাইল সংযুক্ত: '+esc(uploaded.get(x.id))+'</p>':'<label class="field">প্রাইভেট ডিজিটাল ফাইল<input type="file" id="file-'+x.id+'"></label><button class="btn" data-upload-product="'+x.id+'">ফাইল নিরাপদে আপলোড</button>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
+ $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?(uploaded.has(x.id)?'<p>ফাইল সংযুক্ত: '+esc(uploaded.get(x.id))+'</p>':'<p class="small">ডিজিটাল ফাইল আপলোড নিরাপত্তা যাচাই শেষ না হওয়া পর্যন্ত বন্ধ আছে।</p>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
  let itemRows=[];
  const paidIds=(orders.data||[]).filter(x=>['paid','processing','completed'].includes(x.status)).map(x=>x.id);
  if(paidIds.length){const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot').in('order_id',paidIds);if(!q.error)itemRows=q.data||[];}
  const itemsByOrder=new Map();
  for(const item of itemRows){const list=itemsByOrder.get(item.order_id)||[];list.push(item);itemsByOrder.set(item.order_id,list);}
- $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.total_minor)+'</p>'+(x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'')+((itemsByOrder.get(x.id)||[]).map(i=>'<p>'+esc(i.product_title_snapshot)+' <button class="btn" data-download-product="'+i.product_id+'">নিরাপদে ডাউনলোড</button></p>').join(''))+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
+ $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.total_minor)+'</p>'+(x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'')+((itemsByOrder.get(x.id)||[]).map(i=>'<p>'+esc(i.product_title_snapshot)+' · ডাউনলোড সাময়িকভাবে বন্ধ</p>').join(''))+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
 }
 async function uploadProductFile(productId){
+ if(!DIGITAL_FILE_TRANSFER_ENABLED){say('productMsg','নিরাপত্তা যাচাই সম্পূর্ণ না হওয়া পর্যন্ত ডিজিটাল ফাইল আপলোড বন্ধ আছে।');return;}
  const input=$('file-'+productId),file=input?.files?.[0];
  if(!file){say('productMsg','আপলোডের জন্য ফাইল নির্বাচন করুন।');return;}
  if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
@@ -63,6 +67,7 @@ async function uploadProductFile(productId){
  await loadAccountActivity();
 }
 async function downloadProductFile(productId){
+ if(!DIGITAL_FILE_TRANSFER_ENABLED){say('catalogMsg','ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ। নিরাপত্তা ও অনুমতি যাচাই সম্পূর্ণ হলে চালু হবে।');return;}
  const {data,error}=await db.rpc('get_entitled_product_file',{p_product_id:productId});
  if(error||!data?.length){say('catalogMsg','ডাউনলোড অনুমতি পাওয়া যায়নি: '+(error?.message||'ফাইল পাওয়া যায়নি'));return;}
  const {data:signed,error:signedError}=await db.storage.from(data[0].bucket_id).createSignedUrl(data[0].object_path,60);
