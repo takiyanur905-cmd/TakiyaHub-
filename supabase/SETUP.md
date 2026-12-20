@@ -6,6 +6,7 @@
 - `supabase/migrations/202612200002_admin_workflows.sql` adds server-side admin RPCs for seller review, product review, and user suspension/status changes.
 - `supabase/migrations/202612200003_security_hardening.sql` tightens table permissions: profile role/status, moderation decisions, ledger writes and audit logs cannot be changed directly through the client API.
 - `supabase/migrations/202612200004_order_refund_workflows.sql` adds validated unpaid order creation/cancellation and refund request/review workflows. It does not confirm payments or transfer/refund money.
+- `supabase/migrations/202612200005_commission_admin_control.sql` adds an audited admin-only function to configure the commission rate; it deliberately does not set a rate.
 - These migrations are committed to GitHub but are **not automatically applied** to the Supabase project by GitHub.
 
 ## Apply migrations
@@ -16,7 +17,8 @@
 5. Only if it succeeds, repeat for the second migration.
 6. Only if both succeed, run the third migration: `202612200003_security_hardening.sql`.
 7. Only if the third succeeds, run the fourth migration: `202612200004_order_refund_workflows.sql`.
-8. Confirm the tables and functions exist in the Supabase Table Editor / Database Functions page.
+8. Only if the fourth succeeds, run the fifth migration: `202612200005_commission_admin_control.sql`.
+9. Confirm the tables and functions exist in the Supabase Table Editor / Database Functions page.
 
 Do not paste any service-role key, database password, or other secret into GitHub or a public page.
 
@@ -48,5 +50,5 @@ Only bootstrap a trusted account. Do not expose this SQL as a public endpoint. T
 - Payment confirmation, digital file delivery, balanced ledger posting and seller payout are still not live. The third migration intentionally blocks direct ledger writes until a balanced, audited server-side posting workflow is implemented.
 
 ## Commission configuration
-Migration 004 intentionally leaves the platform commission rate unconfigured. Order creation will fail safely until the owner chooses a commission rate. Do not choose a rate without explicit owner approval. After approval, configure the `commission_bps` setting through a restricted administrator workflow or a controlled SQL change; never expose a public settings-write endpoint.
+Migrations 004 and 005 intentionally leave the platform commission rate unconfigured. Order creation will fail safely until the owner chooses a commission rate. Do not choose a rate without explicit owner approval. After approval, a signed-in admin can call `admin_set_commission_bps(p_rate)` with basis points (100 = 1%, 1000 = 10%); the change is recorded in the audit log. Never expose a public settings-write endpoint.
 - Do not accept real customer payments until a provider is contracted/configured and webhook signature verification, reconciliation, refunds and release tests are complete.
