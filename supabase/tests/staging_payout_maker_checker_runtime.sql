@@ -231,6 +231,23 @@ select id as refund_order_id from public.orders order by id desc limit 1 \gset
 insert into public.payments(order_id,amount_paisa)
 values(:'refund_order_id'::uuid,5000);
 select id as refund_payment_id from public.payments order by id desc limit 1 \gset
+
+-- Refund completion requires the captured payment's original recognition
+-- journal. This no-seller fixture credits the full capture to retained clearing.
+insert into public.journal_entries(idempotency_key,source_type,source_id,description)
+select 'customer-payment:'||p.id::text,'customer_payment',p.id,
+       'Fixture original customer payment capture'
+  from public.payments p
+ where p.id=:'refund_payment_id'::uuid;
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,x.debit_paisa,x.credit_paisa
+  from public.journal_entries e
+  join (values
+    ('cash_clearing',5000::bigint,0::bigint),
+    ('marketplace_retained_clearing',0::bigint,5000::bigint)
+  ) x(account_code,debit_paisa,credit_paisa) on true
+  join public.ledger_accounts a on a.account_code=x.account_code
+ where e.idempotency_key='customer-payment:'||:'refund_payment_id'::text;
 insert into public.refunds(payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by)
 values(:'refund_payment_id'::uuid,'test-refund-key-0001',1200,
        'Customer requested refund','approved',
