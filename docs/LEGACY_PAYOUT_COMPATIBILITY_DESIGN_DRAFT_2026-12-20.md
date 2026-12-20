@@ -25,7 +25,7 @@ The registry would need all of the following properties:
 3. **Evidence and accountability.** Each exception has a concise reason, an evidence reference or protected evidence digest, the approving owner/reviewer identity, and a timestamp. Avoid placing private receipts or personal details in public repository docs.
 4. **Immutable after activation.** Browser roles receive no direct INSERT/UPDATE/DELETE/TRUNCATE privileges. A narrowly scoped migration/owner path creates the allowlist once. Runtime RPCs cannot add IDs to it. Audit records are append-only.
 5. **Pre-activation boundary.** The exception is tied to the exact pre-activation row set, not merely a caller-supplied timestamp. A new payout request must never become eligible for legacy treatment.
-6. **No new settlement bypass.** A legacy paid record may remain historically paid with attribution marked unavailable, but an old approved request must receive a fresh, truthful approval under the new process before it can be paid. Every payout newly marked paid after activation must have a non-null approver and payer, with different actor IDs.
+6. **No new settlement bypass.** A legacy paid record may remain historically paid with attribution marked unavailable, but an old approved request must not be paid merely because it was approved before activation. Migration 009's RPC only approves `requested` rows; the current maker-checker draft also cannot simply re-approve an already `approved` row. Therefore, the final design must add an explicit, auditable revalidation path for legacy-approved requests (with a new Finance A approval recorded truthfully), or require the request to be safely cancelled and a new request submitted under the new flow. Do not silently reset `approved` to `requested`, overwrite historical review fields, or invent a second approval. Every payout newly marked paid after activation must have a non-null approver and payer, with different actor IDs.
 7. **No double payment.** Existing paid rows must not be cancelled, recreated, re-posted, or settled again. The existing ledger and transfer evidence remain authoritative and unchanged.
 8. **Fail closed.** Missing, conflicting, or unsupported evidence blocks activation until the owner explicitly dispositions the row. No automatic fallback to the legacy exception path.
 
@@ -36,7 +36,7 @@ The registry is only a design candidate. Its exact schema, constraint predicates
 | Existing status | Safe candidate treatment | Prohibited shortcut |
 |---|---|---|
 | requested / cancelled | Preserve as-is after checking for unexpected review or settlement metadata | Inventing approval or payer fields |
-| approved | Reconcile evidence; if still open, perform a fresh maker-checker approval after activation before settlement | Assuming old reviewer data is sufficient without provenance |
+| approved | Reconcile evidence; require a specifically designed and audited revalidation action by Finance A before Finance B can settle, or owner-approved cancellation and a new request | Treating the legacy approval as a new approval; silently resetting status or overwriting history |
 | rejected | Preserve history; map actor/time/reason only when supported by trusted evidence, otherwise record an explicit historical exception | Inventing a rejection reason or actor |
 | paid | Preserve as completed historical settlement; use a narrow exception if original approver cannot be proven; retain known payer only if independently supported | Copying the old `reviewed_by` into both approver and payer fields, reversing/reissuing the payout |
 
@@ -46,7 +46,7 @@ Build a disposable PostgreSQL database from the exact reviewed migrations 001–
 
 - Verify the registry rejects duplicate IDs, post-activation IDs, status mismatches, and attempts by authenticated/anon roles to write.
 - Verify legacy paid fixtures remain unchanged and cannot trigger another ledger posting.
-- Verify legacy approved fixtures cannot be marked paid until a new approval is recorded by Finance A and settlement is confirmed by a different Finance B.
+- Verify legacy approved fixtures cannot be marked paid until the explicit revalidation path records a new truthful Finance A approval and a different Finance B confirms settlement; also verify no silent status reset or historical-field overwrite is possible.
 - Verify new requests cannot be inserted into the registry through any browser RPC or table grant.
 - Verify same-actor settlement fails, distinct-actor settlement succeeds once, duplicate/replayed settlement fails, and concurrent settlement produces one payout journal.
 - Verify rejection reason, actor/time constraints, audit event capture, event immutability, seller/admin visibility, and cross-seller isolation.
@@ -60,6 +60,6 @@ No test in this list has been run. Static CI checks are not substitutes for thes
 - Which exact historical rows, if any, have sufficient evidence for a legacy exception?
 - What trusted evidence source can establish the original approval and settlement actors?
 - Who is authorized to approve the one-time legacy disposition list?
-- What should happen to an approved legacy request whose approval provenance cannot be established: expire/cancel it, or require a new approval before settlement?
+- Should an approved legacy request with unverifiable provenance use a separately audited revalidation action, or be cancelled and resubmitted as a new request? This must be decided before implementation.
 
 Until these are answered and the implementation is independently reviewed, keep the maker-checker SQL outside `supabase/migrations`, keep the Release Gate blocked, and keep all real-money payout activity inactive.
