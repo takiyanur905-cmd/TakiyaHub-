@@ -77,14 +77,10 @@ join public.journal_entries je
 join public.ledger_accounts la on la.account_code=x.account_code;
 
 insert into public.journal_entries(idempotency_key,source_type,description)
-values
- ('fixture-seller-net-earned','fixture','Original seller NET earning'),
- ('fixture-seller-net-paid','fixture','Seller already withdrew the NET earning');
+values ('fixture-seller-net-paid','fixture','Seller already withdrew the NET earning');
 insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
 select je.id,la.id,x.debit,x.credit
 from (values
- ('fixture-seller-net-earned','cash_clearing',1000::bigint,0::bigint),
- ('fixture-seller-net-earned','seller_payable_00000000000000000000000000000005',0::bigint,1000::bigint),
  ('fixture-seller-net-paid','seller_payable_00000000000000000000000000000005',1000::bigint,0::bigint),
  ('fixture-seller-net-paid','cash_clearing',0::bigint,1000::bigint)
 ) x(entry_key,account_code,debit,credit)
