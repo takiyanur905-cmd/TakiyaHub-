@@ -30,7 +30,7 @@ begin
   end;
 end $test$;
 
--- No seller earnings have been posted yet: settlement must fail closed.
+-- Only 600 paisa remains after partial-refund reversal; a 5,000-paisa payout must fail closed.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $test$
 declare v_message text;
