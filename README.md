@@ -9,7 +9,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Core schema and RLS: `supabase/migrations/20261220000100_core_marketplace.sql`.
 - RPC privilege hardening: `supabase/migrations/20261220000200_security_hardening.sql`.
 - Secure order, private storage, entitlement and verified-payment ledger foundation: `supabase/migrations/20261220000300_orders_delivery_ledger.sql`.
-- Admin order fulfilment transitions and order-status audit trail: `supabase/migrations/20261220000400_admin_order_operations.sql`.
+- Admin order fulfilment transitions and order-status audit trail: `supabase/migrations/20261220000400_admin_order_operations.sql`.\n- Seller-scoped order view: `supabase/migrations/20261220000500_seller_order_view.sql`.
 - First-admin one-time runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Staging checks: `supabase/tests/staging_verification.sql` and `supabase/tests/order_delivery_ledger_verification.sql`.
 - Static CI checks: `.github/workflows/quality.yml` and `scripts/check.js`.
@@ -46,7 +46,7 @@ Not yet implemented or verified:
 
 ## Staging procedure
 1. Back up the staging project and review migrations 001, 002, 003, and 004 in order.
-2. Apply all four migrations to a non-production Supabase project.
+2. Apply all five migrations to a non-production Supabase project.
 3. Configure `config.js` with the matching project URL and public anon/publishable key only.
 4. Create separate customer, seller, and admin test accounts.
 5. Follow both SQL verification files using actual JWT sessions.
