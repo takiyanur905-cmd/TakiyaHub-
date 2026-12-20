@@ -103,7 +103,10 @@ const reconciliation = fs.readFileSync(reconciliationPath,'utf8')
   .trim();
 const reconciliationStatements = reconciliation.split(';').map(x=>x.trim()).filter(Boolean);
 if (reconciliationStatements.length < 7 ||
-    reconciliationStatements.some(statement => !/^(select|with)\\b/i.test(statement))) {
+    reconciliationStatements.some(statement => {
+      const prefix = statement.toLowerCase();
+      return !prefix.startsWith('select') && !prefix.startsWith('with');
+    })) {
   console.error('Reconciliation diagnostics must contain at least seven read-only SELECT/CTE statements.');
   process.exit(1);
 }
