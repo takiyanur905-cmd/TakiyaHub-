@@ -78,4 +78,4 @@ Open `index.html` in a modern browser after setting `config.js`. Without valid S
 
 ### Migration inventory release blocker
 
-- [Migration inventory blocker](supabase/ops/migration_inventory_blocker.md) documents six older SQL migration files that must be reconciled against the live Supabase migration history before any migration is applied. CI now fails closed while those extra files remain in the active migrations directory.
+- [Migration inventory blocker](supabase/ops/migration_inventory_blocker.md) documents six older SQL migration files that must be reconciled against the live Supabase migration history before any migration is applied. the dedicated Migration Release Gate job now fails the workflow while those extra files remain in the active migrations directory.
