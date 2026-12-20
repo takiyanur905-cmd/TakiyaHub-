@@ -98,7 +98,7 @@ function App() {
   const [adminRefundProof,setAdminRefundProof]=React.useState("");
   const [adminDecisionBusy, setAdminDecisionBusy] = React.useState<string|null>(null);
   const [adminModerationTable,setAdminModerationTable]=React.useState("digital_products");
-  const [adminModerationRows,setAdminModerationRows]=React.useState<Array<{id:string;status:string;created_at:string}>>([]);
+  const [adminModerationRows,setAdminModerationRows]=React.useState<Array<{id:string;status:string;created_at:string;title?:string;price_paisa?:number;seller_id?:string}>>([]);
   const [adminModerationNotice,setAdminModerationNotice]=React.useState("");
   const [affiliateProgramQueue,setAffiliateProgramQueue]=React.useState<Array<{id:string;owner_id:string;merchant_name:string;program_name:string;destination_url:string;commission_bps:number;status:string;created_at:string}>>([]);
   const [affiliateProgramNotice,setAffiliateProgramNotice]=React.useState("");
@@ -251,7 +251,7 @@ function App() {
       }
       if (loadedRoles.some((role) => ["super_admin","content_admin","seller_admin"].includes(role))) {
         const {data: moderation,error:moderationError}=await supabase.from("digital_products")
-          .select("id,status,created_at").eq("status","pending_review").order("created_at",{ascending:true}).limit(100);
+          .select("id,status,created_at,title,price_paisa,seller_id").eq("status","pending_review").order("created_at",{ascending:true}).limit(100);
         if(alive){
           if(moderationError) setAdminModerationNotice("Moderation queue could not be loaded.");
           else setAdminModerationRows((moderation ?? []) as typeof adminModerationRows);
@@ -399,7 +399,10 @@ function App() {
     if(!supabase) return;
     const allowed=["digital_products","service_listings","classified_listings","physical_products","courses","business_directory_entries","job_posts","events","print_products"];
     if(!allowed.includes(table)){setAdminModerationNotice("Unsupported listing type.");return;}
-    const {data,error}=await supabase.from(table).select("id,status,created_at").eq("status","pending_review").order("created_at",{ascending:true}).limit(100);
+    const query=table==="digital_products"
+      ?supabase.from(table).select("id,status,created_at,title,price_paisa,seller_id")
+      :supabase.from(table).select("id,status,created_at");
+    const {data,error}=await query.eq("status","pending_review").order("created_at",{ascending:true}).limit(100);
     if(error){setAdminModerationNotice("Moderation queue unavailable for this listing type.");return;}
     setAdminModerationRows((data ?? []) as typeof adminModerationRows);
     setAdminModerationNotice("");
@@ -1061,7 +1064,7 @@ function App() {
         {adminModerationNotice && <div className="auth-message" role="status">{adminModerationNotice}</div>}
         <p>Pending review: {adminModerationRows.length}</p>
         {adminModerationRows.length===0?<p>No pending listings in this category.</p>:adminModerationRows.map(item=><article className="seller-queue-item" key={item.id}>
-          <div><strong>{item.id}</strong><small>{item.status} · {new Date(item.created_at).toLocaleString()}</small></div>
+          <div><strong>{item.title || item.id}</strong><small>{item.status} · {new Date(item.created_at).toLocaleString()}</small>{adminModerationTable==="digital_products"&&<small>Seller {item.seller_id} · Price ৳{((item.price_paisa??0)/100).toFixed(2)}</small>}</div>
           <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"published")}>Publish</button><button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"rejected")}>Reject</button>{["business_directory_entries","physical_products"].includes(adminModerationTable)&&<button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"suspended")}>Suspend</button>}</div>
         </article>)}
       </section>}
