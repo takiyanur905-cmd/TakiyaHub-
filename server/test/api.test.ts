@@ -108,8 +108,7 @@ describe("TakiyaHub release-gate API checks", () => {
     })).status).toBe(401);
   });
 
-  it("campaign payment evidence rejects non-HTTPS proof URLs", async () => {
-    if(!userToken) return;
+  it.skipIf(!userToken)("campaign payment evidence rejects non-HTTPS proof URLs", async () => {
     expect((await call("/api/v1/customer/payments/00000000-0000-0000-0000-000000000000/submit-evidence",userToken,{
       method:"POST",body:JSON.stringify({p_provider_reference:"REF-1234",p_evidence_uri:"http://example.com/proof"})
     })).status).toBe(400);
@@ -135,8 +134,7 @@ describe("TakiyaHub release-gate API checks", () => {
     })).status).toBe(401);
   });
 
-  it("admin campaign decision rejects malformed identifiers", async () => {
-    if(!userToken) return;
+  it.skipIf(!userToken)("admin campaign decision rejects malformed identifiers", async () => {
     expect((await call("/api/v1/admin/campaigns/advertising/not-a-uuid/decision",userToken,{
       method:"POST",body:JSON.stringify({p_decision:"approved",p_reason:"review campaign request"})
     })).status).toBe(400);
