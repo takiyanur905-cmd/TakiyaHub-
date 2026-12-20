@@ -23,7 +23,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Admin listing moderation; digital-file listings require a registered private file before approval.
 - Customers can create unpaid order requests and cancel their own pending unpaid orders.
 - Paid customers can request an entitlement-checked short-lived download URL.
-- Admin can advance paid orders to processing/completed and processing orders to completed through a protected RPC; changes are audit logged.
+- Admin can advance paid orders to processing/completed and processing orders to completed through a protected RPC; status, actor, timestamp and optional admin note are audit logged.
 - Sellers can view only their own order line items through a privacy-scoped RPC. Buyer contact details and other sellers' line items are not exposed.
 - Payment posting is restricted to a trusted service-role backend; ledger journals are append-only.
 
