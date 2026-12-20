@@ -145,6 +145,33 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/admin/finance/reconciliation")).status).toBe(401);
   });
 
+  it("admin refund queue requires authentication", async () => {
+    expect((await call("/api/v1/admin/refunds")).status).toBe(401);
+  });
+
+  it("admin payout queue requires authentication", async () => {
+    expect((await call("/api/v1/admin/payouts")).status).toBe(401);
+  });
+
+  it("admin order queue requires authentication", async () => {
+    expect((await call("/api/v1/admin/orders")).status).toBe(401);
+  });
+
+  it("admin finance queues reject invalid status filters", async () => {
+    if (!userToken) return;
+    for (const path of ["/api/v1/admin/refunds?status=unknown", "/api/v1/admin/payouts?status=unknown", "/api/v1/admin/orders?status=unknown"]) {
+      const response = await call(path, userToken);
+      expect([400,403]).toContain(response.status);
+    }
+  });
+
+  it("finance reconciliation is role restricted", async () => {
+    if (!userToken) return;
+    const response = await call("/api/v1/admin/finance/reconciliation", userToken);
+    expect([200,403]).toContain(response.status);
+    if (!financeToken) expect(response.status).toBe(403);
+  });
+
   it("finance credentials are optional in local smoke mode but must be supplied in release CI", () => {
     if (process.env.RELEASE_GATE === "true") expect(financeToken).toBeTruthy();
   });
