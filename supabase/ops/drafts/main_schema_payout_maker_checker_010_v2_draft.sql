@@ -110,7 +110,7 @@ begin
     );
   end if;
   return new;
-end $;
+end $$;
 revoke all on function public.capture_seller_payout_event() from public, anon, authenticated;
 
 drop trigger if exists seller_payout_event_capture on public.seller_payout_requests;
