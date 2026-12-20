@@ -1,5 +1,7 @@
 # TakiyaHub Combined Release Audit — 2026-12-21
 
+> Historical live-project snapshot. Later repository drafts and disposable CI tests add Seller NET refund-delta and two-admin payout/refund controls, but they have not been deployed to the inspected live projects. Reconfirm project identity/schema and repeat all live checks before release.
+
 ## Executive status
 **Release remains blocked.** This is a combined read-only review of both active Supabase projects, GitHub main migration/frontend contracts, Supabase security/performance/health checks, SECURITY DEFINER exposure, finance RPC definitions, trigger inventory, and the digital-download Edge Function. No live schema, data, grants, policies, buckets, functions, payments, refunds, payouts, or project settings were changed.
 
