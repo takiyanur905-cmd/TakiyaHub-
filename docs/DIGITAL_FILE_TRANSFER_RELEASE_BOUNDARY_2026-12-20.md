@@ -44,3 +44,19 @@ The unexecuted main migration source now requires the buyer path to re-check all
 Both the Storage buyer-read policy and the `get_entitled_product_file` RPC apply these conditions. This is deliberately conservative: a partially refunded payment is not treated as verified access until a documented partial-refund entitlement policy exists.
 
 The static Storage source checker and SQL Release Gate assertions were expanded to require these conditions. These are source changes only; the migration has not been applied and the SQL Release Gate has not been executed in PostgreSQL. Digital upload/download remains disabled in the frontend pending SQL parsing, isolated RLS/JWT tests, signed-URL expiry/revocation tests, and independent review.
+
+
+## Revision 3 — Storage RLS and payment-record visibility
+
+A second-order RLS issue was identified while tightening the buyer Storage policy: `payment_records` is intentionally admin-readable only. A direct join from a buyer's Storage RLS policy would therefore be filtered by payment-record RLS and deny legitimate buyers even when their order is paid.
+
+The migration now introduces a narrowly scoped `SECURITY DEFINER` predicate, `can_read_digital_product_file(text)`, which:
+- accepts only the product-folder segment and safely returns false for malformed UUID text;
+- uses the caller's `auth.uid()` to match the customer;
+- checks verified payment status, exact amount/currency match, eligible order state, current published digital-file listing, and active seller role;
+- returns only a boolean, never payment or file metadata;
+- has a fixed empty search path, is revoked from PUBLIC/anon, and is executable only by authenticated users.
+
+The buyer Storage read policy calls this predicate. The separate entitlement RPC independently rechecks the same current-state conditions. The source checker and SQL Release Gate now assert the helper's security-definer/search-path/grant contract and that the Storage policy calls it.
+
+Still not validated: PostgreSQL parsing/application, actual function ownership and RLS bypass behavior, JWT user isolation, Storage signed-URL creation/expiry, and concurrent/refund-state tests. Digital transfer remains disabled. No database was changed.
