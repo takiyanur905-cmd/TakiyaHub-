@@ -106,6 +106,24 @@ if (!sql[3].includes("current_setting('app.order_status_note'") || !sql[3].inclu
   console.error('Admin order notes are not persisted in audit events.');
   process.exit(1);
 }
+const adminOrderFn = sql[3].slice(
+  sql[3].indexOf('create or replace function public.admin_advance_order'),
+  sql[3].indexOf('end $;', sql[3].indexOf('create or replace function public.admin_advance_order')) + 7
+);
+if (!adminOrderFn.includes('if not public.is_admin()') ||
+    !adminOrderFn.includes('for update') ||
+    !adminOrderFn.includes("(v_current='paid' and p_next_status in ('processing','completed'))") ||
+    !adminOrderFn.includes("(v_current='processing' and p_next_status='completed')") ||
+    !adminOrderFn.includes('Invalid order status transition') ||
+    !adminOrderFn.includes('set_config(\'app.order_status_note\'')) {
+  console.error('Admin order transitions must be admin-only, row-locked, restricted to the reviewed state machine, and audited.');
+  process.exit(1);
+}
+if (!sql[3].includes('new.status is distinct from old.status') ||
+    !sql[3].includes('insert into public.order_status_events')) {
+  console.error('Order status changes must create immutable audit-history events.');
+  process.exit(1);
+}
 if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.object_path') || !sql[6].includes('A real private Storage object must exist')) {
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
