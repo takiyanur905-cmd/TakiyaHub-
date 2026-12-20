@@ -21,6 +21,8 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Admin can review pending seller applications and listings. Digital-file listings require a private file record before approval.
 - Customers can create an unpaid order request from a published listing and cancel their own pending unpaid order.
 - Customers can see order status. A paid order will expose an entitlement-checked short-lived download link.
+- Password recovery links can open a dedicated new-password form.
+- Admin can advance verified paid orders from paid to processing/completed and processing to completed through a protected RPC.
 - Private storage access is limited by seller ownership, admin role, or a paid/processing/completed customer order.
 - Payment-to-ledger RPC is restricted to the Supabase `service_role`; ledger journals are append-only and balanced on posting.
 
@@ -40,8 +42,8 @@ Not yet implemented or verified:
 - Full automated database/security tests and deployed browser end-to-end tests.
 
 ## Staging procedure
-1. Back up the staging project and review migrations 001, 002, and 003 in order.
-2. Apply all three migrations to a non-production Supabase project.
+1. Back up the staging project and review migrations 001, 002, 003, and 004 in order.
+2. Apply all four migrations to a non-production Supabase project.
 3. Configure `config.js` with the matching project URL and public anon/publishable key only.
 4. Create separate customer, seller, and admin test accounts.
 5. Follow both SQL verification files using actual JWT sessions.
@@ -54,6 +56,7 @@ Do not call TakiyaHub 100% complete until:
 - All migrations are applied and verified in Supabase.
 - All RLS policies, Storage policies and SECURITY DEFINER functions receive independent review.
 - Signup, login, password recovery, and customer/seller/admin permissions pass.
+- Admin order transitions enforce the paid → processing → completed lifecycle.
 - Order creation, cancellation, verified payment, private download and complete order lifecycle pass end-to-end.
 - Payment, refund, commission, payout, and ledger reconciliation pass.
 - Deployed pages pass external-browser smoke tests.
