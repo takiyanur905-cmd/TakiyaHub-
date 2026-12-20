@@ -13,7 +13,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 select public.admin_review_payout(:'payout_id'::uuid,'approved','Approval evidence recorded',null);
 
 -- The same Admin A must not mark the payout paid.
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -28,11 +28,11 @@ begin
       raise exception 'TEST FAILED: unexpected rejection: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
 -- No seller earnings have been posted yet: settlement must fail closed.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -46,7 +46,7 @@ begin
       raise exception 'TEST FAILED: unexpected insufficient-balance error: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
 -- Simulate a verified earning recognition: 7,000 paisa credited to the
 -- seller liability account, balanced against the clearing asset.
@@ -72,7 +72,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003'
 select public.admin_review_payout(:'payout_id'::uuid,'paid','Provider transfer verified','https://proof.example/receipt-123');
 
 -- A second settlement must fail and must not create a second journal.
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -87,11 +87,11 @@ begin
       raise exception 'TEST FAILED: unexpected duplicate settlement error: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
 reset role;
 
-do $$
+do $test$
 declare v public.payouts%rowtype; n_journals int; n_events int; n_reviews int;
 begin
   select * into v from public.payouts where idempotency_key='test-payout-key-0001';
@@ -107,7 +107,7 @@ begin
   if n_journals<>1 or n_events<>3 or n_reviews<>2 then
     raise exception 'TEST FAILED: journal/events/reviews counts %, %, %',n_journals,n_events,n_reviews;
   end if;
-end $$;
+end $test$;
 
 -- A second payout larger than the remaining 2,000 paisa liability must fail.
 reset role;
@@ -119,7 +119,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.admin_review_payout(:'overspend_payout_id'::uuid,'approved','Second payout approval',null);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -133,10 +133,10 @@ begin
       raise exception 'TEST FAILED: unexpected overspend rejection: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
 reset role;
-do $$
+do $test$
 declare v_balance bigint;
 begin
   select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint into v_balance
@@ -149,11 +149,11 @@ begin
   if (select status from public.payouts where id=(select id from public.payouts where idempotency_key='test-payout-key-overspend'))<>'approved' then
     raise exception 'TEST FAILED: rejected overspend must leave payout approved';
   end if;
-end $$;
+end $test$;
 
 -- Event records are immutable even for the table owner; ordinary authenticated
 -- users have no UPDATE privilege and cannot mutate their own event history.
-do $$
+do $test$
 declare v_id uuid; v_message text;
 begin
   select id into v_id from public.payout_events
@@ -168,9 +168,9 @@ begin
       raise exception 'TEST FAILED: unexpected event mutation error: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -182,7 +182,7 @@ begin
       raise exception 'TEST FAILED: unexpected truncate error: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
 -- Rejected payout requires a reason and cannot be paid.
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
@@ -191,7 +191,7 @@ select id as rejected_payout_id from public.payouts
  where idempotency_key='test-payout-key-0002' \gset
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -206,11 +206,11 @@ begin
       raise exception 'TEST FAILED: unexpected rejection reason error: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 select public.admin_review_payout(:'rejected_payout_id'::uuid,'rejected','Seller evidence did not meet requirements',null);
 reset role;
 
-do $$
+do $test$
 declare v_status text; v_reason text;
 begin
   select status,rejection_reason into v_status,v_reason from public.payouts
@@ -218,7 +218,7 @@ begin
   if v_status<>'rejected' or length(v_reason)<5 then
     raise exception 'TEST FAILED: rejection state or reason missing';
   end if;
-end $$;
+end $test$;
 
 -- Refund approval and provider completion must also be performed by different
 -- finance administrators.
@@ -243,7 +243,7 @@ values(:'refund_id'::uuid,'approved',
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $$
+do $test$
 declare v_message text;
 begin
   begin
@@ -258,7 +258,7 @@ begin
       raise exception 'TEST FAILED: unexpected refund separation error: %',v_message;
     end if;
   end;
-end $$;
+end $test$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 select public.admin_complete_refund(
@@ -267,7 +267,7 @@ select public.admin_complete_refund(
 );
 reset role;
 
-do $$
+do $test$
 declare v public.refunds%rowtype; n int;
 begin
   select * into v from public.refunds where idempotency_key='test-refund-key-0001';
@@ -280,7 +280,7 @@ begin
   select count(*) into n from public.journal_entries
    where idempotency_key='refund:'||v.id::text;
   if n<>1 then raise exception 'TEST FAILED: refund journal missing or duplicated'; end if;
-end $$;
+end $test$;
 
 \echo 'Staging payout and refund maker-checker runtime tests passed.'
 
