@@ -83,6 +83,16 @@ function App() {
   const [adminModerationNotice,setAdminModerationNotice]=React.useState("");
   const [affiliateProgramQueue,setAffiliateProgramQueue]=React.useState<Array<{id:string;owner_id:string;merchant_name:string;program_name:string;destination_url:string;commission_bps:number;status:string;created_at:string}>>([]);
   const [affiliateProgramNotice,setAffiliateProgramNotice]=React.useState("");
+  const [campaignType,setCampaignType]=React.useState<"advertising"|"sponsored_promotion">("advertising");
+  const [campaignTitle,setCampaignTitle]=React.useState("");
+  const [campaignAdvertiser,setCampaignAdvertiser]=React.useState("");
+  const [campaignPlacement,setCampaignPlacement]=React.useState("");
+  const [campaignAmount,setCampaignAmount]=React.useState("");
+  const [campaignPayment,setCampaignPayment]=React.useState<{campaign_type:"advertising"|"sponsored_promotion";campaign_id:string;payment_id:string;amount_paisa:number}|null>(null);
+  const [campaignProviderReference,setCampaignProviderReference]=React.useState("");
+  const [campaignEvidenceUri,setCampaignEvidenceUri]=React.useState("");
+  const [campaignNotice,setCampaignNotice]=React.useState("");
+  const [campaignBusy,setCampaignBusy]=React.useState(false);
   const [paidCampaignQueue,setPaidCampaignQueue]=React.useState<Array<{campaign_type:"advertising"|"sponsored_promotion";campaign_id:string;owner_id:string;title:string;amount_paisa:number;payment_status:string;review_status:string;starts_at:string|null;ends_at:string|null;created_at:string}>>([]);
   const [paidCampaignNotice,setPaidCampaignNotice]=React.useState("");
   const [financeSummaryBusy, setFinanceSummaryBusy] = React.useState(false);
@@ -368,6 +378,60 @@ function App() {
     finally{setAdminDecisionBusy(null);}
   };
 
+  const createCampaignCheckout = async () => {
+    if(!supabase||campaignBusy) return;
+    const title=campaignTitle.trim(), amount=Math.round(Number(campaignAmount)*100);
+    if(title.length<4||!Number.isSafeInteger(amount)||amount<=0){setCampaignNotice("Enter a campaign title and a valid amount greater than ৳0.");return;}
+    if(campaignType==="advertising"&&(!campaignAdvertiser.trim()||!campaignPlacement.trim())){setCampaignNotice("Enter advertiser name and ad placement.");return;}
+    setCampaignBusy(true);setCampaignNotice("");
+    try{
+      const {data:{user},error:userError}=await supabase.auth.getUser();
+      if(userError||!user) throw new Error("Sign in required.");
+      let campaignId:string;
+      if(campaignType==="advertising"){
+        const {data,error}=await supabase.from("ad_campaigns").insert({
+          owner_id:user.id,title,advertiser_name:campaignAdvertiser.trim(),placement:campaignPlacement.trim(),budget_paisa:amount
+        }).select("id").single();
+        if(error||!data) throw error??new Error("Campaign creation failed.");
+        campaignId=data.id;
+      }else{
+        const {data,error}=await supabase.from("sponsored_campaigns").insert({
+          sponsor_id:user.id,title,content:{description:campaignPlacement.trim()},price_paisa:amount
+        }).select("id").single();
+        if(error||!data) throw error??new Error("Sponsored promotion creation failed.");
+        campaignId=data.id;
+      }
+      const {data:checkout,error:checkoutError}=await supabase.rpc("request_campaign_checkout",{
+        p_campaign_type:campaignType,p_campaign_id:campaignId,
+        p_idempotency_key:"campaign-"+campaignId+"-"+Date.now().toString(36)
+      });
+      if(checkoutError||!checkout) throw checkoutError??new Error("Campaign checkout failed.");
+      const result=checkout as {payment_id:string;amount_paisa:number};
+      setCampaignPayment({campaign_type:campaignType,campaign_id:campaignId,payment_id:result.payment_id,amount_paisa:result.amount_paisa});
+      setCampaignNotice("Campaign saved. Submit payment reference and HTTPS proof below; Admin approval is still required.");
+    }catch(error){setCampaignNotice(error instanceof Error?error.message:"Campaign checkout could not be created.");}
+    finally{setCampaignBusy(false);}
+  };
+  const submitCampaignEvidence = async () => {
+    if(!supabase||!campaignPayment||campaignBusy) return;
+    if(campaignProviderReference.trim().length<4||!campaignEvidenceUri.trim().startsWith("https://")){
+      setCampaignNotice("Enter a provider reference and HTTPS payment proof URL.");return;
+    }
+    setCampaignBusy(true);setCampaignNotice("");
+    try{
+      const {error}=await supabase.rpc("submit_campaign_payment_evidence",{
+        p_payment_id:campaignPayment.payment_id,
+        p_provider_reference:campaignProviderReference.trim(),
+        p_evidence_uri:campaignEvidenceUri.trim()
+      });
+      if(error) throw error;
+      setCampaignNotice("Payment evidence submitted. Finance Admin must verify it before campaign activation.");
+      setCampaignPayment(null);setCampaignProviderReference("");setCampaignEvidenceUri("");
+      setCampaignTitle("");setCampaignAdvertiser("");setCampaignPlacement("");setCampaignAmount("");
+    }catch(error){setCampaignNotice(error instanceof Error?error.message:"Payment evidence was rejected.");}
+    finally{setCampaignBusy(false);}
+  };
+
   const reviewPaidCampaign = async (campaign:typeof paidCampaignQueue[number],decision:"approved"|"rejected"|"paused") => {
     if(!supabase||adminDecisionBusy) return;
     if(adminDecisionReason.trim().length<5){setPaidCampaignNotice("Review reason must be at least 5 characters.");return;}
@@ -566,8 +630,8 @@ function App() {
   const nav = isAdmin
     ? ["Overview","18 Income Features","Users & Sellers","Listings & Moderation","Orders & Payments","Commissions & Ledger","Refunds & Payouts","Reports","Audit & Security"]
     : isSeller
-      ? ["Overview","My Listings","Orders","Courses & Events","Appointments","Earnings & Commissions","Payout Requests","Store Settings"]
-      : ["Overview","Explore Marketplace","My Orders","Digital Products","Memberships","Tickets & Bookings","Support","Profile & Security"];
+      ? ["Overview","My Listings","Orders","Advertising & Promotion","Courses & Events","Appointments","Earnings & Commissions","Payout Requests","Store Settings"]
+      : ["Overview","Explore Marketplace","My Orders","Advertising & Promotion","Digital Products","Memberships","Tickets & Bookings","Support","Profile & Security"];
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -736,6 +800,27 @@ function App() {
             <article className="metric"><span>Net affiliate payable</span><strong>৳{((affiliateReconciliation.net_payable_paisa??0)/100).toFixed(2)}</strong></article>
           </div>}
           {affiliateReconciliation && <div className="auth-message" role="status">Unmatched attributed clicks: {affiliateReconciliation.unmatched_converted_clicks??0}</div>}
+        </>}
+      </section>}
+      {userEmail && section === "Advertising & Promotion" && <section className="panel seller-workspace-panel">
+        <span className="eyebrow">CAMPAIGN BILLING · MANUAL PAYMENT REVIEW</span>
+        <h2>Create an advertising or sponsored campaign</h2>
+        <p>Campaigns go live only after Finance verifies payment and an Admin approves the campaign. No payment gateway is automatically connected.</p>
+        {campaignNotice && <div className="auth-message" role="status">{campaignNotice}</div>}
+        {!campaignPayment ? <>
+          <label>Campaign type<select value={campaignType} onChange={(event)=>setCampaignType(event.target.value as typeof campaignType)}>
+            <option value="advertising">Advertising campaign</option><option value="sponsored_promotion">Sponsored promotion</option>
+          </select></label>
+          <label>Campaign title<input value={campaignTitle} onChange={(event)=>setCampaignTitle(event.target.value)} maxLength={160} placeholder="Campaign title" /></label>
+          {campaignType==="advertising"&&<label>Advertiser name<input value={campaignAdvertiser} onChange={(event)=>setCampaignAdvertiser(event.target.value)} maxLength={120} placeholder="Business or advertiser" /></label>}
+          <label>{campaignType==="advertising"?"Ad placement":"Promotion description"}<input value={campaignPlacement} onChange={(event)=>setCampaignPlacement(event.target.value)} maxLength={500} placeholder={campaignType==="advertising"?"Homepage banner, category placement…":"Describe the sponsored promotion"} /></label>
+          <label>{campaignType==="advertising"?"Campaign budget (BDT)":"Promotion price (BDT)"}<input inputMode="decimal" value={campaignAmount} onChange={(event)=>setCampaignAmount(event.target.value)} placeholder="e.g. 1500" /></label>
+          <button disabled={campaignBusy} onClick={()=>void createCampaignCheckout()}>{campaignBusy?"Creating…":"Create campaign & checkout"}</button>
+        </>:<>
+          <div className="metric"><span>Amount due for review</span><strong>৳{(campaignPayment.amount_paisa/100).toFixed(2)}</strong></div>
+          <label>Payment provider reference<input value={campaignProviderReference} onChange={(event)=>setCampaignProviderReference(event.target.value)} maxLength={200} placeholder="Transaction reference" /></label>
+          <label>HTTPS payment proof URL<input value={campaignEvidenceUri} onChange={(event)=>setCampaignEvidenceUri(event.target.value)} placeholder="https://…" /></label>
+          <button disabled={campaignBusy} onClick={()=>void submitCampaignEvidence()}>{campaignBusy?"Submitting…":"Submit payment evidence"}</button>
         </>}
       </section>}
       {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("finance_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
