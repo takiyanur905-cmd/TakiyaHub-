@@ -1,0 +1,45 @@
+const fs = require('node:fs');
+
+const draftPath = 'supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql';
+const reviewPath = 'docs/PAYMENT_ORDER_PAYOUT_SECURITY_MATRIX_2026-12-20.md';
+for (const file of [draftPath, reviewPath]) {
+  if (!fs.existsSync(file)) {
+    console.error('Payout maker-checker check: required file missing:', file);
+    process.exit(1);
+  }
+}
+
+const sql = fs.readFileSync(draftPath, 'utf8');
+const review = fs.readFileSync(reviewPath, 'utf8');
+const failures = [];
+
+function requireText(text, phrase, message) {
+  if (!text.includes(phrase)) failures.push(message);
+}
+
+requireText(sql, 'add column if not exists approved_by', 'approval actor column missing');
+requireText(sql, 'add column if not exists paid_by', 'settlement actor column missing');
+requireText(sql, 'approved_by <> paid_by', 'database actor inequality constraint missing');
+requireText(sql, 'for update;', 'payout row lock missing');
+requireText(sql, 'v_request.approved_by=v_actor', 'same-admin settlement rejection missing');
+requireText(sql, 'different finance administrator must confirm settlement', 'maker-checker rejection message missing');
+requireText(sql, 'create table if not exists public.seller_payout_events', 'append-only payout event table missing');
+requireText(sql, 'create trigger seller_payout_event_capture', 'status event capture trigger missing');
+requireText(sql, 'create trigger seller_payout_events_immutable', 'audit immutability trigger missing');
+requireText(sql, 'ledger_transaction_is_balanced', 'balanced ledger check missing');
+requireText(sql, 'revoke all on function public.admin_review_seller_payout', 'RPC PUBLIC/anon revoke missing');
+requireText(sql, 'grant execute on function public.admin_review_seller_payout', 'authenticated RPC grant missing');
+requireText(sql, 'DRAFT ONLY', 'draft-only warning missing');
+requireText(sql, 'does not send money', 'no-transfer boundary missing');
+requireText(review, 'currently not enforced by migration 009', 'release matrix does not disclose current migration gap');
+
+if (/supabase\/migrations\//.test(draftPath)) {
+  failures.push('Draft must not be placed in the active migrations directory');
+}
+
+if (failures.length) {
+  console.error('Payout maker-checker source check failed:');
+  for (const failure of failures) console.error(' - ' + failure);
+  process.exit(1);
+}
+console.log('Payout maker-checker draft checks passed. This is a source-contract check only, not SQL execution or a runtime security test.');
