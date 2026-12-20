@@ -26,6 +26,34 @@ create policy seller_payout_events_admin_read on public.seller_payout_events
   for select to authenticated using (public.is_admin());
 grant select on public.seller_payout_events to authenticated;
 
+create or replace function public.capture_seller_payout_event()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare v_action text; v_actor uuid;
+begin
+  if tg_op='INSERT' then
+    v_action := 'requested'; v_actor := new.seller_id;
+  elsif new.status is distinct from old.status then
+    v_action := new.status;
+    v_actor := case new.status
+      when 'approved' then new.approved_by
+      when 'rejected' then new.rejected_by
+      when 'paid' then new.paid_by
+      else auth.uid()
+    end;
+  else
+    return new;
+  end if;
+  insert into public.seller_payout_events(payout_request_id,action,actor_id,note,transfer_reference)
+  values(new.id,v_action,v_actor,new.admin_note,new.transfer_reference);
+  return new;
+end $;
+revoke all on function public.capture_seller_payout_event() from public,anon,authenticated;
+drop trigger if exists seller_payout_event_capture on public.seller_payout_requests;
+create trigger seller_payout_event_capture
+after insert or update on public.seller_payout_requests
+for each row execute function public.capture_seller_payout_event();
+
 create or replace function public.admin_review_seller_payout(
   p_request_id uuid,p_action text,p_admin_note text default null,p_transfer_reference text default null
 ) returns void
@@ -39,7 +67,7 @@ declare
   v_balance bigint;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_action not in ('approve','reject','mark_paid') then raise exception 'Unsupported payout action'; end if;
+  if p_action is null or p_action not in ('approve','reject','mark_paid') then raise exception 'Unsupported payout action'; end if;
   if p_admin_note is not null and length(trim(p_admin_note))>500 then raise exception 'Admin note too long'; end if;
 
   select * into v_request from public.seller_payout_requests where id=p_request_id for update;
