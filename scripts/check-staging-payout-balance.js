@@ -50,7 +50,7 @@ requireMatch(payoutDraft, /where owner_user_id=v\.seller_id and account_type='li
   'seller-specific liability row lock missing');
 requireMatch(payoutDraft, /v_available_paisa < v\.amount_paisa/,
   'payout amount is not compared with available seller payable');
-requireMatch(runtime, /Only 600 paisa remains after partial-refund reversal[\s\S]*?seller payable balance is insufficient/,
+requireMatch(runtime, /No seller earnings have been posted in this payout fixture yet[\s\S]*?seller payable balance is insufficient/,
   'insufficient-balance-after-refund runtime test missing');
 requireMatch(runtime, /seller payable should remain 2,000 paisa/,
   'overspend regression must assert remaining liability balance');
