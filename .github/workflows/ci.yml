@@ -48,4 +48,7 @@ jobs:
           grep -q "admin_review_seller" supabase/migrations/0006_admin_delivery_ledger.sql
           grep -q "seller_deliver_digital_product" supabase/migrations/0006_admin_delivery_ledger.sql
           grep -q "assert_journal_entry_balanced" supabase/migrations/0006_admin_delivery_ledger.sql
+          grep -q "admin_complete_refund" supabase/migrations/0006_admin_delivery_ledger.sql
+          grep -q "commission_adjustments" supabase/migrations/0006_admin_delivery_ledger.sql
+          grep -q "admin_finance_reconciliation" supabase/migrations/0006_admin_delivery_ledger.sql
           ! grep -R -nE '(service_role|sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,})' --exclude-dir=.git .
