@@ -272,6 +272,12 @@ if (!sql[2].includes('for share of p') ||
   console.error('Order creation must lock published product rows while pricing and snapshotting order items.');
   process.exit(1);
 }
+if (!sql[2].includes('for share of p, seller_profile') ||
+    !sql[2].includes("seller_profile.role='seller'") ||
+    !sql[2].includes('seller_profile.is_active=true')) {
+  console.error('Order creation must lock and verify an active approved seller so inactive listings cannot be purchased through the privileged RPC.');
+  process.exit(1);
+}
 const filePolicySection = sql[2].slice(sql[2].indexOf('create policy product_files_seller_update'), sql[2].indexOf('-- Storage object access'));
 const storageMutationSection = sql[2].slice(sql[2].indexOf('create policy takiyah_private_update'), sql[2].indexOf('-- Listing approval'));
 if (!filePolicySection.includes("s.role='seller'") || !filePolicySection.includes('s.is_active=true') ||
