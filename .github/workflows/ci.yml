@@ -38,6 +38,7 @@ jobs:
           test -s supabase/migrations/0007_delivery_download_limits.sql
           test -s supabase/migrations/0008_financial_idempotency_binding.sql
           test -s supabase/migrations/0009_moderation_status_matrix.sql
+          test -s supabase/migrations/0010_financial_idempotency_locking.sql
           for key in advertising digital_products affiliate sponsored_promotion services classifieds business_directory jobs courses premium_membership saas_tools event_tickets appointments physical_products hosting_reseller print_on_demand lead_generation paid_newsletter; do
             grep -q "'$key'" supabase/migrations/0001_core_platform.sql
           done
@@ -61,4 +62,7 @@ jobs:
           grep -q "v_existing.seller_id" supabase/migrations/0008_financial_idempotency_binding.sql
           grep -q "decision is not supported for this listing type" supabase/migrations/0009_moderation_status_matrix.sql
           grep -q "business_directory_entries" supabase/migrations/0009_moderation_status_matrix.sql
+          grep -q "pg_advisory_xact_lock" supabase/migrations/0010_financial_idempotency_locking.sql
+          grep -q "takiya-refund-key" supabase/migrations/0010_financial_idempotency_locking.sql
+          grep -q "takiya-payout-key" supabase/migrations/0010_financial_idempotency_locking.sql
           ! grep -R -nE '(service_role|sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,})' --exclude-dir=.git .
