@@ -272,7 +272,8 @@ if (!sql[8].includes('seller_one_open_payout_request') ||
     !sql[8].includes('for update') ||
     !sql[8].includes("if v_request.status<>'approved'") ||
     !sql[8].includes('transfer_reference text unique') ||
-    !sql[8].includes('v_balance<v_request.amount_minor')) {
+    !sql[8].includes('v_balance<v_request.amount_minor') ||
+    !sql[8].includes('A rejection reason of at least 5 characters is required')) {
   console.error('Seller payout must serialize balance reservations, permit one open request, and settle only approved requests within accrued payable.');
   process.exit(1);
 }
