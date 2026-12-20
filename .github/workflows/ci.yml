@@ -20,6 +20,7 @@ jobs:
         run: |
           npm install
           npm run build
+          npm test
   schema-static-check:
     runs-on: ubuntu-latest
     steps:
