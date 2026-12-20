@@ -108,6 +108,41 @@ app.get("/api/v1/affiliate/statement", auth, wrap(async (req, res) => {
   if (error) { res.status(503).json({ error: { code: "AFFILIATE_STATEMENT_UNAVAILABLE" } }); return; }
   res.json({ data });
 }));
+app.get("/api/v1/admin/affiliate-programs", auth, wrap(async (req, res) => {
+  const { data: roles, error: roleError } = await req.db!.rpc("current_user_roles");
+  if (roleError || !(roles ?? []).some((role: string) => ["super_admin","content_admin","seller_admin"].includes(role))) {
+    res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
+  }
+  const status = typeof req.query.status === "string" ? req.query.status : "pending_review";
+  const limit = Number(req.query.limit ?? 50);
+  const offset = Number(req.query.offset ?? 0);
+  if (!["all","pending_review","active","paused","rejected"].includes(status)
+    || !Number.isInteger(limit) || limit<1 || limit>100 || !Number.isInteger(offset) || offset<0) {
+    res.status(400).json({ error: { code: "INVALID_INPUT" } }); return;
+  }
+  const { data, error } = await req.db!.rpc("admin_list_affiliate_programs", {
+    p_status: status, p_limit: limit, p_offset: offset
+  });
+  if (error) { res.status(503).json({ error: { code: "AFFILIATE_QUEUE_UNAVAILABLE" } }); return; }
+  res.json({ data: data ?? [] });
+}));
+app.post("/api/v1/admin/affiliate-programs/:id/decision", auth, wrap(async (req, res) => {
+  const parsedId = id.safeParse(req.params.id);
+  if (!parsedId.success) { res.status(400).json({ error: { code: "INVALID_ID" } }); return; }
+  const schema = z.object({ p_decision: z.enum(["approved","rejected","paused"]), p_reason: z.string().trim().min(5).max(1000) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT" } }); return; }
+  const { data: roles, error: roleError } = await req.db!.rpc("current_user_roles");
+  if (roleError || !(roles ?? []).some((role: string) => ["super_admin","content_admin","seller_admin"].includes(role))) {
+    res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
+  }
+  const { error } = await req.db!.rpc("admin_review_affiliate_program", {
+    p_program_id: parsedId.data, ...parsed.data
+  });
+  if (error) { res.status(409).json({ error: { code: "AFFILIATE_REVIEW_REJECTED" } }); return; }
+  res.json({ data: { success: true } });
+}));
+
 app.get("/api/v1/admin/affiliate-reconciliation", auth, wrap(async (req, res) => {
   const { data: roles, error: roleError } = await req.db!.rpc("current_user_roles");
   if (roleError || !(roles ?? []).some((role: string) => ["super_admin","finance_admin","analyst"].includes(role))) {
