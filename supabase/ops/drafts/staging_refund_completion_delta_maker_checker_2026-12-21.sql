@@ -103,6 +103,9 @@ declare
   v_approver uuid;
   v_cash uuid;
   v_refund_liability uuid;
+  v_retained_clearing uuid;
+  v_payment_journal uuid;
+  v_payment_seller_account uuid;
   v_seller_payable uuid;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
@@ -172,6 +175,80 @@ begin
 
   if v_refundable + v_ref.amount_paisa > v_payment.amount_paisa then
     raise exception 'cumulative completed refunds cannot exceed the captured payment amount';
+  end if;
+
+  -- Verify that the original payment recognition journal exists and exactly
+  -- represents the captured payment before any refund ledger posting. This is
+  -- independent of the still-pending proportional refund allocation decision.
+  select id into v_payment_journal
+    from public.journal_entries
+   where idempotency_key='customer-payment:'||v_payment.id::text
+     and source_type='customer_payment'
+     and source_id=v_payment.id;
+
+  if v_payment_journal is null then
+    raise exception 'original customer payment journal is missing or has mismatched source identity';
+  end if;
+
+  if (select coalesce(sum(debit_paisa),0)
+        from public.journal_lines
+       where journal_entry_id=v_payment_journal) <= 0
+     or (select coalesce(sum(debit_paisa),0)
+           from public.journal_lines
+          where journal_entry_id=v_payment_journal)
+        <> (select coalesce(sum(credit_paisa),0)
+              from public.journal_lines
+             where journal_entry_id=v_payment_journal) then
+    raise exception 'original customer payment journal is unbalanced or empty';
+  end if;
+
+  -- Require exactly one correctly typed BDT cash, retained-liability and
+  -- legacy refund-liability account before evaluating the captured journal.
+  if (select count(*) from public.ledger_accounts
+       where account_code='cash_clearing' and account_type='asset'
+         and currency='BDT' and is_active) <> 1
+     or (select count(*) from public.ledger_accounts
+       where account_code='marketplace_retained_clearing' and account_type='liability'
+         and currency='BDT' and is_active) <> 1 then
+    raise exception 'exactly one active BDT cash asset and retained clearing liability account are required';
+  end if;
+
+  select id into strict v_cash
+    from public.ledger_accounts
+   where account_code='cash_clearing' and account_type='asset'
+     and currency='BDT' and is_active;
+
+  select id into strict v_retained_clearing
+    from public.ledger_accounts
+   where account_code='marketplace_retained_clearing' and account_type='liability'
+     and currency='BDT' and is_active;
+
+  if (select coalesce(sum(debit_paisa),0)
+        from public.journal_lines
+       where journal_entry_id=v_payment_journal and account_id=v_cash)
+       <> v_payment.amount_paisa
+     or (select coalesce(sum(credit_paisa),0)
+           from public.journal_lines
+          where journal_entry_id=v_payment_journal and account_id=v_retained_clearing)
+       <> v_payment.amount_paisa-case when v_order.seller_id is null
+                                       then 0 else coalesce(v_order.commission_paisa,0) end then
+    raise exception 'original customer payment journal does not reconcile to captured gross and retained residual';
+  end if;
+
+  if v_order.seller_id is not null and coalesce(v_order.commission_paisa,0)>0 then
+    select id into v_payment_seller_account
+      from public.ledger_accounts
+     where account_code='seller_payable_'||replace(v_order.seller_id::text,'-','')
+       and owner_user_id=v_order.seller_id
+       and account_type='liability' and currency='BDT' and is_active;
+
+    if v_payment_seller_account is null
+       or (select coalesce(sum(credit_paisa),0)
+             from public.journal_lines
+            where journal_entry_id=v_payment_journal
+              and account_id=v_payment_seller_account) <> v_order.commission_paisa then
+      raise exception 'original customer payment journal does not reconcile to seller NET payable';
+    end if;
   end if;
 
   -- Require exactly one correctly typed BDT clearing account for each side.
