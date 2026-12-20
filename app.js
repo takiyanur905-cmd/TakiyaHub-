@@ -28,6 +28,11 @@ async function loadAccountActivity(){
  ]);
  $('mySellerStatus').innerHTML=applications.error?'<p>আবেদনের অবস্থা পড়া যায়নি: '+esc(applications.error.message)+'</p>':(applications.data.length?applications.data.map(x=>'<article class="tile"><b>'+esc(x.shop_name)+'</b><p>অবস্থা: '+esc(x.status)+'</p>'+(x.review_note?'<p>'+esc(x.review_note)+'</p>':'')+'</article>').join(''):'এখনো কোনো বিক্রেতা আবেদন জমা হয়নি।');
  const uploaded=new Map((files.data||[]).map(x=>[x.product_id,x.original_name]));
+ if(profile?.role==='seller'){
+  const sellerOrders=await db.rpc('get_seller_order_items');
+  $('sellerOrders').innerHTML=sellerOrders.error?'<p>বিক্রেতার অর্ডার লোড হয়নি: '+esc(sellerOrders.error.message)+'</p>':(sellerOrders.data?.length?sellerOrders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>'+esc(x.product_title)+' · '+x.quantity+' টি · '+money(x.line_total_minor)+'</p><p>অর্ডারের অবস্থা: '+esc(x.status)+'</p></article>').join(''):'আপনার পণ্যের কোনো অর্ডার নেই।');
+ } else {$('sellerOrders').replaceChildren();}
+
  $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?(uploaded.has(x.id)?'<p>ফাইল সংযুক্ত: '+esc(uploaded.get(x.id))+'</p>':'<label class="field">প্রাইভেট ডিজিটাল ফাইল<input type="file" id="file-'+x.id+'"></label><button class="btn" data-upload-product="'+x.id+'">ফাইল নিরাপদে আপলোড</button>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
  let itemRows=[];
  const paidIds=(orders.data||[]).filter(x=>['paid','processing','completed'].includes(x.status)).map(x=>x.id);
@@ -46,7 +51,7 @@ async function uploadProductFile(productId){
  if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
  const {error:metaError}=await db.from('product_files').upsert({product_id:productId,object_path:path,original_name:file.name,mime_type:file.type||'application/octet-stream',byte_size:file.size,uploaded_by:user.id},{onConflict:'product_id'});
  if(metaError){await db.storage.from('takiya-product-files').remove([path]);say('productMsg','ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
- say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন।');
+ if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যুক্ত হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। অ্যাডমিনকে জানাতে হবে।');await loadAccountActivity();return;}}\n say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন.');
  await loadAccountActivity();
 }
 async function downloadProductFile(productId){
