@@ -236,7 +236,8 @@ begin
     raise exception 'invalid payout request';
   end if;
 
-  perform pg_advisory_xact_lock(hashtext('takiya-payout-key'),hashtext(p_idempotency_key));
+  -- Normalize before locking so whitespace variants of one idempotency key serialize together.
+  perform pg_advisory_xact_lock(hashtext('takiya-payout-key'),hashtext(trim(p_idempotency_key)));
   select * into v_existing from public.payouts
    where idempotency_key=trim(p_idempotency_key) for update;
   if found then
