@@ -174,6 +174,34 @@ create trigger payments_sync_campaign_activation
 after update of status on public.payments
 for each row execute function public.sync_campaign_payment_approval();
 
+create or replace function public.admin_list_paid_campaigns(
+  p_review_status text default 'pending',p_limit integer default 100
+) returns table(
+  campaign_type text,campaign_id uuid,owner_id uuid,title text,amount_paisa bigint,
+  payment_status text,review_status text,starts_at timestamptz,ends_at timestamptz,created_at timestamptz
+) language plpgsql stable security definer set search_path=public,pg_temp
+as $
+begin
+  if auth.uid() is null or not public.has_any_role(array['super_admin','content_admin','finance_admin']) then
+    raise exception 'campaign administrator required';
+  end if;
+  if p_review_status not in ('all','pending','approved','rejected') or p_limit not between 1 and 100 then
+    raise exception 'invalid campaign queue filter';
+  end if;
+  return query
+    select 'advertising'::text,a.id,a.owner_id,a.title,a.budget_paisa,a.payment_status,
+      a.review_status,a.starts_at,a.ends_at,a.created_at
+    from public.ad_campaigns a
+    where p_review_status='all' or a.review_status=p_review_status
+    union all
+    select 'sponsored_promotion'::text,s.id,s.sponsor_id,s.title,s.price_paisa,s.payment_status,
+      s.review_status,s.starts_at,s.ends_at,s.created_at
+    from public.sponsored_campaigns s
+    where p_review_status='all' or s.review_status=p_review_status
+    order by created_at asc limit p_limit;
+end;
+$;
+
 create or replace function public.admin_review_paid_campaign(
   p_campaign_type text,p_campaign_id uuid,p_decision text,p_reason text
 ) returns void language plpgsql security definer set search_path=public,pg_temp
@@ -242,6 +270,8 @@ revoke all on function public.admin_review_paid_campaign(text,uuid,text,text) fr
 grant execute on function public.request_campaign_checkout(text,uuid,text) to authenticated;
 grant execute on function public.submit_campaign_payment_evidence(uuid,text,text) to authenticated;
 grant execute on function public.admin_review_paid_campaign(text,uuid,text,text) to authenticated;
+revoke all on function public.admin_list_paid_campaigns(text,integer) from public,anon;
+grant execute on function public.admin_list_paid_campaigns(text,integer) to authenticated;
 
 commit;
  then
