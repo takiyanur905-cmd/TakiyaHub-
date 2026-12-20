@@ -16,6 +16,10 @@ alter table public.sponsored_campaigns
 
 create index if not exists ad_campaigns_owner_created_idx on public.ad_campaigns(owner_id,created_at desc);
 create index if not exists sponsored_campaigns_owner_created_idx on public.sponsored_campaigns(sponsor_id,created_at desc);
+alter table public.sponsored_campaigns drop constraint if exists sponsored_campaigns_status_check;
+alter table public.sponsored_campaigns add constraint sponsored_campaigns_status_check
+  check(status in ('pending_review','approved','active','paused','completed','rejected'));
+
 
 create or replace function public.guard_campaign_owner_writes()
 returns trigger language plpgsql security definer set search_path=public,pg_temp
@@ -173,13 +177,15 @@ begin
     perform set_config('app.campaign_internal_write','on',true);
     if v_type='advertising' and v_campaign_id is not null then
       update public.ad_campaigns set payment_status='paid',
-        status=case when review_status='approved' and (starts_at is null or starts_at<=now())
-          and (ends_at is null or ends_at>now()) then 'active' else status end
+        status=case when review_status='approved' and status<>'paused'
+          and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
+          then 'active' else status end
       where id=v_campaign_id and payment_order_id=new.order_id;
     elsif v_type='sponsored_promotion' and v_campaign_id is not null then
       update public.sponsored_campaigns set payment_status='paid',
-        status=case when review_status='approved' and (starts_at is null or starts_at<=now())
-          and (ends_at is null or ends_at>now()) then 'active' else 'approved' end
+        status=case when review_status='approved' and status<>'paused'
+          and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
+          then 'active' else status end
       where id=v_campaign_id and payment_order_id=new.order_id;
     end if;
   elsif new.status in ('rejected','failed') and old.status is distinct from new.status then
@@ -269,12 +275,12 @@ begin
   else v_new_status:='paused'; end if;
   perform set_config('app.campaign_internal_write','on',true);
   if p_campaign_type='advertising' then
-    update public.ad_campaigns set review_status=p_decision,
+    update public.ad_campaigns set review_status=case when p_decision='paused' then 'approved' else p_decision end,
       status=case when p_decision='approved' and (v_payment<>'paid'
         or (starts_at is not null and starts_at>now()) or (ends_at is not null and ends_at<=now()))
         then 'pending_review' else v_new_status end where id=p_campaign_id;
   else
-    update public.sponsored_campaigns set review_status=p_decision,
+    update public.sponsored_campaigns set review_status=case when p_decision='paused' then 'approved' else p_decision end,
       status=case when p_decision='approved' and v_payment='paid'
         and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
         then 'active' when p_decision='approved' then 'approved' else v_new_status end where id=p_campaign_id;
