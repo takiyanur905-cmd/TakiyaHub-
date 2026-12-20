@@ -264,3 +264,6 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 - GitHub Actions for PR #1 head `547052f38dc8c1e694b78492be36e64e258f9209` completed successfully: `frontend-build` (including API build/health smoke and API tests) and `schema-static-check` both passed. This is CI validation only, not a live Supabase/browser integration test.
 - The repository default branch `main` still contains a legacy static frontend (`index.html`, `app.js`, blank public Supabase config) that does not match the PR #1 React/Vite schema. PR #1 remains Draft/open/unmerged and is not mergeable. Do not deploy or merge it until the Production migration and frontend cutover are separately planned and validated.
 - Production was not modified. No Auth users, customer data, files, payment actions, new secrets, paid services or OAuth grants were created.
+
+- Additional isolated SQL negative check: simulated the `authenticated` request role inside a rolled-back transaction and verified `finalize_digital_product_download` rejects it with `service role required`; the test made no data changes. This validates the function's internal role guard, but is not a real signed JWT test.
+- Fresh RLS inventory: 44 public tables, 0 with RLS disabled.
