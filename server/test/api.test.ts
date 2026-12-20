@@ -114,6 +114,18 @@ describe("TakiyaHub release-gate API checks", () => {
     })).status).toBe(400);
   });
 
+  it.skipIf(!userToken)("manual Send Money rejects short Transaction IDs", async () => {
+    expect((await call("/api/v1/customer/payments/00000000-0000-0000-0000-000000000000/submit-evidence",userToken,{
+      method:"POST",body:JSON.stringify({p_payment_method:"bkash",p_transaction_id:"TX1"})
+    })).status).toBe(400);
+  });
+
+  it.skipIf(!userToken)("manual Send Money rejects malformed payment identifiers", async () => {
+    expect((await call("/api/v1/customer/payments/not-a-uuid/submit-evidence",userToken,{
+      method:"POST",body:JSON.stringify({p_payment_method:"nagad",p_transaction_id:"TXN-1234"})
+    })).status).toBe(400);
+  });
+
   it("admin paid campaign queue requires authentication", async () => {
     expect((await call("/api/v1/admin/campaigns")).status).toBe(401);
   });
