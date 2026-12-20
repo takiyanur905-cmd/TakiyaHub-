@@ -8,8 +8,10 @@ insert into public.ledger_accounts(id,seller_id,account_type,currency)
 values ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','liability','BDT');
 insert into public.ledger_accounts(id,code,account_type,currency)
 values ('50000000-0000-0000-0000-000000000002','1000','asset','BDT');
-insert into public.ledger_entries(account_id,debit_minor,credit_minor)
-values ('50000000-0000-0000-0000-000000000001',0,25000);
+insert into public.ledger_transactions(id,reference_type,reference_id,memo,created_by)
+values ('51000000-0000-0000-0000-000000000001','test_seed',null,'Disposable seller payable seed','20000000-0000-0000-0000-000000000001');
+insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
+values ('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',0,25000);
 insert into public.seller_payout_requests(id,seller_id,amount_minor)
 values ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',10000);
 do $$ begin
