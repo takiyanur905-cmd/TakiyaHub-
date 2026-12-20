@@ -75,6 +75,15 @@ if (!sql[6].includes('v_seller_active') ||
   console.error('Admin listing approval must reject products from inactive or non-seller accounts.');
   process.exit(1);
 }
+const sellerReviewFn = sql[0].slice(
+  sql[0].indexOf('create or replace function public.review_seller_application'),
+  sql[0].indexOf('end $;', sql[0].indexOf('create or replace function public.review_seller_application')) + 7
+);
+if (!sellerReviewFn.includes('from public.profiles where id=v_user_id for update') ||
+    !sellerReviewFn.includes('Only an active account can be approved as a seller')) {
+  console.error('Seller approval must lock and verify the applicant account is active.');
+  process.exit(1);
+}
 for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD_RECOVERY','order_status_events']) {
   if (!js.includes(required)) {
     console.error('Missing frontend integration:', required);
