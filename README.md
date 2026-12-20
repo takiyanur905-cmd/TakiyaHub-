@@ -65,6 +65,7 @@ Not yet implemented or verified:
 - Staging/production fail-closed procedure: `supabase/ops/release_runbook.md`.
 - Provider-agnostic payment/refund backend requirements: `supabase/ops/payment_refund_integration_spec.md`.
 - Mandatory owner decisions before refund accounting implementation: `supabase/ops/refund_accounting_policy_gate.md`.
+- Current primary-project SECURITY DEFINER function-body review: `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`.
 
 ## Latest verified repository CI (2026-12-21)
 - GitHub Actions Run `50693670707` passed all six jobs on commit `ff79a51e569e91e1dce2d3eabc054aebd72e6707`, including the full-schema disposable PostgreSQL path that applies migrations 001–012.
