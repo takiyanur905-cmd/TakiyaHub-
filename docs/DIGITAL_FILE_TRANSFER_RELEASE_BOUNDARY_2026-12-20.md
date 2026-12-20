@@ -28,3 +28,19 @@ The current main implementation is not yet a verified server-side delivery syste
 9. Only then review and explicitly approve activation.
 
 No live schema change, deployment, payment activation or file transfer was performed.
+
+
+## Revision 2 — current entitlement revalidation in database source
+
+A source audit found that the earlier buyer Storage read policy and `get_entitled_product_file` RPC relied mainly on the order status. That was insufficient: an order can remain in a paid-like state while its payment record is refunded or otherwise no longer verified, or while the product/seller becomes unavailable.
+
+The unexecuted main migration source now requires the buyer path to re-check all of the following at access time:
+- a matching `payment_records` row with `status='verified'`;
+- payment amount and currency exactly matching the order;
+- the order belongs to the authenticated buyer and is in an eligible paid-like state;
+- the requested product is a `digital_file` and is currently `published`;
+- the seller profile still has role `seller` and is active.
+
+Both the Storage buyer-read policy and the `get_entitled_product_file` RPC apply these conditions. This is deliberately conservative: a partially refunded payment is not treated as verified access until a documented partial-refund entitlement policy exists.
+
+The static Storage source checker and SQL Release Gate assertions were expanded to require these conditions. These are source changes only; the migration has not been applied and the SQL Release Gate has not been executed in PostgreSQL. Digital upload/download remains disabled in the frontend pending SQL parsing, isolated RLS/JWT tests, signed-URL expiry/revocation tests, and independent review.
