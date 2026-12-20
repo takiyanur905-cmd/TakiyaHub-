@@ -11,6 +11,7 @@ for (const file of [draftPath, reviewPath]) {
 
 const sql = fs.readFileSync(draftPath, 'utf8');
 const review = fs.readFileSync(reviewPath, 'utf8');
+const releaseAssertions = fs.readFileSync('supabase/tests/release_gate_assertions.sql', 'utf8');
 const failures = [];
 const dollarMarkers = (sql.match(/\$\$/g) || []).length;
 if (dollarMarkers === 0 || dollarMarkers % 2 !== 0) failures.push('SQL dollar-quote delimiters are missing or unbalanced');
@@ -26,6 +27,7 @@ requireText(sql, 'add column if not exists rejected_at', 'rejection timestamp co
 requireText(sql, 'add column if not exists rejection_reason', 'mandatory rejection reason field missing');
 requireText(sql, 'add column if not exists paid_by', 'settlement actor column missing');
 requireText(sql, 'approved_by <> paid_by', 'database actor inequality constraint missing');
+requireText(sql, "paid_by is not null and paid_at is not null and approved_by <> paid_by", 'paid lifecycle must require a distinct payer and settlement timestamp');
 requireText(sql, 'seller_payout_approval_actor_time_pair', 'approval actor/time consistency constraint missing');
 requireText(sql, 'seller_payout_rejection_actor_time_reason', 'rejection actor/time/reason consistency constraint missing');
 requireText(sql, 'seller_payout_status_actor_consistency', 'payout lifecycle status consistency constraint missing');
@@ -70,6 +72,9 @@ requireText(sql, 'grant execute on function public.admin_review_seller_payout', 
 requireText(sql, 'DRAFT ONLY', 'draft-only warning missing');
 requireText(sql, 'does not send money', 'no-transfer boundary missing');
 requireText(review, 'currently not enforced by migration 009', 'release matrix does not disclose current migration gap');
+requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_by IS NOT NULL%'", 'database Release Gate must assert a recorded payer');
+requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_at IS NOT NULL%'", 'database Release Gate must assert a settlement timestamp');
+requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%approved_by <> paid_by%'", 'database Release Gate must assert distinct approver and payer');
 
 if (/supabase\/migrations\//.test(draftPath)) {
   failures.push('Draft must not be placed in the active migrations directory');
