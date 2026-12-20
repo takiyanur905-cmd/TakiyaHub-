@@ -146,10 +146,12 @@ grant execute on function public.post_journal_entry(text,text,uuid,text,jsonb) t
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000000002'),
- ('00000000-0000-0000-0000-000000000003');
+ ('00000000-0000-0000-0000-000000000003'),
+ ('00000000-0000-0000-0000-000000000004');
 insert into public.user_roles(user_id,role) values
  ('00000000-0000-0000-0000-000000000002','finance_admin'),
- ('00000000-0000-0000-0000-000000000003','finance_admin');
+ ('00000000-0000-0000-0000-000000000003','finance_admin'),
+ ('00000000-0000-0000-0000-000000000004','finance_admin');
 insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id)
 values
  ('seller-payable-1','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
