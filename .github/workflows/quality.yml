@@ -62,3 +62,37 @@ jobs:
           node scripts/check-payout-maker-checker-active.js
       - name: Check SQL dollar-quote delimiters
         run: node scripts/check-sql-delimiters.js
+
+  payout-draft-postgres-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Build disposable payout schema fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/payout_maker_checker_isolated_fixture.sql
+      - name: Apply payout maker-checker draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql
+      - name: Run two-admin payout lifecycle and RLS tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/payout_maker_checker_isolated_runtime.sql
