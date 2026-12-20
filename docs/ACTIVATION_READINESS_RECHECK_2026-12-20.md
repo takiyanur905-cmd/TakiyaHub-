@@ -33,9 +33,11 @@ These warnings do not by themselves prove an exploit: each routine needs an indi
 
 The main-branch draft `supabase/ops/drafts/payout_and_digital_entitlement_hardening.sql` was corrected so payout audit events are written once by the status-change trigger (not both by the RPC and trigger). Download entitlement checks now also require the exact verified payment amount/currency and a published digital-file product; Storage reads apply corresponding product/payment checks.
 
-The release-gate SQL now asserts these conditions and checks that payout event history is trigger-captured exactly once.
+The release-gate SQL now asserts these conditions, checks that payout event history is trigger-captured exactly once, and verifies an immutability trigger on the payout audit table. The audit trigger also records the seller's original request note.
 
-**Important:** These are source-level draft/test changes only. The draft has not been applied, parsed/executed against a database, or verified with authenticated test users. The release-gate SQL has not been run. It is expected to fail until the selected canonical schema and all required migrations/patches are correctly staged.
+A new CI check validates balanced SQL dollar-quote delimiters across active migrations and SQL drafts. The latest GitHub Actions run for commit `0225f559615438c56044633ff9813087fd57426b` passed both jobs: JavaScript/DOM static checks and migration-inventory/SQL-delimiter checks. This is a source-level CI pass only, not a PostgreSQL syntax execution or database Release Gate pass.
+
+**Important:** These are source-level draft/test changes only. The draft has not been applied or executed against a database, and no authenticated test users have verified it. The release-gate SQL has not been run. It is expected to fail until the selected canonical schema and all required migrations/patches are correctly staged.
 
 ## What must happen before activation
 
