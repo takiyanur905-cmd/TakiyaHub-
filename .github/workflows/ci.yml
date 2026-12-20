@@ -41,6 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           test -s supabase/migrations/0001_core_platform.sql
           test -s supabase/migrations/0002_feature_domains.sql
           test -s supabase/migrations/0003_current_user_roles.sql
