@@ -49,6 +49,10 @@ jobs:
           grep -q 'admin_list_seller_applications' server/src/index.ts
           grep -q 'SELLER ONBOARDING' src/main.tsx
           grep -q 'admin seller review queue is protected' server/test/api.test.ts
+          grep -q 'Pending seller applications' src/main.tsx
+          grep -q 'admin_list_seller_applications' src/main.tsx
+          grep -q 'admin_review_seller' src/main.tsx
+          grep -q 'seller-queue-item' src/styles.css
           grep -q "on_auth_user_created_takiyahub" supabase/migrations/0011_auth_profile_bootstrap.sql
           grep -q "values(new.id, 'customer')" supabase/migrations/0011_auth_profile_bootstrap.sql
           grep -q 'signUp' src/main.tsx
