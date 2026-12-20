@@ -2,22 +2,22 @@
 
 ## Verified current CI
 
-GitHub Actions run 50659792625, commit c510dc4cd0fe4d23dbcccfde0868c7a13babb3c7, completed successfully:
+GitHub Actions run 50660071460 (run #439), commit cb56c492d7aaacde24ffe384d00e4828f8fc6081, completed successfully in all four jobs:
 - static-checks: success
 - migration-release-gate: success
 - full-schema-postgres-release-gate: success
 - payout-maker-checker-postgres-test: success
 
-The two preceding documentation runs 50659777582 and 50659779765 also completed successfully in all four jobs. This is CI/disposable PostgreSQL evidence only.
+The full-schema job applied migrations 001–010 to disposable PostgreSQL, then passed release assertions, payout lifecycle/RLS checks, and concurrent settlement race checks. The maker-checker job also passed its two-admin lifecycle/RLS and concurrent settlement tests. This is CI/disposable PostgreSQL evidence only, not a live Supabase or browser test.
 
 ## Read-only live project inventory
 
 A read-only Supabase inventory on 2026-12-20 returned:
 - Primary project `botosranvfrifjfudbtc`, TakiyaHub, ACTIVE_HEALTHY, region eu-west-1. It contains the game/wallet/referral schema (profiles, game_scores, demo_wallets, demo_coin_transactions, wallet_balances, wallet_transactions, referral tables). Its migration history contains 15 game/platform migrations. It does not expose the marketplace table contract expected by the current main frontend.
 - Staging project `gfayftyjrbpxnajxtcve`, TakiyaHub-Staging, ACTIVE_HEALTHY, region eu-west-1. It contains a marketplace schema generation with roles, orders, payouts, digital_products/digital_product_deliveries, and related accounting tables. Its migration history contains a separate 39-migration schema generation. Its names and data contracts differ from the main frontend/current main migrations, including `payouts` rather than `seller_payout_requests`, `digital_products` rather than `products`, and paisa-based accounting rather than the main branch's minor-unit contract.
-- Legacy `takiya-win` project is INACTIVE.
+- A subsequent read-only `list_projects` inventory returned only the two active projects above; `takiya-win` was not returned. This does not by itself prove permanent deletion, so its deletion status remains unverified.
 
-No SQL was executed against either live project. No migrations were applied. No data was changed.
+No SQL was executed against either live project. No migrations were applied. No data was changed. The latest project inventory still shows exactly two active projects: TakiyaHub and TakiyaHub-Staging.
 
 ## Compatibility decision
 
