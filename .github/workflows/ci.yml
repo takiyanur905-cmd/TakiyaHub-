@@ -95,7 +95,7 @@ jobs:
           grep -q "current_user_roles" supabase/migrations/0003_current_user_roles.sql
           grep -q "request_seller_payout" supabase/migrations/0004_financial_workflows.sql
           grep -q "admin_review_payment" supabase/migrations/0004_financial_workflows.sql
-          grep -q "enable row level security" supabase/migrations/0005_rls_hardening.sql
+          grep -q "orders_read_participant" supabase/migrations/0005_rls_hardening.sql
           grep -q "admin_list_users" supabase/migrations/0006_admin_delivery_ledger.sql
           grep -q "admin_review_seller" supabase/migrations/0006_admin_delivery_ledger.sql
           grep -q "seller_deliver_digital_product" supabase/migrations/0006_admin_delivery_ledger.sql
