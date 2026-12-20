@@ -160,6 +160,16 @@ as $$
 declare v_id uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
+  -- Serialize applications per account so concurrent requests cannot create duplicates.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(auth.uid()::text, 0)
+  );
+  if exists (
+    select 1 from public.seller_applications
+    where user_id=auth.uid() and status='pending'
+  ) then
+    raise exception 'A seller application is already pending review';
+  end if;
   if length(trim(coalesce(p_legal_name,''))) < 3
      or length(trim(coalesce(p_shop_name,''))) < 2
      or length(trim(coalesce(p_description,''))) < 20
