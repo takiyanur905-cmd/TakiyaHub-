@@ -95,3 +95,19 @@ Before enabling seller file uploads or digital delivery:
 
 ## Status
 Source review completed. This is not a penetration test or runtime verification. No live database, storage bucket, user account, payment, payout, or production setting was changed. Seller uploads and digital delivery must remain disabled until the release blockers are addressed and tested.
+
+
+## Revision 2 — frontend transfer fail-closed guard
+
+The main frontend now defines `DIGITAL_FILE_TRANSFER_ENABLED = false`. Both upload and download handlers return a Bengali explanation before making any Storage/RPC transfer request while this flag is false. The seller account no longer renders an upload control, and customer order history no longer renders a download action. The seller product form explains that uploads are paused pending server-side validation and security tests.
+
+This is a deliberate safety gate, not a completed upload/download implementation. The following remain required before changing the flag:
+- owner-approved file-type allow-list for the actual digital products sold;
+- server-side validation of file signature/content, extension, actual size and MIME;
+- quarantine/scanning or an explicitly reviewed restricted-format alternative;
+- verified private-bucket policies and object metadata integrity;
+- current-state entitlement checks covering payment, refund/chargeback, product publication and seller status;
+- isolated cross-user, replay, expiry, concurrency and signed-URL tests;
+- browser smoke tests against the canonical schema.
+
+The source changes were committed in `c9656a64d7d2973f537fe1e7e74b339366415ab0` (`app.js`) and `565cbe573cc24417e4153b69ee25ee0659c9ee8e` (`index.html`). GitHub returned no push workflow runs for the latest commit at the time of this check; no CI pass is claimed. No database or Storage configuration was changed.
