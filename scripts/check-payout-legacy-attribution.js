@@ -62,7 +62,7 @@ for (const phrase of [
 if (/set\s+approved_by\s*=\s*reviewed_by/i.test(draft) || /set\s+paid_by\s*=\s*reviewed_by/i.test(draft)) {
   failures.push('draft contains an unsafe blanket actor backfill from the legacy reviewer field');
 }
-if (!draft.includes('DRAFT ONLY') || !draft.includes('never fabricate historical actor identities')) {
+if (!draft.includes('DRAFT ONLY') || !draft.includes('never invent historical actor identities')) {
   failures.push('maker-checker draft no longer states its fail-closed legacy boundary');
 }
 
