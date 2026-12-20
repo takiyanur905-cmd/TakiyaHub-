@@ -84,6 +84,18 @@ if (!sellerReviewFn.includes('from public.profiles where id=v_user_id for update
   console.error('Seller approval must lock and verify the applicant account is active.');
   process.exit(1);
 }
+if (!sellerReviewFn.includes('A rejection reason of at least 5 characters is required') ||
+    !sellerReviewFn.includes('Review note must be 500 characters or fewer') ||
+    !sql[6].includes('A rejection reason of at least 5 characters is required') ||
+    !sql[6].includes('Review note must be 500 characters or fewer')) {
+  console.error('Seller and product review RPCs must enforce meaningful rejection reasons and bounded notes.');
+  process.exit(1);
+}
+if (!js.includes('seller-review-note-') || !js.includes('product-review-note-') ||
+    !js.includes('প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।')) {
+  console.error('Admin review UI must collect and validate a rejection reason.');
+  process.exit(1);
+}
 for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD_RECOVERY','order_status_events']) {
   if (!js.includes(required)) {
     console.error('Missing frontend integration:', required);
