@@ -66,7 +66,7 @@ jobs:
       - name: Check SQL dollar-quote delimiters
         run: node scripts/check-sql-delimiters.js
 
-  payout-draft-postgres-test:
+  payout-maker-checker-postgres-test:
     runs-on: ubuntu-latest
     services:
       postgres:
