@@ -4,7 +4,7 @@ const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false;
-const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+crypto.randomUUID().slice(0,8);
+const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){
@@ -96,14 +96,14 @@ async function auth(action){
 async function applySeller(){
  if(!user){say('sellerMsg','আগে লগইন করুন।');return;}
  const args={p_legal_name:$('legalName').value,p_shop_name:$('shopName').value,p_description:$('sellerDesc').value,p_contact_phone:$('sellerPhone').value};
- const {data,error}=await db.rpc('apply_as_seller',args);say('sellerMsg',error?'আবেদন ব্যর্থ: '+error.message:'আবেদন জমা হয়েছে। আবেদন আইডি: '+data);
+ const {data,error}=await db.rpc('apply_as_seller',args);say('sellerMsg',error?'আবেদন ব্যর্থ: '+error.message:'আবেদন জমা হয়েছে। আবেদন আইডি: '+data);if(!error)await loadAccountActivity();
 }
 async function submitProduct(){
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
  const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),price=Number($('productPrice').value);
  if(title.length<3||summary.length<10||!Number.isFinite(price)||price<0){say('productMsg','নাম, ১০ অক্ষরের বিবরণ এবং সঠিক মূল্য দিন।');return;}
  const payload={seller_id:user.id,title,slug:slug(title),summary,description:$('productDescription').value,category:$('productCategory').value.trim(),price_minor:Math.round(price*100),delivery_type:$('deliveryType').value,status:'pending_review'};
- const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
+ const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,legal_name,shop_name,description,contact_phone,created_at').eq('status','pending').order('created_at');
