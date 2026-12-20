@@ -92,14 +92,17 @@ set search_path = ''
 as $$
 declare
   v_old_status text;
+  v_status_changed boolean;
 begin
   if tg_op = 'INSERT' then
     v_old_status := null;
+    v_status_changed := true;
   else
     v_old_status := old.status::text;
+    v_status_changed := new.status is distinct from old.status;
   end if;
 
-  if tg_op = 'INSERT' or new.status is distinct from old.status then
+  if v_status_changed then
     insert into public.seller_payout_events(
       payout_request_id,seller_id,old_status,new_status,actor_id,
       approved_by,paid_by,transfer_reference,rejection_reason,admin_note
