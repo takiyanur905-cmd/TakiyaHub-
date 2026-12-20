@@ -93,3 +93,12 @@ The Staging-specific draft now adds `completed_by` and `completed_at`, enforces 
 ## Updated CI work
 
 The first dedicated Staging CI attempts exposed test-harness defects (the runtime test applied the migration twice, then the fixture had an unterminated dollar-quoted function body). These are test-only issues, not live database changes. The duplicate application was removed and the fixture delimiter corrected. A later CI run is in progress; no success claim is made until that run completes.
+
+## Broader SECURITY DEFINER ACL checks
+
+A catalog-wide read-only check of public SECURITY DEFINER functions found:
+- Every inspected SECURITY DEFINER function has an explicit `search_path` setting.
+- No inspected public SECURITY DEFINER function grants EXECUTE to PUBLIC or `anon`.
+- Service-role-only functions include the private digital-download claim/finalize and journal-posting paths; authenticated RPCs are separately role-gated in their bodies.
+
+This is a positive catalog-level result, not a substitute for per-function authorization tests. Runtime negative-path coverage is still required for role escalation, payment/refund transitions, campaign moderation, and the service-role download path.
