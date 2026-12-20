@@ -2,13 +2,13 @@
 
 ## Verified current CI
 
-GitHub Actions run 50660071460 (run #439), commit cb56c492d7aaacde24ffe384d00e4828f8fc6081, completed successfully in all four jobs:
+GitHub Actions run 50661336353 (run #440), commit 8051a45c5a325f8e59e60cd8025bb5d9c4f02912, completed successfully in all four jobs:
 - static-checks: success
 - migration-release-gate: success
 - full-schema-postgres-release-gate: success
 - payout-maker-checker-postgres-test: success
 
-The full-schema job applied migrations 001–010 to disposable PostgreSQL, then passed release assertions, payout lifecycle/RLS checks, and concurrent settlement race checks. The maker-checker job also passed its two-admin lifecycle/RLS and concurrent settlement tests. This is CI/disposable PostgreSQL evidence only, not a live Supabase or browser test.
+The full-schema job bootstrapped disposable Auth/Storage catalog stubs, applied migrations 001–010 in order, ran the read-only legacy payout preflight, applied the maker-checker migration, and passed full database Release Gate assertions, payout lifecycle/RLS checks, and concurrent settlement race checks. The maker-checker job also passed its two-admin lifecycle/RLS and concurrent settlement tests. Static checks include the auth lifecycle source contract, but explicitly do not prove real email delivery, sessions, recovery, or browser behavior. This is CI/disposable PostgreSQL evidence only, not a live Supabase or browser test.
 
 ## Read-only live project inventory
 
