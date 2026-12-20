@@ -158,6 +158,7 @@ begin
         select id into v_seller_payable
           from public.ledger_accounts
          where owner_user_id=v_comm.seller_id
+           and account_code='seller-payable:'||v_comm.seller_id::text
            and account_type='liability'
            and currency='BDT'
            and is_active
