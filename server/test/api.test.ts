@@ -56,6 +56,37 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((bb.data ?? []).some((x: {id:string})=>idsA.has(x.id))).toBe(false);
   });
 
+  it("cross-account customer order detail returns not found", async () => {
+    if (!userToken || !otherUserToken) return;
+    const ownOrders = await call("/api/v1/customer/orders", userToken);
+    expect(ownOrders.status).toBe(200);
+    const payload = await ownOrders.json();
+    const orderId = (payload.data ?? [])[0]?.id as string | undefined;
+    if (!orderId) return;
+    const response = await call(`/api/v1/customer/orders/${orderId}`, otherUserToken);
+    expect(response.status).toBe(404);
+  });
+
+  it("admin moderation mutation is protected", async () => {
+    const response = await call("/api/v1/admin/moderation/digital_products/00000000-0000-0000-0000-000000000000", undefined, {
+      method: "POST", body: JSON.stringify({ decision: "published", reason: "valid moderation reason" })
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it("invalid moderation table is rejected for authenticated users", async () => {
+    if (!userToken) return;
+    const response = await call("/api/v1/admin/moderation/not_a_table", userToken);
+    expect([400,403]).toContain(response.status);
+  });
+
+  it("seller listing submission requires authentication", async () => {
+    const response = await call("/api/v1/seller/digital-deliveries", undefined, {
+      method: "POST", body: JSON.stringify({})
+    });
+    expect(response.status).toBe(401);
+  });
+
   it("admin user management is protected", async () => {
     expect((await call("/api/v1/admin/users")).status).toBe(401);
   });
