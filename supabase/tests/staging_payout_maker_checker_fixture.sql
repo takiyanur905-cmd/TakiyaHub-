@@ -304,4 +304,14 @@ end $$;
 revoke all on function public.ensure_seller_payable_account(uuid) from public,anon,authenticated;
 grant execute on function public.ensure_seller_payable_account(uuid) to authenticated;
 
+do $
+begin
+  if not exists (select 1 from pg_roles where rolname='supabase_admin') then
+    create role supabase_admin;
+  end if;
+end $;
+grant usage, create on schema public to supabase_admin;
+alter default privileges for role supabase_admin in schema public
+  grant all on tables to anon, authenticated;
+
 grant truncate on all tables in schema public to anon, authenticated;
