@@ -247,11 +247,14 @@ commit;
  then
     raise exception 'valid provider reference and HTTPS evidence URL required';
   end if;
-  select p.*,o.customer_id,o.metadata->>'billable_type'
-    into v_payment,v_customer,v_campaign_type
+  select p into v_payment
     from public.payments p join public.orders o on o.id=p.order_id
    where p.id=p_payment_id for update of p;
-  if not found or v_customer<>auth.uid() then raise exception 'payment not found'; end if;
+  if not found then raise exception 'payment not found'; end if;
+  select o.customer_id,o.metadata->>'billable_type'
+    into v_customer,v_campaign_type
+    from public.orders o where o.id=v_payment.order_id;
+  if v_customer<>auth.uid() then raise exception 'payment not found'; end if;
   if v_campaign_type not in ('advertising','sponsored_promotion')
     or v_payment.provider<>'manual_review' then raise exception 'not a campaign payment'; end if;
   if v_payment.status<>'pending' then raise exception 'payment is not awaiting evidence'; end if;
