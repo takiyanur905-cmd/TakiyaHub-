@@ -51,7 +51,7 @@ requireMatch(payoutDraft, /where owner_user_id=v\.seller_id and account_type='li
 requireMatch(payoutDraft, /v_available_paisa < v\.amount_paisa/,
   'payout amount is not compared with available seller payable');
 requireMatch(runtime, /Only 600 paisa remains after partial-refund reversal[\s\S]*?seller payable balance is insufficient/,
-  'zero-earned-balance rejection runtime test missing');
+  'insufficient-balance-after-refund runtime test missing');
 requireMatch(runtime, /seller payable should remain 2,000 paisa/,
   'overspend regression must assert remaining liability balance');
 requireMatch(concurrency, /test-payout-race-0001',1000/,
@@ -65,7 +65,7 @@ requireMatch(paymentDraft, /create or replace function public\.admin_review_paym
   'Staging payment approval override missing');
 requireMatch(paymentDraft, /account_code='seller_commission_reversal'[\s\S]*?debit_paisa/,
   'seller earnings must debit the commission expense account');
-requireMatch(refundDraft, /where owner_user_id=v_comm.seller_id[\\s\\S]*?for update/i,
+requireMatch(refundDraft, /where owner_user_id=v_comm.seller_id[\s\S]*?for update/i,
   'refund reversal must lock the same seller payable account');
 requireMatch(refundDraft, /v_seller_available < v_reverse_delta/,
   'refund reversal must fail closed when seller payable is insufficient');
