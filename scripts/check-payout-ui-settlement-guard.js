@@ -19,6 +19,11 @@ if (!app.includes("select('id,amount_minor,status,admin_note,transfer_reference,
   failures.push('seller payout history must show the external transfer reference and review/paid timestamps when available');
 }
 
+if (!app.includes("payable.data?.find(x=>x.currency==='BDT')?.accrued_payable_minor") ||
+    !app.includes('খোলা পেআউট অনুরোধ বাদ দিয়ে নতুন অনুরোধের সীমা সার্ভার যাচাই করবে')) {
+  failures.push('seller payable UI must explicitly display BDT and explain that open payout reservations are enforced server-side');
+}
+
 if (failures.length) {
   console.error('Payout UI settlement guard failed:');
   for (const failure of failures) console.error(' - ' + failure);
