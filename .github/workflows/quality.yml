@@ -19,3 +19,13 @@ jobs:
           node --check scripts/check.js
       - name: Check frontend DOM references
         run: node scripts/check.js
+
+  migration-release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify reviewed migration inventory
+        run: node scripts/check-migration-inventory.js
