@@ -8,6 +8,9 @@ const sql = fs.readFileSync(
   'utf8'
 );
 const required = [
+  [/revoke all on table public\.refunds, public\.refund_reviews from anon, authenticated/i, 'remove broad client table privileges'],
+  [/grant select on table public\.refunds, public\.refund_reviews to authenticated/i, 'preserve authenticated read-only access'],
+
   [/create or replace function public\.admin_review_refund/i, 'server-side refund approval RPC'],
   [/p_decision is null or p_decision not in \('approved','rejected'\)/i, 'strict refund decision validation'],
   [/refund is not awaiting review/i, 'refund approval state transition'],
