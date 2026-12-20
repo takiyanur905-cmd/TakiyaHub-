@@ -4,11 +4,14 @@
 
 begin;
 
+-- Use a dedicated seller so prior NET payment/payout fixtures cannot contaminate this debt test.
+insert into auth.users(id) values ('00000000-0000-0000-0000-000000000005') on conflict do nothing;
+
 insert into public.orders(id,customer_id,seller_id)
 values(
  '10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000001'
+ '00000000-0000-0000-0000-000000000005'
 );
 
 insert into public.payments(id,order_id,amount_paisa)
@@ -22,7 +25,7 @@ insert into public.commissions(id,order_id,seller_id,amount_paisa,status)
 values(
  '30000000-0000-0000-0000-000000000001',
  '10000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000001',
+ '00000000-0000-0000-0000-000000000005',
  1000,'approved'
 );
 
@@ -31,7 +34,7 @@ values(
 -- Seed the helper call as a finance admin, matching the production authorization contract.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 -- Refund completion creates/reuses the seller payable account through the helper.
-select public.ensure_seller_payable_account('00000000-0000-0000-0000-000000000001');
+select public.ensure_seller_payable_account('00000000-0000-0000-0000-000000000005');
 
 insert into public.journal_entries(idempotency_key,source_type,description)
 values
@@ -41,8 +44,8 @@ insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_
 select je.id,la.id,x.debit,x.credit
 from (values
  ('fixture-seller-net-earned','cash_clearing',1000::bigint,0::bigint),
- ('fixture-seller-net-earned','seller_payable_00000000000000000000000000000001',0::bigint,1000::bigint),
- ('fixture-seller-net-paid','seller_payable_00000000000000000000000000000001',1000::bigint,0::bigint),
+ ('fixture-seller-net-earned','seller_payable_00000000000000000000000000000005',0::bigint,1000::bigint),
+ ('fixture-seller-net-paid','seller_payable_00000000000000000000000000000005',1000::bigint,0::bigint),
  ('fixture-seller-net-paid','cash_clearing',0::bigint,1000::bigint)
 ) x(entry_key,account_code,debit,credit)
 join public.journal_entries je on je.idempotency_key=x.entry_key
@@ -160,8 +163,8 @@ begin
   -- The two partial refunds must leave a 400 debit balance (seller debt).
   if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
         from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id
-       where la.account_code='seller_payable_00000000000000000000000000000001') <> -400 then
-    raise exception 'expected seller payable debit balance -400 after prior withdrawal and refunds; actual balance %', (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0) from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id where la.account_code='seller_payable_00000000000000000000000000000001');
+       where la.account_code='seller_payable_00000000000000000000000000000005') <> -400 then
+    raise exception 'expected seller payable debit balance -400 after prior withdrawal and refunds; actual balance %', (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0) from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id where la.account_code='seller_payable_00000000000000000000000000000005');
   end if;
 
   if exists(
@@ -215,7 +218,7 @@ do $$
 declare v_seller_account uuid; v_cash uuid;
 begin
   select id into v_seller_account from public.ledger_accounts
-   where account_code='seller_payable_00000000000000000000000000000001';
+   where account_code='seller_payable_00000000000000000000000000000005';
   select id into v_cash from public.ledger_accounts where account_code='cash_clearing';
   perform public.post_journal_entry(
     'fixture-future-net-earning','fixture',null,'Future NET earning offsets refund debt',
@@ -232,9 +235,9 @@ end $$;
 
 -- Seller debt must block withdrawals until future NET earnings offset it.
 insert into public.seller_profiles(user_id,verification_status)
-values('00000000-0000-0000-0000-000000000001','approved');
+values('00000000-0000-0000-0000-000000000005','approved');
 
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',true);
 set role authenticated;
 do $$
 declare v_message text;
@@ -258,7 +261,7 @@ do $$
 declare v_seller_account uuid; v_cash uuid;
 begin
   select id into v_seller_account from public.ledger_accounts
-   where account_code='seller_payable_00000000000000000000000000000001';
+   where account_code='seller_payable_00000000000000000000000000000005';
   select id into v_cash from public.ledger_accounts where account_code='cash_clearing';
   perform public.post_journal_entry(
     'fixture-future-net-earning-300','fixture',null,'Additional NET earning after refund debt offset',
