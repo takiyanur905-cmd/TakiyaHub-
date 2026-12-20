@@ -28,6 +28,7 @@ jobs:
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
+          node --check scripts/check-staging-payout-balance.js
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
@@ -54,6 +55,8 @@ jobs:
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
         run: node scripts/check-staging-rpc-auth-matrix.js
+      - name: Check Staging payout balance and concurrency contract
+        run: node scripts/check-staging-payout-balance.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
