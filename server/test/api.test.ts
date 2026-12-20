@@ -107,7 +107,7 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/seller/listings")).status).toBe(401);
   });
 
-  it("seller payout history is protected", async () => {
+  it("seller commission statement is protected", async () => {\n    expect((await call("/api/v1/seller/statement")).status).toBe(401);\n  });\n\n  it("seller payout history is protected", async () => {
     expect((await call("/api/v1/seller/payouts")).status).toBe(401);
   });
 
