@@ -202,6 +202,92 @@ $$;
 revoke all on function public.admin_review_payment(uuid,text,text) from public,anon;
 grant execute on function public.admin_review_payment(uuid,text,text) to authenticated;
 
+-- 3b) Payout requests use the posted Seller Payable ledger balance.
+-- This carries a debit balance (refund debt after prior withdrawal) forward:
+-- future payment credits first offset that debt. Paid payouts are NOT subtracted
+-- again because their journal already debited Seller Payable. Only open requests
+-- reserve funds.
+create or replace function public.request_seller_payout(
+  p_amount_paisa bigint,
+  p_method text,
+  p_destination_masked text,
+  p_idempotency_key text
+) returns uuid
+language plpgsql
+security definer
+set search_path = '', 'pg_temp'
+as $
+declare
+  v_id uuid;
+  v_existing public.payouts%rowtype;
+  v_seller_status text;
+  v_seller_account uuid;
+  v_available bigint;
+  v_reserved bigint;
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if p_amount_paisa is null or p_amount_paisa<=0
+     or length(trim(coalesce(p_method,'')))<2
+     or length(trim(coalesce(p_destination_masked,'')))<4
+     or length(trim(coalesce(p_idempotency_key,'')))<12
+     or length(trim(p_idempotency_key))>128 then
+    raise exception 'invalid payout request';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('takiya-payout-key'),hashtext(p_idempotency_key));
+  select * into v_existing from public.payouts
+   where idempotency_key=trim(p_idempotency_key) for update;
+  if found then
+    if v_existing.seller_id<>auth.uid()
+       or v_existing.amount_paisa<>p_amount_paisa
+       or v_existing.method<>trim(p_method)
+       or v_existing.destination_masked<>trim(p_destination_masked) then
+      raise exception 'idempotency key already used for a different request';
+    end if;
+    return v_existing.id;
+  end if;
+
+  select verification_status into v_seller_status
+    from public.seller_profiles where user_id=auth.uid() for update;
+  if coalesce(v_seller_status,'')<>'approved' then
+    raise exception 'seller verification required';
+  end if;
+
+  select id into v_seller_account from public.ledger_accounts
+   where account_code='seller_payable_'||replace(auth.uid()::text,'-','')
+     and owner_user_id=auth.uid() and account_type='liability'
+     and currency='BDT' and is_active for update;
+  if v_seller_account is null then
+    raise exception 'seller has no posted payable balance';
+  end if;
+
+  select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint
+    into v_available from public.journal_lines jl
+   where jl.account_id=v_seller_account;
+
+  select coalesce(sum(amount_paisa),0)::bigint into v_reserved
+    from public.payouts
+   where seller_id=auth.uid()
+     and status in ('requested','under_review','approved','processing');
+
+  if p_amount_paisa>greatest(v_available-v_reserved,0) then
+    raise exception 'payout exceeds available net seller payable after refunds and reservations';
+  end if;
+
+  insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+  values(auth.uid(),trim(p_idempotency_key),p_amount_paisa,trim(p_method),trim(p_destination_masked))
+  returning id into v_id;
+
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+  values(auth.uid(),'seller.payout.requested','payout',v_id,
+    jsonb_build_object('amount_paisa',p_amount_paisa,
+      'ledger_available_paisa',v_available,'reserved_paisa',v_reserved));
+  return v_id;
+end;
+$;
+revoke all on function public.request_seller_payout(bigint,text,text,text) from public,anon;
+grant execute on function public.request_seller_payout(bigint,text,text,text) to authenticated;
+
 -- 4) A payout cannot be marked paid unless the seller's posted payable balance
 -- covers it. Journal and status update are atomic in this transaction.
 alter table public.payouts
