@@ -176,6 +176,16 @@ begin
     raise exception 'Ledger immutability triggers are missing';
   end if;
 
+  if has_column_privilege('authenticated','public.profiles','role','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','is_active','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','id','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','created_at','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','updated_at','UPDATE')
+     or not has_column_privilege('authenticated','public.profiles','display_name','UPDATE')
+     or not has_column_privilege('authenticated','public.profiles','phone','UPDATE') then
+    raise exception 'Authenticated users may update only profile display_name and phone columns';
+  end if;
+
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='guard_profile_update'
