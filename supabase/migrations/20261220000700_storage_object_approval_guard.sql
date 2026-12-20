@@ -9,6 +9,7 @@ as $$
 declare
   v_delivery text;
   v_seller_id uuid;
+  v_seller_active boolean;
   v_file_path text;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
@@ -18,6 +19,12 @@ begin
   where id=p_product_id and status='pending_review'
   for update;
   if not found then raise exception 'Pending listing not found'; end if;
+
+  select (role='seller' and is_active=true) into v_seller_active
+  from public.profiles where id=v_seller_id;
+  if p_approve and v_seller_active is distinct from true then
+    raise exception 'Only an active approved seller can publish a listing';
+  end if;
 
   if p_approve and v_delivery='digital_file' then
     select f.object_path into v_file_path
