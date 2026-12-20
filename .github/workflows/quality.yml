@@ -155,6 +155,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run partial-refund commission cumulative-delta regression
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
       - name: Run concurrent settlement race on full migration schema
         run: bash scripts/test-payout-concurrency.sh
 
