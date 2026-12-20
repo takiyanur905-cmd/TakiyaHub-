@@ -177,6 +177,13 @@ if (!sql[2].includes('for share of p') ||
   console.error('Order creation must lock published product rows while pricing and snapshotting order items.');
   process.exit(1);
 }
+const filePolicySection = sql[2].slice(sql[2].indexOf('create policy product_files_seller_update'), sql[2].indexOf('-- Storage object access'));
+const storageMutationSection = sql[2].slice(sql[2].indexOf('create policy takiyah_private_update'), sql[2].indexOf('-- Listing approval'));
+if (!filePolicySection.includes("s.role='seller'") || !filePolicySection.includes('s.is_active=true') ||
+    !storageMutationSection.includes("s.role='seller'") || !storageMutationSection.includes('s.is_active=true')) {
+  console.error('Inactive or non-seller accounts must not update or delete private product file metadata or Storage objects.');
+  process.exit(1);
+}
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
 
 const migrationDir = 'supabase/migrations';
