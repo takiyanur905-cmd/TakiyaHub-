@@ -99,5 +99,3 @@ insert into public.ledger_accounts(account_code,account_name,account_type,owner_
 values
  ('seller-payable-1','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
  ('cash_clearing','Provider clearing','asset',null);
-insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
-values('00000000-0000-0000-0000-000000000001','test-payout-key-0001',5000,'provider','***1234');
