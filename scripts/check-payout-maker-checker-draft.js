@@ -12,9 +12,9 @@ for (const file of [draftPath, reviewPath]) {
 const sql = fs.readFileSync(draftPath, 'utf8');
 const review = fs.readFileSync(reviewPath, 'utf8');
 const failures = [];
-const dollarMarkers = (sql.match(/\\$\\$/g) || []).length;
+const dollarMarkers = (sql.match(/\$\$/g) || []).length;
 if (dollarMarkers === 0 || dollarMarkers % 2 !== 0) failures.push('SQL dollar-quote delimiters are missing or unbalanced');
-if (/\\nend \\$;\\n/.test(sql)) failures.push('single-dollar PL/pgSQL function terminator found');
+if (/\nend \$;\n/.test(sql)) failures.push('single-dollar PL/pgSQL function terminator found');
 
 function requireText(text, phrase, message) {
   if (!text.includes(phrase)) failures.push(message);
