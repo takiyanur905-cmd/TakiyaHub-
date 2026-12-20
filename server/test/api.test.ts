@@ -56,6 +56,22 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((bb.data ?? []).some((x: {id:string})=>idsA.has(x.id))).toBe(false);
   });
 
+  it("admin user management is protected", async () => {
+    expect((await call("/api/v1/admin/users")).status).toBe(401);
+  });
+
+  it("seller delivery is protected", async () => {
+    expect((await call("/api/v1/seller/digital-deliveries", undefined, { method: "POST", body: JSON.stringify({}) })).status).toBe(401);
+  });
+
+  it("moderation queue is protected", async () => {
+    expect((await call("/api/v1/admin/moderation/digital_products")).status).toBe(401);
+  });
+
+  it("customer digital delivery list is protected", async () => {
+    expect((await call("/api/v1/customer/digital-deliveries")).status).toBe(401);
+  });
+
   it("finance credentials are optional in local smoke mode but must be supplied in release CI", () => {
     if (process.env.RELEASE_GATE === "true") expect(financeToken).toBeTruthy();
   });
