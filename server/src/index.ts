@@ -133,7 +133,7 @@ app.post("/api/v1/admin/payments/:paymentId/decision", auth, requireRoles(["supe
   const parsed = z.object({ p_decision: z.enum(["approved", "rejected"]), p_reason: z.string().trim().min(5).max(1000) }).safeParse(req.body);
   if (!id.safeParse(req.params.paymentId).success || !parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT" } }); return; }
   const { error } = await req.db!.rpc("admin_review_payment", { p_payment_id: req.params.paymentId, ...parsed.data });
-  if (error) { res.status(409).json({ error: { code: "WORKFLOW_REJECTED", message: error.message } }); return; }
+  if (error) { res.status(409).json({ error: { code: "WORKFLOW_REJECTED" } }); return; }
   res.json({ data: { reviewed: true } });
 }));
 app.post("/api/v1/admin/refunds/:refundId/decision", auth, requireRoles(["super_admin","finance_admin"]), wrap(async (req, res) => {
