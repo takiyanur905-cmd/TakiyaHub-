@@ -137,7 +137,7 @@ begin
     select v_id,(x->>'account_id')::uuid,(x->>'debit_paisa')::bigint,(x->>'credit_paisa')::bigint
     from jsonb_array_elements(p_lines) x;
   return v_id;
-end $;
+end $$;
 revoke all on function public.post_journal_entry(text,text,uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.post_journal_entry(text,text,uuid,text,jsonb) to service_role;
 
