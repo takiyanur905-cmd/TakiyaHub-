@@ -337,6 +337,39 @@ begin
     where n.nspname='public' and c.relname='seller_payout_events'
       and tr.tgname='seller_payout_events_no_truncate' and not tr.tgisinternal
   ) then raise exception 'Payout audit history can be truncated'; end if;
+  if not has_table_privilege('authenticated','public.seller_payout_events','SELECT')
+     or has_table_privilege('authenticated','public.seller_payout_events','INSERT')
+     or has_table_privilege('authenticated','public.seller_payout_events','UPDATE')
+     or has_table_privilege('authenticated','public.seller_payout_events','DELETE')
+     or has_table_privilege('authenticated','public.seller_payout_events','TRUNCATE')
+     or has_table_privilege('anon','public.seller_payout_events','SELECT')
+     or has_table_privilege('anon','public.seller_payout_events','INSERT')
+     or has_table_privilege('anon','public.seller_payout_events','UPDATE')
+     or has_table_privilege('anon','public.seller_payout_events','DELETE')
+     or has_table_privilege('anon','public.seller_payout_events','TRUNCATE')
+     or not exists (
+       select 1 from pg_policies
+       where schemaname='public' and tablename='seller_payout_events'
+         and policyname='seller_payout_events_owner_admin_read'
+         and cmd='SELECT'
+         and qual like '%is_admin%'
+         and qual like '%seller_payout_requests%'
+         and qual like '%seller_id%'
+     ) then
+    raise exception 'Payout event log grants or seller/admin read isolation are incorrect';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='capture_seller_payout_event'
+      and p.prosecdef
+      and exists (
+        select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting)
+        where s.setting like 'search_path=%'
+      )
+  ) or has_function_privilege('anon','public.capture_seller_payout_event()','EXECUTE')
+    or has_function_privilege('authenticated','public.capture_seller_payout_event()','EXECUTE') then
+    raise exception 'Payout event capture function ownership boundary or ACL is incorrect';
+  end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='capture_seller_payout_event'
