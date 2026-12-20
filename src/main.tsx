@@ -45,6 +45,13 @@ function App() {
   const [profilePhone, setProfilePhone] = React.useState("");
   const [profileNotice, setProfileNotice] = React.useState("");
   const [profileBusy, setProfileBusy] = React.useState(false);
+  const [serviceTitle, setServiceTitle] = React.useState("");
+  const [serviceDescription, setServiceDescription] = React.useState("");
+  const [servicePrice, setServicePrice] = React.useState("");
+  const [serviceDeliveryDays, setServiceDeliveryDays] = React.useState("3");
+  const [serviceBusy, setServiceBusy] = React.useState(false);
+  const [serviceNotice, setServiceNotice] = React.useState("");
+  const [serviceListings, setServiceListings] = React.useState<Array<{id:string;title:string;price_paisa:number;status:string;created_at:string}>>([]);
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -75,6 +82,12 @@ function App() {
       if (alive && profile) {
         setProfileName(profile.display_name ?? "");
         setProfilePhone(profile.phone ?? "");
+      }
+      if (loadedRoles.includes("seller")) {
+        const { data: listings } = await supabase.from("service_listings")
+          .select("id,title,price_paisa,status,created_at").eq("seller_id",session.user.id)
+          .order("created_at",{ascending:false}).limit(50);
+        if (alive) setServiceListings((listings ?? []) as typeof serviceListings);
       }
       if (loadedRoles.some((role) => ["super_admin","support_admin","seller_admin"].includes(role))) {
         const { data: users, error: usersError } = await supabase.rpc("admin_list_users", {
@@ -170,13 +183,47 @@ function App() {
         p_user_id: userId, p_role: roleChoice, p_grant: grant
       });
       if (error) throw error;
-      await loadAdminUsers(adminUserOffset);
+      const { data: refreshed, error: refreshError } = await supabase.rpc("admin_list_users", {
+        p_search: adminUserSearch.trim() || null, p_limit: 50, p_offset: adminUserOffset
+      });
+      if (refreshError) throw refreshError;
+      setAdminUsers((refreshed ?? []) as typeof adminUsers);
       setAdminUsersNotice(grant ? "Role granted and audit logged." : "Role revoked and audit logged.");
     } catch {
       setAdminUsersNotice("Role change was rejected. Check permissions and try again.");
     } finally {
       setAdminUsersBusy(false);
     }
+  };
+
+  const createServiceListing = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || serviceBusy || !roles.includes("seller")) return;
+    const taka = Number(servicePrice);
+    if (!Number.isFinite(taka) || taka < 0 || taka > 1000000000) {
+      setServiceNotice("Enter a valid price in BDT."); return;
+    }
+    setServiceBusy(true); setServiceNotice("");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in required.");
+      const { error } = await supabase.from("service_listings").insert({
+        seller_id:user.id, title:serviceTitle.trim(), description:serviceDescription.trim(),
+        price_paisa:Math.round(taka*100), delivery_days:Number(serviceDeliveryDays), status:"draft"
+      });
+      if (error) throw error;
+      const { data, error: listError } = await supabase.from("service_listings")
+        .select("id,title,price_paisa,status,created_at").eq("seller_id",user.id)
+        .order("created_at",{ascending:false}).limit(50);
+      if (listError) throw listError;
+      setServiceListings((data ?? []) as typeof serviceListings);
+      setServiceTitle(""); setServiceDescription(""); setServicePrice(""); setServiceDeliveryDays("3");
+      setServiceNotice("Service listing saved as draft. Submit for moderation after reviewing the details.");
+    } catch (error) {
+      setServiceNotice(error instanceof Error && error.message.includes("row-level security")
+        ? "Only approved sellers can create or edit listings."
+        : "Could not save this listing. Check the fields and your seller verification status.");
+    } finally { setServiceBusy(false); }
   };
 
   const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -304,6 +351,22 @@ function App() {
           <span>Showing {adminUsers.length} · Offset {adminUserOffset}</span>
           <button disabled={adminUsersBusy || adminUsers.length < 50} onClick={() => void loadAdminUsers(adminUserOffset+50)}>Next</button>
         </div>
+      </section>}
+      {userEmail && isSeller && <section className="panel seller-workspace-panel">
+        <span className="eyebrow">SELLER · LISTING WORKSPACE</span><h2>Create a service listing</h2>
+        <p>New services start as drafts. Only approved seller accounts can write marketplace listings.</p>
+        <form className="auth-form" onSubmit={(event) => void createServiceListing(event)}>
+          <label>Service title<input value={serviceTitle} onChange={(event) => setServiceTitle(event.target.value)} minLength={3} maxLength={140} required /></label>
+          <label>Description<textarea value={serviceDescription} onChange={(event) => setServiceDescription(event.target.value)} minLength={10} maxLength={5000} rows={4} required /></label>
+          <label>Price (BDT)<input type="number" min="0" max="1000000000" step="0.01" value={servicePrice} onChange={(event) => setServicePrice(event.target.value)} required /></label>
+          <label>Delivery time (days)<input type="number" min="0" max="365" value={serviceDeliveryDays} onChange={(event) => setServiceDeliveryDays(event.target.value)} required /></label>
+          <button className="auth-submit" type="submit" disabled={serviceBusy}>{serviceBusy ? "Saving…" : "Save as draft"}</button>
+        </form>
+        {serviceNotice && <div className="auth-message" role="status">{serviceNotice}</div>}
+        <h3>Your service listings ({serviceListings.length})</h3>
+        {serviceListings.map((item) => <article className="seller-queue-item" key={item.id}>
+          <div><strong>{item.title}</strong><small>৳{(item.price_paisa/100).toFixed(2)} · {item.status}</small></div>
+        </article>)}
       </section>}
       {userEmail && !isAdmin && <section className="panel profile-panel">
         <span className="eyebrow">CUSTOMER · PROFILE & SECURITY</span><h2>My profile</h2>
