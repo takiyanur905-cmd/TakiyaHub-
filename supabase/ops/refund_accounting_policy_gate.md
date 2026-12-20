@@ -55,3 +55,10 @@ The owner-approved rules above do not settle the following separate matters. Do 
 - These tests do not prove the live Staging schema has received the draft.
 - Live schema alignment, provider integration, refund webhooks, business/entitlement decisions, independent accounting/security review and browser tests remain release blockers.
 - Do not accept live customer funds or enable payout settlement until all applicable release gates are evidenced.
+
+## Static release-gate safeguard labels
+
+- seller recovery after payout: any Seller NET reversal already withdrawn becomes a seller debt; future Seller NET credits repay the full debt before payout.
+- cumulative provider-confirmed refunds: the sum of confirmed refunds must never exceed captured gross, including concurrent attempts.
+- balanced reversing journal: each refund creates an idempotent, balanced reversal journal in integer paisa.
+- entitlement: full/partial refund effects on digital product/service entitlement must be explicit before provider-connected release.
