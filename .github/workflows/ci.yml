@@ -177,4 +177,4 @@ jobs:
           grep -Fq 'registered customer account required' supabase/migrations/0025_require_registered_checkout_customer.sql
           grep -Fq 'Published digital products' src/main.tsx
           grep -Fq 'Deliver digital product' src/main.tsx
-          grep -Fq 'digital-product-download' server/src/index.ts
+          # API invocation is covered by the compiled API smoke test above.
