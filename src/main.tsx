@@ -81,6 +81,8 @@ function App() {
   const [adminModerationTable,setAdminModerationTable]=React.useState("digital_products");
   const [adminModerationRows,setAdminModerationRows]=React.useState<Array<{id:string;status:string;created_at:string}>>([]);
   const [adminModerationNotice,setAdminModerationNotice]=React.useState("");
+  const [affiliateProgramQueue,setAffiliateProgramQueue]=React.useState<Array<{id:string;owner_id:string;merchant_name:string;program_name:string;destination_url:string;commission_bps:number;status:string;created_at:string}>>([]);
+  const [affiliateProgramNotice,setAffiliateProgramNotice]=React.useState("");
   const [financeSummaryBusy, setFinanceSummaryBusy] = React.useState(false);
   const [recentAuditLogs, setRecentAuditLogs] = React.useState<Array<{id:number;action:string;entity_type:string;entity_id:string|null;created_at:string}>>([]);
   const [auditLogsNotice, setAuditLogsNotice] = React.useState("");
@@ -198,6 +200,13 @@ function App() {
         if(alive){
           if(moderationError) setAdminModerationNotice("Moderation queue could not be loaded.");
           else setAdminModerationRows((moderation ?? []) as typeof adminModerationRows);
+        }
+        const {data: affiliateQueue,error: affiliateQueueError}=await supabase.rpc("admin_list_affiliate_programs",{
+          p_status:"pending_review",p_limit:100,p_offset:0
+        });
+        if(alive){
+          if(affiliateQueueError) setAffiliateProgramNotice("Affiliate program review queue unavailable. Apply migration 0018 and check permissions.");
+          else setAffiliateProgramQueue((affiliateQueue ?? []) as typeof affiliateProgramQueue);
         }
       }
       if (loadedRoles.some((role) => ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"].includes(role))) {
@@ -327,6 +336,26 @@ function App() {
       await loadModerationQueue();
       setAdminDecisionReason("");setAdminModerationNotice("Listing moderation decision saved and audit logged.");
     }catch{setAdminModerationNotice("Moderation was rejected. Check listing status, supported decision and permissions.");}
+    finally{setAdminDecisionBusy(null);}
+  };
+
+  const reviewAffiliateProgram = async (programId:string,decision:"approved"|"rejected"|"paused") => {
+    if(!supabase || adminDecisionBusy) return;
+    if(adminDecisionReason.trim().length<5){setAffiliateProgramNotice("Review reason must be at least 5 characters.");return;}
+    setAdminDecisionBusy(programId);setAffiliateProgramNotice("");
+    try{
+      const {error}=await supabase.rpc("admin_review_affiliate_program",{
+        p_program_id:programId,p_decision:decision,p_reason:adminDecisionReason.trim()
+      });
+      if(error) throw error;
+      const {data,error:queueError}=await supabase.rpc("admin_list_affiliate_programs",{
+        p_status:"pending_review",p_limit:100,p_offset:0
+      });
+      if(queueError) throw queueError;
+      setAffiliateProgramQueue((data ?? []) as typeof affiliateProgramQueue);
+      setAdminDecisionReason("");
+      setAffiliateProgramNotice("Affiliate program decision saved and audit logged.");
+    }catch{setAffiliateProgramNotice("Affiliate program review was rejected. Check its current state and your permissions.");}
     finally{setAdminDecisionBusy(null);}
   };
 
@@ -680,6 +709,19 @@ function App() {
           </div>}
           {affiliateReconciliation && <div className="auth-message" role="status">Unmatched attributed clicks: {affiliateReconciliation.unmatched_converted_clicks??0}</div>}
         </>}
+      </section>}
+      {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
+        <span className="eyebrow">ADMIN · AFFILIATE PROGRAM REVIEW</span>
+        <h2>Affiliate program approvals ({affiliateProgramQueue.length})</h2>
+        {affiliateProgramNotice && <div className="auth-message" role="status">{affiliateProgramNotice}</div>}
+        <label>Decision reason<input value={adminDecisionReason} onChange={(event)=>setAdminDecisionReason(event.target.value)} minLength={5} maxLength={1000} placeholder="Explain the review decision" /></label>
+        {affiliateProgramQueue.length===0?<p>No affiliate programs awaiting review.</p>:affiliateProgramQueue.map(program=><article className="seller-queue-item" key={program.id}>
+          <div><strong>{program.program_name} · {program.merchant_name}</strong><small>{program.commission_bps/100}% commission · Owner {program.owner_id} · {new Date(program.created_at).toLocaleDateString()}</small><small><a href={program.destination_url} target="_blank" rel="noreferrer">Review destination</a></small></div>
+          <div className="seller-queue-actions">
+            <button disabled={adminDecisionBusy!==null} onClick={()=>void reviewAffiliateProgram(program.id,"approved")}>Approve</button>
+            <button disabled={adminDecisionBusy!==null} onClick={()=>void reviewAffiliateProgram(program.id,"rejected")}>Reject</button>
+          </div>
+        </article>)}
       </section>}
       {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
         <span className="eyebrow">ADMIN · LISTING MODERATION</span><h2>Review pending listings</h2>
