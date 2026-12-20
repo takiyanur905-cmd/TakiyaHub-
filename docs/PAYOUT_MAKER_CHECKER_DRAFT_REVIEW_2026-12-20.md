@@ -161,3 +161,12 @@ The correction is source-level only. The Release Gate SQL has not yet been execu
 ## Revision 9 — Expanded payout lifecycle source assertions
 
 Expanded `scripts/check-payout-maker-checker-draft.js` to check additional fail-closed source invariants in the draft: admin identity and action allow-list, requested/approved state transitions, payout row locking, seller payable account locking, external transfer-reference length bounds, ledger transaction and entry creation, balanced-ledger verification before paid status, event actor attribution, seller-owned/admin event visibility, and rejection of audit-event UPDATE/DELETE. These checks improve regression detection but remain text/source-contract assertions; they do not parse or execute PostgreSQL, prove concurrency behavior, or replace isolated database runtime tests. The draft remains separate from active migrations and is NOT READY TO APPLY.
+
+
+## Revision 10 — open-state legacy review metadata guard
+
+A further source review found that the lifecycle constraint required the new actor fields to be empty for `requested` and `cancelled` rows, but did not explicitly require the legacy `reviewed_by` and `reviewed_at` fields to be empty in those states. The reviewed draft now requires both legacy review fields, the new approval/rejection fields, rejection reason, payer, paid timestamp, and transfer reference to be null for `requested` and `cancelled` states.
+
+The static draft checker now asserts the requested/cancelled clauses, and the SQL Release Gate now inspects the catalog-rendered constraint definition for both conditions. This makes unexpected legacy review metadata fail closed rather than allowing a row to appear open while carrying historical review attribution.
+
+This is a source-level correction only. It may expose additional legacy rows during constraint validation and does not resolve them automatically. The read-only preflight must be reviewed on an isolated clone, and the SQL must be executed and tested in disposable PostgreSQL. No active migration was changed, no database was modified, and the Release Gate remains intentionally blocked until maker-checker is part of the reviewed active migration sequence.
