@@ -62,6 +62,10 @@ function App() {
   const [digitalCatalog,setDigitalCatalog]=React.useState<Array<{id:string;title:string;description:string|null;price_paisa:number;seller_id:string;version:number;created_at:string}>>([]);
   const [digitalCheckoutBusy,setDigitalCheckoutBusy]=React.useState<string|null>(null);
   const [digitalCheckoutNotice,setDigitalCheckoutNotice]=React.useState("");
+  const [digitalPayment,setDigitalPayment]=React.useState<{order_id:string;payment_id:string;amount_paisa:number}|null>(null);
+  const [digitalPaymentMethod,setDigitalPaymentMethod]=React.useState<"bkash"|"rocket"|"nagad">("bkash");
+  const [digitalTransactionId,setDigitalTransactionId]=React.useState("");
+  const [digitalPaymentBusy,setDigitalPaymentBusy]=React.useState(false);
 
 
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
@@ -697,7 +701,7 @@ function App() {
 
   const createDigitalProductOrder = async (productId:string) => {
     if(!supabase || digitalCheckoutBusy) return;
-    setDigitalCheckoutBusy(productId);setDigitalCheckoutNotice("");
+    setDigitalCheckoutBusy(productId);setDigitalCheckoutNotice("");setDigitalPayment(null);
     try{
       const {data:{user}}=await supabase.auth.getUser();
       if(!user) throw new Error("Sign in required.");
@@ -709,13 +713,36 @@ function App() {
         .select("id,order_number,feature_key,status,total_paisa,currency,created_at")
         .eq("id",orderId).maybeSingle();
       if(orderReadError || !order) throw new Error("Order created but could not be read back.");
+      const {data:payment,error:paymentError}=await supabase.from("payments")
+        .select("id,amount_paisa,status").eq("order_id",orderId).eq("status","pending").maybeSingle();
+      if(paymentError || !payment) throw new Error("Order exists, but its pending payment could not be loaded.");
       setCustomerOrders(current=>[order as typeof customerOrders[number],...current.filter(item=>item.id!==order.id)]);
-      setDigitalCheckoutNotice("Order created. Payment is not enabled yet; no money has been charged.");
+      setDigitalPayment({order_id:orderId,payment_id:payment.id,amount_paisa:payment.amount_paisa});
+      setDigitalCheckoutNotice("Order created. Send Money and submit the Transaction ID below; Finance Admin must verify receipt before the order is paid.");
     }catch(error){
       setDigitalCheckoutNotice(error instanceof Error && /not enabled/i.test(error.message)
         ?"Digital Products Marketplace is currently disabled by Admin."
         :"Could not create the order. Confirm the product is published and checkout is enabled.");
     }finally{setDigitalCheckoutBusy(null);}
+  };
+
+  const submitDigitalPayment = async () => {
+    if(!supabase||!digitalPayment||digitalPaymentBusy) return;
+    if(digitalTransactionId.trim().length<4||digitalTransactionId.trim().length>200){
+      setDigitalCheckoutNotice("সঠিক Transaction ID দিন।");return;
+    }
+    setDigitalPaymentBusy(true);setDigitalCheckoutNotice("");
+    try{
+      const {error}=await supabase.rpc("submit_campaign_manual_payment",{
+        p_payment_id:digitalPayment.payment_id,
+        p_payment_method:digitalPaymentMethod,
+        p_transaction_id:digitalTransactionId.trim()
+      });
+      if(error) throw error;
+      setDigitalPayment(null);setDigitalTransactionId("");setDigitalPaymentMethod("bkash");
+      setDigitalCheckoutNotice("Transaction ID জমা হয়েছে। Finance Admin টাকা পাওয়ার বিষয়টি যাচাই করে অর্ডার Paid করবেন।");
+    }catch(error){setDigitalCheckoutNotice(error instanceof Error?error.message:"পেমেন্ট তথ্য জমা হয়নি।");}
+    finally{setDigitalPaymentBusy(false);}
   };
 
   const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -848,12 +875,23 @@ function App() {
       {userEmail && roles.includes("customer") && (section === "Digital Products" || section === "Explore Marketplace") && <section className="panel digital-marketplace-panel">
         <span className="eyebrow">CUSTOMER · DIGITAL PRODUCTS</span>
         <h2>Published digital products</h2>
-        <p>Only administrator-approved products appear here. Checkout creates an order; payment stays unavailable until a verified payment method is configured.</p>
+        <p>Only administrator-approved products appear here. Orders are paid by manual Send Money review; files unlock only after Finance Admin confirms payment.</p>
         {digitalCheckoutNotice && <div className="auth-message" role="status">{digitalCheckoutNotice}</div>}
         {digitalCatalog.length===0?<p>No published digital products are currently available. The marketplace may be disabled or awaiting approved listings.</p>:digitalCatalog.map(product=><article className="seller-queue-item" key={product.id}>
           <div><strong>{product.title}</strong><small>{product.description || "Digital product"} · ৳{(product.price_paisa/100).toFixed(2)} · Version {product.version}</small></div>
-          <button disabled={digitalCheckoutBusy!==null} onClick={()=>void createDigitalProductOrder(product.id)}>{digitalCheckoutBusy===product.id?"Creating order…":"Create order"}</button>
+          <button disabled={digitalCheckoutBusy!==null || digitalPayment!==null} onClick={()=>void createDigitalProductOrder(product.id)}>{digitalCheckoutBusy===product.id?"Creating order…":"Create order"}</button>
         </article>)}
+        {digitalPayment && <div className="auth-message" role="group">
+          <strong>Order payment: ৳{(digitalPayment.amount_paisa/100).toFixed(2)}</strong>
+          <p>Send Money নম্বর: 01819971114</p>
+          <p>bKash, Rocket অথবা Nagad থেকে Send Money করুন। টাকা পাঠানোর আগে নম্বর ও প্রাপকের নাম মিলিয়ে নিন।</p>
+          <label>পেমেন্ট মাধ্যম<select value={digitalPaymentMethod} onChange={(event)=>setDigitalPaymentMethod(event.target.value as typeof digitalPaymentMethod)}>
+            <option value="bkash">bKash</option><option value="rocket">Rocket</option><option value="nagad">Nagad</option>
+          </select></label>
+          <label>Transaction ID<input value={digitalTransactionId} onChange={(event)=>setDigitalTransactionId(event.target.value)} maxLength={200} placeholder="Send Money সম্পন্ন হলে Transaction ID দিন" /></label>
+          <button disabled={digitalPaymentBusy} onClick={()=>void submitDigitalPayment()}>{digitalPaymentBusy?"জমা হচ্ছে…":"Transaction ID জমা দিন"}</button>
+          <p>Admin টাকা পাওয়ার বিষয়টি যাচাই না করা পর্যন্ত অর্ডার Paid হবে না এবং ডাউনলোড চালু হবে না।</p>
+        </div>}
       </section>}
       {userEmail && (roles.includes("customer") || isSeller) && <section className="panel orders-workspace-panel">
         <span className="eyebrow">ORDERS · PRIVATE WORKSPACE</span>
