@@ -151,3 +151,16 @@ The active `digital-product-download` source was re-read. It validates the JWT w
 3. Prioritize two-admin payout/refund transitions and review direct helper-function exposure.
 4. Confirm whether the product catalog RPC is intended for signed-in users only or public visitors.
 5. Keep payout settlement and digital file delivery disabled. No live migration, grant change, CORS change, or payment operation was performed.
+
+
+## Frontend-to-live RPC compatibility check
+
+The current GitHub `main` `app.js` was read back and compared with the live Staging SECURITY DEFINER RPC inventory. This is source-level comparison only; the frontend is not connected to Staging (its browser config remains empty).
+
+- Current frontend calls main-generation RPCs such as `get_seller_payable_summary`, `get_seller_order_items`, `create_order`, `apply_as_seller`, `admin_review_seller_payout`, `cancel_seller_payout_request`, and `get_entitled_product_file`.
+- Staging exposes a different generation, including `seller_commission_statement`, `request_seller_payout`, `admin_review_payout`, `seller_deliver_digital_product`, and the `digital-product-download` Edge Function. The names and argument contracts are not interchangeable.
+- The current frontend calls `request_seller_payout` with `p_amount_minor` and `p_seller_note`; live Staging defines it with `p_amount_paisa`, `p_method`, `p_destination_masked`, and `p_idempotency_key`. A direct connection would fail or be incompatible; do not bridge this by renaming parameters without an explicit data/API contract.
+- The frontend's payout admin call is `admin_review_seller_payout` with `p_request_id`, `p_action`, `p_admin_note`, and `p_transfer_reference`; Staging's function is `admin_review_payout` with `p_payout_id`, `p_decision`, `p_reason`, and `p_proof_uri`. The Staging function also lacks the required two-admin separation in its live definition.
+- Only two names from the inspected Staging warning inventory appear as literal strings in current `app.js` (`admin_review_seller` and `request_seller_payout`); the latter is still argument-incompatible. This does not establish compatibility through other clients, dashboards, or backend services.
+
+Decision: do not populate `config.js` with the Staging URL/key and do not enable the frontend against Staging. The correct next engineering task is a documented API/schema adapter or a deliberate migration to one canonical schema, with end-to-end tests; a blind RPC rename is unsafe.
