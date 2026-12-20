@@ -48,6 +48,12 @@ for (let i=0;i<sql.length;i++) {
     process.exit(1);
   }
 }
+if (!sql[0].includes('pg_advisory_xact_lock') ||
+    !sql[0].includes("status='pending'") ||
+    !sql[0].includes('A seller application is already pending review')) {
+  console.error('Seller application RPC must serialize requests and reject duplicate pending applications.');
+  process.exit(1);
+}
 for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD_RECOVERY','order_status_events']) {
   if (!js.includes(required)) {
     console.error('Missing frontend integration:', required);
