@@ -75,6 +75,11 @@ create trigger seller_payout_events_immutable
 before update or delete on public.seller_payout_events
 for each row execute function public.reject_seller_payout_event_mutation();
 
+drop trigger if exists seller_payout_events_no_truncate on public.seller_payout_events;
+create trigger seller_payout_events_no_truncate
+before truncate on public.seller_payout_events
+for each statement execute function public.reject_seller_payout_event_mutation();
+
 create or replace function public.capture_seller_payout_event()
 returns trigger
 language plpgsql
