@@ -178,8 +178,8 @@ begin
   end if;
 
   -- Verify that the original payment recognition journal exists and exactly
-  -- represents the captured payment before any refund ledger posting. This is
-  -- independent of the still-pending proportional refund allocation decision.
+  -- represents the captured payment before any refund ledger posting. The
+  -- proportional Seller NET allocation is owner-approved and applied below.
   select id into v_payment_journal
     from public.journal_entries
    where idempotency_key='customer-payment:'||v_payment.id::text
