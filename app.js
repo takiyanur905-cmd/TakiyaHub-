@@ -111,9 +111,10 @@ async function applySeller(){
 }
 async function submitProduct(){
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
- const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),price=Number($('productPrice').value);
+ const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),price=Number($('productPrice').value),deliveryType=$('deliveryType').value;
+ if(deliveryType==='digital_file'){say('productMsg','ডিজিটাল ফাইল পণ্য জমা আপাতত বন্ধ। ফাইল আপলোড ও ডেলিভারি নিরাপত্তা পরীক্ষা শেষ হলে চালু হবে।');return;}
  if(title.length<3||summary.length<10||!Number.isFinite(price)||price<0){say('productMsg','নাম, ১০ অক্ষরের বিবরণ এবং সঠিক মূল্য দিন।');return;}
- const payload={seller_id:user.id,title,slug:slug(title),summary,description:$('productDescription').value,category:$('productCategory').value.trim(),price_minor:Math.round(price*100),delivery_type:$('deliveryType').value,status:'pending_review'};
+ const payload={seller_id:user.id,title,slug:slug(title),summary,description:$('productDescription').value,category:$('productCategory').value.trim(),price_minor:Math.round(price*100),delivery_type:deliveryType,status:'pending_review'};
  const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
 }
 async function loadQueues(){
