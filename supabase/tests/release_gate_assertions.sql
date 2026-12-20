@@ -466,6 +466,55 @@ begin
     raise exception 'Private Storage buyer policy does not call the scoped entitlement helper';
   end if;
 
-end $$;
+
+  -- Global SECURITY DEFINER boundary: every public function must pin search_path,
+  -- anon must have no effective EXECUTE (including inherited PUBLIC grants), and
+  -- the reviewed authenticated RPC surface must remain exactly 14 functions.
+  if exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public'
+       and p.prosecdef
+       and not exists (
+         select 1
+           from unnest(coalesce(p.proconfig,array[]::text[])) s(setting)
+          where s.setting like 'search_path=%'
+       )
+  ) then
+    raise exception 'A public SECURITY DEFINER function is missing a fixed search_path';
+  end if;
+
+  if exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public'
+       and p.prosecdef
+       and has_function_privilege('anon',p.oid,'EXECUTE')
+  ) then
+    raise exception 'A public SECURITY DEFINER function is executable by anon/PUBLIC';
+  end if;
+
+  select count(*) into v_count
+    from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public'
+     and p.prosecdef
+     and has_function_privilege('authenticated',p.oid,'EXECUTE');
+  if v_count <> 14 then
+    raise exception 'Expected exactly 14 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  end if;
+
+  if not has_function_privilege('service_role',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
+     or has_function_privilege('authenticated',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE') then
+    raise exception 'Trusted payment posting RPC must be service_role-only';
+  end if;
+
+end $;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
