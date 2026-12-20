@@ -114,3 +114,24 @@ The function definition was read back after migration and the new path/owner che
 - Test real Storage behavior with controlled staging identities; catalog inspection alone is not a runtime authorization test.
 
 This correction supersedes the earlier “no Storage policies” statement. Production remains untouched; the function hardening exists only in Staging and has not been committed to the PR #1 migration branch.
+
+
+## Storage direct-download bypass closure and RPC ACL matrix — 2026-12-20
+
+### Storage policy finding and staging correction
+- The earlier participant SELECT policy allowed a customer with a delivery row to read the object directly through Storage. That path could bypass `claim_digital_product_download`, so expiry and download-count checks in the RPC were not guaranteed to run.
+- Staging-only migration `restrict_digital_delivery_storage_read_to_seller` replaced that SELECT policy with `digital_delivery_seller_read_own_deliveries`. It allows only the seller recorded on a delivery row to read their own delivered object. The seller upload policy remains restricted to the seller's UUID folder and approved seller profile.
+- Re-read verification confirmed exactly these two policies: seller INSERT and seller SELECT. Customer direct Storage SELECT is no longer allowed.
+- Customer downloads are intentionally not enabled yet. A trusted Edge Function/server flow must authenticate the customer, call/perform the download-limit and expiry claim, and issue a short-lived signed URL only after authorization. The bucket remains private.
+
+### SECURITY DEFINER ACL catalog check
+- Rechecked all public SECURITY DEFINER functions: no function was executable by `anon` in the catalog results.
+- Trigger/internal functions and `post_journal_entry` remain non-executable by `authenticated`; intended API RPCs are executable by authenticated and enforce in-function checks.
+- Catalog-level keyword screening shows 16 admin RPCs contain both auth.uid() and a role-guard helper. This is source screening only, not a substitute for JWT negative tests.
+- Staging currently has zero Auth users; no real customer/seller/admin JWT test can be claimed.
+
+### Remaining release gates
+- Implement and test the trusted signed-download Edge Function (customer ownership, expiry, download count, short URL TTL, no client-controlled bucket/path).
+- Add a considered MIME allowlist and verify maximum file size at upload.
+- Run real JWT tests for admin role denial, cross-customer isolation, seller ownership and role escalation.
+- No changes to Production. PR #1 remains Draft/unmerged; Staging-only changes are not yet in the migration branch.
