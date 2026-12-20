@@ -13,8 +13,17 @@ alter table public.refunds
 
 -- RLS does not protect TRUNCATE. Strip broad table grants from client roles;
 -- authenticated users retain read-only access subject to the existing RLS policies.
-revoke all on table public.refunds, public.refund_reviews from anon, authenticated;
-grant select on table public.refunds, public.refund_reviews to authenticated;
+-- RLS does not protect TRUNCATE. Remove it globally, plus client-created
+-- triggers/references, while preserving other RLS-governed CRUD where required.
+revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
+
+-- Financial ledgers are RPC-write-only; client roles receive read-only access.
+revoke all on table public.refunds, public.refund_reviews,
+  public.affiliate_commissions, public.affiliate_commission_adjustments
+from anon, authenticated;
+grant select on table public.refunds, public.refund_reviews,
+  public.affiliate_commissions, public.affiliate_commission_adjustments
+to authenticated;
 
 -- Server-side refund approval; never seed refund_reviews directly in runtime flows.
 create or replace function public.admin_review_refund(
