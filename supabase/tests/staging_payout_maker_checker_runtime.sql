@@ -37,7 +37,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payout(
-      :'payout_id'::uuid,'paid','No earned balance exists','https://proof.example/receipt-123'
+      (select id from public.payouts where idempotency_key='test-payout-key-0001'),'paid','No earned balance exists','https://proof.example/receipt-123'
     );
     raise exception 'TEST FAILED: payout exceeded zero seller payable balance';
   exception when others then
@@ -50,6 +50,7 @@ end $;
 
 -- Simulate a verified earning recognition: 7,000 paisa credited to the
 -- seller liability account, balanced against the clearing asset.
+reset role;
 select public.post_journal_entry(
   'test-seller-earning-seed','test_seller_earning',null,
   'Disposable fixture: verified seller earnings',
@@ -66,6 +67,8 @@ select public.post_journal_entry(
 );
 
 -- Finance Admin B completes the externally evidenced payout from the earned balance.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 select public.admin_review_payout(:'payout_id'::uuid,'paid','Provider transfer verified','https://proof.example/receipt-123');
 
 -- A second settlement must fail and must not create a second journal.
@@ -107,10 +110,12 @@ begin
 end $$;
 
 -- A second payout larger than the remaining 2,000 paisa liability must fail.
+reset role;
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
 values('00000000-0000-0000-0000-000000000001','test-payout-key-overspend',2500,'provider','***1234');
 select id as overspend_payout_id from public.payouts
  where idempotency_key='test-payout-key-overspend' \\gset
+set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.admin_review_payout(:'overspend_payout_id'::uuid,'approved','Second payout approval',null);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
@@ -119,7 +124,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payout(
-      :'overspend_payout_id'::uuid,'paid','Attempt to exceed earned balance','https://proof.example/receipt-overspend'
+      (select id from public.payouts where idempotency_key='test-payout-key-overspend'),'paid','Attempt to exceed earned balance','https://proof.example/receipt-overspend'
     );
     raise exception 'TEST FAILED: payout exceeded remaining seller payable';
   exception when others then
@@ -140,7 +145,7 @@ begin
   if v_balance<>2000 then
     raise exception 'TEST FAILED: seller payable should remain 2,000 paisa, got %',v_balance;
   end if;
-  if (select status from public.payouts where id=:'overspend_payout_id'::uuid)<>'approved' then
+  if (select status from public.payouts where id=(select id from public.payouts where idempotency_key='test-payout-key-overspend'))<>'approved' then
     raise exception 'TEST FAILED: rejected overspend must leave payout approved';
   end if;
 end $;
