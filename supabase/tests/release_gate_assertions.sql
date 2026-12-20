@@ -287,6 +287,8 @@ begin
       and pg_get_constraintdef(oid) like '%paid_by IS NOT NULL%'
       and pg_get_constraintdef(oid) like '%paid_at IS NOT NULL%'
       and pg_get_constraintdef(oid) like '%approved_by <> paid_by%'
+      and pg_get_constraintdef(oid) like '%status = ''requested''%reviewed_by IS NULL%reviewed_at IS NULL%'
+      and pg_get_constraintdef(oid) like '%status = ''cancelled''%reviewed_by IS NULL%reviewed_at IS NULL%'
   ) then
     raise exception 'Legacy reviewer fields must preserve approval/rejection attribution after settlement';
   end if;
