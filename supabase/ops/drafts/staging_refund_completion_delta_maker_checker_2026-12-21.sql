@@ -90,17 +90,27 @@ begin
     raise exception 'refund order is missing';
   end if;
 
-  select id into v_cash
-    from public.ledger_accounts
-   where account_code='cash_clearing' and is_active;
-
-  select id into v_refund_liability
-    from public.ledger_accounts
-   where account_code='refunds_payable' and is_active;
-
-  if v_cash is null or v_refund_liability is null then
-    raise exception 'ledger accounts are not configured';
+  -- Require exactly one correctly typed BDT clearing account for each side.
+  -- Account-code uniqueness is expected, but validate the financial contract here
+  -- rather than silently accepting an inactive, wrong-currency, or wrong-type row.
+  if (select count(*) from public.ledger_accounts
+       where account_code='cash_clearing' and account_type='asset'
+         and currency='BDT' and is_active) <> 1
+     or (select count(*) from public.ledger_accounts
+       where account_code='refunds_payable' and account_type='liability'
+         and currency='BDT' and is_active) <> 1 then
+    raise exception 'exactly one active BDT cash asset and refunds payable liability account are required';
   end if;
+
+  select id into strict v_cash
+    from public.ledger_accounts
+   where account_code='cash_clearing' and account_type='asset'
+     and currency='BDT' and is_active;
+
+  select id into strict v_refund_liability
+    from public.ledger_accounts
+   where account_code='refunds_payable' and account_type='liability'
+     and currency='BDT' and is_active;
 
   -- Customer refund journal, idempotent by refund ID.
   insert into public.journal_entries(
