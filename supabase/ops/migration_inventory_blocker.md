@@ -8,7 +8,7 @@ The six older SQL files have been preserved, byte-for-byte, under
 `supabase/legacy_migrations/` on branch
 `fix/quarantine-legacy-migrations`. They are no longer in the active
 `supabase/migrations/` directory. The active directory is intended to contain
-only the nine reviewed marketplace migrations listed in the README.
+only the ten reviewed marketplace migrations listed in the README.
 
 ## Live applied migration history
 
