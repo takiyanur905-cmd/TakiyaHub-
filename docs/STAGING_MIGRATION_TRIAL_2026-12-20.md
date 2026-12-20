@@ -275,3 +275,12 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 - Added a customer action that calls `supabase.functions.invoke('digital-product-download', { body: { delivery_id } })`; the UI does not accept a bucket or object path and only opens an HTTPS signed URL returned by the Edge Function. Download count is updated locally after success; denied/expired/limit failures show a generic safe message.
 - GitHub Actions run 328 is currently in progress at the time of this note. The schema-static-check step completed; frontend-build is queued. Do not treat this UI change as CI-passed until the workflow completes.
 - This change is on the Draft PR branch only. It has not been merged, deployed, or connected to Production. Real Auth/browser/download tests remain blocked by zero Staging Auth users and zero delivery fixtures.
+
+
+## Latest verification batch
+
+- GitHub Actions run 328 for commit `ef75f9336b182a8caeb2ebb78b98ff2e39bd9a55` completed with overall `success`; both `schema-static-check` and `frontend-build` passed, including `npm run build` and API build/smoke test.
+- Re-audited Staging `digital_product_deliveries` grants and found broad default table privileges remained despite RLS. Tightened Staging-only grants: revoked all privileges from `anon`; revoked all write/DDL-like table privileges from `authenticated`; retained only `SELECT` for `authenticated`. Read-back confirms the only remaining direct API grant is `authenticated SELECT`. RLS still scopes rows to the matching customer or seller. `service_role` privileges remain for trusted backend work.
+- Reconfirmed Staging has 44/44 public tables with RLS enabled and the `digital-product-download` Edge Function is ACTIVE with JWT verification enabled.
+- PR #1 remains Draft/open/unmerged and `mergeable=false`; latest frontend integration commit is on the PR branch only. No Production change or deployment was made.
+- Runtime customer/seller/admin JWT and signed-file browser tests remain outstanding because Staging currently has no Auth users, delivery rows, or delivery objects. The CI pass does not replace those integration tests.
