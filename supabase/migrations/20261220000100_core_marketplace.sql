@@ -240,7 +240,7 @@ create policy products_public_read on public.products for select to anon, authen
 using (status='published' or seller_id=(select auth.uid()) or public.is_admin());
 drop policy if exists products_seller_insert on public.products;
 create policy products_seller_insert on public.products for insert to authenticated
-with check (seller_id=(select auth.uid()) and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='seller' and p.is_active));
+with check (seller_id=(select auth.uid()) and status in ('draft','pending_review') and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='seller' and p.is_active));
 drop policy if exists products_seller_update on public.products;
 create policy products_seller_update on public.products for update to authenticated
 using ((seller_id=(select auth.uid()) and status in ('draft','rejected')) or public.is_admin())
@@ -294,3 +294,25 @@ as $$
  from public.ledger_entries where transaction_id=p_transaction_id
 $$;
 revoke all on function public.ledger_transaction_is_balanced(uuid) from public, anon, authenticated;
+
+
+-- Admin-only listing moderation. Sellers cannot publish their own listings.
+create or replace function public.review_product_listing(
+  p_product_id uuid, p_approve boolean, p_note text default null
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'Admin permission required'; end if;
+  perform 1 from public.products
+   where id=p_product_id and status='pending_review' for update;
+  if not found then raise exception 'Pending listing not found'; end if;
+  update public.products
+    set status=case when p_approve then 'published'::public.listing_status else 'rejected'::public.listing_status end,
+        rejection_note=case when p_approve then null else p_note end,
+        published_at=case when p_approve then now() else null end,
+        updated_at=now()
+    where id=p_product_id;
+end $$;
+revoke all on function public.review_product_listing(uuid,boolean,text) from public, anon;
+grant execute on function public.review_product_listing(uuid,boolean,text) to authenticated;
