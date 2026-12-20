@@ -214,6 +214,26 @@ function App() {
     }
   };
 
+  const submitServiceForReview = async (listingId: string) => {
+    if (!supabase || serviceBusy) return;
+    setServiceBusy(true); setServiceNotice("");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in required.");
+      const { error } = await supabase.from("service_listings").update({status:"pending_review"})
+        .eq("id",listingId).eq("seller_id",user.id).eq("status","draft");
+      if (error) throw error;
+      const { data, error: listError } = await supabase.from("service_listings")
+        .select("id,title,price_paisa,status,created_at").eq("seller_id",user.id)
+        .order("created_at",{ascending:false}).limit(50);
+      if (listError) throw listError;
+      setServiceListings((data ?? []) as typeof serviceListings);
+      setServiceNotice("Listing submitted for administrator moderation.");
+    } catch {
+      setServiceNotice("Could not submit this listing. Verify seller approval and listing status.");
+    } finally { setServiceBusy(false); }
+  };
+
   const createServiceListing = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase || serviceBusy || !roles.includes("seller")) return;
@@ -402,6 +422,7 @@ function App() {
         <h3>Your service listings ({serviceListings.length})</h3>
         {serviceListings.map((item) => <article className="seller-queue-item" key={item.id}>
           <div><strong>{item.title}</strong><small>৳{(item.price_paisa/100).toFixed(2)} · {item.status}</small></div>
+          {item.status === "draft" && <button className="seller-submit-review" disabled={serviceBusy} onClick={() => void submitServiceForReview(item.id)}>Submit for review</button>}
         </article>)}
       </section>}
       {userEmail && !isAdmin && <section className="panel profile-panel">
