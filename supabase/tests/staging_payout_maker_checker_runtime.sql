@@ -108,10 +108,16 @@ begin
   end if;
 end $test$;
 
--- A second payout larger than the remaining 2,000 paisa liability must fail.
+-- Use a separate seller with zero payable so this negative-path test does not
+-- reserve the earnings used by the later refund fixture.
 reset role;
+insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id)
+values('seller-payable:00000000-0000-0000-0000-000000000004',
+       'Zero-balance seller payable','liability',
+       '00000000-0000-0000-0000-000000000004');
+-- A payout larger than this seller's zero-paisa liability must fail closed.
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
-values('00000000-0000-0000-0000-000000000001','test-payout-key-overspend',2500,'provider','***1234');
+values('00000000-0000-0000-0000-000000000004','test-payout-key-overspend',2500,'provider','***1234');
 select id as overspend_payout_id from public.payouts
  where idempotency_key='test-payout-key-overspend' \gset
 set role authenticated;
