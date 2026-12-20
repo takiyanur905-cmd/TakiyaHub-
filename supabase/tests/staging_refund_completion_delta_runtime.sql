@@ -28,6 +28,8 @@ values(
 
 -- Model the seller having earned 1,000 and already withdrawn all 1,000.
 -- Refunds below must therefore create a -400 seller payable debit balance.
+-- Seed the helper call as a finance admin, matching the production authorization contract.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 -- Refund completion creates/reuses the seller payable account through the helper.
 select public.ensure_seller_payable_account('00000000-0000-0000-0000-000000000001');
 
