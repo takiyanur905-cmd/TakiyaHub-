@@ -57,8 +57,10 @@ Therefore, do not:
 
 ## CI behavior
 
-`scripts/check.js` now compares the actual SQL migration directory with the
-nine-file reviewed allowlist and fails closed when extra SQL files remain.
-This is an intentional release blocker, not a claim that the database has
-been fixed. The live Supabase project has not been inspected or changed by this
+The ordinary static-check job reports migration inventory warnings without
+misrepresenting them as application/database verification. A separate
+`migration-release-gate` job runs `scripts/check-migration-inventory.js` and
+fails the overall workflow while extra or missing SQL files remain. This is an
+intentional release blocker, not a claim that the database has been fixed.
+The live Supabase project has not been inspected or changed by this
 repository-only audit.
