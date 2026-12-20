@@ -1,5 +1,5 @@
 -- TakiyaHub automated database Release Gate assertions.
--- Run only after migrations 001-008 on a dedicated staging Supabase project.
+-- Run only after migrations 001-009 on a dedicated staging Supabase project.
 -- This script fails loudly when required security boundaries are missing.
 -- It does not replace real JWT role tests, payment provider tests or external review.
 
@@ -12,7 +12,7 @@ begin
   foreach v_table in array array[
     'profiles','seller_applications','products','orders','order_items',
     'ledger_accounts','ledger_transactions','ledger_entries',
-    'payment_records','product_files','order_status_events'
+    'payment_records','product_files','order_status_events','seller_payout_requests'
   ] loop
     if not exists (
       select 1
@@ -126,7 +126,8 @@ begin
     'handle_new_user','is_admin','apply_as_seller','review_seller_application',
     'review_product_listing','create_order','cancel_unpaid_order',
     'get_entitled_product_file','record_verified_order_payment',
-    'capture_order_status_change','admin_advance_order','get_seller_order_items'
+    'capture_order_status_change','admin_advance_order','get_seller_order_items','request_seller_payout','cancel_seller_payout_request',
+    'admin_review_seller_payout'
   ] loop
     if not exists (
       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -180,6 +181,24 @@ begin
      ) then
     raise exception 'Seller payable summary RPC security boundary is incorrect';
   end if;
+
+  if has_table_privilege('authenticated','public.seller_payout_requests','INSERT')
+     or has_table_privilege('authenticated','public.seller_payout_requests','UPDATE')
+     or has_table_privilege('authenticated','public.seller_payout_requests','DELETE')
+     or not has_function_privilege('authenticated','public.request_seller_payout(bigint,text)','EXECUTE')
+     or has_function_privilege('anon','public.request_seller_payout(bigint,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.cancel_seller_payout_request(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.cancel_seller_payout_request(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_review_seller_payout(uuid,text,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_review_seller_payout(uuid,text,text,text)','EXECUTE') then
+    raise exception 'Seller payout request table or RPC grants are too broad or incomplete';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='seller_payout_requests'
+      and policyname='seller_payout_requests_owner_admin_read' and cmd='SELECT'
+  ) then raise exception 'Seller payout owner/admin read policy is missing'; end if;
 
   if not exists (
     select 1 from pg_policies
