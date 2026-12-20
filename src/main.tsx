@@ -64,9 +64,9 @@ function App() {
       setNotice("");
       const { data, error } = await supabase.rpc("current_user_roles");
       if (!alive) return;
+      const loadedRoles = error ? [] : (data ?? []) as Role[];
       if (error) setNotice("Signed in. Secure role lookup is not available until the latest database migration is applied.");
       else {
-        const loadedRoles = (data ?? []) as Role[];
         setRoles(loadedRoles);
         if (loadedRoles.some((role) => role === "super_admin" || role === "seller_admin")) {
           const { data: queue, error: queueError } = await supabase.rpc("admin_list_seller_applications", {
