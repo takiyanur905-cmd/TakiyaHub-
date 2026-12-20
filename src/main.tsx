@@ -68,6 +68,8 @@ function App() {
   const [financeSummaryNotice, setFinanceSummaryNotice] = React.useState("");
   const [affiliateReconciliation,setAffiliateReconciliation]=React.useState<{commission_count?:number;approved_gross_paisa?:number;adjustments_paisa?:number;net_payable_paisa?:number;unmatched_converted_clicks?:number}|null>(null);
   const [affiliateReconciliationNotice,setAffiliateReconciliationNotice]=React.useState("");
+  const [campaignReconciliation,setCampaignReconciliation]=React.useState<{paid_advertising_paisa?:number;paid_sponsored_paisa?:number;campaign_payment_count?:number;posted_campaign_journals?:number;missing_campaign_journals?:number}|null>(null);
+  const [campaignReconciliationNotice,setCampaignReconciliationNotice]=React.useState("");
   const [adminPayments, setAdminPayments] = React.useState<Array<{id:string;order_id:string;provider:string;provider_reference:string|null;amount_paisa:number;status:string;evidence_submitted:boolean;created_at:string}>>([]);
   const [adminRefunds, setAdminRefunds] = React.useState<Array<{id:string;payment_id:string;amount_paisa:number;reason:string;status:string;created_at:string}>>([]);
   const [adminPayouts, setAdminPayouts] = React.useState<Array<{id:string;seller_id:string;amount_paisa:number;method:string;destination_masked:string;status:string;requested_at:string}>>([]);
@@ -174,6 +176,11 @@ function App() {
         if (alive) setFinanceSummaryBusy(true);
         const { data: summary, error: summaryError } = await supabase.rpc("admin_finance_reconciliation");
         const {data: affiliateSummary,error: affiliateSummaryError}=await supabase.rpc("admin_affiliate_reconciliation");
+        const {data: campaignSummary,error: campaignSummaryError}=await supabase.rpc("admin_campaign_reconciliation");
+        if(alive){
+          if(campaignSummaryError) setCampaignReconciliationNotice("Campaign revenue reconciliation is unavailable. Apply migration 0019 and check finance permissions.");
+          else setCampaignReconciliation(campaignSummary as typeof campaignReconciliation);
+        }
         if(alive){
           if(affiliateSummaryError) setAffiliateReconciliationNotice("Affiliate reconciliation is unavailable. Apply migration 0017 and check finance permissions.");
           else setAffiliateReconciliation(affiliateSummary as typeof affiliateReconciliation);
@@ -791,6 +798,15 @@ function App() {
             <article className="metric"><span>Open payouts</span><strong>{financeSummary.payouts?.open_count ?? 0}</strong><small>Paid ৳{((financeSummary.payouts?.paid_total_paisa ?? 0)/100).toFixed(2)}</small></article>
           </div>
           <div className="auth-message" role="status">Ledger exceptions: {financeSummary.unbalanced_journals ?? 0} unbalanced journals · Commission mismatches: {financeSummary.commission_mismatches ?? 0} · Pending commissions: {financeSummary.commissions?.pending_count ?? 0}</div>
+          <h3>Advertising & sponsored revenue ledger</h3>
+          {campaignReconciliationNotice && <div className="auth-message" role="status">{campaignReconciliationNotice}</div>}
+          {campaignReconciliation && <div className="metric-grid">
+            <article className="metric"><span>Advertising revenue</span><strong>৳{((campaignReconciliation.paid_advertising_paisa??0)/100).toFixed(2)}</strong></article>
+            <article className="metric"><span>Sponsored revenue</span><strong>৳{((campaignReconciliation.paid_sponsored_paisa??0)/100).toFixed(2)}</strong></article>
+            <article className="metric"><span>Paid campaign payments</span><strong>{campaignReconciliation.campaign_payment_count??0}</strong></article>
+            <article className="metric"><span>Campaign journal entries</span><strong>{campaignReconciliation.posted_campaign_journals??0}</strong></article>
+          </div>}
+          {campaignReconciliation && <div className="auth-message" role="status">Missing campaign journals: {campaignReconciliation.missing_campaign_journals??0}</div>}
           <h3>Affiliate commission reconciliation</h3>
           {affiliateReconciliationNotice && <div className="auth-message" role="status">{affiliateReconciliationNotice}</div>}
           {affiliateReconciliation && <div className="metric-grid">
