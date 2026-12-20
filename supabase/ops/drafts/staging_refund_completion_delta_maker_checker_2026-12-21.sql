@@ -15,6 +15,8 @@ alter table public.refunds
 -- authenticated users retain read-only access subject to the existing RLS policies.
 -- RLS does not protect TRUNCATE. Remove it globally, plus client-created
 -- triggers/references, while preserving other RLS-governed CRUD where required.
+alter default privileges for role supabase_admin in schema public
+  revoke truncate, trigger, references on tables from anon, authenticated;
 revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
 
 -- Financial ledgers are RPC-write-only; client roles receive read-only access.
