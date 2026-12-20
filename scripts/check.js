@@ -54,6 +54,21 @@ if (!sql[0].includes('pg_advisory_xact_lock') ||
   console.error('Seller application RPC must serialize requests and reject duplicate pending applications.');
   process.exit(1);
 }
+const publishedReadPolicy = sql[0].slice(
+  sql[0].indexOf('create policy products_public_read'),
+  sql[0].indexOf('drop policy if exists products_seller_insert')
+);
+if (!publishedReadPolicy.includes("seller_profile.role='seller'") ||
+    !publishedReadPolicy.includes('seller_profile.is_active=true')) {
+  console.error('Published products must be hidden when their seller account is inactive.');
+  process.exit(1);
+}
+if (!sql[6].includes('v_seller_active') ||
+    !sql[6].includes("role='seller' and is_active=true") ||
+    !sql[6].includes('Only an active approved seller can publish a listing')) {
+  console.error('Admin listing approval must reject products from inactive or non-seller accounts.');
+  process.exit(1);
+}
 for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD_RECOVERY','order_status_events']) {
   if (!js.includes(required)) {
     console.error('Missing frontend integration:', required);
