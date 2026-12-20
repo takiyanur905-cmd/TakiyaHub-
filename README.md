@@ -61,6 +61,7 @@ Not yet implemented or verified:
 ## Release and operations runbooks
 - Staging/production fail-closed procedure: `supabase/ops/release_runbook.md`.
 - Provider-agnostic payment/refund backend requirements: `supabase/ops/payment_refund_integration_spec.md`.
+- Mandatory owner decisions before refund accounting implementation: `supabase/ops/refund_accounting_policy_gate.md`.
 
 ## Release Gate
 Do not call TakiyaHub 100% complete until:
