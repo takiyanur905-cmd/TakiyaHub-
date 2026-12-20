@@ -39,6 +39,7 @@ if (!settlement.includes('reviewed_by=auth.uid()') || !settlement.includes('paid
 }
 if (!settlement.includes('reviewed_at=coalesce(reviewed_at,now())')) {
   failures.push('active migration 009 settlement review-time behaviour changed; re-audit the legacy mapping');
+}
 
 for (const phrase of [
   'The original approver is not recoverable from the old row after overwrite',
