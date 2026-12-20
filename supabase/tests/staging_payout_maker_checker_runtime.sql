@@ -133,10 +133,10 @@ begin
       raise exception 'TEST FAILED: unexpected overspend rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
 reset role;
-do $
+do $$
 declare v_balance bigint;
 begin
   select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint into v_balance
