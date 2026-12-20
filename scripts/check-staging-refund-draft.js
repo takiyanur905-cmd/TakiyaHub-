@@ -32,6 +32,9 @@ const required = [
 for (const [pattern, label] of required) {
   if (!pattern.test(sql)) throw new Error('Missing refund draft contract: ' + label);
 }
+if (/^do \$(?!\$)/m.test(runtimeTest) || /^end \$(?!\$);/m.test(runtimeTest)) {
+  throw new Error('Refund runtime test contains a malformed dollar-quote delimiter');
+}
 if (!/admin_review_refund\([^;]*'approved'/is.test(runtimeTest)) {
   throw new Error('Runtime test must exercise the server-side refund approval RPC');
 }
