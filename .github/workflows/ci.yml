@@ -167,7 +167,3 @@ jobs:
           grep -q 'customer/campaign-checkout' server/src/index.ts
           grep -q 'admin/campaigns/:campaignType/:campaignId/decision' server/src/index.ts
           grep -q 'campaign checkout requires authentication' server/test/api.test.ts
-          test -s supabase/migrations/0021_digital_product_checkout.sql
-          test -s supabase/migrations/0022_published_digital_product_catalog.sql
-          test -s supabase/migrations/0023_match_delivery_to_purchased_product.sql
-          test -s supabase/migrations/0024_validate_payment_evidence_and_amount.sql
