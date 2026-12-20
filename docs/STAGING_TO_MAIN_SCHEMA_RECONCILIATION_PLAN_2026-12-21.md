@@ -1,0 +1,67 @@
+# TakiyaHub staging-to-main schema reconciliation plan
+
+Date: 2026-12-21
+Repository: takiyanur905-cmd/TakiyaHub- (main)
+
+## Scope and safety
+
+This is a read-only compatibility plan based on the current main-branch SQL migrations and a live schema inventory of the existing Supabase projects. It does not change either Supabase project. It does not select a production database, apply migrations, create a project, configure secrets, enable payouts, or move money.
+
+## Current CI evidence
+
+GitHub Actions run #445 (run ID 50662064990), commit 75e58ed7aa4276caa95cfd055274a5ad60989f27, completed with conclusion success. Its four jobs succeeded: static-checks, migration-release-gate, payout-maker-checker-postgres-test, and full-schema-postgres-release-gate.
+
+This validates the reviewed repository migrations in disposable PostgreSQL and static source checks. It is not evidence that the live Staging schema is compatible or that browser/Auth/provider flows work.
+
+## Live Staging inventory
+
+Project: TakiyaHub-Staging (gfayftyjrbpxnajxtcve), ACTIVE_HEALTHY. Read-only public schema inventory returned 44 tables. Relevant current objects and columns:
+
+- profiles: id, display_name, phone, created_at, updated_at
+- user_roles: user_id, role, granted_by, granted_at
+- seller_profiles: user_id, business_name, verification_status, verified_by, verified_at, created_at, updated_at
+- orders: id, order_number, customer_id, seller_id, feature_key, status, currency, subtotal_paisa, commission_paisa, total_paisa, metadata, created_at, updated_at, checkout_key
+- payments: id, order_id, provider, provider_reference, idempotency_key, amount_paisa, status, evidence_uri, reviewed_by, reviewed_at, created_at
+- payouts: id, seller_id, idempotency_key, amount_paisa, method, destination_masked, status, proof_uri, requested_at, reviewed_by, reviewed_at, paid_at
+- payout_reviews: id, payout_id, decision, reviewer_id, reason, proof_uri, created_at
+- ledger_accounts: id, account_code, account_name, account_type, owner_user_id, currency, is_active, created_at
+- digital_products: id, seller_id, title, description, price_paisa, file_object_path, version, status, created_at
+- digital_product_deliveries: id, order_id, product_id, customer_id, seller_id, storage_object_path, product_version, download_limit, download_count, expires_at, created_at
+
+## Contract mapping and blockers
+
+| Current main app / migrations | Staging object | Assessment / required work |
+|---|---|---|
+| profiles.role enum + profiles.is_active | profiles + user_roles | Not equivalent by name or shape. Define an explicit, reviewed role mapping and active-account policy. Do not collapse multi-role rows into one role without a documented precedence rule. |
+| seller_applications | seller_profiles | Different lifecycle and columns. Determine whether application history exists elsewhere; do not fabricate legal_name, contact_phone, review_note or application status. |
+| products + product_files | digital_products | Not equivalent. Main supports listing fields, moderation state, delivery_type, separate file metadata; staging has a compact digital product/file path model. Preserve original records and add a versioned mapping only after checking every row and Storage object. |
+| orders + order_items | orders with seller_id, feature_key, metadata | Different cardinality and checkout model. Main supports order items and multi-seller commission allocation. Do not infer order_items from metadata unless every payload is validated and a deterministic backfill is tested. |
+| payment_records | payments | Different status/evidence and review semantics. Map only after verifying provider reference uniqueness, amount, currency, webhook/evidence trust, and refund lifecycle. |
+| seller_payout_requests + seller_payout_events | payouts + payout_reviews | Not equivalent. Main requires explicit approve/reject actor evidence and a different Admin to record externally completed payment. Staging payout_reviews must be audited for actual actor separation and historical evidence before any migration. |
+| ledger_accounts / ledger_transactions / ledger_entries | ledger_accounts / journal_entries / journal_lines | Different naming and column model. Verify account ownership, debit/credit sign convention, balanced journals, immutability, and all foreign keys before considering a mapping. |
+
+### Amount-unit clarification
+
+The earlier shorthand that described paisa vs minor as a unit mismatch needs precision: for BDT, one paisa is one hundredth of a taka, so a *_paisa integer and a *_minor integer can represent the same numeric unit if both schemas consistently use 1/100 BDT. The current evidence proves a column-name and contract difference, not a numerical scale difference. Before any conversion, inspect constraints, application code, sample values and provider amount conventions; never multiply or divide amounts merely to rename a column.
+
+## Recommended forward-only work sequence
+
+1. Freeze the current Staging schema as a reference; take and verify a provider-supported backup/export before any future write.
+2. Inventory all 44 tables, columns, constraints, indexes, policies, grants, triggers, functions, enum values, and Storage bucket/object metadata. Include row counts and representative anonymized data-shape checks without exposing personal data.
+3. Build a row-level mapping specification for profiles/roles, seller onboarding, products/files, orders/items, payment evidence, payout lifecycle, and ledger. Mark each source field as exact, transformable, unavailable, or requiring owner decision.
+4. Resolve multi-role semantics, seller application history, multi-seller order decomposition, payment/refund evidence, payout maker-checker evidence, and ledger sign conventions before writing any migration.
+5. Create forward-only compatibility migrations in a disposable clone, preserving source tables and adding reconciliation/audit tables. Avoid destructive renames, drops, guessed backfills, and silent status conversions.
+6. Run full schema, RLS, SECURITY DEFINER, Auth, Storage, multi-seller order, refund, payout maker-checker, and concurrency tests against the clone. Compare row counts and financial control totals before/after.
+7. Only after written owner sign-off, select the canonical project and plan a controlled deployment window. Keep payout settlement and digital file transfer disabled until their independent release gates pass.
+
+## Project selection remains open
+
+Primary TakiyaHub (botosranvfrifjfudbtc) is the game/wallet schema generation and is not a drop-in Marketplace target. TakiyaHub-Staging is a Marketplace schema generation but is not compatible with the current main frontend without reconciliation. No project is selected as canonical by this document.
+
+## Explicit non-actions
+
+- No live SQL or migrations were executed.
+- No live rows, policies, functions, Storage objects, or project settings were changed.
+- No new Supabase project or paid service was created.
+- No API keys, credentials, or user secrets were requested or stored.
+- Payout settlement and digital file transfer remain fail-closed.
