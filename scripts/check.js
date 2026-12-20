@@ -62,6 +62,15 @@ if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.obj
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
+if (!sql[2].includes('add column if not exists seller_id') ||
+    !sql[2].includes('ledger_accounts_one_seller_payable') ||
+    !sql[8].includes("account_type='liability'") ||
+    !sql[8].includes('ledger_transaction_is_balanced') ||
+    !releaseGate.includes('Seller-specific payable ledger account schema is missing') ||
+    !releaseGate.includes("account_type=''liability''")) {
+  console.error('Seller payout must use the seller-specific liability ledger introduced before the payout migration and validate its balanced journal.');
+  process.exit(1);
+}
 if (!sql[8].includes('seller_payout_requests') || !sql[8].includes('seller_payout') || !js.includes('request_seller_payout') || !js.includes('admin_review_seller_payout')) {
   console.error('Seller payout request and admin settlement workflow is missing.');
   process.exit(1);
