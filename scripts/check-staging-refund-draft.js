@@ -14,8 +14,8 @@ const sql = fs.readFileSync(
 const required = [
   [/revoke truncate, trigger, references on all tables in schema public from anon, authenticated/i, 'global RLS-bypass privilege removal'],
 
-  [/revoke all on table public\.refunds, public\.refund_reviews from anon, authenticated/i, 'remove broad client table privileges'],
-  [/grant select on table public\.refunds, public\.refund_reviews to authenticated/i, 'preserve authenticated read-only access'],
+  [/revoke all on table public\.refunds, public\.refund_reviews,[\s\S]*?public\.affiliate_commission_adjustments[\s\S]*?from anon, authenticated/i, 'remove broad client table privileges'],
+  [/grant select on table public\.refunds, public\.refund_reviews,[\s\S]*?public\.affiliate_commission_adjustments[\s\S]*?to authenticated/i, 'preserve authenticated read-only access'],
   [/create or replace function public\.admin_review_refund/i, 'server-side refund approval RPC'],
   [/p_decision is null or p_decision not in \('approved','rejected'\)/i, 'strict refund decision validation'],
   [/refund is not awaiting review/i, 'refund approval state transition'],
