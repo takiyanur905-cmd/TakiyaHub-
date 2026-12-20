@@ -73,7 +73,7 @@ begin
     auth.uid(),'refund.reviewed','refund',v_ref.id,
     jsonb_build_object('decision',p_decision,'reason',trim(p_reason))
   );
-end
+end;
 $function$;
 
 revoke all on function public.admin_review_refund(uuid,text,text) from public, anon, authenticated;
@@ -393,7 +393,7 @@ begin
       'seller_payable_debit_paisa',coalesce(v_reverse_delta,0)
     )
   );
-end
+end;
 $function$;
 
 -- Preserve the narrow execution model; confirm the exact existing grant
