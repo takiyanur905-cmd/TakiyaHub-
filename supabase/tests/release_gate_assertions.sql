@@ -10,6 +10,7 @@ declare
   v_routine text;
   v_bucket_public boolean;
   v_bucket_limit bigint;
+  v_count integer;
 begin
   foreach v_table in array array[
     'profiles','seller_applications','products','orders','order_items',
