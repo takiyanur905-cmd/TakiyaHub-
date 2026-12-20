@@ -26,6 +26,10 @@ All routes below are server-side contracts to implement. They are not live endpo
 - `GET /api/v1/seller/orders` — seller-owned orders.
 - `GET /api/v1/seller/commissions` — approved, reversed and paid commission statement.
 - `GET /api/v1/seller/statement` — seller-only totals for pending, gross approved, refund adjustments, reserved payouts, paid payouts and available balance; backed by `seller_commission_statement()`.
+- `POST /api/v1/affiliate/clicks` — authenticated referrer creates an active-program click using a SHA-256 token hash.
+- `POST /api/v1/affiliate/attribute-order` — customer binds their own unpaid order to a click token before payment.
+- `GET /api/v1/affiliate/statement` — own paid-order affiliate commissions, refund adjustments and net earnings.
+- `GET /api/v1/admin/affiliate-reconciliation` — finance/analyst reconciliation for affiliate commissions and unmatched attributed clicks.
 - `GET /api/v1/seller/payouts` — own payout requests and status.
 - `POST /api/v1/seller/payouts` — request payout; server calculates available payable balance.
 
