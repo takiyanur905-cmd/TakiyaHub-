@@ -38,6 +38,17 @@ select public.post_journal_entry(
  )
 );
 
+-- Simulate the refund liability created when the customer refund was approved.
+-- Provider completion must consume this liability rather than create a negative one.
+select public.post_journal_entry(
+ 'fixture-refund-liability-seed','refund_approval',null,
+ 'Disposable fixture: approved customer refund liability',
+ jsonb_build_array(
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='cash_clearing'),'debit_paisa',4000,'credit_paisa',0),
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='refunds_payable'),'debit_paisa',0,'credit_paisa',4000)
+ )
+);
+
 insert into public.refunds(
  id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
 )
