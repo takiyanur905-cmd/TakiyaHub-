@@ -156,3 +156,8 @@ The correction does not establish PostgreSQL syntax validity or runtime security
 A separate source inspection found that the final anonymous PL/pgSQL block in `supabase/tests/release_gate_assertions.sql` closed with `END $;` although it opened with `DO $$`. Corrected the terminator to `END $$;` and extended the payout maker-checker source checker to require the exact closing boundary before the final success SELECT. This prevents the malformed test script from remaining hidden behind the earlier fail-closed active-migration gate.
 
 The correction is source-level only. The Release Gate SQL has not yet been executed by PostgreSQL, and no disposable database runtime test has been performed. The active migration 009 gate remains blocked; the maker-checker draft remains NOT READY TO APPLY.
+
+
+## Revision 9 — Expanded payout lifecycle source assertions
+
+Expanded `scripts/check-payout-maker-checker-draft.js` to check additional fail-closed source invariants in the draft: admin identity and action allow-list, requested/approved state transitions, payout row locking, seller payable account locking, external transfer-reference length bounds, ledger transaction and entry creation, balanced-ledger verification before paid status, event actor attribution, seller-owned/admin event visibility, and rejection of audit-event UPDATE/DELETE. These checks improve regression detection but remain text/source-contract assertions; they do not parse or execute PostgreSQL, prove concurrency behavior, or replace isolated database runtime tests. The draft remains separate from active migrations and is NOT READY TO APPLY.
