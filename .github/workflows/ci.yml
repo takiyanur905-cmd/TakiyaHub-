@@ -155,6 +155,10 @@ jobs:
           grep -q 'Advertising & Promotion' src/main.tsx
           grep -q 'Create an advertising or sponsored campaign' src/main.tsx
           grep -q 'Advertising & sponsored campaigns' src/main.tsx
+          grep -q 'campaign-payment:' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'advertising_revenue' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'admin_campaign_reconciliation' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'Advertising & sponsored revenue ledger' src/main.tsx
           grep -q 'submit-evidence' docs/API_CONTRACT_V1.md
           grep -q 'sync_campaign_payment_approval' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'admin_review_paid_campaign' supabase/migrations/0019_paid_campaign_checkout_activation.sql
