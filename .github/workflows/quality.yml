@@ -28,6 +28,7 @@ jobs:
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
+          node --check scripts/check-staging-payout-balance.js
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
@@ -54,6 +55,10 @@ jobs:
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
         run: node scripts/check-staging-rpc-auth-matrix.js
+      - name: Check Staging payout balance and concurrency contract
+        run: node scripts/check-staging-payout-balance.js
+      - name: Check Staging payout concurrency shell syntax
+        run: bash -n scripts/test-staging-payout-concurrency.sh
 
   migration-release-gate:
     runs-on: ubuntu-latest
@@ -91,6 +96,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Build disposable payout schema fixture
@@ -127,6 +133,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Bootstrap disposable Supabase Auth and Storage catalog stubs
@@ -187,6 +194,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Build isolated Staging payout fixture
@@ -201,6 +209,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql
+      - name: Apply Staging payment earning recognition draft
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_payment_earning_recognition_2026-12-21.sql
       - name: Run Staging refund delta and two-admin integration tests
         env:
           PGPASSWORD: postgres
@@ -211,3 +223,7 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_payout_maker_checker_runtime.sql
       - name: Run concurrent Staging payout settlement race
         run: bash scripts/test-staging-payout-concurrency.sh
+      - name: Run Staging payment earning recognition tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_payment_earning_runtime.sql

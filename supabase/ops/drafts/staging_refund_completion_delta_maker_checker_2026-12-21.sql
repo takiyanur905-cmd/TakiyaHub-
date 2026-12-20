@@ -27,6 +27,9 @@ declare
   v_cash uuid;
   v_refund_liability uuid;
   v_comm_expense uuid;
+  v_seller_payable uuid;
+  v_seller_available bigint;
+  v_seller_reserved bigint;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -150,6 +153,38 @@ begin
       v_reverse_delta := greatest(v_target_reverse-v_prior_adjustments,0);
 
       if v_reverse_delta>0 then
+        -- Reduce the same seller liability that payout settlement consumes.
+        -- Serialize against concurrent payouts and reject unsupported clawbacks.
+        select id into v_seller_payable
+          from public.ledger_accounts
+         where owner_user_id=v_comm.seller_id
+           and account_code='seller-payable:'||v_comm.seller_id::text
+           and account_type='liability'
+           and currency='BDT'
+           and is_active
+         for update;
+        if v_seller_payable is null then
+          raise exception 'seller payable ledger account is missing for refund reversal';
+        end if;
+
+        select coalesce(sum(credit_paisa-debit_paisa),0)::bigint
+          into v_seller_available
+          from public.journal_lines
+         where account_id=v_seller_payable;
+        if v_seller_available < v_reverse_delta then
+          raise exception 'seller payable balance is insufficient for refund commission reversal';
+        end if;
+
+        -- Do not consume earnings already reserved by open payout requests.
+        select coalesce(sum(amount_paisa),0)::bigint
+          into v_seller_reserved
+          from public.payouts
+         where seller_id=v_comm.seller_id
+           and status in ('requested','under_review','approved','processing');
+        if v_seller_available-v_seller_reserved < v_reverse_delta then
+          raise exception 'seller payable balance is reserved for pending payouts';
+        end if;
+
         insert into public.commission_adjustments(
           commission_id,refund_id,amount_paisa,reason
         )
@@ -170,8 +205,8 @@ begin
           journal_entry_id,account_id,debit_paisa,credit_paisa
         )
         values
-          (v_entry,v_comm_expense,v_reverse_delta,0),
-          (v_entry,v_refund_liability,0,v_reverse_delta);
+          (v_entry,v_seller_payable,v_reverse_delta,0),
+          (v_entry,v_comm_expense,0,v_reverse_delta);
       end if;
 
       if v_refundable+v_ref.amount_paisa>=v_payment.amount_paisa then

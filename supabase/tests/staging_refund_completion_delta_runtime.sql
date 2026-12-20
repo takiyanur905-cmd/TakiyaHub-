@@ -26,6 +26,29 @@ values(
  1000,'approved'
 );
 
+-- Seed the seller's already-earned 1,000-paisa liability. Two 20% refunds
+-- must reverse only 400 paisa from this same payable balance.
+select public.post_journal_entry(
+ 'fixture-seller-earning-refund','seller_earning',
+ '30000000-0000-0000-0000-000000000001',
+ 'Disposable fixture: seller earning before partial refunds',
+ jsonb_build_array(
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller_commission_reversal'),'debit_paisa',1000,'credit_paisa',0),
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller-payable:00000000-0000-0000-0000-000000000001'),'debit_paisa',0,'credit_paisa',1000)
+ )
+);
+
+-- Simulate the refund liability created when the customer refund was approved.
+-- Provider completion must consume this liability rather than create a negative one.
+select public.post_journal_entry(
+ 'fixture-refund-liability-seed','refund_approval',null,
+ 'Disposable fixture: approved customer refund liability',
+ jsonb_build_array(
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='cash_clearing'),'debit_paisa',4000,'credit_paisa',0),
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='refunds_payable'),'debit_paisa',0,'credit_paisa',4000)
+ )
+);
+
 insert into public.refunds(
  id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
 )
@@ -75,6 +98,38 @@ end $$;
 
 -- Different finance admin completes the first partial refund.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+
+-- A 900-paisa open payout reserves most of the 1,000-paisa seller balance.
+-- A 200-paisa refund commission reversal must not consume that reservation.
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001',
+       'test-refund-reserved-payout',900,'provider','***9000');
+do $test$
+declare v_message text;
+begin
+  begin
+    perform public.admin_complete_refund(
+      '40000000-0000-0000-0000-000000000001',
+      'provider-ref-001','https://proof.example/refund-1','provider confirmed'
+    );
+    raise exception 'TEST FAILED: refund consumed seller earnings reserved for payout';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message<>'seller payable balance is reserved for pending payouts' then
+      raise exception 'TEST FAILED: unexpected payout-reservation error: %',v_message;
+    end if;
+  end;
+end
+$test$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.admin_review_payout(
+  (select id from public.payouts where idempotency_key='test-refund-reserved-payout'),
+  'rejected','Release test reservation after refund guard assertion',null
+);
+reset role;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+
 select public.admin_complete_refund(
  '40000000-0000-0000-0000-000000000001',
  'provider-ref-001','https://proof.example/refund-1','provider confirmed'
@@ -93,6 +148,7 @@ declare
   v_count integer;
   v_journal_total bigint;
   v_unbalanced integer;
+  v_seller_balance bigint;
 begin
   select coalesce(sum(amount_paisa),0),count(*)
     into v_total,v_count
@@ -114,6 +170,15 @@ begin
 
   if v_journal_total<>400 then
     raise exception 'expected commission reversal journal debit 400, got %',v_journal_total;
+  end if;
+
+  select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint
+    into v_seller_balance
+    from public.journal_lines jl
+   where jl.account_id=(select id from public.ledger_accounts
+     where account_code='seller-payable:00000000-0000-0000-0000-000000000001');
+  if v_seller_balance<>600 then
+    raise exception 'expected seller payable to fall from 1,000 to 600 paisa after refunds, got %',v_seller_balance;
   end if;
 
   select count(*) into v_unbalanced
