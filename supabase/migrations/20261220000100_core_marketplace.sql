@@ -193,6 +193,12 @@ as $$
 declare v_user_id uuid; v_user_active boolean;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
+  if p_note is not null and length(trim(p_note)) > 500 then
+    raise exception 'Review note must be 500 characters or fewer';
+  end if;
+  if not p_approve and length(trim(coalesce(p_note,''))) < 5 then
+    raise exception 'A rejection reason of at least 5 characters is required';
+  end if;
   select user_id into v_user_id from public.seller_applications
    where id=p_application_id and status='pending' for update;
   if v_user_id is null then raise exception 'Pending application not found'; end if;
