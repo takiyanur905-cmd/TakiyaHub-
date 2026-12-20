@@ -136,6 +136,17 @@ begin
   ) then
     raise exception 'both refunds should be completed';
   end if;
+
+  if exists(
+    select 1 from public.refunds
+     where id in (
+       '40000000-0000-0000-0000-000000000001',
+       '40000000-0000-0000-0000-000000000002'
+     ) and (completed_by is distinct from '00000000-0000-0000-0000-000000000003'::uuid
+            or completed_at is null)
+  ) then
+    raise exception 'refund completion actor and timestamp must be recorded';
+  end if;
 end $$;
 
 -- A completed refund cannot be posted again; no second journal or adjustment.
