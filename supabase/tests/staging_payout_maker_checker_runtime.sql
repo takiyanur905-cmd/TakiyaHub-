@@ -30,7 +30,7 @@ begin
   end;
 end $test$;
 
--- Only 600 paisa remains after partial-refund reversal; a 5,000-paisa payout must fail closed.
+-- No seller earnings have been posted in this payout fixture yet; settlement must fail closed.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $test$
 declare v_message text;
@@ -48,8 +48,7 @@ begin
   end;
 end $test$;
 
--- Simulate another 6,400-paisa seller earning. The preceding refund fixture
--- leaves 600 paisa payable, so the total available balance becomes 7,000.
+-- Simulate a verified 7,000-paisa seller earning in this isolated payout test.
 reset role;
 select public.post_journal_entry(
   'test-seller-earning-seed','test_seller_earning',null,
@@ -57,11 +56,11 @@ select public.post_journal_entry(
   jsonb_build_array(
     jsonb_build_object(
       'account_id',(select id from public.ledger_accounts where owner_user_id='00000000-0000-0000-0000-000000000001' and account_type='liability'),
-      'debit_paisa',0,'credit_paisa',6400
+      'debit_paisa',0,'credit_paisa',7000
     ),
     jsonb_build_object(
       'account_id',(select id from public.ledger_accounts where account_code='seller_commission_reversal'),
-      'debit_paisa',6400,'credit_paisa',0
+      'debit_paisa',7000,'credit_paisa',0
     )
   )
 );
