@@ -82,3 +82,35 @@ Remaining: full 31-function authorization matrix, real staging JWT tests, Storag
 - The catalog query returned no Storage RLS policies in the `storage` schema. This is fail-closed for client-side object access, but it also means a customer cannot directly download through Storage until a narrowly scoped policy or trusted server-side signed-URL flow is implemented and tested.
 - Do not make this bucket public. Before release, choose and test a least-privilege flow: seller upload restricted to the seller's own authorized object prefix, customer download restricted to an unexpired `digital_product_deliveries` row for that customer, and signed URLs generated only after the database authorization check. Avoid trusting a client-supplied object path alone.
 - No Storage policy or bucket setting was changed. This is a staging-only finding; Production remains untouched.
+
+
+## Storage review correction and staging hardening — 2026-12-20 (supersedes prior Storage section)
+
+A follow-up direct catalog inspection corrected the earlier Storage-policy finding above. The prior statement that there were no Storage policies was inaccurate.
+
+### Verified current Storage state
+- `storage.objects` and `storage.buckets` both have RLS enabled.
+- `digital-deliveries` is private (`public = false`), has a 100 MiB file-size limit, no MIME allowlist, and currently contains zero objects.
+- `storage.objects` has two policies for this bucket:
+  - `digital_delivery_seller_upload` (`INSERT`, authenticated): requires the first folder component to equal `auth.uid()` and an approved `seller_profiles` row.
+  - `digital_delivery_participant_download` (`SELECT`, authenticated): requires a matching `digital_product_deliveries.storage_object_path` and the caller to be that delivery's customer or seller.
+- `digital_product_deliveries` currently contains zero rows. No real upload/download flow has been exercised.
+
+### Staging-only function hardening applied
+Migration `secure_digital_delivery_file_ownership` was successfully applied to Staging only. It replaces `public.seller_deliver_digital_product(uuid,uuid,text,text)` to:
+- require the path's first folder component to match the authenticated seller UUID;
+- require the referenced object to already exist in `storage.objects` under `digital-deliveries`;
+- require `storage.objects.owner_id` to match the authenticated seller;
+- preserve existing paid-order, seller/product ownership, published-product, product/order matching and unique order/product delivery checks;
+- retain `SECURITY DEFINER` with an empty `search_path`.
+
+The function definition was read back after migration and the new path/owner checks were confirmed. The two Storage policies and private bucket settings were also re-read and confirmed unchanged. No objects or test users were created.
+
+### Remaining Storage release gates
+- Real authenticated seller upload test, including rejection of another seller's prefix.
+- Customer download test for own delivery, rejection for another customer's delivery, and expiry/download-limit behavior.
+- Verify the application performs Storage download with the caller's JWT after `claim_digital_product_download`; that RPC returns a path and does not itself mint a signed URL.
+- Decide and enforce an appropriate MIME-type allowlist before accepting arbitrary seller uploads.
+- Test real Storage behavior with controlled staging identities; catalog inspection alone is not a runtime authorization test.
+
+This correction supersedes the earlier “no Storage policies” statement. Production remains untouched; the function hardening exists only in Staging and has not been committed to the PR #1 migration branch.
