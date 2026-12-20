@@ -10,6 +10,16 @@ TakiyaHub is a Bengali-first legal digital-products and services marketplace.
 - Seller listings require admin moderation before they become publicly visible.
 - Row Level Security is enabled on the marketplace tables.
 
+## Frontend workflows added
+- Supabase email/password signup, login, logout, and password-reset request UI.
+- Public published-product catalog.
+- Authenticated seller application submission.
+- Approved sellers can submit product metadata for admin review.
+- Admin UI can approve/reject seller applications and product listings through the protected RPCs.
+- `config.js` is a public-key-only configuration template. Set the correct Supabase Project URL and anon/publishable key there; never put a service-role key in browser code.
+
+These workflows require the migration to be applied to the matching Supabase project and the public configuration to be filled in. They have not yet been live-tested.
+
 ## Important: not deployed or production-ready
 The migration has been committed to GitHub only. It has **not** been applied to the Supabase project or tested against a live database in this work session. No Supabase credentials or project access were used.
 
