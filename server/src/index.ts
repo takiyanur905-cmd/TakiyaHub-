@@ -308,13 +308,18 @@ app.get("/api/v1/customer/digital-deliveries", auth, wrap(async (req, res) => {
 }));
 
 
+// Download authorization, expiry and quota finalization are centralized in the
+// trusted Edge Function. Do not call the legacy claim RPC or sign a client-side
+// Storage URL here: that RPC is intentionally not executable by API users.
 app.get("/api/v1/customer/digital-deliveries/:deliveryId/download", auth, wrap(async (req,res)=>{
   if(!id.safeParse(req.params.deliveryId).success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
-  const {data:objectPath,error:claimError}=await req.db!.rpc("claim_digital_product_download",{p_delivery_id:req.params.deliveryId});
-  if(claimError || typeof objectPath!=="string"){res.status(404).json({error:{code:"DELIVERY_UNAVAILABLE_OR_LIMIT_REACHED"}});return;}
-  const {data,error:storageError}=await req.db!.storage.from("digital-deliveries").createSignedUrl(objectPath,60);
-  if(storageError || !data?.signedUrl){res.status(503).json({error:{code:"DOWNLOAD_UNAVAILABLE"}});return;}
-  res.json({data:{signed_url:data.signedUrl,expires_in_seconds:60}});
+  const {data,error}=await req.db!.functions.invoke("digital-product-download",{
+    body:{delivery_id:req.params.deliveryId}
+  });
+  if(error || !data || typeof data.signed_url!=="string"){
+    res.status(404).json({error:{code:"DELIVERY_UNAVAILABLE_OR_LIMIT_REACHED"}});return;
+  }
+  res.json({data:{signed_url:data.signed_url,expires_in_seconds:data.expires_in}});
 }));
 
 app.get("/api/v1/seller/application", auth, wrap(async (req,res) => {
