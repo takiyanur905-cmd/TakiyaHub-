@@ -26,6 +26,19 @@ values(
  10000
 );
 
+insert into public.affiliate_clicks(id) values ('71000000-0000-0000-0000-000000000001');
+insert into public.affiliate_programs(id) values ('72000000-0000-0000-0000-000000000001');
+insert into public.affiliate_commissions(
+  id,order_id,click_id,program_id,referrer_user_id,amount_paisa,rate_bps,status
+) values (
+  '73000000-0000-0000-0000-000000000001',
+  '10000000-0000-0000-0000-000000000001',
+  '71000000-0000-0000-0000-000000000001',
+  '72000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000001',
+  500,500,'approved'
+);
+
 insert into public.commissions(id,order_id,seller_id,amount_paisa,status)
 values(
  '30000000-0000-0000-0000-000000000001',
@@ -277,6 +290,16 @@ begin
     into v_total,v_count
     from public.commission_adjustments
    where commission_id='30000000-0000-0000-0000-000000000001';
+
+  if (select coalesce(sum(amount_paisa),0)
+        from public.affiliate_commission_adjustments
+       where commission_id='73000000-0000-0000-0000-000000000001')<>200
+     or (select count(*) from public.affiliate_commission_adjustments
+          where commission_id='73000000-0000-0000-0000-000000000001')<>2
+     or (select status from public.affiliate_commissions
+          where id='73000000-0000-0000-0000-000000000001')<>'approved' then
+    raise exception 'affiliate refund trigger must post two 100-paisa deltas and keep partial commission approved';
+  end if;
 
   if v_total<>400 or v_count<>2 then
     raise exception 'expected two delta adjustments totaling 400, got total %, count %',v_total,v_count;
