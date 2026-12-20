@@ -114,7 +114,7 @@ reset role;
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
 values('00000000-0000-0000-0000-000000000001','test-payout-key-overspend',2500,'provider','***1234');
 select id as overspend_payout_id from public.payouts
- where idempotency_key='test-payout-key-overspend' \\gset
+ where idempotency_key='test-payout-key-overspend' \gset
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.admin_review_payout(:'overspend_payout_id'::uuid,'approved','Second payout approval',null);
