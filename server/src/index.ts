@@ -99,6 +99,15 @@ app.post("/api/v1/customer/refunds", auth, callRpc("request_refund", z.object({
 // Seller workspace.
 app.get("/api/v1/seller/orders", auth, list("orders", "id,order_number,feature_key,status,total_paisa,created_at", "seller_id"));
 app.get("/api/v1/seller/commissions", auth, list("commissions", "id,order_id,amount_paisa,rate_bps,status,created_at", "seller_id"));
+app.get("/api/v1/seller/statement", auth, wrap(async (req, res) => {
+  const { data: roles, error: roleError } = await req.db!.rpc("current_user_roles");
+  if (roleError || !(roles ?? []).includes("seller")) {
+    res.status(403).json({ error: { code: "SELLER_REQUIRED" } }); return;
+  }
+  const { data, error } = await req.db!.rpc("seller_commission_statement");
+  if (error) { res.status(503).json({ error: { code: "SELLER_STATEMENT_UNAVAILABLE" } }); return; }
+  res.json({ data });
+}));
 app.get("/api/v1/seller/payouts", auth, list("payouts", "id,amount_paisa,method,destination_masked,status,requested_at,paid_at", "seller_id"));
 app.post("/api/v1/seller/payouts", auth, callRpc("request_seller_payout", z.object({
   p_amount_paisa: money, p_method: z.string().trim().min(2).max(40),
