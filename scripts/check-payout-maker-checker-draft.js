@@ -29,6 +29,8 @@ requireText(sql, 'approved_by <> paid_by', 'database actor inequality constraint
 requireText(sql, 'seller_payout_approval_actor_time_pair', 'approval actor/time consistency constraint missing');
 requireText(sql, 'seller_payout_rejection_actor_time_reason', 'rejection actor/time/reason consistency constraint missing');
 requireText(sql, 'seller_payout_status_actor_consistency', 'payout lifecycle status consistency constraint missing');
+requireText(sql, 'reviewed_by=approved_by and reviewed_at=approved_at', 'paid lifecycle must preserve original approval attribution');
+requireText(sql, 'reviewed_by=rejected_by and reviewed_at=rejected_at', 'rejected lifecycle review attribution must be consistent');
 requireText(sql, 'validate constraint seller_payout_status_actor_consistency', 'legacy lifecycle rows are not fail-closed validated');
 requireText(sql, 'for update;', 'payout row lock missing');
 requireText(sql, 'v_request.approved_by=auth.uid()', 'same-admin settlement rejection missing');
