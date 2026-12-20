@@ -158,6 +158,20 @@ if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_a
   console.error('First-admin bootstrap must verify identity and reject existing admins.');
   process.exit(1);
 }
+if (!sql[8].includes('seller_one_open_payout_request') ||
+    !sql[8].includes("where status in ('requested','approved')") ||
+    !sql[8].includes('for update') ||
+    !sql[8].includes("if v_request.status<>'approved'") ||
+    !sql[8].includes('transfer_reference text unique') ||
+    !sql[8].includes('v_balance<v_request.amount_minor')) {
+  console.error('Seller payout must serialize balance reservations, permit one open request, and settle only approved requests within accrued payable.');
+  process.exit(1);
+}
+if (!js.includes("x.seller_note?'<p>'+esc(x.seller_note)") ||
+    !js.includes("x.admin_note?'<p>'+esc(x.admin_note)")) {
+  console.error('Seller/admin supplied payout notes must be escaped before HTML rendering.');
+  process.exit(1);
+}
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
 
 const migrationDir = 'supabase/migrations';
