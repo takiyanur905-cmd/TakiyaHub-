@@ -23,6 +23,7 @@ select id as net_payment_id from public.payments
 
 -- Finance Admin A approves payment. This must post 10,000 received,
 -- 8,000 seller NET payable, and 2,000 retained clearing.
+select set_config('test.net_payment_id', :'net_payment_id', false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.admin_review_payment(:'net_payment_id'::uuid,'approved','Verified provider evidence');
@@ -33,7 +34,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payment(
-       :'net_payment_id'::uuid,
+       current_setting('test.net_payment_id')::uuid,
       'approved','Duplicate approval attempt'
     );
     raise exception 'TEST FAILED: duplicate payment approval succeeded';
@@ -127,7 +128,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payout(
-       :'net_payout_id'::uuid,
+       current_setting('test.net_payout_id')::uuid,
       'paid','Duplicate payout settlement','https://proof.example/payout-001'
     );
     raise exception 'TEST FAILED: duplicate payout settlement succeeded';
