@@ -51,3 +51,23 @@ The passing static job proves the checked source contracts and syntax checks pas
 3. Resolve any legacy approved/paid/rejected rows using evidence; do not invent actor identities or timestamps.
 4. Parse and apply the draft only in a disposable isolated PostgreSQL environment, then run the SQL release assertions and two-finance-user maker-checker, concurrency, and audit-event tests.
 5. Only after independent review may a separately versioned active migration be prepared. No production migration or settlement activation is authorized by this CI result.
+
+## Revision 3 — full-schema PostgreSQL CI evidence (Run #420)
+
+Commit: `e3545d4a4ce4044a01c6df447d84d6960cbc6e6e`  
+GitHub Actions run: `50657837770`
+
+Observed job results:
+
+- `full-schema-postgres-release-gate`: **success**. Disposable PostgreSQL initialized, canonical migrations 001–009 applied in order, read-only legacy payout preflight executed, maker-checker draft applied to the disposable schema, full database Release Gate assertions passed, payout lifecycle/RLS checks passed, and concurrent settlement race passed.
+- `payout-draft-postgres-test`: **success**. Isolated maker-checker lifecycle/RLS tests and concurrent settlement race passed.
+- `static-checks`: **success**.
+- `migration-release-gate`: **failure by design / fail-closed** at the active maker-checker source contract.
+
+The active-source check reports that migrations 001–009 still lack `approved_by`, `approved_at`, `rejected_by`, `rejected_at`, `rejection_reason`, and `paid_by`; it also cannot find active RPC guards for approval attribution, distinct approver/payer, and settlement attribution. The maker-checker SQL remains draft-only and is not counted as an active migration.
+
+## Interpretation and next action
+
+This run is stronger than a syntax-only or isolated fixture check: the full canonical migration chain plus the draft passed the disposable PostgreSQL integration gate. It does **not** authorize applying the draft to a live database, and it does not resolve the legacy-row evidence/owner-disposition requirement.
+
+Next work is to reconcile the legacy payout design and review the draft against the successful full-schema test evidence. Keep the active migration gate blocked until a separately versioned migration has passed independent review and the selected canonical database's read-only legacy preflight has been dispositioned with evidence. Do not bypass or weaken the active-source check merely to obtain a green workflow.
