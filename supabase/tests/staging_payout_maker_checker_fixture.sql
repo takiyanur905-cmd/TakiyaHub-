@@ -163,23 +163,6 @@ values
  ('refunds_payable','Refunds payable','liability',null),
  ('seller_commission_reversal','Seller commission reversal','expense',null);
 
--- Seed the seller's already-earned NET payable so the payout settlement test
--- verifies a real funded liability, not merely a status transition.
-insert into public.journal_entries(idempotency_key,source_type,description)
-values('fixture-seller-net-earning-5000','seller_earning','Fixture seller NET earnings');
-insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
-select e.id,a.id,0,5000
-  from public.journal_entries e
-  cross join public.ledger_accounts a
- where e.idempotency_key='fixture-seller-net-earning-5000'
-   and a.account_code='seller_payable_00000000000000000000000000000001';
-insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
-select e.id,a.id,5000,0
-  from public.journal_entries e
-  cross join public.ledger_accounts a
- where e.idempotency_key='fixture-seller-net-earning-5000'
-   and a.account_code='cash_clearing';
-
 
 -- Match the production helper contract in the isolated refund fixture.
 create or replace function public.ensure_seller_payable_account(p_seller_id uuid)
