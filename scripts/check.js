@@ -197,3 +197,26 @@ if (unexpectedMigrationFiles.length) {
 if (actualMigrationFiles.length !== expectedMigrationFiles.size) {
   console.warn('Release blocked: active migration inventory does not match the reviewed migration set.');
 }
+
+const liveWalletGatePath = 'supabase/tests/live_wallet_catalog_assertions.sql';
+if (!fs.existsSync(liveWalletGatePath)) {
+  console.error('Missing read-only live wallet catalog assertions.');
+  process.exit(1);
+}
+const liveWalletGate = fs.readFileSync(liveWalletGatePath,'utf8');
+for (const required of [
+  'wallet_balances','wallet_transactions','pg_policies',
+  'has_table_privilege','has_function_privilege',
+  'transfer_takiyahub_cash_demo','admin_record_takiyahub_game_result',
+  'search_path','RLS-enabled live table missing'
+]) {
+  if (!liveWalletGate.includes(required)) {
+    console.error('Live wallet catalog gate missing required assertion:', required);
+    process.exit(1);
+  }
+}
+if (/\\b(insert\\s+into|update\\s+[a-z_][a-z0-9_.]*\\s+set|delete\\s+from|truncate\\s|alter\\s+table|drop\\s+table|create\\s+table|grant\\s|revoke\\s)\\b/i.test(liveWalletGate)) {
+  console.error('Live wallet catalog gate must remain read-only; mutation SQL detected.');
+  process.exit(1);
+}
+console.log('Live wallet catalog gate is present and contains no direct database mutation statements.');
