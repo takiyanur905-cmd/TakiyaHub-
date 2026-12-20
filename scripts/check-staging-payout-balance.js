@@ -16,6 +16,14 @@ const fixture = fs.readFileSync(
   'supabase/tests/staging_payout_maker_checker_fixture.sql',
   'utf8'
 );
+const paymentDraft = fs.readFileSync(
+  'supabase/ops/drafts/staging_payment_earning_recognition_2026-12-21.sql',
+  'utf8'
+);
+const paymentRuntime = fs.readFileSync(
+  'supabase/tests/staging_payment_earning_runtime.sql',
+  'utf8'
+);
 const failures = [];
 
 function requireMatch(source, pattern, message) {
@@ -50,4 +58,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Staging payout balance and concurrency source contract passed. This is not a PostgreSQL runtime test.');
+console.log('Staging payment earning, payout balance, and concurrency source contract passed. This is not a PostgreSQL runtime test.');
