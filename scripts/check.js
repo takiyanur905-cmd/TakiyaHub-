@@ -108,7 +108,7 @@ if (!sql[3].includes("current_setting('app.order_status_note'") || !sql[3].inclu
 }
 const adminOrderFn = sql[3].slice(
   sql[3].indexOf('create or replace function public.admin_advance_order'),
-  sql[3].indexOf('end $;', sql[3].indexOf('create or replace function public.admin_advance_order')) + 7
+  sql[3].indexOf('end $$;', sql[3].indexOf('create or replace function public.admin_advance_order')) + 7
 );
 if (!adminOrderFn.includes('if not public.is_admin()') ||
     !adminOrderFn.includes('for update') ||
