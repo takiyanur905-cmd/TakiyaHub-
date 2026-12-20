@@ -26,6 +26,8 @@ jobs:
         run: node scripts/check-storage-contract.js
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
+      - name: Check payout UI settlement guard
+        run: node scripts/check-payout-ui-settlement-guard.js
       - name: Check multi-seller commission allocation
         run: node scripts/check-commission-allocation.js
 
@@ -41,6 +43,7 @@ jobs:
       - name: Enforce active payout maker-checker contract
         run: |
           node --check scripts/check-payout-maker-checker-active.js
+          node --check scripts/check-payout-ui-settlement-guard.js
           node scripts/check-payout-maker-checker-active.js
       - name: Check SQL dollar-quote delimiters
         run: node scripts/check-sql-delimiters.js
