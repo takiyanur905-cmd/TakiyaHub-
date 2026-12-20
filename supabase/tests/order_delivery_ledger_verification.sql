@@ -1,5 +1,5 @@
 -- TakiyaHub order/delivery/accounting staging checks.
--- Run after migrations 001, 002, and 003. These are inspection queries plus
+-- Run after migrations 001 through 005. These are inspection queries plus
 -- manual test cases; they are NOT a substitute for separate JWT-based tests.
 -- Use staging only and never use real customer funds.
 
@@ -71,3 +71,4 @@ join public.ledger_entries le on le.transaction_id=lt.id
 where lt.reference_type='order_payment'
 group by lt.reference_id
 order by lt.created_at desc;
+\n-- 6) Seller order visibility: call get_seller_order_items() with a seller JWT.\n--   * Returned rows must all have order_items.seller_id equal to auth.uid().\n--   * Customer and inactive seller sessions must be rejected.\n--   * Returned columns must not include buyer contact details or other sellers' line items.\n-- 7) Admin order fulfilment (migration 004): paid -> processing/completed and processing -> completed succeed;\n--   * pending_payment/cancelled/refunded transitions fail; status event row is created for each valid change.\n
