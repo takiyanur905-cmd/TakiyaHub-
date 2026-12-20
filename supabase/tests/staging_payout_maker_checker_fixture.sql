@@ -89,7 +89,8 @@ create table public.commissions(
   seller_id uuid not null references auth.users(id),
   amount_paisa bigint not null,
   rate_bps integer,
-  status text not null
+  status text not null,
+  unique(order_id,seller_id)
 );
 create table public.commission_adjustments(
   id uuid primary key default gen_random_uuid(),
