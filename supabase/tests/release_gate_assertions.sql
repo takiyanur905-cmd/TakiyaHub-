@@ -8,6 +8,7 @@ declare
   v_table text;
   v_routine text;
   v_bucket_public boolean;
+  v_bucket_limit bigint;
 begin
   foreach v_table in array array[
     'profiles','seller_applications','products','orders','order_items',
@@ -23,10 +24,13 @@ begin
     end if;
   end loop;
 
-  select b.public into v_bucket_public
+  select b.public,b.file_size_limit into v_bucket_public,v_bucket_limit
   from storage.buckets b where b.id='takiya-product-files';
   if not found or v_bucket_public is distinct from false then
     raise exception 'Digital product storage bucket is absent or public';
+  end if;
+  if v_bucket_limit is distinct from 52428800::bigint then
+    raise exception 'Digital product Storage size limit must be exactly 50 MiB';
   end if;
 
   if has_function_privilege('anon',
@@ -85,6 +89,22 @@ begin
       and policyname='takiyah_private_delete' and cmd='DELETE'
   ) then
     raise exception 'One or more private Storage policies are missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='product_files'
+      and policyname='product_files_owner_admin_read' and cmd='SELECT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='product_files'
+      and policyname='product_files_seller_insert' and cmd='INSERT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='product_files'
+      and policyname='product_files_seller_update' and cmd='UPDATE'
+  ) then
+    raise exception 'One or more product-file metadata ownership policies are missing';
   end if;
 
   if not exists (
