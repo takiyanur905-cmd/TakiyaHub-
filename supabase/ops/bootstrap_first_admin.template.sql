@@ -1,5 +1,5 @@
 -- TakiyaHub first-admin bootstrap template (one-time, fail-closed).
--- Apply migrations 001 through 006 first.
+-- Apply all migrations 001 through 009 first, in filename order.
 -- Run this in Supabase SQL Editor using the project database owner role.
 -- Replace BOTH placeholders with values copied directly from Supabase Auth > Users.
 -- Verify the UUID and email belong to the intended owner before running.
