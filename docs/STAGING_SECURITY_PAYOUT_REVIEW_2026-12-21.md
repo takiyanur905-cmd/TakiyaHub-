@@ -197,3 +197,38 @@ Interpretation:
 - The global cash-clearing account alone is insufficient to represent seller-specific payable liabilities. Do not create financial account rows or apply the draft without an approved account-mapping policy and owner sign-off.
 
 No DDL, DML, account creation, payout, refund, or other live mutation was performed.
+
+
+## Seller payable ledger source-of-truth gap — fresh live read-back (2026-12-21)
+
+A further read-only review examined live Staging ledger accounts, constraints, journal tables, payout functions, and the payment-approval path.
+
+Observed live ledger account catalog (all active, BDT):
+- `cash_clearing`: global asset account.
+- `refunds_payable`: global liability account.
+- `seller_commission_reversal`: global expense account.
+- advertising and sponsored-promotion revenue accounts.
+- No seller-owned liability account exists.
+
+Schema facts:
+- `ledger_accounts.owner_user_id` references `auth.users(id)`; account codes are globally UNIQUE; account types are constrained to asset/liability/equity/revenue/expense.
+- `journal_entries.idempotency_key` is UNIQUE.
+- `journal_lines` enforce one-sided positive debit/credit lines, and deferred balance guards exist.
+- Journal amounts are stored in paisa.
+- The live `post_journal_entry` function checks positive balanced totals and idempotency, and rejects inactive accounts. It does not itself enforce that a seller-owned payable account matches a payout's seller; the draft's lookup is what attempts that binding.
+
+Critical accounting gap:
+- Live `admin_review_payment` approves the order payment, marks the order paid, and creates an `approved` row in `commissions` for the seller.
+- That path does not create a seller-payable journal entry or otherwise credit a seller liability account.
+- The inspected live `journal_entries` query returned no rows, and the commissions table query returned no rows at the time of inspection. This is a point-in-time observation, not proof that future activity will remain empty.
+- Therefore, merely creating seller-owned liability accounts would not make payout accounting correct. The source-side earning recognition must first be designed and tested so approved seller earnings are posted to the corresponding liability subledger exactly once, with refunds/commission adjustments and platform fees handled consistently.
+- The payout draft's settlement journal (debit seller liability, credit cash clearing) is only the settlement half of the accounting lifecycle. Without the matching earning-recognition posting, the liability account would have no defensible balance/source-of-truth.
+
+Design constraints before implementation:
+1. Decide whether each seller receives a dedicated ledger account (globally unique deterministic account_code plus owner_user_id) or whether a shared control account is reconciled to a seller subledger. Do not create accounts until this policy is approved.
+2. Define the exact earning event and amount basis from the canonical order/commission contract. Do not assume `subtotal_paisa - commission_paisa` until order columns, refunds, taxes, discounts, and commission semantics are confirmed.
+3. Make earning recognition, refund reversals/adjustments, and payout settlement idempotent and transactionally linked to source records.
+4. Reconcile seller statement totals against ledger balances and payout reservations, including concurrent order/refund/payout cases.
+5. Add disposable PostgreSQL tests for sale recognition, partial/full refund, commission reversal, duplicate events, and payout settlement before any live migration.
+
+No live DDL/DML, ledger-account creation, journal posting, payout, or refund operation was performed. Keep payout settlement disabled. This finding supersedes the earlier assumption that the only missing payout accounting prerequisite was account provisioning: the upstream seller-earning ledger posting is also missing.
