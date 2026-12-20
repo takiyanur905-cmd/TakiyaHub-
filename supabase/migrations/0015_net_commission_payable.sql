@@ -65,7 +65,7 @@ begin
   select coalesce(sum(ca.amount_paisa),0) into v_adjustments
     from public.commission_adjustments ca
     join public.commissions c on c.id = ca.commission_id
-   where c.seller_id = auth.uid();
+   where c.seller_id = auth.uid() and c.status = 'approved';
 
   select coalesce(sum(amount_paisa),0) into v_reserved
     from public.payouts
