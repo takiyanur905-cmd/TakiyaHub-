@@ -54,6 +54,17 @@ function App() {
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
   const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string}>>([]);
   const [ordersNotice, setOrdersNotice] = React.useState("");
+  const [financeSummary, setFinanceSummary] = React.useState<{
+    payments?: {submitted_count?:number;approved_total_paisa?:number};
+    refunds?: {open_count?:number;completed_total_paisa?:number};
+    commissions?: {pending_count?:number;approved_gross_paisa?:number;adjustments_paisa?:number;approved_net_paisa?:number;paid_total_paisa?:number};
+    payouts?: {open_count?:number;paid_total_paisa?:number};
+    commission_mismatches?:number; unbalanced_journals?:number;
+  } | null>(null);
+  const [financeSummaryNotice, setFinanceSummaryNotice] = React.useState("");
+  const [financeSummaryBusy, setFinanceSummaryBusy] = React.useState(false);
+  const [recentAuditLogs, setRecentAuditLogs] = React.useState<Array<{id:number;action:string;entity_type:string;entity_id:string|null;created_at:string}>>([]);
+  const [auditLogsNotice, setAuditLogsNotice] = React.useState("");
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -114,6 +125,22 @@ function App() {
         if (alive) {
           if (usersError) setAdminUsersNotice("User directory unavailable. Check the admin permissions and database migrations.");
           else setAdminUsers((users ?? []) as typeof adminUsers);
+        }
+      }
+      if (loadedRoles.some((role) => ["super_admin","finance_admin","analyst"].includes(role))) {
+        const { data: summary, error: summaryError } = await supabase.rpc("admin_finance_reconciliation");
+        if (alive) {
+          if (summaryError) setFinanceSummaryNotice("Finance reconciliation is unavailable. Apply the latest finance migration and check administrator permissions.");
+          else setFinanceSummary(summary as typeof financeSummary);
+        }
+      }
+      if (loadedRoles.some((role) => ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"].includes(role))) {
+        const { data: audit, error: auditError } = await supabase.from("audit_logs")
+          .select("id,action,entity_type,entity_id,created_at")
+          .order("created_at",{ascending:false}).limit(25);
+        if (alive) {
+          if (auditError) setAuditLogsNotice("Audit history is unavailable for this account.");
+          else setRecentAuditLogs((audit ?? []) as typeof recentAuditLogs);
         }
       }
       const { data: sellerApplication } = await supabase.from("seller_profiles")
@@ -458,6 +485,28 @@ function App() {
         <p>Seller features are enabled only after administrator approval. No payout or payment provider is activated here.</p>
       </section>}
 
+      {userEmail && isAdmin && <section className="panel admin-finance-panel">
+        <span className="eyebrow">ADMIN · FINANCE RECONCILIATION</span>
+        <h2>Financial control centre</h2>
+        {financeSummaryNotice && <div className="auth-message" role="status">{financeSummaryNotice}</div>}
+        {financeSummaryBusy && <p>Refreshing reconciliation…</p>}
+        {financeSummary && <>
+          <div className="metric-grid">
+            <article className="metric"><span>Payment reviews</span><strong>{financeSummary.payments?.submitted_count ?? 0}</strong><small>Approved total ৳{((financeSummary.payments?.approved_total_paisa ?? 0)/100).toFixed(2)}</small></article>
+            <article className="metric"><span>Open refunds</span><strong>{financeSummary.refunds?.open_count ?? 0}</strong><small>Completed ৳{((financeSummary.refunds?.completed_total_paisa ?? 0)/100).toFixed(2)}</small></article>
+            <article className="metric"><span>Net approved commission</span><strong>৳{((financeSummary.commissions?.approved_net_paisa ?? 0)/100).toFixed(2)}</strong><small>Gross less adjustments</small></article>
+            <article className="metric"><span>Open payouts</span><strong>{financeSummary.payouts?.open_count ?? 0}</strong><small>Paid ৳{((financeSummary.payouts?.paid_total_paisa ?? 0)/100).toFixed(2)}</small></article>
+          </div>
+          <div className="auth-message" role="status">Ledger exceptions: {financeSummary.unbalanced_journals ?? 0} unbalanced journals · Commission mismatches: {financeSummary.commission_mismatches ?? 0} · Pending commissions: {financeSummary.commissions?.pending_count ?? 0}</div>
+        </>}
+      </section>}
+      {userEmail && isAdmin && <section className="panel admin-audit-panel">
+        <span className="eyebrow">ADMIN · AUDIT & SECURITY</span><h2>Recent audit activity</h2>
+        {auditLogsNotice && <div className="auth-message" role="status">{auditLogsNotice}</div>}
+        {recentAuditLogs.length === 0 ? <p>No audit entries available for this account.</p> : recentAuditLogs.map((entry) => <article className="seller-queue-item" key={entry.id}>
+          <div><strong>{entry.action}</strong><small>{entry.entity_type} · {entry.entity_id || "System"} · {new Date(entry.created_at).toLocaleString()}</small></div>
+        </article>)}
+      </section>}
       <section className="welcome"><div><span className="eyebrow">ONE PLATFORM · 18 REVENUE STREAMS</span><h2>Build, manage and grow<br/>your legal income.</h2><p>One secure place for customers, sellers and administrators.</p></div><div className="welcome-stat"><strong>18</strong><span>approved income features</span></div></section>
       <section className="metric-grid">
         <article className="metric"><span>Income features</span><strong>18</strong><small>Approved platform scope</small></article>
