@@ -34,7 +34,7 @@ begin
   if v_order.status not in ('pending','awaiting_payment') then
     raise exception 'order state does not allow payment review';
   end if;
-  if v_payment.amount_paisa <> v_order.total_paisa then
+  if p_decision = 'approved' and v_payment.amount_paisa <> v_order.total_paisa then
     raise exception 'payment amount does not match order total';
   end if;
   if p_decision = 'approved'
