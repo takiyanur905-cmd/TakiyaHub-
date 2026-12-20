@@ -10,14 +10,14 @@ alter table public.seller_applications
 alter table public.seller_applications
   add constraint seller_applications_identifier_type_check
   check (business_identifier_type is null or business_identifier_type in
-    ('trade_license','tin','vat_bin','ubid','pra'));
+    ('trade_license','tin','vat_bin','dbid','ubid','pra'));
 
 create table if not exists public.seller_application_documents (
   id uuid primary key default gen_random_uuid(),
   application_id uuid not null references public.seller_applications(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   document_type text not null check (document_type in
-    ('trade_license','tin','vat_bin','ubid','pra','supporting_document','product_permit','company_incorporation')),
+    ('trade_license','tin','vat_bin','dbid','ubid','pra','supporting_document','product_permit','company_incorporation')),
   object_path text not null unique,
   original_name text not null check (length(original_name) between 1 and 180),
   mime_type text not null check (mime_type in ('application/pdf','image/jpeg','image/png')),
