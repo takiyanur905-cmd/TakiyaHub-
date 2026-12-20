@@ -18,6 +18,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - First-admin one-time runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Staging checks: `supabase/tests/staging_verification.sql`, `supabase/tests/order_delivery_ledger_verification.sql`, and `supabase/tests/release_gate_assertions.sql`.
 - Static CI checks: `.github/workflows/quality.yml` and `scripts/check.js`.
+- Read-only order/payment/seller-payout reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (staging/operator use only; no writes).
 
 ## Implemented in code (not yet live-verified)
 - Email/password signup, login, logout, password-reset request and password recovery completion.
@@ -41,7 +42,6 @@ Migrations 001–009 are committed to GitHub only; they have not been applied to
 
 Not yet implemented or verified:
 - Secure first-admin bootstrap execution.
-- Payment provider integration and verified webhook backend.
 - Payment provider integration and verified webhook backend.
 - Refund workflow and refund-ledger reconciliation.
 - Automated payout execution/destination verification; current payout feature only records requests and externally verified settlement.
