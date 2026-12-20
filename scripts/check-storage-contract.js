@@ -42,6 +42,12 @@ if (!readPolicy.includes('o.customer_id=(select auth.uid())') || !readPolicy.inc
 if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
   failures.push('download RPC is not tied to authenticated customer and requested product');
 }
+for (const [source, label] of [[readPolicy, 'Storage buyer read policy'], [entitlement, 'download entitlement RPC']]) {
+  for (const phrase of ["join public.payment_records pr", "pr.status='verified'", 'pr.amount_minor=o.total_minor', 'pr.currency=o.currency', "p.status='published'", "p.delivery_type='digital_file'", "seller_profile.role='seller'", 'seller_profile.is_active=true']) {
+    if (!source.includes(phrase)) failures.push(label + ' must revalidate ' + phrase);
+  }
+}
+
 if (!uploadPolicy.includes("s.is_active=true") || !updatePolicy.includes("s.is_active=true") || !deletePolicy.includes("s.is_active=true")) {
   failures.push('seller upload/update/delete must require active seller profile');
 }
