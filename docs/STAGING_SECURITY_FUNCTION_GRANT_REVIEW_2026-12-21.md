@@ -32,3 +32,15 @@ Therefore the 32 warnings do not indicate anonymous or PUBLIC execution. They id
 
 ## Evidence boundary
 Catalog grants and function definitions were inspected read-only in the named Staging project. Source-text pattern classification is not proof that every branch is secure. No live adversarial JWT/API test was performed.
+
+## Additional RLS, table-grant, and Storage inspection
+A read-only catalog query found:
+- Public schema tables with RLS disabled: 0 (all inspected public tables had RLS enabled).
+- Public schema policies: 77 for authenticated and 1 for anon.
+- Table-level grants are broader than the policies: anon has 273 privilege grant rows across 39 public tables; authenticated has 274 grant rows across 40 public tables. The grants include broad SQL privileges, while RLS policies constrain row access. In particular, the anon role has only one public-schema RLS policy (enabled feature catalog). This means the broad grants are currently constrained by RLS, but they are unnecessarily permissive and create a future-regression risk if a permissive policy is added.
+- The private `digital-deliveries` Storage bucket is configured as non-public, with a 100 MiB size limit and no MIME allowlist.
+- Two Storage policies exist: authenticated approved sellers can upload under their own user-ID folder; sellers can read their own delivery objects. No customer direct-read policy was found, which is consistent with signed, short-lived delivery URLs rather than direct bucket access.
+- The bucket currently contains 0 objects at inspection time.
+
+## Additional remediation priority
+Before production release, prepare a least-privilege table-grant migration in a disposable clone: revoke broad anon table privileges and grant only the exact minimum needed for intentionally public read surfaces (if any). For authenticated users, grant only required table operations and keep financial/audit tables read-only or RPC-mediated where possible. Re-run all RLS and role matrix tests after the grant change. Do not change live grants based on this report alone.
