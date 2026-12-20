@@ -148,7 +148,7 @@ end $$;
 select public.admin_review_payout(:'rejected_payout_id'::uuid,'rejected','Seller evidence did not meet requirements',null);
 reset role;
 
-do $$
+do $
 declare v_status text; v_reason text;
 begin
   select status,rejection_reason into v_status,v_reason from public.payouts
@@ -156,7 +156,72 @@ begin
   if v_status<>'rejected' or length(v_reason)<5 then
     raise exception 'TEST FAILED: rejection state or reason missing';
   end if;
-end $$;
+end $;
+
+-- A pre-existing payout journal key must not be mistaken for this payout's
+-- newly posted Seller Payable debit. The settlement must roll back and remain
+-- approved until a human reconciles the orphan/mismatched journal.
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001','test-payout-key-collision',1000,'provider','***7777');
+insert into public.journal_entries(idempotency_key,source_type,description)
+values('fixture-seller-net-earning-collision-2000','seller_earning','Collision test NET earnings');
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,0,2000 from public.journal_entries e cross join public.ledger_accounts a
+ where e.idempotency_key='fixture-seller-net-earning-collision-2000'
+   and a.account_code='seller_payable_00000000000000000000000000000001';
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,2000,0 from public.journal_entries e cross join public.ledger_accounts a
+ where e.idempotency_key='fixture-seller-net-earning-collision-2000'
+   and a.account_code='cash_clearing';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.admin_review_payout(
+  (select id from public.payouts where idempotency_key='test-payout-key-collision'),
+  'approved','Approve collision guard test',null
+);
+reset role;
+
+insert into public.journal_entries(idempotency_key,source_type,source_id,description)
+select 'seller-payout:'||id::text,'wrong_source',id,'Pre-existing mismatched journal key'
+  from public.payouts where idempotency_key='test-payout-key-collision';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payout(
+      (select id from public.payouts where idempotency_key='test-payout-key-collision'),
+      'paid','Attempt collision settlement','https://proof.example/collision'
+    );
+    raise exception 'TEST FAILED: pre-existing journal key accepted as payout debit';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'payout journal idempotency key already exists; manual reconciliation required' then
+      raise exception 'TEST FAILED: unexpected collision rejection: %',v_message;
+    end if;
+  end;
+end $;
+reset role;
+
+do $
+declare v_status text; v_balance bigint; v_lines int;
+begin
+  select status into v_status from public.payouts
+   where idempotency_key='test-payout-key-collision';
+  select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint into v_balance
+    from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id
+   where la.account_code='seller_payable_00000000000000000000000000000001';
+  select count(*) into v_lines from public.journal_lines jl
+   join public.journal_entries je on je.id=jl.journal_entry_id
+   where je.idempotency_key='seller-payout:'||
+     (select id::text from public.payouts where idempotency_key='test-payout-key-collision');
+  if v_status<>'approved' or v_balance<>2000 or v_lines<>0 then
+    raise exception 'TEST FAILED: collision altered payout/ledger status %, balance %, lines %',v_status,v_balance,v_lines;
+  end if;
+end $;
 
 -- Refund approval and provider completion must also be performed by different
 -- finance administrators.
