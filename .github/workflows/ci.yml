@@ -123,4 +123,4 @@ jobs:
           grep -q '"appointment_services"' server/src/index.ts
           grep -q 'evidence_submitted: Boolean(evidence_uri)' server/src/index.ts
           grep -q 'customer order detail is protected' server/test/api.test.ts
-          grep -q 'seller listings workspace is protected' server/test/api.test.ts
+          grep -q '/api/v1/seller/listings' server/test/api.test.ts
