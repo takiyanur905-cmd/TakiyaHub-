@@ -26,6 +26,30 @@ values(
  1000,'approved'
 );
 
+-- Model the seller having earned 1,000 and already withdrawn all 1,000.
+-- Refunds below must therefore create a -400 seller payable debit balance.
+insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id,currency)
+values(
+ 'seller_payable_00000000000000000000000000000001',
+ 'Seller Payable - already withdrawn seller','liability',
+ '00000000-0000-0000-0000-000000000001','BDT'
+);
+insert into public.journal_entries(idempotency_key,source_type,description)
+values
+ ('fixture-seller-net-earned','fixture','Original seller NET earning'),
+ ('fixture-seller-net-paid','fixture','Seller already withdrew the NET earning');
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select je.id,la.id,x.debit,x.credit
+from (values
+ ('fixture-seller-net-earned','cash_clearing',1000::bigint,0::bigint),
+ ('fixture-seller-net-earned','seller_payable_00000000000000000000000000000001',0::bigint,1000::bigint),
+ ('fixture-seller-net-paid','seller_payable_00000000000000000000000000000001',1000::bigint,0::bigint),
+ ('fixture-seller-net-paid','cash_clearing',0::bigint,1000::bigint)
+) x(entry_key,account_code,debit,credit)
+join public.journal_entries je on je.idempotency_key=x.entry_key
+join public.ledger_accounts la on la.account_code=x.account_code;
+
+
 insert into public.refunds(
  id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
 )
@@ -127,6 +151,14 @@ begin
     raise exception 'refund journal entries are unbalanced';
   end if;
 
+  -- The seller had already withdrawn the full original 1,000 NET earning.
+  -- The two partial refunds must leave a 400 debit balance (seller debt).
+  if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
+        from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id
+       where la.account_code='seller_payable_00000000000000000000000000000001') <> -400 then
+    raise exception 'expected seller payable debit balance -400 after prior withdrawal and refunds';
+  end if;
+
   if exists(
     select 1 from public.refunds
      where id in (
@@ -172,6 +204,26 @@ begin
     raise exception 'retry created additional journal entries';
   end if;
 end $$;
+
+-- A later NET earning of 400 must offset the debit balance before any new payout.
+do $
+declare v_seller_account uuid; v_cash uuid;
+begin
+  select id into v_seller_account from public.ledger_accounts
+   where account_code='seller_payable_00000000000000000000000000000001';
+  select id into v_cash from public.ledger_accounts where account_code='cash_clearing';
+  perform public.post_journal_entry(
+    'fixture-future-net-earning','fixture',null,'Future NET earning offsets refund debt',
+    jsonb_build_array(
+      jsonb_build_object('account_id',v_cash,'debit_paisa',400,'credit_paisa',0),
+      jsonb_build_object('account_id',v_seller_account,'debit_paisa',0,'credit_paisa',400)
+    )
+  );
+  if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
+        from public.journal_lines jl where jl.account_id=v_seller_account) <> 0 then
+    raise exception 'future NET earnings did not fully offset seller refund debt';
+  end if;
+end $;
 
 rollback;
 select 'Staging refund delta + maker-checker integration test passed' as result;
