@@ -15,8 +15,9 @@
 --   CR cash_clearing
 -- This records an already-executed external transfer; it does not send money.
 --
--- Refund/commission-adjustment posting is a separate release gate and is
--- intentionally NOT implemented by this draft. Never deploy partially.
+-- Refund/commission-adjustment posting is paired with the separate refund
+-- draft, which debits Seller Payable and carries any debit balance into future
+-- NET earnings. Both drafts and their integrated tests are release blockers.
 
 begin;
 
