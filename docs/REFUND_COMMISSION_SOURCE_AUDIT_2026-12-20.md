@@ -61,3 +61,26 @@ The unexecuted main migration source was revised to use deterministic largest-re
 A new CI property/source checker exhaustively tests small positive seller-gross combinations (up to four sellers, each gross 1–5 minor units) across every commission amount from zero through total gross, plus targeted edge cases. It verifies exact commission conservation and that no seller's commission exceeds gross. This is a JavaScript model/source-contract test, **not PostgreSQL execution**.
 
 The owner-approved commission rate remains unset. This correction does not authorize payment activation, and no provider or rate has been selected. Refund lifecycle remains unimplemented in main migrations 001–009.
+
+
+## Revision 3 — release implementation contract cross-check
+
+The companion design `supabase/ops/drafts/commission_and_refund_lifecycle_design.md` now specifies the missing policy governance and refund decisions in greater detail.
+
+### Commission policy controls to implement later
+- Immutable, versioned policy records with BDT currency, integer basis-point rate, effective interval, approval actor/time, and mandatory change reason.
+- Exactly one approved policy must match the payment verification timestamp; no policy or overlapping policies means fail closed.
+- Rate remains deliberately unset. A draft or unapproved rate must never reach payment posting.
+- Proposed integer half-up calculation is documented as a design candidate, not yet adopted as an owner-approved commercial policy.
+- Payment and ledger records must snapshot the policy version, rate, commission base, and resulting allocations. Later rate changes cannot rewrite historic orders.
+- The trusted server must verify provider webhook authenticity. Browser input cannot supply the rate, commission amount, policy ID, or trusted verification timestamp.
+
+### Refund implementation controls to decide
+- The owner must select full-refund-only or partial-refund v1. Neither is assumed.
+- Refund reservations must be row-locked and cumulative; concurrent approved reservations plus completed refunds cannot exceed captured payment.
+- Refund completion must use the original payment's saved commission/seller allocation snapshot, create one balanced immutable reversal/adjustment journal, and require a unique provider reference plus evidence.
+- Requester, approver, and settlement actor are separate recorded identities; requester cannot approve/settle and approver cannot settle.
+- Digital entitlement and Storage access must share the same current-state revocation rules.
+
+### Validation boundary
+These are source/design requirements only. No SQL migration was added or applied, no PostgreSQL parser/runtime was run, no provider webhook was verified, no refund/payout/payment was executed, and no rate or refund policy was selected. The primary and staging schemas remain incompatible with the main frontend contract; this design work does not resolve that canonical-schema blocker.
