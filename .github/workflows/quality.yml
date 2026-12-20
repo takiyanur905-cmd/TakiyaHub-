@@ -132,6 +132,10 @@ jobs:
             echo "Applying $migration"
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Run read-only legacy payout preflight on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/payout_legacy_read_only_preflight.sql
       - name: Apply maker-checker draft to full disposable schema
         env:
           PGPASSWORD: postgres
