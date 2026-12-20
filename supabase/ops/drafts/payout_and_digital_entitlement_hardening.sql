@@ -26,6 +26,18 @@ create policy seller_payout_events_admin_read on public.seller_payout_events
   for select to authenticated using (public.is_admin());
 grant select on public.seller_payout_events to authenticated;
 
+create or replace function public.reject_seller_payout_event_mutation()
+returns trigger language plpgsql set search_path = ''
+as $
+begin
+  raise exception 'Payout audit history is immutable';
+end $;
+revoke all on function public.reject_seller_payout_event_mutation() from public,anon,authenticated;
+drop trigger if exists seller_payout_events_immutable on public.seller_payout_events;
+create trigger seller_payout_events_immutable
+before update or delete on public.seller_payout_events
+for each row execute function public.reject_seller_payout_event_mutation();
+
 create or replace function public.capture_seller_payout_event()
 returns trigger language plpgsql security definer set search_path = ''
 as $
@@ -45,7 +57,7 @@ begin
     return new;
   end if;
   insert into public.seller_payout_events(payout_request_id,action,actor_id,note,transfer_reference)
-  values(new.id,v_action,v_actor,new.admin_note,new.transfer_reference);
+  values(new.id,v_action,v_actor,case when tg_op='INSERT' then new.seller_note else new.admin_note end,new.transfer_reference);
   return new;
 end $;
 revoke all on function public.capture_seller_payout_event() from public,anon,authenticated;
