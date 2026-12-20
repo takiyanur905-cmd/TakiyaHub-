@@ -119,4 +119,52 @@ begin
 end
 $test$;
 
+-- A seller earning cannot exceed the total customer payment.
+insert into public.orders(
+  order_number,customer_id,seller_id,status,currency,
+  subtotal_paisa,commission_paisa,total_paisa
+) values(
+  'FIX-PAYMENT-EARNING-003',
+  '00000000-0000-0000-0000-000000000004',
+  '00000000-0000-0000-0000-000000000001',
+  'awaiting_payment','BDT',10000,10001,10000
+);
+select id as excess_order_id from public.orders
+ where order_number='FIX-PAYMENT-EARNING-003' \gset
+insert into public.payments(order_id,provider,idempotency_key,amount_paisa,status,evidence_uri)
+values(:'excess_order_id'::uuid,'manual_review','test-payment-earning-003',10000,
+       'submitted','https://proof.example/payment-earning-003');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $test$
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payment(
+      (select id from public.payments where idempotency_key='test-payment-earning-003'),
+      'approved','Excess seller earning must be rejected'
+    );
+    raise exception 'TEST FAILED: seller earning above order total was accepted';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message<>'seller earning amount cannot exceed the order total' then
+      raise exception 'TEST FAILED: unexpected excess earning error: %',v_message;
+    end if;
+  end;
+end
+$test$;
+reset role;
+
+do $test$
+begin
+  if (select status from public.payments where idempotency_key='test-payment-earning-003')<>'submitted'
+     or (select status from public.orders where order_number='FIX-PAYMENT-EARNING-003')<>'awaiting_payment'
+     or exists(select 1 from public.commissions
+       where order_id=(select id from public.orders where order_number='FIX-PAYMENT-EARNING-003')) then
+    raise exception 'TEST FAILED: rejected excess earning changed financial state';
+  end if;
+end
+$test$;
+
 \echo 'Staging payment earning recognition tests passed.'
