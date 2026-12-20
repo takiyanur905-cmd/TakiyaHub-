@@ -62,15 +62,6 @@ if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.obj
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
-if (!sql[2].includes('add column if not exists seller_id') ||
-    !sql[2].includes('ledger_accounts_one_seller_payable') ||
-    !sql[8].includes("account_type='liability'") ||
-    !sql[8].includes('ledger_transaction_is_balanced') ||
-    !releaseGate.includes('Seller-specific payable ledger account schema is missing') ||
-    !releaseGate.includes("account_type=''liability''")) {
-  console.error('Seller payout must use the seller-specific liability ledger introduced before the payout migration and validate its balanced journal.');
-  process.exit(1);
-}
 if (!sql[8].includes('seller_payout_requests') || !sql[8].includes('seller_payout') || !js.includes('request_seller_payout') || !js.includes('admin_review_seller_payout')) {
   console.error('Seller payout request and admin settlement workflow is missing.');
   process.exit(1);
@@ -96,6 +87,15 @@ if (!fs.existsSync('supabase/tests/release_gate_assertions.sql')) {
   process.exit(1);
 }
 const releaseGate = fs.readFileSync('supabase/tests/release_gate_assertions.sql','utf8');
+if (!sql[2].includes('add column if not exists seller_id') ||
+    !sql[2].includes('ledger_accounts_one_seller_payable') ||
+    !sql[8].includes("account_type='liability'") ||
+    !sql[8].includes('ledger_transaction_is_balanced') ||
+    !releaseGate.includes('Seller-specific payable ledger account schema is missing') ||
+    !releaseGate.includes("account_type=''liability''")) {
+  console.error('Seller payout must use the seller-specific liability ledger introduced before the payout migration and validate its balanced journal.');
+  process.exit(1);
+}
 for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','get_seller_payable_summary','request_seller_payout','cancel_seller_payout_request','admin_review_seller_payout','storage.objects','o.name=f.object_path']) {
   if (!releaseGate.includes(required)) {
     console.error('Database release gate is missing assertion:', required);
