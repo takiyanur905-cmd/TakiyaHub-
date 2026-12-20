@@ -12,7 +12,10 @@ begin;
 
 alter table public.seller_payout_requests
   add column if not exists approved_by uuid references public.profiles(id),
+  add column if not exists approved_at timestamptz,
   add column if not exists rejected_by uuid references public.profiles(id),
+  add column if not exists rejected_at timestamptz,
+  add column if not exists rejection_reason text,
   add column if not exists paid_by uuid references public.profiles(id);
 
 do $$
@@ -39,6 +42,7 @@ create table if not exists public.seller_payout_events (
   approved_by uuid references public.profiles(id),
   paid_by uuid references public.profiles(id),
   transfer_reference text,
+  rejection_reason text,
   admin_note text,
   occurred_at timestamptz not null default now()
 );
@@ -86,23 +90,32 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_old_status text;
 begin
-  if new.status is distinct from old.status then
+  if tg_op = 'INSERT' then
+    v_old_status := null;
+  else
+    v_old_status := old.status::text;
+  end if;
+
+  if tg_op = 'INSERT' or new.status is distinct from old.status then
     insert into public.seller_payout_events(
       payout_request_id,seller_id,old_status,new_status,actor_id,
-      approved_by,paid_by,transfer_reference,admin_note
+      approved_by,paid_by,transfer_reference,rejection_reason,admin_note
     ) values (
-      new.id,new.seller_id,old.status,new.status,auth.uid(),
-      new.approved_by,new.paid_by,new.transfer_reference,new.admin_note
+      new.id,new.seller_id,v_old_status,new.status::text,auth.uid(),
+      new.approved_by,new.paid_by,new.transfer_reference,
+      new.rejection_reason,new.admin_note
     );
   end if;
   return new;
-end $$;
+end $;
 revoke all on function public.capture_seller_payout_event() from public, anon, authenticated;
 
 drop trigger if exists seller_payout_event_capture on public.seller_payout_requests;
 create trigger seller_payout_event_capture
-after update on public.seller_payout_requests
+after insert or update on public.seller_payout_requests
 for each row execute function public.capture_seller_payout_event();
 
 create or replace function public.admin_review_seller_payout(
@@ -149,6 +162,9 @@ begin
            reviewed_by=v_actor,
            approved_by=v_actor,
            rejected_by=null,
+           approved_at=now(),
+           rejected_at=null,
+           rejection_reason=null,
            reviewed_at=now(),
            updated_at=now()
      where id=p_request_id;
@@ -157,11 +173,17 @@ begin
     if v_request.status<>'requested' then
       raise exception 'Only requested payouts can be rejected';
     end if;
+    if p_admin_note is null or length(trim(p_admin_note))<5 then
+      raise exception 'A rejection reason of at least 5 characters is required';
+    end if;
     update public.seller_payout_requests
        set status='rejected',
-           admin_note=nullif(trim(p_admin_note),''),
+           rejection_reason=trim(p_admin_note),
+           rejected_at=now(),
+           admin_note=trim(p_admin_note),
            reviewed_by=v_actor,
            rejected_by=v_actor,
+           approved_at=null,
            reviewed_at=now(),
            updated_at=now()
      where id=p_request_id;
@@ -247,7 +269,9 @@ commit;
 -- 3. Run release_gate_assertions.sql.
 -- 4. With two separate finance-admin JWTs: A approves; A mark_paid must fail;
 --    B mark_paid with independently verified external reference succeeds once.
--- 5. Verify rejected payout cannot be paid; seller cannot mutate events;
+-- 5. Verify rejected payout cannot be paid; rejection reason is mandatory;
+--    initial request INSERT and each status transition produce one event;
+--    seller cannot mutate events;
 --    event UPDATE/DELETE is denied; direct payout table writes are denied.
 -- 6. Race two settlement attempts and prove one journal + one paid transition.
 -- 7. Review SECURITY DEFINER ownership, RLS, ACLs, trigger behaviour and rollback.
