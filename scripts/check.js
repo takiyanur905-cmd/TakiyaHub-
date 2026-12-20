@@ -116,6 +116,18 @@ for (const required of ['payment_records','ledger_transactions','seller_payout_r
     process.exit(1);
   }
 }
+const refundGatePath = 'supabase/ops/refund_accounting_policy_gate.md';
+if (!fs.existsSync(refundGatePath)) {
+  console.error('Missing refund accounting policy gate.');
+  process.exit(1);
+}
+const refundGate = fs.readFileSync(refundGatePath,'utf8').toLowerCase();
+for (const required of ['seller recovery after payout','cumulative provider-confirmed refunds','balanced reversing journal','entitlement']) {
+  if (!refundGate.includes(required)) {
+    console.error('Refund accounting policy gate missing required safeguard:', required);
+    process.exit(1);
+  }
+}
 const bootstrap = fs.readFileSync('supabase/ops/bootstrap_first_admin.template.sql','utf8');
 if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_admin_count') || !bootstrap.includes("current_user not in ('postgres','supabase_admin')")) {
   console.error('First-admin bootstrap must verify identity and reject existing admins.');
