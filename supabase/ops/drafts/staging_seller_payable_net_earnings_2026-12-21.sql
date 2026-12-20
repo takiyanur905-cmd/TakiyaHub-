@@ -98,6 +98,7 @@ declare
   v_cash_account uuid;
   v_retained_account uuid;
   v_lines jsonb;
+  v_journal_entry uuid;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -189,12 +190,29 @@ begin
       );
     end if;
 
-    perform public.post_journal_entry(
+    -- Do not treat a stale/orphan journal key as proof that this payment
+    -- recognition posted its own balanced entry.
+    insert into public.journal_entries(
+      idempotency_key,source_type,source_id,description,posted_by
+    ) values (
       'customer-payment:' || v_payment.id::text,
       'customer_payment',v_payment.id,
       'Approved customer payment; seller amount is NET payable',
-      v_lines
-    );
+      auth.uid()
+    )
+    on conflict(idempotency_key) do nothing
+    returning id into v_journal_entry;
+    if v_journal_entry is null then
+      raise exception 'customer payment journal idempotency key already exists; manual reconciliation required';
+    end if;
+    insert into public.journal_lines(
+      journal_entry_id,account_id,debit_paisa,credit_paisa
+    )
+    select v_journal_entry,
+           (x->>'account_id')::uuid,
+           coalesce((x->>'debit_paisa')::bigint,0),
+           coalesce((x->>'credit_paisa')::bigint,0)
+      from jsonb_array_elements(v_lines) x;
   end if;
 
   insert into public.payment_reviews(payment_id,decision,reviewer_id,reason)
