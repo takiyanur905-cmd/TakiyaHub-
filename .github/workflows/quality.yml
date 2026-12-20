@@ -22,6 +22,7 @@ jobs:
           node --check scripts/check-commission-allocation.js
           node --check scripts/check-auth-lifecycle.js
           node --check scripts/check-refund-release-guard.js
+          node --check scripts/check-digital-transfer-release-guard.js
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
@@ -36,6 +37,8 @@ jobs:
         run: node scripts/check-auth-lifecycle.js
       - name: Check refund release boundary
         run: node scripts/check-refund-release-guard.js
+      - name: Check digital transfer release boundary
+        run: node scripts/check-digital-transfer-release-guard.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
