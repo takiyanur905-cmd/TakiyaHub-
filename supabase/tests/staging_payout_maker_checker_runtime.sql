@@ -4,6 +4,23 @@
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
 values('00000000-0000-0000-0000-000000000001','test-payout-key-0001',5000,'provider','***1234');
 
+-- Seed the seller's already-earned NET payable so the payout settlement test
+-- verifies a real funded liability, not merely a status transition.
+insert into public.journal_entries(idempotency_key,source_type,description)
+values('fixture-seller-net-earning-5000','seller_earning','Fixture seller NET earnings');
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,0,5000
+  from public.journal_entries e
+  cross join public.ledger_accounts a
+ where e.idempotency_key='fixture-seller-net-earning-5000'
+   and a.account_code='seller_payable_00000000000000000000000000000001';
+insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+select e.id,a.id,5000,0
+  from public.journal_entries e
+  cross join public.ledger_accounts a
+ where e.idempotency_key='fixture-seller-net-earning-5000'
+   and a.account_code='cash_clearing';
+
 select id as payout_id from public.payouts
  where idempotency_key='test-payout-key-0001' \gset
 
