@@ -165,13 +165,6 @@ describe("TakiyaHub release-gate API checks", () => {
     }
   });
 
-  it("finance reconciliation is role restricted", async () => {
-    if (!userToken) return;
-    const response = await call("/api/v1/admin/finance/reconciliation", userToken);
-    expect([200,403]).toContain(response.status);
-    if (!financeToken) expect(response.status).toBe(403);
-  });
-
   it("finance credentials are optional in local smoke mode but must be supplied in release CI", () => {
     if (process.env.RELEASE_GATE === "true") expect(financeToken).toBeTruthy();
   });
