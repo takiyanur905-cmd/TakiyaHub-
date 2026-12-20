@@ -112,6 +112,60 @@ select public.admin_complete_refund(
  '40000000-0000-0000-0000-000000000002',
  'provider-ref-002','https://proof.example/refund-2','provider confirmed'
 );
+
+-- Reject zero-value and cumulative over-refund attempts before any ledger posting.
+insert into public.refunds(
+ id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
+) values
+(
+ '40000000-0000-0000-0000-000000000003',
+ '20000000-0000-0000-0000-000000000001',
+ 'refund-zero-amount',0,'zero amount negative test','approved',
+ '00000000-0000-0000-0000-000000000001',
+ '00000000-0000-0000-0000-000000000002'
+),
+(
+ '40000000-0000-0000-0000-000000000004',
+ '20000000-0000-0000-0000-000000000001',
+ 'refund-over-payment-cap',7000,'over payment cap negative test','approved',
+ '00000000-0000-0000-0000-000000000001',
+ '00000000-0000-0000-0000-000000000002'
+);
+insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+values
+ ('40000000-0000-0000-0000-000000000003','approved','00000000-0000-0000-0000-000000000002','approved test'),
+ ('40000000-0000-0000-0000-000000000004','approved','00000000-0000-0000-0000-000000000002','approved test');
+
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_complete_refund(
+      '40000000-0000-0000-0000-000000000003',
+      'provider-ref-zero','https://proof.example/refund-zero','zero refund test'
+    );
+    raise exception 'zero-value refund unexpectedly completed';
+  exception when others then
+    get stacked diagnostics v_message=message_text;
+    if v_message <> 'refund amount must be greater than zero' then
+      raise exception 'unexpected zero-refund rejection: %',v_message;
+    end if;
+  end;
+
+  begin
+    perform public.admin_complete_refund(
+      '40000000-0000-0000-0000-000000000004',
+      'provider-ref-over','https://proof.example/refund-over','over refund test'
+    );
+    raise exception 'cumulative refund above captured payment unexpectedly completed';
+  exception when others then
+    get stacked diagnostics v_message=message_text;
+    if v_message <> 'cumulative completed refunds cannot exceed the captured payment amount' then
+      raise exception 'unexpected over-refund rejection: %',v_message;
+    end if;
+  end;
+end $;
+
 select la.account_code, sum(jl.credit_paisa-jl.debit_paisa)::bigint as net_balance_paisa
   from public.ledger_accounts la
   join public.journal_lines jl on jl.account_id=la.id
