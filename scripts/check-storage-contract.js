@@ -1,0 +1,61 @@
+const fs = require('node:fs');
+
+const migrationPath = 'supabase/migrations/20261220000300_orders_delivery_ledger.sql';
+const approvalPath = 'supabase/migrations/20261220000700_storage_object_approval_guard.sql';
+const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
+
+for (const file of [migrationPath, approvalPath, matrixPath]) {
+  if (!fs.existsSync(file)) {
+    console.error('Storage contract check: required file missing:', file);
+    process.exit(1);
+  }
+}
+
+const migration = fs.readFileSync(migrationPath, 'utf8');
+const approval = fs.readFileSync(approvalPath, 'utf8');
+const matrix = fs.readFileSync(matrixPath, 'utf8');
+
+function section(source, start, end) {
+  const a = source.indexOf(start);
+  const b = source.indexOf(end, a + start.length);
+  if (a < 0 || b < 0) return '';
+  return source.slice(a, b);
+}
+
+const readPolicy = section(migration, 'create policy takiyah_private_read', 'drop policy if exists takiyah_private_update');
+const uploadPolicy = section(migration, 'create policy takiyah_private_upload', 'drop policy if exists takiyah_private_read');
+const updatePolicy = section(migration, 'create policy takiyah_private_update', 'drop policy if exists takiyah_private_delete');
+const deletePolicy = section(migration, 'create policy takiyah_private_delete', 'create or replace function public.get_entitled_product_file');
+const entitlement = section(migration, 'create or replace function public.get_entitled_product_file', '-- Listing approval');
+
+const failures = [];
+if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('private bucket restriction missing from read policy');
+if (!readPolicy.includes('p.seller_id=(select auth.uid())')) failures.push('seller ownership read path missing');
+if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path missing');
+for (const status of ["'paid'", "'processing'", "'completed'"]) {
+  if (!readPolicy.includes(status)) failures.push('buyer read policy missing eligible order state ' + status);
+  if (!entitlement.includes(status)) failures.push('download entitlement missing eligible order state ' + status);
+}
+if (!readPolicy.includes('o.customer_id=(select auth.uid())') || !readPolicy.includes('oi.product_id::text=(storage.foldername(name))[1]')) {
+  failures.push('buyer read policy is not tied to authenticated customer and requested product');
+}
+if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
+  failures.push('download RPC is not tied to authenticated customer and requested product');
+}
+if (!uploadPolicy.includes("s.is_active=true") || !updatePolicy.includes("s.is_active=true") || !deletePolicy.includes("s.is_active=true")) {
+  failures.push('seller upload/update/delete must require active seller profile');
+}
+if (!approval.includes('join storage.objects o') || !approval.includes('o.name=f.object_path')) {
+  failures.push('listing approval must verify actual Storage object existence');
+}
+for (const phrase of ['Inactive seller object read', 'Metadata spoofing', 'MIME spoofing', 'Signed URL expiry']) {
+  if (!matrix.includes(phrase)) failures.push('runtime test matrix missing: ' + phrase);
+}
+
+if (failures.length) {
+  console.error('Storage contract check failed:');
+  for (const failure of failures) console.error(' - ' + failure);
+  process.exit(1);
+}
+
+console.log('Storage contract checks passed: seller/admin/buyer read paths, paid entitlement states, active-seller mutations, real-object approval, and runtime risk coverage.');
