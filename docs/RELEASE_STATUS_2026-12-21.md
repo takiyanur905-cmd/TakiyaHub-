@@ -6,7 +6,7 @@
 - Branch: `fix/seller-payable-net-earnings`
 - Pull request: #4 — Draft/Open, not merged.
 - Latest confirmed CI at the time of this record: Run 697, commit `598f20aa82ede6985a13319f5315eb98ea7c5f723`, all six jobs successful.
-- Later documentation-only and SQL-comment commits have been added after that CI run; rerun CI on the latest head before treating the current head as verified.
+- Current branch head after documentation and SQL-comment updates: `cd58c431f8e5152718e0c905c2eda38752017776`. No CI run is yet attached to this exact head; rerun/verify CI before treating it as verified.
 - No live migration, deployment, payment, refund, payout, or money movement was performed.
 
 ## What CI Run 697 actually verified
