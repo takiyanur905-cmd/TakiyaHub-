@@ -128,10 +128,12 @@ function App() {
         }
       }
       if (loadedRoles.some((role) => ["super_admin","finance_admin","analyst"].includes(role))) {
+        if (alive) setFinanceSummaryBusy(true);
         const { data: summary, error: summaryError } = await supabase.rpc("admin_finance_reconciliation");
         if (alive) {
           if (summaryError) setFinanceSummaryNotice("Finance reconciliation is unavailable. Apply the latest finance migration and check administrator permissions.");
           else setFinanceSummary(summary as typeof financeSummary);
+          setFinanceSummaryBusy(false);
         }
       }
       if (loadedRoles.some((role) => ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"].includes(role))) {
