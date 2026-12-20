@@ -169,3 +169,14 @@ Decision: do not populate `config.js` with the Staging URL/key and do not enable
 ## ACL count correction — fresh live read-back (2026-12-21)
 
 A fresh aggregate count and row-by-row ACL query against live Staging returned 40 public SECURITY DEFINER functions: 32 executable by authenticated, zero executable by anon, and zero executable by PUBLIC. Eight are not executable by authenticated: five trigger functions and three internal/service-role-only functions. This corrects the earlier 37-function inventory count; no ACL or database changes were made. The count is based on PostgreSQL privilege checks for the roles shown, not a full review of every function body's authorization logic.
+
+
+## Focused helper and catalog RPC review (2026-12-21)
+
+A further read-only source inspection covered the three previously flagged SECURITY DEFINER RPCs:
+
+- `has_any_role(text[])` is owned by postgres, uses an empty search_path, and checks `user_roles.user_id = auth.uid()` before matching the requested role. This is caller-bound; direct authenticated EXECUTE still exposes a generic role-membership predicate, so keep it in the access-matrix review rather than assuming it is necessary for direct browser calls.
+- `is_finance_admin()` is owned by postgres, uses an empty search_path, and returns true only when the current `auth.uid()` has `super_admin` or `finance_admin` in `user_roles`. The source is caller-bound. Direct EXECUTE is not itself a role-escalation path, but direct grant necessity should be confirmed against client call sites before changing it.
+- `list_published_digital_products()` is owned by postgres, uses an empty search_path, and returns only rows whose product status is `published`, while the digital-products feature flag is enabled; it orders newest first and limits output to 100. It has no `auth.uid()` predicate, but the live ACL permits authenticated and denies anon/PUBLIC. This is therefore a signed-in catalog RPC, not an anonymous/public catalog endpoint under the inspected grants.
+
+No ACLs, function definitions, data, or feature flags were changed. These findings narrow the access questions but do not clear the live payout/refund maker-checker blockers, frontend schema mismatch, or digital-delivery end-to-end test requirement.
