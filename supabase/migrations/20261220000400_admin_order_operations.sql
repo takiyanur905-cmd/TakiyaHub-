@@ -3,6 +3,36 @@
 -- Only verified paid orders may advance through fulfilment; browser clients
 -- cannot directly update orders.
 
+create table if not exists public.order_status_events (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete restrict,
+  old_status public.order_status,
+  new_status public.order_status not null,
+  actor_id uuid references public.profiles(id),
+  changed_at timestamptz not null default now()
+);
+alter table public.order_status_events enable row level security;
+drop policy if exists order_status_events_admin_read on public.order_status_events;
+create policy order_status_events_admin_read on public.order_status_events
+for select to authenticated using (public.is_admin());
+revoke all on public.order_status_events from anon,authenticated;
+grant select on public.order_status_events to authenticated;
+
+create or replace function public.capture_order_status_change()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if new.status is distinct from old.status then
+    insert into public.order_status_events(order_id,old_status,new_status,actor_id)
+    values(new.id,old.status,new.status,auth.uid());
+  end if;
+  return new;
+end $;
+revoke all on function public.capture_order_status_change() from public,anon,authenticated;
+drop trigger if exists capture_order_status_change on public.orders;
+create trigger capture_order_status_change after update of status on public.orders
+for each row execute function public.capture_order_status_change();
+
 create or replace function public.admin_advance_order(
   p_order_id uuid,
   p_next_status public.order_status,
@@ -13,7 +43,7 @@ as $$
 declare v_current public.order_status;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_next_status not in ('processing','completed') then
+  if p_next_status is null or p_next_status not in ('processing','completed') then
     raise exception 'Only processing or completed transitions are allowed';
   end if;
   select status into v_current
