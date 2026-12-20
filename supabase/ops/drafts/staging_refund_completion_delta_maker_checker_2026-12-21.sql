@@ -11,6 +11,11 @@ alter table public.refunds
 -- Apply ONLY to a disposable Staging-shaped PostgreSQL fixture.
 -- Never apply to live Supabase without owner approval, backup, and migration review.
 
+-- RLS does not protect TRUNCATE. Strip broad table grants from client roles;
+-- authenticated users retain read-only access subject to the existing RLS policies.
+revoke all on table public.refunds, public.refund_reviews from anon, authenticated;
+grant select on table public.refunds, public.refund_reviews to authenticated;
+
 -- Server-side refund approval; never seed refund_reviews directly in runtime flows.
 create or replace function public.admin_review_refund(
   p_refund_id uuid,
