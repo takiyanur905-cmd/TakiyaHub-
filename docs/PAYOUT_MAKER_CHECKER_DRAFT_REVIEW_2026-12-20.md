@@ -290,3 +290,29 @@ The test environment still uses minimal local Auth/Storage catalog stubs, not Su
 A further step has now been added to run payout lifecycle/RLS and the concurrent settlement race against the **full migration schema**, not just the payout-only fixture. The run for that expanded step is pending at the time of this revision.
 
 No active migration was promoted, no hosted database was modified, and no money was transferred. The maker-checker draft remains separate from active migrations until legacy payout evidence is resolved and a controlled owner-approved rollout is planned.
+
+
+## Revision 18 — full-schema maker-checker lifecycle and concurrency passed
+
+Run #415 (commit \`ffa45278442c524db25bab2bd09470e0ba4c6abc\`) completed its substantive checks:
+- Static Checks: **successful**.
+- Full canonical migrations 001–009 on disposable PostgreSQL 16: **successful**.
+- Maker-checker draft 010 on that full schema: **successful**.
+- Full database Release Gate assertions: **successful**.
+- Full-schema payout lifecycle/RLS runtime test: **successful**.
+- Full-schema concurrent settlement race: **successful**.
+- Separate payout-only fixture lifecycle/RLS/concurrency job: **successful**.
+- Active migration source gate: **blocked**, because active migration 009 remains unchanged and maker-checker is still draft-only.
+
+The full-schema runtime log explicitly reported:
+- \`TakiyaHub database security assertions passed\`;
+- \`full-schema payout maker-checker runtime checks passed\`;
+- \`Concurrent payout settlement race passed: exactly one payer, one journal, one paid transition.\`
+
+The full-schema runtime test used the actual migration-created tables, policies, RPCs, ledger accounts, immutable ledger triggers, and payout audit event trigger. It seeded test users in the disposable Auth stub, promoted test Finance identities under the trusted database owner, seeded a balanced seller payable journal, and exercised the two-person approval/settlement path. The race test then ran two concurrent Finance settlement sessions against the full schema and confirmed only one paid transition/journal.
+
+This materially improves confidence in SQL execution and the payout state machine, but the test remains an ephemeral PostgreSQL environment with local Auth/Storage stubs. It does not validate Supabase-managed service internals or hosted legacy payout rows. The migration draft intentionally validates historical actor/time consistency and can abort when legacy rows lack trustworthy evidence. No historical actor data may be fabricated to make it pass.
+
+**Next remaining release blocker:** perform a read-only, evidence-backed legacy payout inventory on the chosen canonical hosted database, then prepare a separately reviewed migration plan for any historical rows that cannot satisfy the maker-checker constraints. Do not promote draft 010 or modify a hosted database until that data disposition and owner approval are complete.
+
+No active migration was promoted, no hosted database was modified, and no real payout was sent.
