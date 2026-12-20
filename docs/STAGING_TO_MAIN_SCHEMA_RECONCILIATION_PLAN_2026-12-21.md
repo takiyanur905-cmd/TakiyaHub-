@@ -65,3 +65,13 @@ Primary TakiyaHub (botosranvfrifjfudbtc) is the game/wallet schema generation an
 - No new Supabase project or paid service was created.
 - No API keys, credentials, or user secrets were requested or stored.
 - Payout settlement and digital file transfer remain fail-closed.
+
+## 2026-12-21 follow-up security work
+
+A Staging-specific payout maker-checker draft was added at `supabase/ops/drafts/staging_payout_maker_checker_2026-12-21.sql`, intentionally outside active migrations. It adds separate approver/payer/rejector attribution, append-only payout events, distinct-Admin settlement enforcement, and an idempotent balanced journal requirement. It aborts when legacy reviewed/finalized payouts exist, because actor history cannot be invented. The migration does not send money and is not approved for live application.
+
+A disposable Staging-shaped fixture and runtime test were added, and a dedicated CI job was introduced. The runtime test covers Admin A approval, denial of Admin A self-settlement, Admin B settlement, duplicate settlement denial, journal idempotency, event capture and mandatory rejection reason. The test must pass before this draft can be called validated. See `docs/STAGING_SECURITY_PAYOUT_REVIEW_2026-12-21.md`.
+
+Storage review found a private `digital-deliveries` bucket. Sellers can upload only under their own user-ID folder and read their own objects; no direct buyer read policy exists. Buyer delivery therefore needs a verified trusted service-role backend path and short-lived signed URLs. Keep delivery disabled; do not add a broad buyer read policy.
+
+The Staging ledger currently exposes a global `cash_clearing` asset account, but no seller-specific liability account was observed. The draft blocks paid transition until the seller liability account exists and the balanced journal can be posted. No live changes were made.
