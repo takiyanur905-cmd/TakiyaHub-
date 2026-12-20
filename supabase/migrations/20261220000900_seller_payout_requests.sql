@@ -128,6 +128,9 @@ begin
     return;
   elsif p_action='reject' then
     if v_request.status<>'requested' then raise exception 'Only requested payouts can be rejected'; end if;
+    if p_admin_note is null or length(trim(p_admin_note))<5 then
+      raise exception 'A rejection reason of at least 5 characters is required';
+    end if;
     update public.seller_payout_requests
        set status='rejected',admin_note=nullif(trim(p_admin_note),''),reviewed_by=auth.uid(),
            reviewed_at=now(),updated_at=now()
