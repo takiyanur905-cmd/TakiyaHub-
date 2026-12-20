@@ -38,3 +38,5 @@ create table public.payment_reviews(
   reason text not null,
   created_at timestamptz not null default now()
 );
+
+grant truncate on all tables in schema public to anon, authenticated;
