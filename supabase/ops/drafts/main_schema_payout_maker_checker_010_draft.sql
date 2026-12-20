@@ -169,7 +169,7 @@ begin
   if v_request.approved_by is null then
     raise exception 'A recorded approval is required before settlement';
   end if;
-  if v_request.approved_by=v_actor then
+  if v_request.approved_by=auth.uid() then
     raise exception 'A different finance administrator must confirm settlement';
   end if;
   if p_transfer_reference is null
