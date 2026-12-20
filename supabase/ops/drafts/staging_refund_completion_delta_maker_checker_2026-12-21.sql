@@ -11,6 +11,57 @@ alter table public.refunds
 -- Apply ONLY to a disposable Staging-shaped PostgreSQL fixture.
 -- Never apply to live Supabase without owner approval, backup, and migration review.
 
+-- Server-side refund approval; never seed refund_reviews directly in runtime flows.
+create or replace function public.admin_review_refund(
+  p_refund_id uuid,
+  p_decision text,
+  p_reason text
+)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_ref public.refunds%rowtype;
+begin
+  if auth.uid() is null or not public.is_finance_admin() then
+    raise exception 'finance administrator required';
+  end if;
+
+  if p_decision not in ('approved','rejected')
+     or length(trim(coalesce(p_reason,''))) < 5 then
+    raise exception 'valid refund decision and reason required';
+  end if;
+
+  select * into v_ref
+    from public.refunds
+   where id=p_refund_id
+   for update;
+
+  if not found or v_ref.status not in ('requested','under_review') then
+    raise exception 'refund is not reviewable';
+  end if;
+
+  insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+  values(v_ref.id,p_decision,auth.uid(),trim(p_reason));
+
+  update public.refunds
+     set status=p_decision,
+         approved_by=case when p_decision='approved' then auth.uid() else null end
+   where id=v_ref.id;
+
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+  values(
+    auth.uid(),'refund.reviewed','refund',v_ref.id,
+    jsonb_build_object('decision',p_decision,'reason',trim(p_reason))
+  );
+end
+$function$;
+
+revoke all on function public.admin_review_refund(uuid,text,text) from public, anon, authenticated;
+grant execute on function public.admin_review_refund(uuid,text,text) to authenticated;
+
 create or replace function public.admin_complete_refund(
   p_refund_id uuid,
   p_provider_reference text,
