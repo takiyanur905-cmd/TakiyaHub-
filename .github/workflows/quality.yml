@@ -160,6 +160,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/release_gate_assertions.sql
+      - name: Run Migration 012 seller evidence owner/admin RLS runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_application_evidence_rls_runtime.sql
       - name: Run payout lifecycle and RLS checks on full migration schema
         env:
           PGPASSWORD: postgres
