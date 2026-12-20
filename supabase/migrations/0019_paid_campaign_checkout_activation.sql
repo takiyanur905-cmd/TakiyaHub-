@@ -23,6 +23,7 @@ as $fn$
 declare v_owner uuid;
 begin
   if auth.uid() is null then raise exception 'authentication required'; end if;
+  if current_setting('app.campaign_internal_write',true)='on' then return new; end if;
   if tg_table_name='ad_campaigns' then v_owner:=new.owner_id; else v_owner:=new.sponsor_id; end if;
   if tg_op='INSERT' then
     if v_owner<>auth.uid() and not public.has_any_role(array['super_admin']) then raise exception 'campaign owner mismatch'; end if;
@@ -101,6 +102,7 @@ begin
   returning id into v_order_id;
   insert into public.payments(order_id,provider,idempotency_key,amount_paisa,status)
   values(v_order_id,'manual_review',trim(p_idempotency_key),v_amount,'pending') returning id into v_payment_id;
+  perform set_config('app.campaign_internal_write','on',true);
   if p_campaign_type='advertising' then
     update public.ad_campaigns set payment_order_id=v_order_id,payment_status='pending' where id=p_campaign_id;
   else
@@ -149,6 +151,7 @@ begin
     v_type:=v_order.metadata->>'billable_type';
     begin v_campaign_id:=(v_order.metadata->>'campaign_id')::uuid;
     exception when others then v_campaign_id:=null; end;
+    perform set_config('app.campaign_internal_write','on',true);
     if v_type='advertising' and v_campaign_id is not null then
       update public.ad_campaigns set payment_status='paid',
         status=case when review_status='approved' and (starts_at is null or starts_at<=now())
@@ -223,6 +226,7 @@ begin
   if p_decision='approved' then v_new_status:=case when v_payment='paid' then 'active' else 'approved' end;
   elsif p_decision='rejected' then v_new_status:='rejected';
   else v_new_status:='paused'; end if;
+  perform set_config('app.campaign_internal_write','on',true);
   if p_campaign_type='advertising' then
     update public.ad_campaigns set review_status=p_decision,
       status=case when p_decision='approved' and (v_payment<>'paid'
