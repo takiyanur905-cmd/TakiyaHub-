@@ -12,6 +12,9 @@ for (const file of [draftPath, reviewPath]) {
 const sql = fs.readFileSync(draftPath, 'utf8');
 const review = fs.readFileSync(reviewPath, 'utf8');
 const failures = [];
+const dollarMarkers = (sql.match(/\\$\\$/g) || []).length;
+if (dollarMarkers === 0 || dollarMarkers % 2 !== 0) failures.push('SQL dollar-quote delimiters are missing or unbalanced');
+if (/\\nend \\$;\\n/.test(sql)) failures.push('single-dollar PL/pgSQL function terminator found');
 
 function requireText(text, phrase, message) {
   if (!text.includes(phrase)) failures.push(message);
@@ -30,6 +33,8 @@ requireText(sql, 'create table if not exists public.seller_payout_events', 'appe
 requireText(sql, 'create trigger seller_payout_event_capture', 'status event capture trigger missing');
 requireText(sql, 'after insert or update on public.seller_payout_requests', 'initial request creation event capture missing');
 requireText(sql, "if tg_op = 'INSERT' then", 'INSERT-safe event trigger branch missing');
+requireText(sql, 'v_status_changed := new.status is distinct from old.status;', 'event trigger must avoid reading OLD on INSERT');
+requireText(sql, 'if v_status_changed then', 'event trigger status-change guard missing');
 requireText(sql, 'A rejection reason of at least 5 characters is required', 'mandatory rejection reason enforcement missing');
 requireText(sql, 'create trigger seller_payout_events_immutable', 'audit immutability trigger missing');
 requireText(sql, 'before truncate on public.seller_payout_events', 'audit truncate guard missing');
