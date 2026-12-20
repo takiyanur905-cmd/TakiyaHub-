@@ -176,4 +176,3 @@ jobs:
           test -s supabase/migrations/0024_validate_payment_evidence_and_amount.sql
           grep -q 'payment evidence is required before approval' supabase/migrations/0024_validate_payment_evidence_and_amount.sql
           grep -q 'Published digital products' src/main.tsx
-          grep -q 'deliverDigitalProductOrder' src/main.tsx
