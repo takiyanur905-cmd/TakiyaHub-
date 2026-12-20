@@ -4,6 +4,31 @@
 
 This is public-information research only. No provider was contacted, account opened, credentials requested, paid service purchased, or payment initiated. Do not select or integrate a provider until the owner has reviewed eligibility, written fees, settlement terms, API permissions, and compliance requirements.
 
+## Latest public-source findings (checked 2026-12-20)
+
+### bKash
+
+Official bKash business pages list B2C payout and APIs under Online Business, and Corporate & Enterprise disbursement for employees, retailers, DSOs, and partners. The corporate page requires the organization to submit a registration form and wait for contact. This makes bKash the leading candidate to ask about seller disbursement, but it is not proof that this specific marketplace model will be approved.
+- https://www.bkash.com/en/business
+- https://www.bkash.com/en/business/corporate-enterprise
+
+### shurjoPay
+
+Official REST API docs describe payment authentication, transaction initiation, and transaction verification with a sandbox. The public merchant FAQ describes funds being released to the merchant's registered business bank account after verification; public evidence reviewed does not confirm per-seller payout or split settlement.
+- https://shurjopay.com.bd/frontend-developers/direct-integration-with-api
+- https://www.shurjopay.com.bd/
+
+### aamarPay
+
+Its public FAQ says merchant disbursement occurs twice weekly on available working days and lists API support. Its public pricing page currently advertises 2.55% for Visa/Mastercard and 2.00% for bKash/Nagad etc. These are published pay-in merchant prices, not seller payout fees, and the final written quote may differ.
+- https://aamarpay.com/index.php/faq
+- https://aamarpay.com/pricing/
+
+### SSLCOMMERZ
+
+Its public pricing page currently advertises a Basic one-time fee of BDT 25,500 (non-refundable), 2.5% per successful standard transaction and 3.5% for AMEX. This is a customer payment gateway price, not proof of seller payout support.
+- https://sslcommerz.com/pricing/
+
 ## Findings
 
 ### 1. bKash — strongest first candidate for direct seller disbursement
@@ -60,3 +85,8 @@ Decision: possible pay-in candidate; do not infer seller payout capability from 
 ## Current status
 
 **No provider selected. No API credentials. No paid services. No payout integration.** The payout UI remains fail-closed. The database migration 010 is validated in disposable CI, but live Supabase schema compatibility, legacy-row preflight, real browser tests, and provider approval remain release blockers.
+
+
+## Current engineering boundary
+
+As of the latest live read-only inventory, no provider is onboarded or approved. No API credentials, webhook secrets, payout beneficiary configuration, or written seller-disbursement authorization exist in the repository or verified project state. Do not code a live transfer endpoint from generic gateway docs. The bKash candidate needs written confirmation and its actual approved API specification first. For gateway-only providers, merchant settlement to the platform bank account is not a substitute for paying individual sellers.
