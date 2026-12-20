@@ -173,6 +173,20 @@ if (cancelFnStart < 0 || cancelFnEnd < 7 ||
   console.error('Customer cancellation must be owner-scoped and limited to unpaid orders so it serializes against payment posting.');
   process.exit(1);
 }
+const createOrderStart = sql[2].indexOf('create or replace function public.create_order');
+const createOrderEnd = sql[2].indexOf('end $;', createOrderStart) + 7;
+const createOrderFn = sql[2].slice(createOrderStart, createOrderEnd);
+if (createOrderStart < 0 || createOrderEnd < 7 ||
+    !createOrderFn.includes("v_role <> 'customer'") ||
+    !createOrderFn.includes("seller_profile.role='seller'") ||
+    !createOrderFn.includes("seller_profile.is_active=true") ||
+    !createOrderFn.includes("where p.status='published'") ||
+    !createOrderFn.includes('for share of p, seller_profile') ||
+    !createOrderFn.includes('p.price_minor') ||
+    !createOrderFn.includes('p.seller_id')) {
+  console.error('Order creation must derive published listing price and seller from locked database rows and require an active seller.');
+  process.exit(1);
+}
 if (/\.from\(['"]orders['"]\)\.(insert|update|upsert|delete)\(/.test(js)) {
   console.error('Browser code must not directly mutate orders.');
   process.exit(1);
