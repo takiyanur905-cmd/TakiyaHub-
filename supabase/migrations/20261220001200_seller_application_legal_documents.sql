@@ -28,7 +28,7 @@ create index if not exists seller_application_documents_application_idx
   on public.seller_application_documents(application_id,created_at);
 
 alter table public.seller_application_documents enable row level security;
-revoke all on public.seller_application_documents from anon, authenticated;
+revoke all on public.seller_application_documents from public, anon, authenticated;
 grant select, insert, delete on public.seller_application_documents to authenticated;
 
 drop policy if exists seller_application_documents_owner_admin_read on public.seller_application_documents;
