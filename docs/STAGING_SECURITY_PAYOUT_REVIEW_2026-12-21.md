@@ -180,3 +180,8 @@ A further read-only source inspection covered the three previously flagged SECUR
 - `list_published_digital_products()` is owned by postgres, uses an empty search_path, and returns only rows whose product status is `published`, while the digital-products feature flag is enabled; it orders newest first and limits output to 100. It has no `auth.uid()` predicate, but the live ACL permits authenticated and denies anon/PUBLIC. This is therefore a signed-in catalog RPC, not an anonymous/public catalog endpoint under the inspected grants.
 
 No ACLs, function definitions, data, or feature flags were changed. These findings narrow the access questions but do not clear the live payout/refund maker-checker blockers, frontend schema mismatch, or digital-delivery end-to-end test requirement.
+
+
+## CI Run #490 confirmation (2026-12-21)
+
+GitHub Actions Run #490 (50664114164), commit 601ed6dc90889f04b24056bda954be3576a71319, completed successfully in all five jobs: static checks, migration inventory/release gate, full-schema PostgreSQL release gate, main payout maker-checker tests, and Staging payout/refund maker-checker draft tests. The Staging job log confirms the two-admin payout and refund runtime tests passed. Its concurrent settlement race also passed: exactly one payer, one journal and one paid transition; the losing concurrent attempt was rejected by the approved-state guard. All of this ran against disposable PostgreSQL fixtures. It does not authorize applying the draft to live Staging, and no live SQL writes or DDL were performed.
