@@ -238,7 +238,11 @@ insert into public.journal_entries(idempotency_key,source_type,source_id,descrip
 select 'customer-payment:'||p.id::text,'customer_payment',p.id,
        'Fixture original customer payment capture'
   from public.payments p
- where p.id=:'refund_payment_id'::uuid;
+ where p.id=:'refund_payment_id'::uuid
+on conflict(idempotency_key) do nothing;
+
+-- Reuse an already-created capture journal on reruns; only seed its lines
+-- when the existing journal is still empty.
 insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
 select e.id,a.id,x.debit_paisa,x.credit_paisa
   from public.journal_entries e
@@ -247,7 +251,10 @@ select e.id,a.id,x.debit_paisa,x.credit_paisa
     ('marketplace_retained_clearing',0::bigint,5000::bigint)
   ) x(account_code,debit_paisa,credit_paisa) on true
   join public.ledger_accounts a on a.account_code=x.account_code
- where e.idempotency_key='customer-payment:'||:'refund_payment_id'::text;
+ where e.idempotency_key='customer-payment:'||:'refund_payment_id'::text
+   and not exists (
+     select 1 from public.journal_lines jl where jl.journal_entry_id=e.id
+   );
 insert into public.refunds(payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by)
 values(:'refund_payment_id'::uuid,'test-refund-key-0001',1200,
        'Customer requested refund','approved',
