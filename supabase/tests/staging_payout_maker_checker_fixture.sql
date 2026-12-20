@@ -32,6 +32,57 @@ create table public.payouts(
   reviewed_at timestamptz,
   paid_at timestamptz
 );
+create table public.orders(
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references auth.users(id),
+  seller_id uuid references auth.users(id)
+);
+create table public.payments(
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  amount_paisa bigint not null
+);
+create table public.refunds(
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid not null references public.payments(id),
+  idempotency_key text not null unique,
+  amount_paisa bigint not null,
+  reason text not null,
+  status text not null default 'requested',
+  requested_by uuid not null references auth.users(id),
+  approved_by uuid references auth.users(id)
+);
+create table public.refund_reviews(
+  id uuid primary key default gen_random_uuid(),
+  refund_id uuid not null references public.refunds(id),
+  decision text not null,
+  reviewer_id uuid not null references auth.users(id),
+  reason text not null,
+  unique(refund_id,decision)
+);
+create table public.commissions(
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  seller_id uuid not null references auth.users(id),
+  amount_paisa bigint not null,
+  status text not null
+);
+create table public.commission_adjustments(
+  id uuid primary key default gen_random_uuid(),
+  commission_id uuid not null references public.commissions(id),
+  refund_id uuid not null references public.refunds(id),
+  amount_paisa bigint not null,
+  reason text not null,
+  unique(commission_id,refund_id)
+);
+create table public.audit_logs(
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid,
+  action text,
+  entity_type text,
+  entity_id uuid,
+  after_data jsonb
+);
 create table public.payout_reviews(
   id uuid primary key default gen_random_uuid(),
   payout_id uuid not null references public.payouts(id),
@@ -100,4 +151,6 @@ insert into public.user_roles(user_id,role) values
 insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id)
 values
  ('seller-payable-1','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
- ('cash_clearing','Provider clearing','asset',null);
+ ('cash_clearing','Provider clearing','asset',null),
+ ('refunds_payable','Refunds payable','liability',null),
+ ('seller_commission_reversal','Seller commission reversal','expense',null);
