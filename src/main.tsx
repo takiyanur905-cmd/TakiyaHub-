@@ -39,7 +39,6 @@ function App() {
   const [adminUserOffset, setAdminUserOffset] = React.useState(0);
   const [adminUsersNotice, setAdminUsersNotice] = React.useState("");
   const [adminUsersBusy, setAdminUsersBusy] = React.useState(false);
-  const [roleTarget, setRoleTarget] = React.useState("");
   const [roleChoice, setRoleChoice] = React.useState<Role>("seller");
   const [profileName, setProfileName] = React.useState("");
   const [profilePhone, setProfilePhone] = React.useState("");
