@@ -136,7 +136,7 @@ values
  ('40000000-0000-0000-0000-000000000003','approved','00000000-0000-0000-0000-000000000002','approved test'),
  ('40000000-0000-0000-0000-000000000004','approved','00000000-0000-0000-0000-000000000002','approved test');
 
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -164,7 +164,7 @@ begin
       raise exception 'unexpected over-refund rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
 select la.account_code, sum(jl.credit_paisa-jl.debit_paisa)::bigint as net_balance_paisa
   from public.ledger_accounts la
