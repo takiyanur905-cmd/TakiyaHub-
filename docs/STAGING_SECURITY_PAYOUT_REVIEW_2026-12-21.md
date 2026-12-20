@@ -117,3 +117,37 @@ This is a positive source-level review. It is not a live end-to-end test. The fu
 ## CI validation result
 
 GitHub Actions Run #484 (50663561033) completed successfully in all five jobs: static-checks, migration-release-gate, main payout-maker-checker tests, full-schema release gate, and the dedicated Staging payout/refund draft test. The Staging test applied the draft only to disposable PostgreSQL and passed Admin A approval, Admin A self-settlement denial, Admin B settlement, duplicate settlement denial, balanced idempotent journal, append-only event checks, refund Admin A/ B separation, and the concurrent B-vs-C settlement race (exactly one paid transition, one journal, one payout event sequence). This is disposable fixture evidence only; no live Staging migration or data change was performed.
+
+
+## Live Supabase follow-up: SECURITY DEFINER ACL and payout implementation (2026-12-21)
+
+A second read-only catalog pass was performed against the live Staging project after CI run #484. No SQL writes or DDL were issued.
+
+### ACL classification
+
+- The catalog contains 37 public SECURITY DEFINER functions.
+- 32 are executable by `authenticated`; none of the inspected functions is executable by `anon`.
+- Five are not executable by authenticated users: trigger functions `adjust_affiliate_commission_after_refund`, `create_affiliate_commission_after_payment`, `guard_campaign_owner_writes`, `handle_new_auth_user`, `sync_campaign_payment_approval`; and service-role-only/internal RPCs `claim_digital_product_download`, `finalize_digital_product_download`, `post_journal_entry`. (The trigger functions are not API-callable; internal RPC grants remain service-role restricted.)
+- The 32 authenticated-executable SECURITY DEFINER functions are not automatically vulnerabilities. Most admin functions contain explicit role checks; seller/customer functions generally bind operations to `auth.uid()`. The linter warning is an exposure inventory that requires review, not proof of exploitability.
+- Helper functions `has_any_role` and `is_finance_admin` are authenticated-executable. Their callers run with SECURITY DEFINER privileges, so direct authenticated execution is not required for those internal calls; evaluate revoking direct EXECUTE from authenticated after confirming no frontend or other direct RPC caller depends on them.
+- `list_published_digital_products()` is authenticated-executable and does not contain an `auth.uid()` check in its definition. This may be an intentional signed-in catalog endpoint, but its output and intended anonymous-vs-authenticated access contract should be confirmed before changing grants.
+- `affiliate_commission_statement()`, `attribute_affiliate_order(...)`, `create_affiliate_click(...)`, `create_digital_product_order(...)`, `request_campaign_checkout(...)`, `request_refund(...)`, `request_seller_payout(...)`, `seller_deliver_digital_product(...)`, `submit_campaign_manual_payment(...)`, and `submit_seller_application(...)` require focused negative-path tests for ownership, replay, and state transitions. The presence of `auth.uid()` in source alone does not establish the full authorization contract.
+
+### Live payout and refund function read-back
+
+The live Staging definitions were re-read directly:
+- `admin_review_payout(p_payout_id uuid, p_decision text, p_reason text, p_proof_uri text)` requires `is_finance_admin()`, locks the payout row, and checks valid status/proof. It does not persist separate approval and settlement actors and does not enforce that the actor marking `paid` differs from the approver. It updates the shared `reviewed_by` field for the paid transition. This confirms the maker-checker blocker.
+- `admin_review_refund(...)` checks finance-admin membership and requester separation at approval, but the live `admin_complete_refund(...)` does not enforce a different completing admin from the approver. This confirms the refund maker-checker blocker.
+- The already prepared Staging draft is the candidate remediation, but it remains unapplied. The draft's CI evidence does not change the live database.
+
+### Edge Function read-back
+
+The active `digital-product-download` source was re-read. It validates the JWT with Auth, constrains the delivery lookup to both delivery ID and authenticated customer ID, uses service-role access server-side, and creates a 60-second signed URL before atomically finalizing the download count. Wildcard CORS remains configured. No live CORS edit was made because the canonical production frontend origin is not yet selected.
+
+### Remediation decision
+
+1. Do not blanket-revoke EXECUTE from all 32 functions; that would break legitimate customer/seller/admin workflows.
+2. Build a per-function access matrix (intended caller, role/ownership predicate, direct frontend RPC usage, anon/authenticated/service-role grant) and negative tests before any ACL migration.
+3. Prioritize two-admin payout/refund transitions and review direct helper-function exposure.
+4. Confirm whether the product catalog RPC is intended for signed-in users only or public visitors.
+5. Keep payout settlement and digital file delivery disabled. No live migration, grant change, CORS change, or payment operation was performed.
