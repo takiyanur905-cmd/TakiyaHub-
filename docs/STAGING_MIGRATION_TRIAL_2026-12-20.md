@@ -287,3 +287,14 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 
 - Final privilege read-back after the grant change: `anon SELECT=false`; `authenticated SELECT=true`; `authenticated INSERT/UPDATE/DELETE=false`. `claim_digital_product_download` and `finalize_digital_product_download` are executable only by `service_role`, not by `anon` or `authenticated`; `seller_deliver_digital_product` remains authenticated-executable by design with seller/order/product ownership checks.
 - Latest Supabase Security Advisor still reports the four internal ledger/role tables with no policies (intentional deny-by-default, API grants revoked) and 30 authenticated-executable SECURITY DEFINER functions. These 30 have already had source review and role/ownership gates documented; runtime JWT tests remain outstanding. The Advisor warnings are not being described as confirmed exploits.
+
+
+## Follow-up Staging performance audit (2026-12-20)
+
+- Rechecked project status: `TakiyaHub-Staging` is `ACTIVE_HEALTHY` on PostgreSQL 17.12.
+- Rechecked counts: 44 public base tables, all 44 have RLS enabled; `auth.users` remains empty and the private `digital-deliveries` bucket contains zero objects.
+- Rechecked `digital-product-download`: ACTIVE, version 1, JWT verification enabled.
+- Supabase project issues currently report 72 RLS initialization-plan performance warnings, 30 authenticated-callable SECURITY DEFINER warnings, 2 multiple-permissive-policy warnings, 4 RLS-enabled/no-policy INFO findings (internal ledger/role tables), and 41 unindexed foreign keys before the latest index batch. These are lint/performance observations, not proof of exploitable access. No broad policy rewrite was made because each policy needs workload-aware review and real-user authorization tests.
+- Added three targeted Staging-only indexes on `digital_product_deliveries(customer_id)`, `(seller_id)`, and `(product_id)` under migration `index_digital_delivery_participant_lookups`; all three definitions were read back successfully. A fresh performance scan now reports 38 unindexed foreign keys. The three new indexes are currently unused because Staging has no delivery rows or traffic; retain them for the known customer/seller/product lookup paths and reassess after realistic load tests.
+- No Auth test-user administration/sign-in tool is available in the connected Supabase toolset, so no synthetic users or emails were created. Real JWT, RLS, seller upload, customer download, expiry/limit, and concurrent-download runtime tests remain outstanding.
+- Production remains untouched; PR #1 remains Draft/unmerged. No paid services or external access grants were added.
