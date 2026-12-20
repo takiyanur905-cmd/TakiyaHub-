@@ -51,6 +51,12 @@ function App() {
   const [serviceBusy, setServiceBusy] = React.useState(false);
   const [serviceNotice, setServiceNotice] = React.useState("");
   const [serviceListings, setServiceListings] = React.useState<Array<{id:string;title:string;price_paisa:number;status:string;created_at:string}>>([]);
+  const [digitalProductTitle,setDigitalProductTitle]=React.useState("");
+  const [digitalProductDescription,setDigitalProductDescription]=React.useState("");
+  const [digitalProductPrice,setDigitalProductPrice]=React.useState("");
+  const [digitalProductFile,setDigitalProductFile]=React.useState<File|null>(null);
+  const [digitalProductBusy,setDigitalProductBusy]=React.useState(false);
+  const [digitalProductNotice,setDigitalProductNotice]=React.useState("");
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
   const [digitalDeliveries,setDigitalDeliveries]=React.useState<Array<{id:string;order_id:string;product_id:string;download_count:number;download_limit:number;expires_at:string|null;created_at:string}>>([]);
   const [digitalDownloadNotice,setDigitalDownloadNotice]=React.useState("");
@@ -590,6 +596,39 @@ function App() {
     } finally { setServiceBusy(false); }
   };
 
+  const createDigitalProduct = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || digitalProductBusy || !roles.includes("seller")) return;
+    const taka=Number(digitalProductPrice);
+    if (!Number.isFinite(taka) || taka < 0 || taka > 1000000000) { setDigitalProductNotice("Enter a valid price in BDT."); return; }
+    if (!digitalProductFile) { setDigitalProductNotice("Choose the digital product file first."); return; }
+    if (digitalProductFile.size <= 0 || digitalProductFile.size > 100*1024*1024) { setDigitalProductNotice("File must be between 1 byte and 100 MB."); return; }
+    setDigitalProductBusy(true);setDigitalProductNotice("");
+    let uploadedPath:string|null=null;
+    try {
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user) throw new Error("Sign in required.");
+      const safeName=digitalProductFile.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120) || "digital-file";
+      uploadedPath=user.id+"/"+crypto.randomUUID()+"-"+safeName;
+      const {error:uploadError}=await supabase.storage.from("digital-deliveries").upload(uploadedPath,digitalProductFile,{upsert:false,contentType:digitalProductFile.type || "application/octet-stream"});
+      if(uploadError) throw uploadError;
+      const {error:insertError}=await supabase.from("digital_products").insert({
+        seller_id:user.id,title:digitalProductTitle.trim(),description:digitalProductDescription.trim() || null,
+        price_paisa:Math.round(taka*100),file_object_path:uploadedPath,version:1,status:"draft"
+      });
+      if(insertError) throw insertError;
+      setDigitalProductTitle("");setDigitalProductDescription("");setDigitalProductPrice("");setDigitalProductFile(null);
+      const fileInput=document.getElementById("digital-product-file") as HTMLInputElement|null;
+      if(fileInput) fileInput.value="";
+      setDigitalProductNotice("Digital product and private file saved as a draft. Administrator moderation is required before publication.");
+    } catch(error) {
+      if(uploadedPath) await supabase.storage.from("digital-deliveries").remove([uploadedPath]);
+      setDigitalProductNotice(error instanceof Error && /row.level security|permission|not allowed/i.test(error.message)
+        ? "Upload denied. Confirm your seller account is approved."
+        : "Could not save the digital product. Check the file, seller approval and connection.");
+    } finally { setDigitalProductBusy(false); }
+  };
+
   const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase || profileBusy) return;
@@ -753,6 +792,18 @@ function App() {
         </>}
       </section>}
       {userEmail && isSeller && <section className="panel seller-workspace-panel">
+        <div className="seller-digital-upload">
+          <span className="eyebrow">SELLER · DIGITAL PRODUCTS</span><h2>Upload a digital product</h2>
+          <p>Files are private. New products remain drafts until administrator moderation. Maximum file size: 100 MB.</p>
+          <form className="auth-form" onSubmit={(event)=>void createDigitalProduct(event)}>
+            <label>Product title<input value={digitalProductTitle} onChange={(event)=>setDigitalProductTitle(event.target.value)} minLength={3} maxLength={180} required /></label>
+            <label>Description (optional)<textarea value={digitalProductDescription} onChange={(event)=>setDigitalProductDescription(event.target.value)} maxLength={10000} rows={3} /></label>
+            <label>Price (BDT)<input type="number" min="0" max="1000000000" step="0.01" value={digitalProductPrice} onChange={(event)=>setDigitalProductPrice(event.target.value)} required /></label>
+            <label>Product file<input id="digital-product-file" type="file" onChange={(event)=>setDigitalProductFile(event.target.files?.[0]??null)} required /></label>
+            <button className="auth-submit" type="submit" disabled={digitalProductBusy}>{digitalProductBusy?"Uploading securely…":"Upload and save as draft"}</button>
+          </form>
+          {digitalProductNotice && <div className="auth-message" role="status">{digitalProductNotice}</div>}
+        </div>
         <span className="eyebrow">SELLER · LISTING WORKSPACE</span><h2>Create a service listing</h2>
         <p>New services start as drafts. Only approved seller accounts can write marketplace listings.</p>
         <form className="auth-form" onSubmit={(event) => void createServiceListing(event)}>
