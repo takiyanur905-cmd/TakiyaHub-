@@ -123,6 +123,16 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/affiliate/statement")).status).toBe(401);
   });
 
+  it("admin affiliate program queue requires authentication", async () => {
+    expect((await call("/api/v1/admin/affiliate-programs")).status).toBe(401);
+  });
+
+  it("admin affiliate program decision requires authentication", async () => {
+    expect((await call("/api/v1/admin/affiliate-programs/not-a-uuid/decision", undefined, {
+      method: "POST", body: JSON.stringify({ p_decision: "approved", p_reason: "valid review reason" })
+    })).status).toBe(401);
+  });
+
   it("affiliate finance reconciliation requires authentication", async () => {
     expect((await call("/api/v1/admin/affiliate-reconciliation")).status).toBe(401);
   });
