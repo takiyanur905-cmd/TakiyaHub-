@@ -79,3 +79,9 @@ The Staging ledger currently exposes a global `cash_clearing` asset account, but
 A further finance-control review found the same-approver/same-completer gap in `admin_complete_refund`. The Staging draft now also records `completed_by` / `completed_at` and requires a different finance administrator for provider-confirmed refund completion. The disposable runtime test covers the refund maker-checker path as well as seller payout. This is not active or live-applied; its CI job must pass before it is considered validated.
 
 The deployed `digital-product-download` Edge Function was also source-reviewed. It has JWT verification enabled, validates the user, scopes delivery lookup to the authenticated customer, creates a 60-second private-bucket signed URL, and calls an atomic download-finalization RPC before returning the URL. Its wildcard CORS origin should be narrowed to the chosen frontend domain. Runtime tests remain pending; do not enable digital delivery yet.
+
+## Frontend activation blockers confirmed
+
+The current main frontend source calls the main-schema payout RPC/table contract (`seller_payout_requests` / `admin_review_seller_payout`) and not the Staging `payouts` contract. `config.js` still has empty `supabaseUrl` and `supabaseAnonKey`. The frontend explicitly stops its real catalog when those values are absent. Therefore no honest browser/Auth smoke test can pass yet.
+
+The current app keeps both `PAYOUT_SETTLEMENT_ENABLED = false` and `DIGITAL_FILE_TRANSFER_ENABLED = false`. Keep these disabled. Do not populate config with a guessed project or key: canonical project selection is still open and the existing projects have different schema generations. Only a public anon/publishable key may ever be used in browser config; never a service-role key.
