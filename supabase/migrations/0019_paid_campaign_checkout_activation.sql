@@ -146,10 +146,16 @@ begin
 
   if p_campaign_type='advertising' then
     update public.ad_campaigns set review_status=p_decision,
-      status=case when p_decision='approved' and v_payment<>'paid' then 'pending_review' else v_new_status end
+      status=case when p_decision='approved' and (v_payment<>'paid'
+        or (starts_at is not null and starts_at>now()) or (ends_at is not null and ends_at<=now()))
+        then 'pending_review' else v_new_status end
       where id=p_campaign_id;
   else
-    update public.sponsored_campaigns set review_status=p_decision,status=v_new_status where id=p_campaign_id;
+    update public.sponsored_campaigns set review_status=p_decision,
+      status=case when p_decision='approved' and v_payment='paid'
+        and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
+        then 'active' when p_decision='approved' then 'approved' else v_new_status end
+      where id=p_campaign_id;
   end if;
 
   insert into public.audit_logs(actor_id,action,entity_type,entity_id,before_data,after_data)
