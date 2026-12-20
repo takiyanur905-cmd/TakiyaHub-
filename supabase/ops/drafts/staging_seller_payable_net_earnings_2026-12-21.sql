@@ -317,6 +317,7 @@ declare
   v_seller_account uuid;
   v_cash_account uuid;
   v_balance bigint;
+  v_journal_entry uuid;
 begin
   if v_actor is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -377,15 +378,27 @@ begin
       raise exception 'payout exceeds posted seller payable ledger balance';
     end if;
 
-    perform public.post_journal_entry(
+    -- Fail closed if this payout's journal key already exists. The generic
+    -- post_journal_entry RPC returns an existing ID on collision, which is not
+    -- sufficient proof that this settlement created its own debit.
+    insert into public.journal_entries(
+      idempotency_key,source_type,source_id,description,posted_by
+    ) values (
       'seller-payout:' || v.id::text,
       'seller_payout',v.id,
       'Externally verified seller payout; proof ' || trim(p_proof_uri),
-      jsonb_build_array(
-        jsonb_build_object('account_id',v_seller_account,'debit_paisa',v.amount_paisa,'credit_paisa',0),
-        jsonb_build_object('account_id',v_cash_account,'debit_paisa',0,'credit_paisa',v.amount_paisa)
-      )
-    );
+      v_actor
+    )
+    on conflict(idempotency_key) do nothing
+    returning id into v_journal_entry;
+    if v_journal_entry is null then
+      raise exception 'payout journal idempotency key already exists; manual reconciliation required';
+    end if;
+    insert into public.journal_lines(
+      journal_entry_id,account_id,debit_paisa,credit_paisa
+    ) values
+      (v_journal_entry,v_seller_account,v.amount_paisa,0),
+      (v_journal_entry,v_cash_account,0,v.amount_paisa);
 
     update public.payouts set status='paid',reviewed_by=v_actor,reviewed_at=now(),
       paid_by=v_actor,paid_at=now(),proof_uri=trim(p_proof_uri)
