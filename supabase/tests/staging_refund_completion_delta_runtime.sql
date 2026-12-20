@@ -71,16 +71,23 @@ values
  '00000000-0000-0000-0000-000000000002'
 );
 
-insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
-values
-(
- '40000000-0000-0000-0000-000000000001','approved',
- '00000000-0000-0000-0000-000000000002','approved by finance admin'
-),
-(
- '40000000-0000-0000-0000-000000000002','approved',
- '00000000-0000-0000-0000-000000000002','approved by finance admin'
-);
+-- Non-admin cannot approve a refund; finance admin approval is recorded through RPC.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $
+begin
+  begin
+    perform public.admin_review_refund(
+      '40000000-0000-0000-0000-000000000001','approved','unauthorized approval attempt'
+    );
+    raise exception 'non-admin unexpectedly approved refund';
+  exception when others then
+    if sqlerrm not like '%finance administrator required%' then raise; end if;
+  end;
+end $;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.admin_review_refund('40000000-0000-0000-0000-000000000001','approved','approved by finance admin');
+select public.admin_review_refund('40000000-0000-0000-0000-000000000002','approved','approved by finance admin');
 
 -- Same approver cannot also confirm provider completion.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
@@ -131,10 +138,8 @@ insert into public.refunds(
  '00000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000002'
 );
-insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
-values
- ('40000000-0000-0000-0000-000000000003','approved','00000000-0000-0000-0000-000000000002','approved test'),
- ('40000000-0000-0000-0000-000000000004','approved','00000000-0000-0000-0000-000000000002','approved test');
+select public.admin_review_refund('40000000-0000-0000-0000-000000000003','approved','approved test');
+select public.admin_review_refund('40000000-0000-0000-0000-000000000004','approved','approved test');
 
 do $$
 declare v_message text;
