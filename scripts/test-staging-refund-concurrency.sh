@@ -15,6 +15,18 @@ DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 "${DB[@]}" -c "insert into public.payments(id,order_id,amount_paisa)
  values ('52000000-0000-0000-0000-000000000001',
          '51000000-0000-0000-0000-000000000001',10000)"
+"${DB[@]}" -c "insert into public.journal_entries(idempotency_key,source_type,source_id,description)
+ values ('customer-payment:52000000-0000-0000-0000-000000000001','customer_payment',
+         '52000000-0000-0000-0000-000000000001','Race fixture original captured payment')"
+"${DB[@]}" -c "insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+ select je.id,la.id,x.debit,x.credit
+ from (values
+   ('cash_clearing',10000::bigint,0::bigint),
+   ('marketplace_retained_clearing',0::bigint,10000::bigint)
+ ) x(account_code,debit,credit)
+ join public.journal_entries je
+   on je.idempotency_key='customer-payment:52000000-0000-0000-0000-000000000001'
+ join public.ledger_accounts la on la.account_code=x.account_code"
 "${DB[@]}" -c "insert into public.refunds(id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by)
  values
  ('53000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001','refund-race-a',6000,'concurrent refund A','requested','00000000-0000-0000-0000-000000000005'),
