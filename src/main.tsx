@@ -97,6 +97,7 @@ function App() {
   const [adminOrders, setAdminOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
   const [adminQueuesNotice, setAdminQueuesNotice] = React.useState("");
   const [adminDecisionReason, setAdminDecisionReason] = React.useState("");
+  const [adminPaymentReceiptVerified,setAdminPaymentReceiptVerified]=React.useState(false);
   const [adminPayoutProof, setAdminPayoutProof] = React.useState("");
   const [adminRefundProviderReference,setAdminRefundProviderReference]=React.useState("");
   const [adminRefundProof,setAdminRefundProof]=React.useState("");
@@ -475,7 +476,7 @@ function App() {
       if(checkoutError||!checkout) throw checkoutError??new Error("Campaign checkout failed.");
       const result=checkout as {payment_id:string;amount_paisa:number};
       setCampaignPayment({campaign_type:campaignType,campaign_id:campaignId,payment_id:result.payment_id,amount_paisa:result.amount_paisa});
-      setCampaignNotice("Campaign saved. Submit payment reference and HTTPS proof below; Admin approval is still required.");
+      setCampaignNotice("Campaign saved. Send Money করে Transaction ID জমা দিন; Finance Admin টাকা পাওয়ার বিষয়টি যাচাই না করা পর্যন্ত campaign চালু হবে না।");
     }catch(error){setCampaignNotice(error instanceof Error?error.message:"Campaign checkout could not be created.");}
     finally{setCampaignBusy(false);}
   };
@@ -558,6 +559,7 @@ function App() {
   const reviewAdminFinanceItem = async (kind:"payment"|"refund"|"payout",id:string,decision:"approved"|"rejected"|"paid") => {
     if(!supabase || adminDecisionBusy) return;
     if(adminDecisionReason.trim().length<5){setAdminQueuesNotice("প্রতিটি সিদ্ধান্তের জন্য কমপক্ষে ৫ অক্ষরের কারণ লিখুন।");return;}
+    if(kind==="payment" && decision==="approved" && !adminPaymentReceiptVerified){setAdminQueuesNotice("Approve করার আগে Send Money-এর টাকা ও Transaction ID নিজের bKash/Rocket/Nagad অ্যাপে যাচাই করে নিশ্চিত করুন।");return;}
     if(kind==="payout" && decision==="paid" && !/^https:\/\//i.test(adminPayoutProof.trim())){setAdminQueuesNotice("পেমেন্টের প্রমাণের HTTPS URL দিন; যাচাই ছাড়া Paid করা যাবে না।");return;}
     setAdminDecisionBusy(id);setAdminQueuesNotice("");
     try{
@@ -569,7 +571,7 @@ function App() {
       if(error) throw error;
       await refreshAdminQueues();
       setAdminQueuesNotice("সিদ্ধান্ত সংরক্ষিত হয়েছে এবং হিসাব পুনরায় লোড হয়েছে।");
-      setAdminDecisionReason(""); if(decision==="paid") setAdminPayoutProof("");
+      setAdminDecisionReason(""); if(kind==="payment" && decision==="approved") setAdminPaymentReceiptVerified(false); if(decision==="paid") setAdminPayoutProof("");
     }catch{setAdminQueuesNotice("সিদ্ধান্ত সম্পন্ন হয়নি। অনুমতি, বর্তমান অবস্থা ও Database Migration যাচাই করুন।");}
     finally{setAdminDecisionBusy(null);}
   };
@@ -1122,9 +1124,10 @@ function App() {
           <label>Refund provider reference<input value={adminRefundProviderReference} onChange={(event)=>setAdminRefundProviderReference(event.target.value)} maxLength={200} placeholder="Provider transaction reference"/></label>
           <label>Refund proof URL<input type="url" value={adminRefundProof} onChange={(event)=>setAdminRefundProof(event.target.value)} placeholder="https://…"/></label>
         </div>
+        <label className="verification-confirmation"><input type="checkbox" checked={adminPaymentReceiptVerified} onChange={(event)=>setAdminPaymentReceiptVerified(event.target.checked)}/> I independently verified the money was received in the correct bKash/Rocket/Nagad account and the Transaction ID and amount match.</label>
         <h3>Submitted payments ({adminPayments.length})</h3>
         {adminPayments.length===0?<p>No submitted payments awaiting review.</p>:adminPayments.map(item=><article className="seller-queue-item" key={item.id}>
-          <div><strong>৳{(item.amount_paisa/100).toFixed(2)} · {item.provider}</strong><small>Order {item.order_id} · {item.provider_reference || "No provider reference"} · Evidence {item.evidence_submitted?"submitted":"not supplied"}</small></div>
+          <div><strong>৳{(item.amount_paisa/100).toFixed(2)} · {item.provider==="manual_bkash"?"bKash Send Money":item.provider==="manual_rocket"?"Rocket Send Money":item.provider==="manual_nagad"?"Nagad Send Money":item.provider}</strong><small>Order {item.order_id} · Transaction ID: {item.provider_reference || "Not supplied"} · {item.evidence_submitted?"Customer submitted a payment claim":"No payment claim"}</small></div>
           <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null} onClick={()=>void reviewAdminFinanceItem("payment",item.id,"approved")}>Approve</button><button disabled={adminDecisionBusy!==null} onClick={()=>void reviewAdminFinanceItem("payment",item.id,"rejected")}>Reject</button></div>
         </article>)}
         <h3>Refund requests ({adminRefunds.length})</h3>
