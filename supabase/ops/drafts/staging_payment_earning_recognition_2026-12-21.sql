@@ -16,7 +16,7 @@ declare
   v_order public.orders%rowtype;
   v_comm public.commissions%rowtype;
   v_seller_payable uuid;
-  v_cash_clearing uuid;
+  v_seller_commission_expense uuid;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -111,24 +111,25 @@ begin
         raise exception 'seller payable ledger account is missing or incompatible';
       end if;
 
-      select id into v_cash_clearing
+      select id into v_seller_commission_expense
         from public.ledger_accounts
-       where account_code='cash_clearing'
-         and account_type='asset'
+       where account_code='seller_commission_reversal'
+         and account_type='expense'
          and currency='BDT'
          and is_active;
-      if v_cash_clearing is null then
-        raise exception 'BDT cash clearing ledger account is missing';
+      if v_seller_commission_expense is null then
+        raise exception 'BDT seller commission expense ledger account is missing';
       end if;
 
-      -- Recognize only the seller's payable portion, not the whole order total.
+      -- Recognize the seller's earned commission as an expense and payable.
+      -- Refund reversals credit this expense while debiting the seller liability.
       -- The idempotency key ties one earning journal to one commission row.
       perform public.post_journal_entry(
         'seller-earning:'||v_comm.id::text,
         'seller_earning',v_comm.id,
         'Seller earning recognized from approved payment for order '||v_order.id::text,
         jsonb_build_array(
-          jsonb_build_object('account_id',v_cash_clearing,
+          jsonb_build_object('account_id',v_seller_commission_expense,
                              'debit_paisa',v_comm.amount_paisa,'credit_paisa',0),
           jsonb_build_object('account_id',v_seller_payable,
                              'debit_paisa',0,'credit_paisa',v_comm.amount_paisa)
