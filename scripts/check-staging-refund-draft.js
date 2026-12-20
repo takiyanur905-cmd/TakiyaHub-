@@ -32,7 +32,7 @@ for (const [pattern, label] of required) {
 if (!/admin_review_refund\([^;]*'approved'/is.test(runtimeTest)) {
   throw new Error('Runtime test must exercise the server-side refund approval RPC');
 }
-if (/insert into public\\.refund_reviews/i.test(runtimeTest)) {
+if (/insert into public\.refund_reviews/i.test(runtimeTest)) {
   throw new Error('Runtime test must not forge approval evidence with direct table inserts');
 }
 const target = sql.indexOf('v_target_reverse :=');
