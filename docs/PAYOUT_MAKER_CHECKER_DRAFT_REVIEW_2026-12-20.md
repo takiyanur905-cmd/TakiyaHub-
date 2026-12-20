@@ -207,3 +207,31 @@ GitHub Actions run #394 (commit `dd1c29c8a84236e84bdf46fcb663ce521db8053a`) comp
 This failure is the expected fail-closed result while active migration 009 does not yet contain the maker-checker contract. It is not a PostgreSQL syntax failure and not evidence that the draft was applied. No SQL was executed, no database was changed, and no payout/payment was activated.
 
 **Status remains NOT READY TO APPLY.** The next blocker is not another source-text assertion: it is an isolated PostgreSQL test environment and evidence-backed legacy-row disposition. Primary and Staging remain out of bounds for applying this draft.
+
+## Revision 14 — first isolated PostgreSQL execution and lifecycle test
+
+Added a dedicated GitHub Actions job, \`payout-draft-postgres-test\`, using an ephemeral PostgreSQL 16 service container. The job creates a disposable minimal schema fixture, applies the draft SQL, and runs two-admin lifecycle assertions. It does not connect to Primary, Staging, or Production.
+
+Run #398 initially exposed a test-fixture defect: the seed ledger entry omitted its required \`transaction_id\`. The draft SQL itself applied successfully in that run; the lifecycle test stopped while seeding the disposable ledger. The fixture was corrected to create a seed ledger transaction and reference it.
+
+Run #399 (commit \`91c6a42580eabfe4d773e3bceee9071e1977c2f6\`) results:
+- Static Checks: **successful**.
+- Disposable PostgreSQL 16 fixture: **successful**.
+- Apply maker-checker draft SQL: **successful**.
+- Two-admin lifecycle and RLS runtime assertions: **successful**.
+- Migration Release Gate: **still blocked**, because active migration 009 remains unchanged and does not contain the maker-checker contract.
+
+The passing disposable runtime assertions cover:
+- initial payout INSERT event capture;
+- Finance A approval attribution;
+- rejection of Finance A attempting to mark the same payout paid;
+- Finance B settlement with external reference;
+- preservation of approver identity and separate payer identity;
+- exactly one payout ledger journal and three lifecycle events for the paid request;
+- rejection reason minimum length;
+- seller RLS visibility of own events and denial of another seller's events;
+- rejection of audit-event UPDATE and DELETE by the append-only trigger.
+
+**Scope limitation:** this is real PostgreSQL 16 execution of the draft against a purpose-built minimal fixture, not a full application of migrations 001–009 and not a complete Supabase Auth/Storage/ACL production-equivalence test. It does not test concurrent two-session settlement, legacy data, actual Supabase role ownership, or the complete Release Gate SQL. Those remain required before an active migration or live rollout.
+
+No active migration was changed, no hosted database was modified, and no money was transferred. The maker-checker draft remains **NOT READY TO APPLY** until full-schema isolated validation and evidence-backed legacy-row disposition are complete.
