@@ -220,9 +220,9 @@ function App() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Sign in required.");
-      const { error } = await supabase.from("service_listings").update({status:"pending_review"})
-        .eq("id",listingId).eq("seller_id",user.id).eq("status","draft");
-      if (error) throw error;
+      const { data: submitted, error } = await supabase.from("service_listings").update({status:"pending_review"})
+        .eq("id",listingId).eq("seller_id",user.id).eq("status","draft").select("id").maybeSingle();
+      if (error || !submitted) throw error ?? new Error("Listing is no longer a draft.");
       const { data, error: listError } = await supabase.from("service_listings")
         .select("id,title,price_paisa,status,created_at").eq("seller_id",user.id)
         .order("created_at",{ascending:false}).limit(50);
