@@ -127,7 +127,7 @@ begin
     or length(trim(coalesce(p_description,'')))<20
     or length(trim(coalesce(p_contact_phone,'')))<7
     or p_business_identifier_type is null
-    or p_business_identifier_type not in ('trade_license','tin','vat_bin','ubid','pra')
+    or p_business_identifier_type not in ('trade_license','tin','vat_bin','dbid','ubid','pra')
     or length(trim(coalesce(p_business_identifier_number,'')))<3 then
     raise exception 'Provide complete seller details and one valid business identifier';
   end if;
