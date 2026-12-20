@@ -89,6 +89,14 @@ app.post("/api/v1/seller/payouts", auth, callRpc("request_seller_payout", z.obje
   p_idempotency_key: z.string().min(12).max(128)
 })));
 
+const requireRoles = (allowed: string[]) => wrap(async (req, res, next) => {
+  const { data, error } = await req.db!.rpc("current_user_roles");
+  if (error || !(data ?? []).some((role: string) => allowed.includes(role))) {
+    res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
+  }
+  next();
+});
+
 // Admin reads are guarded in SQL/RLS too; finance mutations use SECURITY DEFINER RPCs with role checks.
 app.get("/api/v1/admin/payments", auth, wrap(async (req, res) => {
   const { data: roles, error: roleError } = await req.db!.rpc("current_user_roles");
@@ -122,14 +130,6 @@ app.post("/api/v1/admin/payouts/:payoutId/decision", auth, requireRoles(["super_
 }));
 
 
-const requireRoles = (allowed: string[]) => wrap(async (req, res, next) => {
-  const { data, error } = await req.db!.rpc("current_user_roles");
-  if (error || !(data ?? []).some((role: string) => allowed.includes(role))) {
-    res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
-  }
-  next();
-});
-const adminRoles = ["super_admin", "support_admin", "seller_admin", "content_admin", "finance_admin", "analyst"];
 const listingTable = z.enum(["digital_products","service_listings","classified_listings","physical_products","courses","business_directory_entries","job_posts","events","print_products"]);
 
 app.get("/api/v1/customer/digital-deliveries", auth, wrap(async (req, res) => {
