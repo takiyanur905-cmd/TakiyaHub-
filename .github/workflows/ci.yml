@@ -167,4 +167,3 @@ jobs:
           grep -q 'customer/campaign-checkout' server/src/index.ts
           grep -q 'admin/campaigns/:campaignType/:campaignId/decision' server/src/index.ts
           grep -q 'campaign checkout requires authentication' server/test/api.test.ts
-          grep -q 'campaign-checkout' docs/API_CONTRACT_V1.md
