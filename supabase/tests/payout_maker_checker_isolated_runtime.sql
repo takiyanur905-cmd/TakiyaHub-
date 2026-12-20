@@ -3,7 +3,8 @@ insert into public.profiles(id,role) values
  ('10000000-0000-0000-0000-000000000001','seller'),
  ('20000000-0000-0000-0000-000000000001','admin'),
  ('30000000-0000-0000-0000-000000000001','admin'),
- ('40000000-0000-0000-0000-000000000001','seller');
+ ('40000000-0000-0000-0000-000000000001','seller'),
+ ('20000000-0000-0000-0000-000000000002','admin');
 insert into public.ledger_accounts(id,seller_id,account_type,currency)
 values ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','liability','BDT');
 insert into public.ledger_accounts(id,code,account_type,currency)
