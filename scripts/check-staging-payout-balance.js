@@ -54,10 +54,10 @@ requireMatch(runtime, /No seller earnings have been posted in this payout fixtur
   'insufficient-balance-after-refund runtime test missing');
 requireMatch(runtime, /seller payable should remain 2,000 paisa/,
   'overspend regression must assert remaining liability balance');
-requireMatch(concurrency, /test-payout-race-0001',1000/,
-  'concurrency race amount must fit the 2,000-paisa balance left by the preceding runtime test');
-requireMatch(concurrency, /payable_balance.*1000/,
-  'concurrency race must assert exact remaining seller payable');
+requireMatch(concurrency, /test-payout-race-0001',1500/,
+  'concurrency race must create two distinct 1,500-paisa payouts against 2,000 available');
+requireMatch(concurrency, /payable_balance.*500/,
+  'distinct-payout race must assert exact remaining 500-paisa seller payable');
 requireMatch(fixture, /seller-payable:00000000-0000-0000-0000-000000000001[\s\S]*?'liability'/,
   'disposable fixture must include a seller-specific liability account');
 
