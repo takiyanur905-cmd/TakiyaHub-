@@ -107,6 +107,19 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/seller/listings")).status).toBe(401);
   });
 
+  it("campaign payment evidence submission requires authentication", async () => {
+    expect((await call("/api/v1/customer/payments/00000000-0000-0000-0000-000000000000/submit-evidence",undefined,{
+      method:"POST",body:JSON.stringify({p_provider_reference:"REF-1234",p_evidence_uri:"https://example.com/proof"})
+    })).status).toBe(401);
+  });
+
+  it("campaign payment evidence rejects non-HTTPS proof URLs", async () => {
+    if(!userToken) return;
+    expect((await call("/api/v1/customer/payments/00000000-0000-0000-0000-000000000000/submit-evidence",userToken,{
+      method:"POST",body:JSON.stringify({p_provider_reference:"REF-1234",p_evidence_uri:"http://example.com/proof"})
+    })).status).toBe(400);
+  });
+
   it("campaign checkout requires authentication", async () => {
     expect((await call("/api/v1/customer/campaign-checkout", undefined, {
       method:"POST",body:JSON.stringify({
