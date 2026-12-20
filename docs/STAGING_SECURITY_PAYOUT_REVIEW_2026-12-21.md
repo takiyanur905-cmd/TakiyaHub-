@@ -102,3 +102,14 @@ A catalog-wide read-only check of public SECURITY DEFINER functions found:
 - Service-role-only functions include the private digital-download claim/finalize and journal-posting paths; authenticated RPCs are separately role-gated in their bodies.
 
 This is a positive catalog-level result, not a substitute for per-function authorization tests. Runtime negative-path coverage is still required for role escalation, payment/refund transitions, campaign moderation, and the service-role download path.
+
+## Deployed digital-download Edge Function source review
+
+Staging has one ACTIVE Edge Function, `digital-product-download`, with JWT verification enabled. Its source:
+- Requires a Bearer token and validates it with Supabase Auth.
+- Uses service-role access only server-side, and filters the delivery row by both delivery ID and authenticated customer ID.
+- Checks expiry and the apparent download limit before creating a signed URL.
+- Creates a private-bucket signed URL with a 60-second lifetime.
+- Calls the database finalization RPC, which atomically enforces the download limit before returning the URL.
+
+This is a positive source-level review. It is not a live end-to-end test. The function currently returns wildcard CORS (`Access-Control-Allow-Origin: *`); restrict this to the canonical frontend origin when that origin/project is selected. Keep the frontend digital-transfer release guard disabled until authenticated buyer tests, simultaneous download attempts, expired delivery, wrong-customer access, invalid JWT, and signed URL expiry are verified.
