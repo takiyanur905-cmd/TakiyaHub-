@@ -121,7 +121,7 @@ create index if not exists products_seller_status_idx on public.products(seller_
 create index if not exists products_public_idx on public.products(status, created_at desc);
 create index if not exists orders_buyer_idx on public.orders(buyer_id, created_at desc);
 create index if not exists order_items_order_idx on public.order_items(order_id);
-create index if not exists ledger_entries_tx_idx on public.edger_entries(transaction_id);
+create index if not exists ledger_entries_tx_idx on public.ledger_entries(transaction_id);
 
 -- A user's own profile updates must never grant them a role or reactivate a suspended account.
 create or replace function public.protect_profile_privileges()
