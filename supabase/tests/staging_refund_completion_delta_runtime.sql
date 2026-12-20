@@ -59,16 +59,16 @@ values
 (
  '40000000-0000-0000-0000-000000000001',
  '20000000-0000-0000-0000-000000000001',
- 'refund-first-20',2000,'first partial refund','approved',
+ 'refund-first-20',2000,'first partial refund','requested',
  '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000002'
+ null
 ),
 (
  '40000000-0000-0000-0000-000000000002',
  '20000000-0000-0000-0000-000000000001',
- 'refund-second-20',2000,'second partial refund','approved',
+ 'refund-second-20',2000,'second partial refund','requested',
  '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000002'
+ null
 );
 
 -- Non-admin cannot approve a refund; finance admin approval is recorded through RPC.
@@ -127,16 +127,16 @@ insert into public.refunds(
 (
  '40000000-0000-0000-0000-000000000003',
  '20000000-0000-0000-0000-000000000001',
- 'refund-zero-amount',0,'zero amount negative test','approved',
+ 'refund-zero-amount',0,'zero amount negative test','requested',
  '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000002'
+ null
 ),
 (
  '40000000-0000-0000-0000-000000000004',
  '20000000-0000-0000-0000-000000000001',
- 'refund-over-payment-cap',7000,'over payment cap negative test','approved',
+ 'refund-over-payment-cap',7000,'over payment cap negative test','requested',
  '00000000-0000-0000-0000-000000000001',
- '00000000-0000-0000-0000-000000000002'
+ null
 );
 select public.admin_review_refund('40000000-0000-0000-0000-000000000003','approved','approved test');
 select public.admin_review_refund('40000000-0000-0000-0000-000000000004','approved','approved test');
