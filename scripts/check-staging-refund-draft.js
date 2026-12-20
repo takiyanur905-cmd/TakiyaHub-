@@ -4,6 +4,12 @@ const sql = fs.readFileSync(
   'utf8'
 );
 const required = [
+  [/create or replace function public\.admin_review_refund/i, 'server-side refund approval RPC'],
+  [/p_decision is null or p_decision not in \('approved','rejected'\)/i, 'strict refund decision validation'],
+  [/refund is not reviewable/i, 'refund approval state transition'],
+  [/revoke all on function public\.admin_review_refund/i, 'refund approval privilege reset'],
+  [/grant execute on function public\.admin_review_refund/i, 'authenticated RPC grant with finance-admin gate'],
+
   [/set search_path to ''/i, 'empty search_path'],
   [/decision\s*=\s*'approved'/i, 'approved refund reviewer lookup'],
   [/v_approver\s*=\s*auth\.uid\(\)/i, 'distinct refund completer'],
