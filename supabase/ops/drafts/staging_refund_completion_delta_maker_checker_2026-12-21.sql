@@ -26,7 +26,8 @@ declare
   v_approver uuid;
   v_cash uuid;
   v_refund_liability uuid;
-  v_comm_expense uuid;
+  v_seller_payable uuid;
+  v_refund_liability uuid;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -89,11 +90,7 @@ begin
     from public.ledger_accounts
    where account_code='refunds_payable' and is_active;
 
-  select id into v_comm_expense
-    from public.ledger_accounts
-   where account_code='seller_commission_reversal' and is_active;
-
-  if v_cash is null or v_refund_liability is null or v_comm_expense is null then
+  if v_cash is null or v_refund_liability is null then
     raise exception 'ledger accounts are not configured';
   end if;
 
@@ -150,6 +147,11 @@ begin
       v_reverse_delta := greatest(v_target_reverse-v_prior_adjustments,0);
 
       if v_reverse_delta>0 then
+        -- Debit the seller's payable liability. If prior payouts already
+        -- exhausted the balance, this creates a debit balance (seller debt).
+        -- Future NET payable credits offset this balance before new payouts.
+        v_seller_payable := public.ensure_seller_payable_account(v_order.seller_id);
+
         insert into public.commission_adjustments(
           commission_id,refund_id,amount_paisa,reason
         )
@@ -170,7 +172,7 @@ begin
           journal_entry_id,account_id,debit_paisa,credit_paisa
         )
         values
-          (v_entry,v_comm_expense,v_reverse_delta,0),
+          (v_entry,v_seller_payable,v_reverse_delta,0),
           (v_entry,v_refund_liability,0,v_reverse_delta);
       end if;
 
@@ -203,7 +205,7 @@ begin
       'provider_reference',p_provider_reference,
       'proof_uri',p_proof_uri,
       'reason',trim(p_reason),
-      'commission_reversal_delta_paisa',coalesce(v_reverse_delta,0)
+      'seller_payable_debit_paisa',coalesce(v_reverse_delta,0)
     )
   );
 end
