@@ -224,6 +224,5 @@ begin
     raise exception 'future NET earnings did not fully offset seller refund debt';
   end if;
 end $;
-
 rollback;
 select 'Staging refund delta + maker-checker integration test passed' as result;
