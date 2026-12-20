@@ -4,7 +4,7 @@ TakiyaHub is a Bengali-first legal digital-products and services marketplace.
 
 ## Current implementation
 - `index.html`: responsive static Bengali landing-page prototype.
-- `supabase/migrations/20261220000100_core_marketplace.sql`: initial PostgreSQL/Supabase schema for profiles, seller applications, product listings, orders, and a ledger foundation.
+- `supabase/migrations/20261220000100_core_marketplace.sql`: initial PostgreSQL/Supabase schema for profiles, seller applications, product listings, orders, and a ledger foundation.\n- `supabase/migrations/20261220000200_security_hardening.sql`: explicit EXECUTE privilege restrictions for security-definer RPCs and active-account checks for seller applications.\n- `supabase/tests/staging_verification.sql`: staging verification queries and manual role-based test checklist.
 - New accounts receive the `customer` role from an Auth trigger; clients cannot promote themselves to seller/admin.
 - Seller applications are submitted through an authenticated RPC and require an admin review.
 - Seller listings require admin moderation before they become publicly visible.
