@@ -386,6 +386,19 @@ begin
     raise exception 'refund journal entries are unbalanced';
   end if;
 
+  -- The two partial refunds total 4,000; Seller NET reversal is 400,
+  -- so retained clearing absorbs the remaining 3,600 (not revenue).
+  if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
+        from public.journal_lines jl
+        join public.ledger_accounts la on la.id=jl.account_id
+       where la.account_code='marketplace_retained_clearing') <> 5400 then
+    raise exception 'expected retained clearing credit balance 5,400 after 4,000 refund and 400 seller NET reversal; actual balance %',
+      (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
+         from public.journal_lines jl
+         join public.ledger_accounts la on la.id=jl.account_id
+        where la.account_code='marketplace_retained_clearing');
+  end if;
+
   -- The seller had already withdrawn the full original 1,000 NET earning.
   -- The two partial refunds must leave a 400 debit balance (seller debt).
   if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
