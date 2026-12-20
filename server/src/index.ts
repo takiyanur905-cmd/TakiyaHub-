@@ -47,7 +47,7 @@ const callRpc = (name: string, schema: z.ZodTypeAny) =>
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT", details: parsed.error.flatten() } }); return; }
     const { data, error } = await req.db!.rpc(name, parsed.data as Record<string, unknown>);
-    if (error) { res.status(409).json({ error: { code: "WORKFLOW_REJECTED", message: error.message } }); return; }
+    if (error) { res.status(409).json({ error: { code: "WORKFLOW_REJECTED" } }); return; }
     res.json({ data });
   });
 const id = z.string().uuid();
@@ -99,21 +99,21 @@ app.get("/api/v1/admin/payments", auth, wrap(async (req, res) => {
   if (error) { res.status(400).json({ error: { code: "QUERY_FAILED" } }); return; }
   res.json({ data: data ?? [] });
 }));
-app.post("/api/v1/admin/payments/:paymentId/decision", auth, wrap(async (req, res) => {
+app.post("/api/v1/admin/payments/:paymentId/decision", auth, requireRoles(["super_admin","finance_admin"]), wrap(async (req, res) => {
   const parsed = z.object({ p_decision: z.enum(["approved", "rejected"]), p_reason: z.string().trim().min(5).max(1000) }).safeParse(req.body);
   if (!id.safeParse(req.params.paymentId).success || !parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT" } }); return; }
   const { error } = await req.db!.rpc("admin_review_payment", { p_payment_id: req.params.paymentId, ...parsed.data });
   if (error) { res.status(409).json({ error: { code: "WORKFLOW_REJECTED", message: error.message } }); return; }
   res.json({ data: { reviewed: true } });
 }));
-app.post("/api/v1/admin/refunds/:refundId/decision", auth, wrap(async (req, res) => {
+app.post("/api/v1/admin/refunds/:refundId/decision", auth, requireRoles(["super_admin","finance_admin"]), wrap(async (req, res) => {
   const parsed = z.object({ p_decision: z.enum(["approved", "rejected"]), p_reason: z.string().trim().min(5).max(1000) }).safeParse(req.body);
   if (!id.safeParse(req.params.refundId).success || !parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT" } }); return; }
   const { error } = await req.db!.rpc("admin_review_refund", { p_refund_id: req.params.refundId, ...parsed.data });
   if (error) { res.status(409).json({ error: { code: "WORKFLOW_REJECTED", message: error.message } }); return; }
   res.json({ data: { reviewed: true } });
 }));
-app.post("/api/v1/admin/payouts/:payoutId/decision", auth, wrap(async (req, res) => {
+app.post("/api/v1/admin/payouts/:payoutId/decision", auth, requireRoles(["super_admin","finance_admin"]), wrap(async (req, res) => {
   const parsed = z.object({ p_decision: z.enum(["approved", "rejected", "paid"]), p_reason: z.string().trim().min(5).max(1000), p_proof_uri: z.string().url().optional().nullable() }).safeParse(req.body);
   if (!id.safeParse(req.params.payoutId).success || !parsed.success) { res.status(400).json({ error: { code: "INVALID_INPUT" } }); return; }
   const { error } = await req.db!.rpc("admin_review_payout", { p_payout_id: req.params.payoutId, ...parsed.data });
@@ -164,6 +164,20 @@ app.post("/api/v1/seller/digital-deliveries", auth, callRpc("seller_deliver_digi
   p_order_id: id, p_product_id: id, p_storage_object_path: z.string().trim().min(3).max(500),
   p_idempotency_key: z.string().min(12).max(128)
 })));
+
+
+app.post("/api/v1/admin/refunds/:refundId/complete", auth, requireRoles(["super_admin","finance_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({p_provider_reference:z.string().trim().min(4).max(200),p_proof_uri:z.string().url(),p_reason:z.string().trim().min(5).max(1000)}).safeParse(req.body);
+  if(!id.safeParse(req.params.refundId).success || !parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {error}=await req.db!.rpc("admin_complete_refund",{p_refund_id:req.params.refundId,...parsed.data});
+  if(error){res.status(409).json({error:{code:"REFUND_COMPLETION_REJECTED"}});return;}
+  res.json({data:{completed:true}});
+}));
+app.get("/api/v1/admin/finance/reconciliation", auth, requireRoles(["super_admin","finance_admin","analyst"]), wrap(async(_req,res)=>{
+  const {data,error}=await _req.db!.rpc("admin_finance_reconciliation");
+  if(error){res.status(503).json({error:{code:"RECONCILIATION_UNAVAILABLE"}});return;}
+  res.json({data});
+}));
 
 app.get("/api/v1/admin/users", auth, requireRoles(["super_admin","support_admin","seller_admin"]), wrap(async (req,res) => {
   const schema=z.object({search:z.string().max(100).optional(),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).default(0)});
