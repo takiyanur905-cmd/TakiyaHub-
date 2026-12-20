@@ -158,3 +158,30 @@ This correction supersedes the earlier “no Storage policies” statement. Prod
 ### Gate update
 - Source/catalog review expanded for the high-impact finance and role-management paths; key table constraints were confirmed.
 - Still blocked on controlled staging Auth identities for JWT isolation and runtime Storage tests, plus a robust claim/sign failure strategy and frontend invocation integration. PR #1 remains Draft/unmerged.
+
+
+## Expanded authenticated SECURITY DEFINER review — conflict-of-interest findings — 2026-12-20
+
+### Catalog-wide ACL check
+- Re-read all 37 public SECURITY DEFINER function definitions and catalog privileges in Staging.
+- No function is executable by anon. The intended authenticated RPCs remain executable by authenticated and rely on internal authorization checks.
+- All reviewed functions retain explicit function-level search_path configuration. This is a source/catalog check, not a live JWT authorization test.
+
+### Positive admin controls confirmed in source
+- Finance reconciliation RPCs require super_admin, finance_admin, or analyst.
+- Payment, payout, refund review and refund completion require finance-admin authorization; payout review locks the payout row and requires proof before marking paid.
+- Seller review requires super_admin or seller_admin; affiliate-program and paid-campaign reviews enforce their respective admin role sets and valid state transitions.
+- Role assignment requires super_admin and the assignable-role list excludes super_admin.
+- Listing moderation uses a fixed allowlist of table names and status decisions, parameterizes listing IDs/statuses, locks the target row, and writes an audit log.
+
+### Follow-up security findings — not patched yet
+1. admin_review_payment has no explicit maker-checker check against the order customer. The function locks the payment/order and checks finance-admin role and order state, but source does not reject v_order.customer_id = auth.uid(). A finance-admin account that is also the customer on that order could potentially approve its own payment evidence. Add a self-review denial and a real JWT negative test before release.
+2. admin_review_seller does not explicitly reject p_seller_id = auth.uid(). A user who also holds seller_admin/super_admin could review their own seller profile. Add a self-review denial unless an independently approved exception policy is documented.
+3. admin_moderate_listing validates table names and decisions but does not compare the listing owner field with auth.uid(). A content/seller admin who owns a listing may be able to moderate their own listing. Add owner/self-review checks per supported table (owner columns differ) or document a strict separation-of-duties exception.
+4. admin_list_users returns phone numbers and role assignments to support_admin, seller_admin, and super_admin. This is not an unauthenticated exposure, but it is broad personal-data visibility. Confirm support/seller operational need and narrow fields/roles if not necessary.
+5. admin_list_seller_applications exposes applicant phone numbers to seller_admin/super_admin. Confirm this is required for seller verification and restrict access/log access if not.
+
+### Status and safety
+- These are source-level potential control gaps, not confirmed exploits; staging has zero Auth users, so no real JWT proof exists.
+- No SQL changes were made in this review. No Edge Function deployed, no secrets/test users added, no payment actions executed, and Production remains untouched.
+- Release remains blocked on resolving or formally accepting these separation-of-duties/privacy findings, then running positive and negative JWT tests.
