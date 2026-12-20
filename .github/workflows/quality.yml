@@ -24,6 +24,7 @@ jobs:
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-staging-refund-draft.js
+          bash -n scripts/test-staging-refund-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
