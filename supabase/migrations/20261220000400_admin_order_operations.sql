@@ -12,6 +12,8 @@ create table if not exists public.order_status_events (
   note text check (note is null or length(note) <= 500),
   changed_at timestamptz not null default now()
 );
+create index if not exists order_status_events_order_changed_idx
+  on public.order_status_events(order_id,changed_at desc);
 alter table public.order_status_events enable row level security;
 drop policy if exists order_status_events_admin_read on public.order_status_events;
 create policy order_status_events_admin_read on public.order_status_events
