@@ -2,6 +2,9 @@
 \set ON_ERROR_STOP on
 \i supabase/ops/drafts/staging_payout_maker_checker_2026-12-21.sql
 
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001','test-payout-key-0001',5000,'provider','***1234');
+
 select id as payout_id from public.payouts
  where idempotency_key='test-payout-key-0001' \gset
 
