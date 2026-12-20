@@ -28,7 +28,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Payment posting is restricted to a trusted service-role backend; ledger journals are append-only.
 
 ## Critical payment boundary
-No payment gateway is connected. The browser cannot mark an order paid. A trusted backend must verify the provider webhook signature, provider reference, currency, amount and idempotency before calling `record_verified_order_payment` with a service-role JWT. Never place a service-role key in browser code. Commission amount is passed by that trusted backend; no commission rate or payment provider has been selected.
+No payment gateway is connected. The browser cannot mark an order paid. A trusted backend must verify the provider webhook signature, provider reference, currency (BDT), amount and idempotency before calling `record_verified_order_payment` with a service-role JWT; the RPC independently rejects non-BDT currency. Never place a service-role key in browser code. Commission amount is passed by that trusted backend; no commission rate or payment provider has been selected.
 
 Refunds, seller payouts and commercial commission policy are not implemented. Do not accept customer funds until a provider and business terms are selected, the webhook backend is implemented, and the full staging tests pass.
 
