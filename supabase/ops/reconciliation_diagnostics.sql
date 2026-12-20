@@ -30,7 +30,7 @@ join public.orders o on o.id=p.order_id
 where p.amount_minor <> o.total_minor
    or p.currency <> o.currency
    or (p.status='verified' and o.status not in ('paid','processing','completed'))
-   or (p.status in ('refunded','partially_refunded') and o.status <> 'refunded')
+   or (p.status='refunded' and o.status <> 'refunded')
 order by p.created_at;
 
 -- 3) Any unbalanced journal transaction (must return zero rows).
