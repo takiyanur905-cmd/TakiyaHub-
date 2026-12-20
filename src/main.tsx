@@ -497,7 +497,7 @@ function App() {
         </div>
       </section>}
       {userEmail && notice && <div className="notice">{notice}</div>}
-      {userEmail && canManageUsers && <section className="panel admin-users-panel">
+      {userEmail && canManageUsers && section === "Users & Sellers" && <section className="panel admin-users-panel">
         <span className="eyebrow">ADMIN · USER MANAGEMENT</span>
         <h2>User directory</h2>
         <form className="admin-user-search" onSubmit={(event) => { event.preventDefault(); void loadAdminUsers(0,adminUserSearch); }}>
@@ -564,7 +564,7 @@ function App() {
         </form>
         {profileNotice && <div className="auth-message" role="status">{profileNotice}</div>}
       </section>}
-      {userEmail && canReviewSellers && <section className="panel seller-queue-panel">
+      {userEmail && canReviewSellers && section === "Users & Sellers" && <section className="panel seller-queue-panel">
         <span className="eyebrow">ADMIN · SELLER VERIFICATION</span>
         <h2>Pending seller applications ({sellerQueue.length})</h2>
         {sellerQueueNotice && <div className="auth-message" role="status">{sellerQueueNotice}</div>}
@@ -588,7 +588,7 @@ function App() {
         <p>Seller features are enabled only after administrator approval. No payout or payment provider is activated here.</p>
       </section>}
 
-      {userEmail && isAdmin && <section className="panel admin-finance-panel">
+      {userEmail && isAdmin && (section === "Commissions & Ledger" || section === "Reports") && <section className="panel admin-finance-panel">
         <span className="eyebrow">ADMIN · FINANCE RECONCILIATION</span>
         <h2>Financial control centre</h2>
         {financeSummaryNotice && <div className="auth-message" role="status">{financeSummaryNotice}</div>}
@@ -603,7 +603,7 @@ function App() {
           <div className="auth-message" role="status">Ledger exceptions: {financeSummary.unbalanced_journals ?? 0} unbalanced journals · Commission mismatches: {financeSummary.commission_mismatches ?? 0} · Pending commissions: {financeSummary.commissions?.pending_count ?? 0}</div>
         </>}
       </section>}
-      {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && <section className="panel admin-moderation-panel">
+      {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
         <span className="eyebrow">ADMIN · LISTING MODERATION</span><h2>Review pending listings</h2>
         <label>Listing category<select value={adminModerationTable} onChange={(event)=>{setAdminModerationTable(event.target.value);void loadModerationQueue(event.target.value);}}>
           {["digital_products","service_listings","classified_listings","physical_products","courses","business_directory_entries","job_posts","events","print_products"].map(table=><option key={table} value={table}>{table.replaceAll("_"," ")}</option>)}
@@ -615,7 +615,7 @@ function App() {
           <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"published")}>Publish</button><button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"rejected")}>Reject</button>{["business_directory_entries","physical_products"].includes(adminModerationTable)&&<button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"suspended")}>Suspend</button>}</div>
         </article>)}
       </section>}
-            {userEmail && isAdmin && <section className="panel admin-operations-panel">
+            {userEmail && isAdmin && (section === "Orders & Payments" || section === "Refunds & Payouts") && <section className="panel admin-operations-panel">
         <span className="eyebrow">ADMIN · LIVE WORK QUEUES</span><h2>Payments, refunds, payouts & orders</h2>
         {adminQueuesNotice && <div className="auth-message" role="status">{adminQueuesNotice}</div>}
         <div className="auth-form">
@@ -642,14 +642,14 @@ function App() {
           <div><strong>{item.order_number} · {item.feature_key.replaceAll("_"," ")}</strong><small>{item.status} · {new Date(item.created_at).toLocaleString()}</small></div><strong>৳{(item.total_paisa/100).toFixed(2)} {item.currency}</strong>
         </article>)}
       </section>}
-            {userEmail && isAdmin && <section className="panel admin-audit-panel">
+            {userEmail && isAdmin && section === "Audit & Security" && <section className="panel admin-audit-panel">
         <span className="eyebrow">ADMIN · AUDIT & SECURITY</span><h2>Recent audit activity</h2>
         {auditLogsNotice && <div className="auth-message" role="status">{auditLogsNotice}</div>}
         {recentAuditLogs.length === 0 ? <p>No audit entries available for this account.</p> : recentAuditLogs.map((entry) => <article className="seller-queue-item" key={entry.id}>
           <div><strong>{entry.action}</strong><small>{entry.entity_type} · {entry.entity_id || "System"} · {new Date(entry.created_at).toLocaleString()}</small></div>
         </article>)}
       </section>}
-      <section className="welcome"><div><span className="eyebrow">ONE PLATFORM · 18 REVENUE STREAMS</span><h2>Build, manage and grow<br/>your legal income.</h2><p>One secure place for customers, sellers and administrators.</p></div><div className="welcome-stat"><strong>18</strong><span>approved income features</span></div></section>
+      {section === "Overview" && <><section className="welcome"><div><span className="eyebrow">ONE PLATFORM · 18 REVENUE STREAMS</span><h2>Build, manage and grow<br/>your legal income.</h2><p>One secure place for customers, sellers and administrators.</p></div><div className="welcome-stat"><strong>18</strong><span>approved income features</span></div></section>
       <section className="metric-grid">
         <article className="metric"><span>Income features</span><strong>18</strong><small>Approved platform scope</small></article>
         <article className="metric"><span>Database foundation</span><strong>In progress</strong><small>Core and domain migrations drafted</small></article>
@@ -657,6 +657,7 @@ function App() {
       </section>
       <section className="panel"><div className="panel-head"><div><span className="eyebrow">PLATFORM CATALOG</span><h2>18 income features</h2></div><span className="muted">Feature availability is controlled by Admin</span></div><div className="feature-grid">{features.map((feature, i) => <div className="feature" key={feature}><span className="feature-no">{String(i+1).padStart(2,"0")}</span><strong>{feature}</strong><span className="feature-state">Planned</span></div>)}</div></section>
       <section className="panel next-panel"><div><span className="eyebrow">NEXT DELIVERY</span><h2>{isAdmin ? "Administration & controls" : isSeller ? "Seller workspace" : "Customer workspace"}</h2><p>{isAdmin ? "Moderation, payment review, accounting, payouts, reports and audit history." : isSeller ? "Manage listings, fulfil orders, review statements and request payouts." : "Discover products and services, track orders and manage digital purchases."}</p></div><span className="tag">Role-based access</span></section>
+      </>}
       <footer> TakiyaHub · Private beta foundation · Financial actions remain disabled until server-side controls are verified.</footer>
     </main>
   </div>;
