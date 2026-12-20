@@ -23,6 +23,7 @@ drop policy if exists payment_records_admin_read on public.payment_records;
 create policy payment_records_admin_read on public.payment_records
   for select to authenticated using (public.is_admin());
 revoke all on public.payment_records from anon, authenticated;
+grant select on public.payment_records to authenticated; -- RLS limits this to admins.
 
 -- A seller-specific payable account makes seller liabilities traceable.
 alter table public.ledger_accounts
