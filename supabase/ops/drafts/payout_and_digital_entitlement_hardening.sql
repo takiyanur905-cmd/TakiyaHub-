@@ -79,8 +79,6 @@ begin
       set status='approved',approved_by=auth.uid(),reviewed_by=auth.uid(),
           reviewed_at=now(),admin_note=nullif(trim(p_admin_note),''),updated_at=now()
       where id=p_request_id;
-    insert into public.seller_payout_events(payout_request_id,action,actor_id,note)
-      values(p_request_id,'approved',auth.uid(),nullif(trim(p_admin_note),''));
     return;
   elsif p_action='reject' then
     if v_request.status<>'requested' then raise exception 'Only requested payouts can be rejected'; end if;
@@ -88,8 +86,6 @@ begin
       set status='rejected',rejected_by=auth.uid(),reviewed_by=auth.uid(),
           reviewed_at=now(),admin_note=nullif(trim(p_admin_note),''),updated_at=now()
       where id=p_request_id;
-    insert into public.seller_payout_events(payout_request_id,action,actor_id,note)
-      values(p_request_id,'rejected',auth.uid(),nullif(trim(p_admin_note),''));
     return;
   end if;
 
@@ -120,8 +116,6 @@ begin
     set status='paid',paid_by=auth.uid(),transfer_reference=trim(p_transfer_reference),
         admin_note=nullif(trim(p_admin_note),''),paid_at=now(),updated_at=now()
     where id=p_request_id;
-  insert into public.seller_payout_events(payout_request_id,action,actor_id,note,transfer_reference)
-    values(p_request_id,'paid',auth.uid(),nullif(trim(p_admin_note),''),trim(p_transfer_reference));
 end $$;
 revoke all on function public.admin_review_seller_payout(uuid,text,text,text) from public,anon;
 grant execute on function public.admin_review_seller_payout(uuid,text,text,text) to authenticated;
@@ -140,13 +134,15 @@ begin
   join public.products p on p.id=f.product_id
   join public.profiles s on s.id=p.seller_id
   where f.product_id=p_product_id
-    and p.status='published' and s.role='seller' and s.is_active=true
+    and p.status='published' and p.delivery_type='digital_file'
+    and s.role='seller' and s.is_active=true
     and exists (
       select 1 from public.orders o
       join public.order_items oi on oi.order_id=o.id
       join public.payment_records pr on pr.order_id=o.id and pr.status='verified'
       where o.customer_id=auth.uid()
         and o.status in ('paid','processing','completed')
+        and pr.amount_minor=o.total_minor and pr.currency=o.currency
         and oi.product_id=p_product_id
     );
   if not found then raise exception 'No current verified entitlement or file available'; end if;
@@ -160,7 +156,9 @@ for select to authenticated using (
   bucket_id='takiya-product-files'
   and (
     exists(select 1 from public.products p
-      where p.id::text=(storage.foldername(name))[1] and p.seller_id=(select auth.uid()))
+      where p.id::text=(storage.foldername(name))[1] and p.seller_id=(select auth.uid())
+        and p.delivery_type='digital_file' and p.status in ('draft','pending_review','rejected')
+        and exists(select 1 from public.profiles s where s.id=p.seller_id and s.role='seller' and s.is_active=true))
     or public.is_admin()
     or exists(
       select 1 from public.orders o
@@ -170,6 +168,8 @@ for select to authenticated using (
       join public.profiles s on s.id=p.seller_id and s.role='seller' and s.is_active=true
       where o.customer_id=(select auth.uid())
         and o.status in ('paid','processing','completed')
+        and pr.amount_minor=o.total_minor and pr.currency=o.currency
+        and p.delivery_type='digital_file'
         and oi.product_id::text=(storage.foldername(name))[1]
     )
   )
