@@ -68,6 +68,24 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/admin/moderation/digital_products")).status).toBe(401);
   });
 
+  it("customer order detail is protected", async () => {
+    expect((await call("/api/v1/customer/orders/00000000-0000-0000-0000-000000000000")).status).toBe(401);
+  });
+
+  it("seller listings workspace is protected", async () => {
+    expect((await call("/api/v1/seller/listings")).status).toBe(401);
+  });
+
+  it("seller payout history is protected", async () => {
+    expect((await call("/api/v1/seller/payouts")).status).toBe(401);
+  });
+
+  it("admin seller verification is protected", async () => {
+    expect((await call("/api/v1/admin/sellers/00000000-0000-0000-0000-000000000000/verification", undefined, {
+      method: "POST", body: JSON.stringify({ decision: "approved", reason: "verified seller" })
+    })).status).toBe(401);
+  });
+
   it("customer digital delivery list is protected", async () => {
     expect((await call("/api/v1/customer/digital-deliveries")).status).toBe(401);
   });
