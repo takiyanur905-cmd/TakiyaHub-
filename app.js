@@ -110,15 +110,16 @@ async function applySeller(){
  if(!file){say('sellerMsg','প্রযোজ্য ব্যবসায়িক কাগজপত্রের স্ক্যান/ছবি নির্বাচন করুন।');return;}
  const allowed=['application/pdf','image/jpeg','image/png'];
  if(!allowed.includes(file.type)||file.size<1||file.size>10485760){say('sellerMsg','শুধু PDF, JPG বা PNG ফাইল; সর্বোচ্চ ১০ MB।');return;}
- const identifierType=$('sellerIdentifierType').value;
+ let identifierType=$('sellerIdentifierType').value;
  const identifierNumber=$('sellerIdentifierNumber').value.trim();
- if(!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
  let applicationId=pendingSellerApplicationId;
  if(!applicationId){
-  const existing=await db.from('seller_applications').select('id').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  const existing=await db.from('seller_applications').select('id,business_identifier_type').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
   applicationId=existing.data?.id||null;
+  if(existing.data?.business_identifier_type)identifierType=existing.data.business_identifier_type;
  }
+ if(!applicationId&&!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
  if(!applicationId){
   const args={p_legal_name:$('legalName').value.trim(),p_shop_name:$('shopName').value.trim(),p_description:$('sellerDesc').value.trim(),p_contact_phone:$('sellerPhone').value.trim(),p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
   const created=await db.rpc('apply_as_seller',args);
@@ -132,8 +133,17 @@ async function applySeller(){
  if(uploaded.error){say('sellerMsg','আবেদন সংরক্ষিত আছে, কিন্তু ফাইল আপলোড হয়নি: '+uploaded.error.message+'। একই আবেদন আবার চেষ্টা করতে পারবেন।');return;}
  const meta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:identifierType,object_path:path,original_name:file.name,mime_type:file.type,byte_size:file.size});
  if(meta.error){await db.storage.from('seller-application-documents').remove([path]);say('sellerMsg','ফাইলের যাচাইযোগ্য রেকর্ড তৈরি হয়নি: '+meta.error.message+'। একই আবেদন আবার চেষ্টা করুন।');return;}
+ const extraFiles=Array.from($('sellerExtraDocs')?.files||[]);let extraFailures=0;
+ for(const extra of extraFiles){
+  if(!allowed.includes(extra.type)||extra.size<1||extra.size>10485760){extraFailures++;continue;}
+  const extraPath=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+(extra.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'supporting-document');
+  const extraUpload=await db.storage.from('seller-application-documents').upload(extraPath,extra,{upsert:false,contentType:extra.type});
+  if(extraUpload.error){extraFailures++;continue;}
+  const extraMeta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:$('sellerExtraDocType').value,object_path:extraPath,original_name:extra.name,mime_type:extra.type,byte_size:extra.size});
+  if(extraMeta.error){await db.storage.from('seller-application-documents').remove([extraPath]);extraFailures++;}
+ }
  pendingSellerApplicationId=null;
- $('sellerPrimaryDoc').value='';
+ $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
  say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।');
  await loadAccountActivity();
 }
