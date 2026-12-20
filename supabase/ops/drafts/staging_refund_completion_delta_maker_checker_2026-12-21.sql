@@ -102,7 +102,6 @@ declare
   v_refundable bigint;
   v_approver uuid;
   v_cash uuid;
-  v_refund_liability uuid;
   v_retained_clearing uuid;
   v_payment_journal uuid;
   v_payment_seller_account uuid;
@@ -255,28 +254,9 @@ begin
     end if;
   end if;
 
-  -- Require exactly one correctly typed BDT clearing account for each side.
-  -- Account-code uniqueness is expected, but validate the financial contract here
-  -- rather than silently accepting an inactive, wrong-currency, or wrong-type row.
-  if (select count(*) from public.ledger_accounts
-       where account_code='cash_clearing' and account_type='asset'
-         and currency='BDT' and is_active) <> 1
-     or (select count(*) from public.ledger_accounts
-       where account_code='refunds_payable' and account_type='liability'
-         and currency='BDT' and is_active) <> 1 then
-    raise exception 'exactly one active BDT cash asset and refunds payable liability account are required';
-  end if;
-
-  select id into strict v_cash
-    from public.ledger_accounts
-   where account_code='cash_clearing' and account_type='asset'
-     and currency='BDT' and is_active;
-
-  select id into strict v_refund_liability
-    from public.ledger_accounts
-   where account_code='refunds_payable' and account_type='liability'
-     and currency='BDT' and is_active;
-
+  -- The original payment split credited marketplace_retained_clearing for
+  -- gross less Seller NET. Reverse that same clearing liability on refunds;
+  -- do not create an unmatched refunds_payable debit.
   -- Customer refund journal, idempotent by refund ID.
   insert into public.journal_entries(
     idempotency_key,source_type,source_id,description,posted_by
@@ -293,7 +273,7 @@ begin
       journal_entry_id,account_id,debit_paisa,credit_paisa
     )
     values
-      (v_entry,v_refund_liability,v_ref.amount_paisa,0),
+      (v_entry,v_retained_clearing,v_ref.amount_paisa,0),
       (v_entry,v_cash,0,v_ref.amount_paisa);
   else
     raise exception 'refund journal already exists; manual reconciliation required';
@@ -362,7 +342,7 @@ begin
         )
         values
           (v_entry,v_seller_payable,v_reverse_delta,0),
-          (v_entry,v_refund_liability,0,v_reverse_delta);
+          (v_entry,v_retained_clearing,0,v_reverse_delta);
       end if;
 
       if v_refundable+v_ref.amount_paisa>=v_payment.amount_paisa then
