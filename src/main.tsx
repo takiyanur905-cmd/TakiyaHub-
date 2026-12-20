@@ -62,6 +62,14 @@ function App() {
     commission_mismatches?:number; unbalanced_journals?:number;
   } | null>(null);
   const [financeSummaryNotice, setFinanceSummaryNotice] = React.useState("");
+  const [adminPayments, setAdminPayments] = React.useState<Array<{id:string;order_id:string;provider:string;provider_reference:string|null;amount_paisa:number;status:string;evidence_submitted:boolean;created_at:string}>>([]);
+  const [adminRefunds, setAdminRefunds] = React.useState<Array<{id:string;payment_id:string;amount_paisa:number;reason:string;status:string;created_at:string}>>([]);
+  const [adminPayouts, setAdminPayouts] = React.useState<Array<{id:string;seller_id:string;amount_paisa:number;method:string;destination_masked:string;status:string;requested_at:string}>>([]);
+  const [adminOrders, setAdminOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
+  const [adminQueuesNotice, setAdminQueuesNotice] = React.useState("");
+  const [adminDecisionReason, setAdminDecisionReason] = React.useState("");
+  const [adminPayoutProof, setAdminPayoutProof] = React.useState("");
+  const [adminDecisionBusy, setAdminDecisionBusy] = React.useState<string|null>(null);
   const [financeSummaryBusy, setFinanceSummaryBusy] = React.useState(false);
   const [recentAuditLogs, setRecentAuditLogs] = React.useState<Array<{id:number;action:string;entity_type:string;entity_id:string|null;created_at:string}>>([]);
   const [auditLogsNotice, setAuditLogsNotice] = React.useState("");
@@ -134,6 +142,28 @@ function App() {
           if (summaryError) setFinanceSummaryNotice("Finance reconciliation is unavailable. Apply the latest finance migration and check administrator permissions.");
           else setFinanceSummary(summary as typeof financeSummary);
           setFinanceSummaryBusy(false);
+        }
+      }
+      if (loadedRoles.some((role) => ["super_admin","finance_admin"].includes(role))) {
+        const [paymentsResult,refundsResult,payoutsResult] = await Promise.all([
+          supabase.from("payments").select("id,order_id,provider,provider_reference,amount_paisa,status,evidence_uri,created_at").eq("status","submitted").order("created_at",{ascending:true}).limit(100),
+          supabase.from("refunds").select("id,payment_id,amount_paisa,reason,status,created_at").in("status",["requested","approved","processing"]).order("created_at",{ascending:true}).limit(100),
+          supabase.from("payouts").select("id,seller_id,amount_paisa,method,destination_masked,status,requested_at").in("status",["requested","under_review","approved","processing"]).order("requested_at",{ascending:true}).limit(100)
+        ]);
+        if (alive) {
+          if (paymentsResult.error || refundsResult.error || payoutsResult.error) setAdminQueuesNotice("Some finance queues could not be loaded. Check role permissions and database migrations.");
+          setAdminPayments((paymentsResult.data ?? []).map(({evidence_uri,...payment})=>({...payment,evidence_submitted:Boolean(evidence_uri)})) as typeof adminPayments);
+          setAdminRefunds((refundsResult.data ?? []) as typeof adminRefunds);
+          setAdminPayouts((payoutsResult.data ?? []) as typeof adminPayouts);
+        }
+      }
+      if (loadedRoles.some((role) => ["super_admin","finance_admin","support_admin"].includes(role))) {
+        const {data: queue,error:queueError}=await supabase.from("orders")
+          .select("id,order_number,feature_key,status,total_paisa,currency,created_at")
+          .order("created_at",{ascending:false}).limit(100);
+        if(alive){
+          if(queueError) setAdminQueuesNotice("Order queue could not be loaded for this role.");
+          else setAdminOrders((queue ?? []) as typeof adminOrders);
         }
       }
       if (loadedRoles.some((role) => ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"].includes(role))) {
@@ -241,6 +271,43 @@ function App() {
     } finally {
       setAdminUsersBusy(false);
     }
+  };
+
+  const refreshAdminQueues = async () => {
+    if (!supabase) return;
+    const [paymentsResult,refundsResult,payoutsResult,ordersResult] = await Promise.all([
+      supabase.from("payments").select("id,order_id,provider,provider_reference,amount_paisa,status,evidence_uri,created_at").eq("status","submitted").order("created_at",{ascending:true}).limit(100),
+      supabase.from("refunds").select("id,payment_id,amount_paisa,reason,status,created_at").in("status",["requested","approved","processing"]).order("created_at",{ascending:true}).limit(100),
+      supabase.from("payouts").select("id,seller_id,amount_paisa,method,destination_masked,status,requested_at").in("status",["requested","under_review","approved","processing"]).order("requested_at",{ascending:true}).limit(100),
+      supabase.from("orders").select("id,order_number,feature_key,status,total_paisa,currency,created_at").order("created_at",{ascending:false}).limit(100)
+    ]);
+    if(paymentsResult.error||refundsResult.error||payoutsResult.error||ordersResult.error) throw new Error("One or more admin queues could not be refreshed.");
+    setAdminPayments((paymentsResult.data ?? []).map(({evidence_uri,...payment})=>({...payment,evidence_submitted:Boolean(evidence_uri)})) as typeof adminPayments);
+    setAdminRefunds((refundsResult.data ?? []) as typeof adminRefunds);
+    setAdminPayouts((payoutsResult.data ?? []) as typeof adminPayouts);
+    setAdminOrders((ordersResult.data ?? []) as typeof adminOrders);
+    const {data:summary,error:summaryError}=await supabase.rpc("admin_finance_reconciliation");
+    if(summaryError) throw summaryError;
+    setFinanceSummary(summary as typeof financeSummary);
+  };
+
+  const reviewAdminFinanceItem = async (kind:"payment"|"refund"|"payout",id:string,decision:"approved"|"rejected"|"paid") => {
+    if(!supabase || adminDecisionBusy) return;
+    if(adminDecisionReason.trim().length<5){setAdminQueuesNotice("প্রতিটি সিদ্ধান্তের জন্য কমপক্ষে ৫ অক্ষরের কারণ লিখুন।");return;}
+    if(kind==="payout" && decision==="paid" && !/^https:\/\//i.test(adminPayoutProof.trim())){setAdminQueuesNotice("পেমেন্টের প্রমাণের HTTPS URL দিন; যাচাই ছাড়া Paid করা যাবে না।");return;}
+    setAdminDecisionBusy(id);setAdminQueuesNotice("");
+    try{
+      const rpc=kind==="payment"?"admin_review_payment":kind==="refund"?"admin_review_refund":"admin_review_payout";
+      const args=kind==="payment"?{p_payment_id:id,p_decision:decision,p_reason:adminDecisionReason.trim()}
+        :kind==="refund"?{p_refund_id:id,p_decision:decision,p_reason:adminDecisionReason.trim()}
+        :{p_payout_id:id,p_decision:decision,p_reason:adminDecisionReason.trim(),p_proof_uri:decision==="paid"?adminPayoutProof.trim():null};
+      const {error}=await supabase.rpc(rpc,args);
+      if(error) throw error;
+      await refreshAdminQueues();
+      setAdminQueuesNotice("সিদ্ধান্ত সংরক্ষিত হয়েছে এবং হিসাব পুনরায় লোড হয়েছে।");
+      setAdminDecisionReason(""); if(decision==="paid") setAdminPayoutProof("");
+    }catch{setAdminQueuesNotice("সিদ্ধান্ত সম্পন্ন হয়নি। অনুমতি, বর্তমান অবস্থা ও Database Migration যাচাই করুন।");}
+    finally{setAdminDecisionBusy(null);}
   };
 
   const submitServiceForReview = async (listingId: string) => {
@@ -502,7 +569,34 @@ function App() {
           <div className="auth-message" role="status">Ledger exceptions: {financeSummary.unbalanced_journals ?? 0} unbalanced journals · Commission mismatches: {financeSummary.commission_mismatches ?? 0} · Pending commissions: {financeSummary.commissions?.pending_count ?? 0}</div>
         </>}
       </section>}
-      {userEmail && isAdmin && <section className="panel admin-audit-panel">
+      {userEmail && isAdmin && <section className="panel admin-operations-panel">
+        <span className="eyebrow">ADMIN · LIVE WORK QUEUES</span><h2>Payments, refunds, payouts & orders</h2>
+        {adminQueuesNotice && <div className="auth-message" role="status">{adminQueuesNotice}</div>}
+        <div className="auth-form">
+          <label>Decision reason (required)<input value={adminDecisionReason} onChange={(event)=>setAdminDecisionReason(event.target.value)} minLength={5} maxLength={1000} placeholder="Write the verification or rejection reason"/></label>
+          <label>Payment proof URL (required only when marking payout as paid)<input type="url" value={adminPayoutProof} onChange={(event)=>setAdminPayoutProof(event.target.value)} placeholder="https://…"/></label>
+        </div>
+        <h3>Submitted payments ({adminPayments.length})</h3>
+        {adminPayments.length===0?<p>No submitted payments awaiting review.</p>:adminPayments.map(item=><article className="seller-queue-item" key={item.id}>
+          <div><strong>৳{(item.amount_paisa/100).toFixed(2)} · {item.provider}</strong><small>Order {item.order_id} · {item.provider_reference || "No provider reference"} · Evidence {item.evidence_submitted?"submitted":"not supplied"}</small></div>
+          <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null} onClick={()=>void reviewAdminFinanceItem("payment",item.id,"approved")}>Approve</button><button disabled={adminDecisionBusy!==null} onClick={()=>void reviewAdminFinanceItem("payment",item.id,"rejected")}>Reject</button></div>
+        </article>)}
+        <h3>Refund requests ({adminRefunds.length})</h3>
+        {adminRefunds.length===0?<p>No open refund requests.</p>:adminRefunds.map(item=><article className="seller-queue-item" key={item.id}>
+          <div><strong>৳{(item.amount_paisa/100).toFixed(2)} · {item.status}</strong><small>Payment {item.payment_id} · {item.reason}</small></div>
+          <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null || item.status!=="requested"} onClick={()=>void reviewAdminFinanceItem("refund",item.id,"approved")}>Approve</button><button disabled={adminDecisionBusy!==null || item.status!=="requested"} onClick={()=>void reviewAdminFinanceItem("refund",item.id,"rejected")}>Reject</button></div>
+        </article>)}
+        <h3>Seller payouts ({adminPayouts.length})</h3>
+        {adminPayouts.length===0?<p>No open seller payouts.</p>:adminPayouts.map(item=><article className="seller-queue-item" key={item.id}>
+          <div><strong>৳{(item.amount_paisa/100).toFixed(2)} · {item.status}</strong><small>{item.method} · {item.destination_masked} · Seller {item.seller_id}</small></div>
+          <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null || !["requested","under_review"].includes(item.status)} onClick={()=>void reviewAdminFinanceItem("payout",item.id,"approved")}>Approve</button><button disabled={adminDecisionBusy!==null || !["requested","under_review"].includes(item.status)} onClick={()=>void reviewAdminFinanceItem("payout",item.id,"rejected")}>Reject</button><button disabled={adminDecisionBusy!==null || !["approved","processing"].includes(item.status)} onClick={()=>void reviewAdminFinanceItem("payout",item.id,"paid")}>Mark paid</button></div>
+        </article>)}
+        <h3>Recent orders ({adminOrders.length})</h3>
+        {adminOrders.length===0?<p>No orders found.</p>:adminOrders.map(item=><article className="seller-queue-item" key={item.id}>
+          <div><strong>{item.order_number} · {item.feature_key.replaceAll("_"," ")}</strong><small>{item.status} · {new Date(item.created_at).toLocaleString()}</small></div><strong>৳{(item.total_paisa/100).toFixed(2)} {item.currency}</strong>
+        </article>)}
+      </section>}
+            {userEmail && isAdmin && <section className="panel admin-audit-panel">
         <span className="eyebrow">ADMIN · AUDIT & SECURITY</span><h2>Recent audit activity</h2>
         {auditLogsNotice && <div className="auth-message" role="status">{auditLogsNotice}</div>}
         {recentAuditLogs.length === 0 ? <p>No audit entries available for this account.</p> : recentAuditLogs.map((entry) => <article className="seller-queue-item" key={entry.id}>
