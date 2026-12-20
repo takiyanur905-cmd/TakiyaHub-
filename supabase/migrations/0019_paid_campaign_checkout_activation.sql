@@ -78,7 +78,7 @@ create or replace function public.request_campaign_checkout(
 as $fn$
 declare
   v_owner uuid; v_amount bigint; v_title text; v_order_id uuid; v_payment_id uuid;
-  v_feature text; v_existing_order uuid; v_status text;
+  v_feature text; v_existing_order uuid; v_status text; v_payment_status text;
 begin
   if auth.uid() is null then raise exception 'authentication required'; end if;
   if p_campaign_type not in ('advertising','sponsored_promotion')
@@ -96,8 +96,23 @@ begin
   if v_status in ('active','completed','rejected','paused') then raise exception 'campaign cannot be checked out in current state'; end if;
   if v_amount is null or v_amount<=0 then raise exception 'campaign amount must be greater than zero'; end if;
   if v_existing_order is not null then
-    select p.id into v_payment_id from public.payments p where p.order_id=v_existing_order;
-    return jsonb_build_object('order_id',v_existing_order,'payment_id',v_payment_id,'amount_paisa',v_amount,'reused',true);
+    select p.id,p.status into v_payment_id,v_payment_status from public.payments p
+      where p.order_id=v_existing_order order by p.created_at desc limit 1 for update;
+    if v_payment_status in ('pending','submitted','approved') then
+      return jsonb_build_object('order_id',v_existing_order,'payment_id',v_payment_id,'amount_paisa',v_amount,'reused',true);
+    end if;
+    if v_payment_status is null or v_payment_status in ('rejected','failed') then
+      insert into public.payments(order_id,provider,idempotency_key,amount_paisa,status)
+      values(v_existing_order,'manual_review',trim(p_idempotency_key),v_amount,'pending')
+      returning id into v_payment_id;
+      perform set_config('app.campaign_internal_write','on',true);
+      if p_campaign_type='advertising' then
+        update public.ad_campaigns set payment_status='pending' where id=p_campaign_id;
+      else
+        update public.sponsored_campaigns set payment_status='pending' where id=p_campaign_id;
+      end if;
+      return jsonb_build_object('order_id',v_existing_order,'payment_id',v_payment_id,'amount_paisa',v_amount,'reused',false);
+    end if;
   end if;
   v_feature:=case when p_campaign_type='advertising' then 'advertising' else 'sponsored_promotion' end;
   insert into public.orders(order_number,customer_id,seller_id,feature_key,status,currency,subtotal_paisa,commission_paisa,total_paisa,metadata)
