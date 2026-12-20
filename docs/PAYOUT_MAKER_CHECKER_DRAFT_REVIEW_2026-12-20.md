@@ -149,3 +149,10 @@ A source inspection found two anonymous PL/pgSQL DO blocks in the draft opened w
 The resulting GitHub Actions run reports **Static Checks: successful**. The separate Migration Release Gate still fails at the active payout maker-checker contract because migration 009 has not been replaced by an approved active migration. This is an intentional fail-closed block, not a SQL parser result. The SQL delimiter step is skipped when the active maker-checker gate fails.
 
 The correction does not establish PostgreSQL syntax validity or runtime security. The draft remains outside active migrations and NOT READY TO APPLY. No database was changed and no payment or payout was activated.
+
+
+## Revision 8 — Release Gate assertion block terminator correction
+
+A separate source inspection found that the final anonymous PL/pgSQL block in `supabase/tests/release_gate_assertions.sql` closed with `END $;` although it opened with `DO $$`. Corrected the terminator to `END $$;` and extended the payout maker-checker source checker to require the exact closing boundary before the final success SELECT. This prevents the malformed test script from remaining hidden behind the earlier fail-closed active-migration gate.
+
+The correction is source-level only. The Release Gate SQL has not yet been executed by PostgreSQL, and no disposable database runtime test has been performed. The active migration 009 gate remains blocked; the maker-checker draft remains NOT READY TO APPLY.
