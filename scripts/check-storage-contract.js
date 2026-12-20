@@ -34,11 +34,11 @@ if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('pri
 if (!readPolicy.includes('p.seller_id=(select auth.uid())')) failures.push('seller ownership read path missing');
 if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path missing');
 for (const status of ["'paid'", "'processing'", "'completed'"]) {
-  if (!readPolicy.includes(status)) failures.push('buyer read policy missing eligible order state ' + status);
+  if (!readHelper.includes(status)) failures.push('Storage entitlement helper missing eligible order state ' + status);
   if (!entitlement.includes(status)) failures.push('download entitlement missing eligible order state ' + status);
 }
-if (!readPolicy.includes('o.customer_id=(select auth.uid())') || !readPolicy.includes('p.id::text=(storage.foldername(name))[1]')) {
-  failures.push('buyer read policy is not tied to authenticated customer and requested product');
+if (!readHelper.includes('o.customer_id=auth.uid()') || !readHelper.includes('p.id=v_product_id')) {
+  failures.push('Storage entitlement helper is not tied to authenticated customer and requested product');
 }
 if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
   failures.push('download RPC is not tied to authenticated customer and requested product');
