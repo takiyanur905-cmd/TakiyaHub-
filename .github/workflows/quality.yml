@@ -96,3 +96,5 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/payout_maker_checker_isolated_runtime.sql
+      - name: Run concurrent payout settlement race
+        run: bash scripts/test-payout-concurrency.sh
