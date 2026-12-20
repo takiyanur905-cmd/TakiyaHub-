@@ -5,8 +5,9 @@
 - Repository: `takiyanur905-cmd/TakiyaHub-`
 - Branch: `fix/seller-payable-net-earnings`
 - Pull request: #4 — Draft/Open, not merged.
-- Current branch head at this audit: `3537a991d515942f559d9bfec97a12f2cab2bedb`.
-- GitHub Actions Run #50690120141 on that exact head completed successfully: all six jobs passed.
+- Current branch head at the time of this documentation refresh: `fed42089e9722420c81f7e1f3ea037023a3329ef`.
+- GitHub Actions Run #50690120141 completed successfully on code-and-documentation commit `3537a991d515942f559d9bfec97a12f2cab2bedb`: all six jobs passed.
+- Two subsequent documentation-only commits (`6f28d823d312ea427ad2ab35e075f5a5982369cc` and `fed42089e9722420c81f7e1f3ea037023a3329ef`) have no check-runs attached yet; they are not claimed as CI-verified.
 - No live migration, deployment, payment, refund, payout, or money movement was performed.
 
 ## What Run #50690120141 verified
