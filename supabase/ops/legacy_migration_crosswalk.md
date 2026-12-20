@@ -47,3 +47,10 @@ The nine reviewed migrations introduce a different schema generation:
 - No legacy migration was removed, renamed or quarantined.
 - No refund or real payment capability was activated.
 - A passing GitHub static-check job does not prove PostgreSQL migrations or live application behavior.
+
+
+## Additional reviewed dependency: seller payout ledger
+
+The reviewed migration sequence intentionally adds `ledger_accounts.seller_id` and the unique seller-payable index in `20261220000300_orders_delivery_ledger.sql`, before `20261220000900_seller_payout_requests.sql` uses them. The core migration alone does not contain that column, but the complete nine-file sequence does. This is **not** a missing-column defect when migrations are applied in the documented order.
+
+A follow-up hardening change makes both payout-request and payout-settlement account lookups require `account_type='liability'`, and the staging Release Gate now asserts the seller-specific account column/index and balanced-journal check. This remains unverified against a live Supabase database until the migrations and assertions run in staging.
