@@ -39,3 +39,11 @@ All 19 PR #1 migrations (0001–0019) were applied successfully to this isolated
 3. Test order/refund/payout idempotency and concurrency, including negative/unauthorized cases.
 4. Verify API/frontend integration against the staging schema and run browser smoke tests.
 5. Only then design a production-compatible vertical-slice migration; no production migration is authorized by this trial.
+
+## Additional SECURITY DEFINER review
+- Catalog review found 37 SECURITY DEFINER functions in the staging schema.
+- All 37 now have an explicit function-level search_path setting; no remaining function was found without a search_path setting.
+- `post_journal_entry(text,text,uuid,text,jsonb)` is restricted to `postgres` and `service_role`; it is not executable by anon/authenticated.
+- Two trigger-only functions (`adjust_affiliate_commission_after_refund()` and `create_affiliate_commission_after_payment()`) now have EXECUTE revoked from PUBLIC, anon and authenticated. Explicit privilege checks returned false for both anon and authenticated.
+- After that correction, Security Advisor shows zero anon-executable SECURITY DEFINER findings and 31 authenticated-executable SECURITY DEFINER findings. Those 31 are not automatically vulnerabilities; they include intended authenticated RPCs and admin functions with in-function role checks. Each still needs negative JWT tests.
+- Four informational RLS/no-policy findings remain for ledger tables and `user_roles`; these remain deny-by-default for API roles.
