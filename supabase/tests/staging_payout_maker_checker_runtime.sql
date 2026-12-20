@@ -140,7 +140,7 @@ begin
     raise exception 'TEST FAILED: short rejection reason accepted';
   exception when others then
     get stacked diagnostics v_message = message_text;
-    if v_message <> 'invalid payout decision or reason' then
+    if v_message <> 'invalid payout decision' then
       raise exception 'TEST FAILED: unexpected rejection reason error: %',v_message;
     end if;
   end;
