@@ -98,3 +98,45 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/payout_maker_checker_isolated_runtime.sql
       - name: Run concurrent payout settlement race
         run: bash scripts/test-payout-concurrency.sh
+
+  full-schema-postgres-release-gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Bootstrap disposable Supabase Auth and Storage catalog stubs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
+      - name: Apply canonical migrations 001 through 009 in order
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql; do
+            echo "Applying $migration"
+            psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Apply maker-checker draft to full disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql
+      - name: Run full database Release Gate assertions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/release_gate_assertions.sql
