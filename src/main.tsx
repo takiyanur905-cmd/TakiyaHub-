@@ -66,6 +66,8 @@ function App() {
     commission_mismatches?:number; unbalanced_journals?:number;
   } | null>(null);
   const [financeSummaryNotice, setFinanceSummaryNotice] = React.useState("");
+  const [affiliateReconciliation,setAffiliateReconciliation]=React.useState<{commission_count?:number;approved_gross_paisa?:number;adjustments_paisa?:number;net_payable_paisa?:number;unmatched_converted_clicks?:number}|null>(null);
+  const [affiliateReconciliationNotice,setAffiliateReconciliationNotice]=React.useState("");
   const [adminPayments, setAdminPayments] = React.useState<Array<{id:string;order_id:string;provider:string;provider_reference:string|null;amount_paisa:number;status:string;evidence_submitted:boolean;created_at:string}>>([]);
   const [adminRefunds, setAdminRefunds] = React.useState<Array<{id:string;payment_id:string;amount_paisa:number;reason:string;status:string;created_at:string}>>([]);
   const [adminPayouts, setAdminPayouts] = React.useState<Array<{id:string;seller_id:string;amount_paisa:number;method:string;destination_masked:string;status:string;requested_at:string}>>([]);
@@ -157,6 +159,11 @@ function App() {
       if (loadedRoles.some((role) => ["super_admin","finance_admin","analyst"].includes(role))) {
         if (alive) setFinanceSummaryBusy(true);
         const { data: summary, error: summaryError } = await supabase.rpc("admin_finance_reconciliation");
+        const {data: affiliateSummary,error: affiliateSummaryError}=await supabase.rpc("admin_affiliate_reconciliation");
+        if(alive){
+          if(affiliateSummaryError) setAffiliateReconciliationNotice("Affiliate reconciliation is unavailable. Apply migration 0017 and check finance permissions.");
+          else setAffiliateReconciliation(affiliateSummary as typeof affiliateReconciliation);
+        }
         if (alive) {
           if (summaryError) setFinanceSummaryNotice("Finance reconciliation is unavailable. Apply the latest finance migration and check administrator permissions.");
           else setFinanceSummary(summary as typeof financeSummary);
@@ -663,6 +670,15 @@ function App() {
             <article className="metric"><span>Open payouts</span><strong>{financeSummary.payouts?.open_count ?? 0}</strong><small>Paid ৳{((financeSummary.payouts?.paid_total_paisa ?? 0)/100).toFixed(2)}</small></article>
           </div>
           <div className="auth-message" role="status">Ledger exceptions: {financeSummary.unbalanced_journals ?? 0} unbalanced journals · Commission mismatches: {financeSummary.commission_mismatches ?? 0} · Pending commissions: {financeSummary.commissions?.pending_count ?? 0}</div>
+          <h3>Affiliate commission reconciliation</h3>
+          {affiliateReconciliationNotice && <div className="auth-message" role="status">{affiliateReconciliationNotice}</div>}
+          {affiliateReconciliation && <div className="metric-grid">
+            <article className="metric"><span>Affiliate conversions</span><strong>{affiliateReconciliation.commission_count??0}</strong></article>
+            <article className="metric"><span>Gross affiliate commission</span><strong>৳{((affiliateReconciliation.approved_gross_paisa??0)/100).toFixed(2)}</strong></article>
+            <article className="metric"><span>Refund adjustments</span><strong>৳{((affiliateReconciliation.adjustments_paisa??0)/100).toFixed(2)}</strong></article>
+            <article className="metric"><span>Net affiliate payable</span><strong>৳{((affiliateReconciliation.net_payable_paisa??0)/100).toFixed(2)}</strong></article>
+          </div>}
+          {affiliateReconciliation && <div className="auth-message" role="status">Unmatched attributed clicks: {affiliateReconciliation.unmatched_converted_clicks??0}</div>}
         </>}
       </section>}
       {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
