@@ -180,3 +180,7 @@ The GitHub Actions runs triggered by the Revision 10 source and Release Gate ass
 The static job confirms the source-contract scripts pass, including the payout draft checker, preflight checker, legacy attribution checker, commission allocation checker, auth lifecycle checker, refund guard, and digital-transfer guard. The failed Release Gate is expected under the current repository state: active migration 009 still lacks the maker-checker columns and distinct approver/payer enforcement. The draft remains outside the active migrations directory.
 
 These CI results do **not** prove PostgreSQL syntax validity or runtime behavior. The SQL delimiter step is skipped after the active migration gate fails. No SQL was run, no database was changed, and no payment or payout was activated. The next valid evidence step remains an isolated disposable PostgreSQL test environment; no Primary or Staging migration is authorized.
+
+## Revision 12 — Documentation-only CI confirmation
+
+Run #393 (commit `fae00be659e2f71c67ec0ccc6b099984a3db6dcc`) completed after the Revision 11 documentation update. Static Checks **successful**; Migration Release Gate **failed** at the expected active payout maker-checker contract. The documentation-only commit did not change SQL or application behavior. This confirms the source-check workflow remains green, but does not advance database readiness. No PostgreSQL execution or live database test occurred.
