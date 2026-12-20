@@ -52,6 +52,9 @@ function App() {
   const [serviceNotice, setServiceNotice] = React.useState("");
   const [serviceListings, setServiceListings] = React.useState<Array<{id:string;title:string;price_paisa:number;status:string;created_at:string}>>([]);
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
+  const [digitalDeliveries,setDigitalDeliveries]=React.useState<Array<{id:string;order_id:string;product_id:string;download_count:number;download_limit:number;expires_at:string|null;created_at:string}>>([]);
+  const [digitalDownloadNotice,setDigitalDownloadNotice]=React.useState("");
+  const [digitalDownloadBusy,setDigitalDownloadBusy]=React.useState<string|null>(null);
   const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string}>>([]);
   const [sellerStatement,setSellerStatement]=React.useState<{totals?:{pending_paisa?:number;approved_gross_paisa?:number;approved_adjustments_paisa?:number;paid_commission_paisa?:number;payout_reserved_paisa?:number;payout_paid_paisa?:number;available_paisa?:number};items?:Array<{commission_id:string;order_id:string;amount_paisa:number;adjustments_paisa:number;net_paisa:number;status:string;created_at:string}>}|null>(null);
   const [sellerStatementNotice,setSellerStatementNotice]=React.useState("");
@@ -143,6 +146,13 @@ function App() {
         if (alive) {
           if (ordersError) setOrdersNotice("Customer orders could not be loaded.");
           else setCustomerOrders((orders ?? []) as typeof customerOrders);
+        }
+        const {data: deliveries,error: deliveriesError}=await supabase.from("digital_product_deliveries")
+          .select("id,order_id,product_id,download_count,download_limit,expires_at,created_at")
+          .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+        if(alive){
+          if(deliveriesError) setDigitalDownloadNotice("Digital downloads are unavailable for this account yet.");
+          else setDigitalDeliveries((deliveries??[]) as typeof digitalDeliveries);
         }
       }
       if (loadedRoles.includes("seller")) {
@@ -300,6 +310,22 @@ function App() {
     } finally {
       setAuthBusy(false);
     }
+  };
+
+  const downloadDigitalDelivery = async (deliveryId:string) => {
+    if(!supabase || digitalDownloadBusy) return;
+    setDigitalDownloadBusy(deliveryId);setDigitalDownloadNotice("");
+    try{
+      const {data,error}=await supabase.functions.invoke("digital-product-download",{body:{delivery_id:deliveryId}});
+      if(error) throw error;
+      if(typeof data?.signed_url!=="string" || !data.signed_url.startsWith("https://")) throw new Error("Invalid signed download response");
+      const link=document.createElement("a");link.href=data.signed_url;link.target="_blank";link.rel="noopener noreferrer";
+      document.body.appendChild(link);link.click();link.remove();
+      setDigitalDeliveries(current=>current.map(item=>item.id===deliveryId?{...item,download_count:item.download_count+1}:item));
+      setDigitalDownloadNotice("A short-lived secure download link was created.");
+    }catch{
+      setDigitalDownloadNotice("Download was denied or unavailable. Check the order, expiry and remaining download limit.");
+    }finally{setDigitalDownloadBusy(null);}
   };
 
   const loadAdminUsers = async (offset = 0, search = adminUserSearch) => {
@@ -699,6 +725,12 @@ function App() {
           {customerOrders.length === 0 ? <p>No customer orders yet.</p> : customerOrders.map((order) => <article className="seller-queue-item" key={order.id}>
             <div><strong>{order.order_number}</strong><small>{order.feature_key.replaceAll("_"," ")} · {new Date(order.created_at).toLocaleDateString()}</small></div>
             <div className="order-summary"><span>{order.status}</span><strong>৳{(order.total_paisa/100).toFixed(2)} {order.currency}</strong></div>
+          </article>)}
+          <h3>Secure digital downloads ({digitalDeliveries.length})</h3>
+          {digitalDownloadNotice && <div className="auth-message" role="status">{digitalDownloadNotice}</div>}
+          {digitalDeliveries.length===0?<p>No digital files are available for download yet.</p>:digitalDeliveries.map(item=><article className="seller-queue-item" key={item.id}>
+            <div><strong>Order {item.order_id}</strong><small>{item.download_count} of {item.download_limit} downloads used · {item.expires_at?`Expires ${new Date(item.expires_at).toLocaleString()}`:"No expiry set"}</small></div>
+            <button disabled={digitalDownloadBusy!==null || item.download_count>=item.download_limit || Boolean(item.expires_at && new Date(item.expires_at).getTime()<=Date.now())} onClick={()=>void downloadDigitalDelivery(item.id)}>{digitalDownloadBusy===item.id?"Preparing…":"Secure download"}</button>
           </article>)}</>}
         {isSeller && <><h3>Orders assigned to your seller account ({sellerOrders.length})</h3>
           {sellerOrders.length === 0 ? <p>No seller orders yet.</p> : sellerOrders.map((order) => <article className="seller-queue-item" key={order.id}>
