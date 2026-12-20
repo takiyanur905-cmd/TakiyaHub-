@@ -141,4 +141,62 @@ begin
   end if;
 end $$;
 
-\echo 'Staging payout maker-checker runtime tests passed.'
+-- Refund approval and provider completion must also be performed by different
+-- finance administrators.
+insert into public.orders(customer_id,seller_id)
+values('00000000-0000-0000-0000-000000000001',null);
+select id as refund_order_id from public.orders order by id desc limit 1 \gset
+insert into public.payments(order_id,amount_paisa)
+values(:'refund_order_id'::uuid,5000);
+select id as refund_payment_id from public.payments order by id desc limit 1 \gset
+insert into public.refunds(payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by)
+values(:'refund_payment_id'::uuid,'test-refund-key-0001',1200,
+       'Customer requested refund','approved',
+       '00000000-0000-0000-0000-000000000001',
+       '00000000-0000-0000-0000-000000000002');
+select id as refund_id from public.refunds
+ where idempotency_key='test-refund-key-0001' \gset
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_complete_refund(
+      (select id from public.refunds where idempotency_key='test-refund-key-0001'),
+      'provider-ref-123','https://proof.example/refund-123','Refund proof verified'
+    );
+    raise exception 'TEST FAILED: refund approver completed own refund';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'a different finance administrator must confirm refund execution' then
+      raise exception 'TEST FAILED: unexpected refund separation error: %',v_message;
+    end if;
+  end;
+end $;
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+select public.admin_complete_refund(
+  :'refund_id'::uuid,'provider-ref-123','https://proof.example/refund-123',
+  'Refund provider transfer confirmed'
+);
+reset role;
+
+do $
+declare v public.refunds%rowtype; n int;
+begin
+  select * into v from public.refunds where idempotency_key='test-refund-key-0001';
+  if v.status<>'completed'
+     or v.approved_by<>'00000000-0000-0000-0000-000000000002'::uuid
+     or v.completed_by<>'00000000-0000-0000-0000-000000000003'::uuid
+     or v.completed_by=v.approved_by or v.completed_at is null then
+    raise exception 'TEST FAILED: refund actor/state evidence incorrect';
+  end if;
+  select count(*) into n from public.journal_entries
+   where idempotency_key='refund:'||v.id::text;
+  if n<>1 then raise exception 'TEST FAILED: refund journal missing or duplicated'; end if;
+end $;
+
+\echo 'Staging payout and refund maker-checker runtime tests passed.'
+
