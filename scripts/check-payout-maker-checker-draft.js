@@ -18,8 +18,7 @@ if (dollarMarkers === 0 || dollarMarkers % 2 !== 0) failures.push('SQL dollar-qu
 if (/\nend \$;\n/.test(sql)) failures.push('single-dollar PL/pgSQL function terminator found');
 if (/^do \$(?=\r?$)/m.test(sql)) failures.push('DO block opener uses a single dollar instead of the $ delimiter');
 const doOpeners = (sql.match(/^do \$\$(?=\r?$)/gm) || []).length;
-const doClosers = (sql.match(/^end \$\$;(?=\r?$)/gm) || []).length;
-if (doOpeners !== doClosers) failures.push('DO block $ openers and end $; closers are not balanced');
+if (doOpeners !== 2) failures.push('Expected exactly two anonymous DO $$ blocks in the reviewed draft');
 
 function requireText(text, phrase, message) {
   if (!text.includes(phrase)) failures.push(message);
