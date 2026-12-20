@@ -115,5 +115,5 @@ jobs:
           grep -q "takiya-payout-key" supabase/migrations/0010_financial_idempotency_locking.sql
           test -s supabase/migrations/0015_net_commission_payable.sql
           grep -q 'commission_adjustments' supabase/migrations/0015_net_commission_payable.sql
-          grep -q 'v_available - v_adjustments' supabase/migrations/0015_net_commission_payable.sql
+          grep -q 'v_available := greatest(v_available - v_adjustments, 0)' supabase/migrations/0015_net_commission_payable.sql
           grep -q 'approved_net_paisa' supabase/migrations/0015_net_commission_payable.sql
