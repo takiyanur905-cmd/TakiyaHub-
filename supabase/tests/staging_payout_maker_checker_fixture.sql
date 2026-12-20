@@ -50,7 +50,7 @@ create table public.refunds(
   id uuid primary key default gen_random_uuid(),
   payment_id uuid not null references public.payments(id),
   idempotency_key text not null unique,
-  amount_paisa bigint not null,
+  amount_paisa bigint not null check(amount_paisa>0),
   reason text not null,
   status text not null default 'requested',
   requested_by uuid not null references auth.users(id),
