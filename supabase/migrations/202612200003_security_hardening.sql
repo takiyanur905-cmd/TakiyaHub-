@@ -33,6 +33,14 @@ for select to authenticated using (public.is_admin());
 -- policy is granted because trusted RPCs write audit records as their owner.
 drop policy if exists audit_logs_admin_insert on public.audit_logs;
 
+-- Profiles: users may edit only their public contact fields. Role/status changes
+-- must use trusted admin RPCs; the self-update trigger remains an extra safeguard.
+drop policy if exists profiles_update_self_or_admin on public.profiles;
+create policy profiles_update_self on public.profiles for update to authenticated
+using (id = auth.uid()) with check (id = auth.uid());
+revoke update on public.profiles from anon, authenticated;
+grant update (display_name, phone) on public.profiles to authenticated;
+
 -- Explicitly revoke direct writes from API roles, even if broad grants exist.
 revoke insert, update, delete, truncate, references, trigger
 on public.seller_applications, public.products,
@@ -41,8 +49,12 @@ on public.seller_applications, public.products,
 from anon, authenticated;
 
 -- Re-grant only the user-facing writes that are intentionally supported by RLS.
-grant insert on public.seller_applications to authenticated;
-grant insert, update on public.products to authenticated;
+grant insert (user_id, business_name, description, contact_phone)
+on public.seller_applications to authenticated;
+grant insert (seller_id, title, description, category, price_minor, currency, delivery_type, file_object_path, status)
+on public.products to authenticated;
+grant update (title, description, category, price_minor, currency, delivery_type, file_object_path, status)
+on public.products to authenticated;
 
 -- Verification notes:
 -- 1. Seller review RPC and product review RPC remain the only admin decision paths.
