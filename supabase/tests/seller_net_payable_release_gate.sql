@@ -97,22 +97,43 @@ begin
     raise exception 'one or more journal entries are unbalanced or empty';
   end if;
 
-  -- Refunds remain a deployment blocker until each completed refund has both
-  -- a commission adjustment (where applicable) and its corresponding journal.
+  -- Refund accounting is deliberately not claimed as complete by this draft.
+  -- Block release whenever seller commission adjustments or completed seller
+  -- refunds exist until their payable-debit journal path is independently tested.
+  if exists (select 1 from public.commission_adjustments) then
+    raise exception 'seller commission adjustments exist; refund payable journal path is not release-verified';
+  end if;
   if exists (
-    select 1
-      from public.refunds r
-      join public.payments p on p.id=r.payment_id
-      join public.orders o on o.id=p.order_id
-      join public.commissions c on c.order_id=o.id and c.seller_id=o.seller_id
-     where r.status='completed'
-       and c.status='approved'
-       and not exists (
-         select 1 from public.commission_adjustments ca
-          where ca.commission_id=c.id and ca.refund_id=r.id
-       )
+    select 1 from public.refunds r
+    join public.payments p on p.id=r.payment_id
+    join public.orders o on o.id=p.order_id
+    where r.status='completed' and o.seller_id is not null
   ) then
-    raise exception 'completed refund is missing seller commission adjustment';
+    raise exception 'completed seller refunds exist; refund payable journal path is not release-verified';
+  end if;
+
+  -- With no refund adjustments, the posted liability must equal approved NET
+  -- commissions less completed seller payouts, seller by seller.
+  if exists (
+    select la.owner_user_id
+      from public.ledger_accounts la
+      left join public.journal_lines jl on jl.account_id=la.id
+      left join lateral (
+        select coalesce(sum(c.amount_paisa),0)::bigint as earned
+          from public.commissions c
+         where c.seller_id=la.owner_user_id and c.status='approved'
+      ) e on true
+      left join lateral (
+        select coalesce(sum(p.amount_paisa),0)::bigint as paid
+          from public.payouts p
+         where p.seller_id=la.owner_user_id and p.status='paid'
+      ) paid on true
+     where la.account_type='liability' and la.owner_user_id is not null
+       and la.account_code like 'seller_payable_%'
+     group by la.owner_user_id,e.earned,paid.paid
+    having coalesce(sum(jl.credit_paisa-jl.debit_paisa),0) <> e.earned-paid.paid
+  ) then
+    raise exception 'seller payable ledger balance does not reconcile to approved net earnings less paid payouts';
   end if;
 end;
 $$;
