@@ -42,11 +42,11 @@ begin
         or
         (status='cancelled' and approved_by is null and rejected_by is null and paid_by is null and paid_at is null and transfer_reference is null)
         or
-        (status='approved' and approved_by is not null and approved_at is not null and rejected_by is null and rejected_at is null and rejection_reason is null and paid_by is null and paid_at is null and transfer_reference is null)
+        (status='approved' and approved_by is not null and approved_at is not null and reviewed_by=approved_by and reviewed_at=approved_at and rejected_by is null and rejected_at is null and rejection_reason is null and paid_by is null and paid_at is null and transfer_reference is null)
         or
-        (status='rejected' and approved_by is null and rejected_by is not null and rejected_at is not null and length(trim(coalesce(rejection_reason,''))) >= 5 and paid_by is null and paid_at is null and transfer_reference is null)
+        (status='rejected' and approved_by is null and rejected_by is not null and rejected_at is not null and reviewed_by=rejected_by and reviewed_at=rejected_at and length(trim(coalesce(rejection_reason,''))) >= 5 and paid_by is null and paid_at is null and transfer_reference is null)
         or
-        (status='paid' and approved_by is not null and approved_at is not null and paid_by is not null and paid_at is not null and approved_by <> paid_by and transfer_reference is not null and length(trim(transfer_reference)) >= 4 and rejected_by is null and rejected_at is null and rejection_reason is null)
+        (status='paid' and approved_by is not null and approved_at is not null and reviewed_by=approved_by and reviewed_at=approved_at and paid_by is not null and paid_at is not null and approved_by <> paid_by and transfer_reference is not null and length(trim(transfer_reference)) >= 4 and rejected_by is null and rejected_at is null and rejection_reason is null)
       ) not valid;
   end if;
 end $$;
@@ -290,9 +290,7 @@ begin
      set status='paid',
          transfer_reference=trim(p_transfer_reference),
          admin_note=nullif(trim(p_admin_note),''),
-         reviewed_by=v_actor,
          paid_by=v_actor,
-         reviewed_at=coalesce(reviewed_at,now()),
          paid_at=now(),
          updated_at=now()
    where id=p_request_id;
