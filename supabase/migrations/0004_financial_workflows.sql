@@ -70,7 +70,7 @@ begin
  if auth.uid() is null then raise exception 'authentication required'; end if;
  if p_amount_paisa<=0 or length(trim(coalesce(p_method,'')))<2 or length(trim(coalesce(p_destination_masked,'')))<4 or length(trim(coalesce(p_idempotency_key,'')))<12 then raise exception 'invalid payout request'; end if;
  select verification_status into v_seller_status from public.seller_profiles where user_id=auth.uid() for update;
- if v_seller_status<>'approved' then raise exception 'seller verification required'; end if;
+ if coalesce(v_seller_status,'')<>'approved' then raise exception 'seller verification required'; end if;
  select coalesce(sum(amount_paisa),0) into v_available from public.commissions where seller_id=auth.uid() and status='approved';
  select coalesce(sum(amount_paisa),0) into v_reserved from public.payouts where seller_id=auth.uid() and status in ('requested','under_review','approved','processing','paid');
  if p_amount_paisa>v_available-v_reserved then raise exception 'payout exceeds available approved earnings'; end if;
