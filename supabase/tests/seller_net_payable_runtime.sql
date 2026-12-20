@@ -46,6 +46,8 @@ begin
   end;
 end $$;
 
+begin;
+
 -- A stale/mismatched payment journal key must not be accepted as a successful
 -- payment recognition. The payment and order state must roll back atomically.
 reset role;
@@ -106,6 +108,8 @@ begin
       v_payment_status,v_order_status,v_lines;
   end if;
 end $$;
+
+rollback;
 
 -- The payout row is test fixture setup, not a direct authenticated write.
 -- The actual approval and paid-state transitions below run as separate admins.
