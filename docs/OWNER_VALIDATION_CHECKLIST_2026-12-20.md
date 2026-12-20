@@ -11,7 +11,7 @@ This checklist is intentionally split into safe browser checks and tests that re
 - The frontend Supabase configuration is intentionally empty, so the app is not connected to either database.
 - The main-branch migrations 001–009 and the payout/digital-entitlement hardening SQL are repository files, not applied database schema.
 - No payment provider, verified webhook backend, payout provider, approved commission rate, or refund execution flow is active.
-- The payout maker-checker hardening is still a draft and must be validated after migrations in an isolated database.
+- The maker-checker hardening is now active migration 010. GitHub Actions runs 50659483776 and 50659507938 passed the isolated full-schema PostgreSQL Release Gate and two-admin payout tests. This validates disposable CI only; the migration has not been applied to a live Supabase project.
 
 ## A. Browser checks — only after a test environment is connected
 
@@ -56,6 +56,15 @@ Use controlled test accounts created through the approved secure process. Never 
 
 When asked to perform the browser checks, open the test website in Chrome and follow only the exact steps provided for that test. Report the visible result or share a screenshot with personal details hidden. Do not share credentials or approve a real payment.
 
+
+## Current release-gate status — 2026-12-20
+
+- Active migration inventory: 001–010; migration 010 is the two-person seller payout maker-checker migration.
+- Latest repeat CI runs #433 (`50659483776`) and #434 (`50659507938`): all four jobs succeeded in each run, including static checks, migration release gate, full-schema PostgreSQL release gate, and payout maker-checker PostgreSQL tests.
+- Full-schema CI confirms migrations 001–010 apply in order on a disposable database, RLS/lifecycle assertions pass, and concurrent settlement creates exactly one payer, one journal, and one paid transition.
+- The browser frontend still has empty public Supabase URL/anon-key configuration; no real browser lifecycle or two-admin test can run until a canonical compatible test database is configured.
+- The last read-only environment recheck found the Primary Supabase project on the older game/wallet schema and Staging on a different marketplace schema generation. Neither was compatible with the current main frontend contract at that time. Reconfirm project identity/schema before any deployment.
+- Keep `PAYOUT_SETTLEMENT_ENABLED = false`. No live migration, provider connection, or payout was performed.
 
 ## Latest payment/order/payout audit
 
