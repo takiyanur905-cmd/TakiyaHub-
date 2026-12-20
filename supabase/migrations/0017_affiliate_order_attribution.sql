@@ -119,15 +119,21 @@ for each row execute function public.create_affiliate_commission_after_payment()
 create or replace function public.adjust_affiliate_commission_after_refund()
 returns trigger language plpgsql security definer set search_path=public,pg_temp
 as $$
-declare v_payment public.payments%rowtype; v_commission public.affiliate_commissions%rowtype; v_adjustment bigint;
+declare v_payment public.payments%rowtype; v_commission public.affiliate_commissions%rowtype;
+  v_adjustment bigint; v_prior_adjustment bigint; v_completed_refunds bigint; v_target_adjustment bigint;
 begin
   if old.status is distinct from new.status and new.status='completed' then
     select * into v_payment from public.payments where id=new.payment_id;
     if found and v_payment.amount_paisa>0 then
       select * into v_commission from public.affiliate_commissions where order_id=v_payment.order_id for update;
       if found then
-        v_adjustment:=least(v_commission.amount_paisa,
-          floor((v_commission.amount_paisa::numeric*new.amount_paisa)/v_payment.amount_paisa)::bigint);
+        select coalesce(sum(amount_paisa),0) into v_prior_adjustment
+          from public.affiliate_commission_adjustments where commission_id=v_commission.id;
+        select coalesce(sum(amount_paisa),0) into v_completed_refunds
+          from public.refunds where payment_id=v_payment.id and status='completed';
+        v_target_adjustment:=floor((v_commission.amount_paisa::numeric
+          * least(v_completed_refunds,v_payment.amount_paisa))/v_payment.amount_paisa)::bigint;
+        v_adjustment:=greatest(least(v_target_adjustment,v_commission.amount_paisa)-v_prior_adjustment,0);
         if v_adjustment>0 then
           insert into public.affiliate_commission_adjustments(commission_id,refund_id,amount_paisa,reason)
           values(v_commission.id,new.id,v_adjustment,'Pro-rata adjustment for completed customer refund')
