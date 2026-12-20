@@ -27,7 +27,6 @@ declare
   v_cash uuid;
   v_refund_liability uuid;
   v_seller_payable uuid;
-  v_refund_liability uuid;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
