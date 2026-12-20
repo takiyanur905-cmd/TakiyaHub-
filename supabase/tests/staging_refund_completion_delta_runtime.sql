@@ -244,7 +244,7 @@ declare v_message text;
 begin
   begin
     perform public.request_seller_payout(
-      1,'bank_transfer','***1234','seller-debt-blocked-payout-001'
+      1::bigint,'bank_transfer','***1234','seller-debt-blocked-payout-001'
     );
     raise exception 'seller with refund debt unexpectedly requested payout';
   exception when others then
@@ -277,7 +277,7 @@ do $$
 declare v_first uuid; v_retry uuid; v_message text;
 begin
   v_first := public.request_seller_payout(
-    300,'bank_transfer','***1234','seller-debt-offset-payout-001'
+    300::bigint,'bank_transfer','***1234','seller-debt-offset-payout-001'
   );
   v_retry := public.request_seller_payout(
     300,'bank_transfer','***1234','seller-debt-offset-payout-001'
@@ -288,7 +288,7 @@ begin
 
   begin
     perform public.request_seller_payout(
-      1,'bank_transfer','***1234','seller-debt-offset-payout-002'
+      1::bigint,'bank_transfer','***1234','seller-debt-offset-payout-002'
     );
     raise exception 'seller requested more than the post-debt available balance';
   exception when others then
