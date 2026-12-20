@@ -46,8 +46,9 @@ begin
   end;
 end $$;
 
--- The payout is approved by Admin A and paid-state confirmation is performed
--- by Admin B, representing an already executed external transfer.
+-- The payout row is test fixture setup, not a direct authenticated write.
+-- The actual approval and paid-state transitions below run as separate admins.
+reset role;
 insert into public.payouts(
   seller_id,idempotency_key,amount_paisa,method,destination_masked
 ) values (
@@ -56,6 +57,10 @@ insert into public.payouts(
 );
 select id as net_payout_id from public.payouts
  where idempotency_key='net-payout-idempotency-0001' \gset
+select set_config('test.net_payout_id', :'net_payout_id', false);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.admin_review_payout(:'net_payout_id'::uuid,'approved','Payout approved by Admin A',null);
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
