@@ -68,6 +68,8 @@ select id,'manual_test','test-provider-ref-collision',
 insert into public.journal_entries(idempotency_key,source_type,source_id,description)
 select 'customer-payment:'||p.id::text,'wrong_source',p.id,'Pre-existing mismatched payment journal key'
   from public.payments p where p.idempotency_key='net-payment-idempotency-collision';
+select set_config('test.net_payment_collision_id',
+  (select id::text from public.payments where idempotency_key='net-payment-idempotency-collision'),false);
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
@@ -76,7 +78,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payment(
-      (select id from public.payments where idempotency_key='net-payment-idempotency-collision'),
+      current_setting('test.net_payment_collision_id')::uuid,
       'approved','Attempt payment journal collision'
     );
     raise exception 'TEST FAILED: pre-existing journal key accepted as payment recognition';
