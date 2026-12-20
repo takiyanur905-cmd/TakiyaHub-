@@ -75,3 +75,10 @@ Reviewed the deployed staging definitions (read-only catalog inspection) for the
 ### Current gate status
 Source review of the selected high-impact RPCs: completed, with the follow-ups above.
 Remaining: full 31-function authorization matrix, real staging JWT tests, Storage policy/signed URL validation, concurrent integration tests, and frontend/API browser smoke tests. PR #1 remains draft and is not approved for production deployment.
+
+
+## Storage delivery access review — 2026-12-20
+- Staging has one bucket: `digital-deliveries`, configured private (not public), with a 100 MiB object-size limit.
+- The catalog query returned no Storage RLS policies in the `storage` schema. This is fail-closed for client-side object access, but it also means a customer cannot directly download through Storage until a narrowly scoped policy or trusted server-side signed-URL flow is implemented and tested.
+- Do not make this bucket public. Before release, choose and test a least-privilege flow: seller upload restricted to the seller's own authorized object prefix, customer download restricted to an unexpired `digital_product_deliveries` row for that customer, and signed URLs generated only after the database authorization check. Avoid trusting a client-supplied object path alone.
+- No Storage policy or bucket setting was changed. This is a staging-only finding; Production remains untouched.
