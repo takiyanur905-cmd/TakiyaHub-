@@ -14,6 +14,11 @@ if (!app.includes('দুই-ব্যক্তির অনুমোদন ব�
 if (/data-action="mark_paid"/.test(app) && !app.includes('PAYOUT_SETTLEMENT_ENABLED?')) {
   failures.push('mark-paid action must be conditionally rendered behind the disabled feature flag');
 }
+if (!app.includes("select('id,amount_minor,status,admin_note,transfer_reference,reviewed_at,paid_at,created_at')") ||
+    !app.includes('x.transfer_reference') || !app.includes('x.reviewed_at') || !app.includes('x.paid_at')) {
+  failures.push('seller payout history must show the external transfer reference and review/paid timestamps when available');
+}
+
 if (failures.length) {
   console.error('Payout UI settlement guard failed:');
   for (const failure of failures) console.error(' - ' + failure);
