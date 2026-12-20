@@ -296,8 +296,6 @@ declare
   v_seller record;
   v_seller_account uuid;
   v_seller_count integer;
-  v_seller_index integer := 0;
-  v_allocated_commission bigint := 0;
   v_seller_commission bigint;
   v_seller_gross bigint;
 begin
