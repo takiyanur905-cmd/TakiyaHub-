@@ -42,6 +42,26 @@ requireText(sql, "if tg_op = 'INSERT' then", 'INSERT-safe event trigger branch m
 requireText(sql, 'v_status_changed := new.status is distinct from old.status;', 'event trigger must avoid reading OLD on INSERT');
 requireText(sql, 'if v_status_changed then', 'event trigger status-change guard missing');
 requireText(sql, 'A rejection reason of at least 5 characters is required', 'mandatory rejection reason enforcement missing');
+const approveStart = sql.indexOf("set status='approved'");
+const rejectStart = sql.indexOf("set status='rejected'");
+const paidStart = sql.indexOf("set status='paid'");
+const updateEnd = (start) => start < 0 ? -1 : sql.indexOf('where id=p_request_id;', start);
+const approveUpdate = approveStart < 0 || updateEnd(approveStart) < 0 ? '' : sql.slice(approveStart, updateEnd(approveStart));
+const rejectUpdate = rejectStart < 0 || updateEnd(rejectStart) < 0 ? '' : sql.slice(rejectStart, updateEnd(rejectStart));
+const paidUpdate = paidStart < 0 || updateEnd(paidStart) < 0 ? '' : sql.slice(paidStart, updateEnd(paidStart));
+if (!approveUpdate.includes('reviewed_by=v_actor') || !approveUpdate.includes('approved_by=v_actor') || !approveUpdate.includes('approved_at=now()')) {
+  failures.push('approval must record reviewer, approver and approval timestamp together');
+}
+if (!rejectUpdate.includes('reviewed_by=v_actor') || !rejectUpdate.includes('rejected_by=v_actor') || !rejectUpdate.includes('rejected_at=now()') || !rejectUpdate.includes('rejection_reason=trim(p_admin_note)')) {
+  failures.push('rejection must record reviewer, rejector, timestamp and reason together');
+}
+if (!paidUpdate.includes('paid_by=v_actor') || !paidUpdate.includes('paid_at=now()')) {
+  failures.push('settlement must record payer and paid timestamp');
+}
+if (/reviewed_by\\s*=|reviewed_at\\s*=/.test(paidUpdate)) {
+  failures.push('settlement must preserve the original approval reviewer and timestamp');
+}
+
 requireText(sql, 'create trigger seller_payout_events_immutable', 'audit immutability trigger missing');
 requireText(sql, 'before truncate on public.seller_payout_events', 'audit truncate guard missing');
 requireText(sql, 'ledger_transaction_is_balanced', 'balanced ledger check missing');
