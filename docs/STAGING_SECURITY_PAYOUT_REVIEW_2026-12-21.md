@@ -55,3 +55,31 @@ Required remediation before any live payout:
 - Project selection as canonical: OPEN.
 
 No payment provider has been selected or enabled. No money has been moved. No credentials or external access were requested.
+
+## Follow-up remediation prepared in GitHub
+
+A Staging-specific, non-active migration draft is now present at `supabase/ops/drafts/staging_payout_maker_checker_2026-12-21.sql`. It is deliberately separate from the main-schema migration history. It:
+- Adds distinct approval, payment and rejection actor/time fields.
+- Refuses to apply when legacy payouts are already under review, approved, processing, paid or rejected; historical actor evidence must be resolved first.
+- Enforces that the payer differs from the approver.
+- Writes append-only payout transition events.
+- Requires transfer proof and an existing seller-liability plus provider-clearing ledger account before marking paid; posts a balanced idempotent journal through the existing journal RPC.
+- Does not initiate a provider transfer or enable production settlement.
+
+A disposable Staging-shaped PostgreSQL fixture and two-admin runtime test have been added:
+- `supabase/tests/staging_payout_maker_checker_fixture.sql`
+- `supabase/tests/staging_payout_maker_checker_runtime.sql`
+
+A dedicated GitHub Actions job was added to apply the draft only to disposable PostgreSQL and test Admin A approval, Admin A self-settlement denial, Admin B settlement, duplicate settlement denial, journal idempotency, event count, and rejection reason enforcement. The latest workflow run is pending at the time of this update. Until it passes, the draft is not considered tested and must not be applied.
+
+## Digital delivery Storage review
+
+Read-only Storage inspection found one private bucket, `digital-deliveries`, with a 100 MiB object limit and no MIME allowlist. The only inspected `storage.objects` policies permit approved sellers to upload under their own user-ID folder and sellers to read their own delivery objects. No direct buyer read policy exists. This is appropriately fail-closed for direct access, but buyer delivery depends on a trusted service-role backend/Edge Function path. That backend path and signed-URL lifetime were not verified in this review. Keep digital delivery disabled until the complete Auth → entitlement claim → service-role object read → short-lived signed URL flow and download-count race tests pass. Do not add a broad buyer Storage read policy.
+
+## Remaining blockers
+
+- Staging migration draft CI is pending; no live migration has been applied.
+- Provider eligibility and API onboarding for marketplace seller payouts are not completed. The database draft records an externally completed transfer only; it does not send money.
+- The existing Staging ledger inventory has a global `cash_clearing` asset account but no observed seller-specific liability accounts. The new draft therefore blocks paid transition until each seller's liability account is correctly provisioned and the balanced journal path is tested.
+- Staging-to-main schema reconciliation and canonical project selection remain open.
+- Auth lifecycle browser tests and two real Admin-account tests remain unrun.
