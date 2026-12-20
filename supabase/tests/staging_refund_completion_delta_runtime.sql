@@ -395,27 +395,6 @@ begin
     raise exception 'refund journal entries are unbalanced';
   end if;
 
-  -- Diagnostic breakdown: preserve per-refund gross and retained-clearing postings
-  -- so a future mismatch identifies which refund journal is missing or malformed.
-  raise notice 'refund journal breakdown: %', (
-    select jsonb_agg(jsonb_build_object(
-      'idempotency_key',je.idempotency_key,
-      'account_code',la.account_code,
-      'debit_paisa',sum(jl.debit_paisa),
-      'credit_paisa',sum(jl.credit_paisa)
-    ) order by je.idempotency_key,la.account_code)
-    from public.journal_entries je
-    join public.journal_lines jl on jl.journal_entry_id=je.id
-    join public.ledger_accounts la on la.id=jl.account_id
-    where je.idempotency_key in (
-      'refund:40000000-0000-0000-0000-000000000001',
-      'refund:40000000-0000-0000-0000-000000000002',
-      'refund-commission:40000000-0000-0000-0000-000000000001',
-      'refund-commission:40000000-0000-0000-0000-000000000002'
-    )
-    group by je.id,je.idempotency_key,la.account_code
-  );
-
   -- The two partial refunds total 4,000; Seller NET reversal is 400,
   -- so retained clearing absorbs the remaining 3,600 (not revenue).
   if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
