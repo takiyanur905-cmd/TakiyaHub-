@@ -39,6 +39,13 @@ jobs:
           test -s supabase/migrations/0008_financial_idempotency_binding.sql
           test -s supabase/migrations/0009_moderation_status_matrix.sql
           test -s supabase/migrations/0010_financial_idempotency_locking.sql
+          test -s supabase/migrations/0011_auth_profile_bootstrap.sql
+          grep -q "on_auth_user_created_takiyahub" supabase/migrations/0011_auth_profile_bootstrap.sql
+          grep -q "values(new.id, 'customer')" supabase/migrations/0011_auth_profile_bootstrap.sql
+          grep -q 'signUp' src/main.tsx
+          grep -q 'resetPasswordForEmail' src/main.tsx
+          grep -q 'updateUser' src/main.tsx
+          grep -q 'signOut' src/main.tsx
           for key in advertising digital_products affiliate sponsored_promotion services classifieds business_directory jobs courses premium_membership saas_tools event_tickets appointments physical_products hosting_reseller print_on_demand lead_generation paid_newsletter; do
             grep -q "'$key'" supabase/migrations/0001_core_platform.sql
           done
