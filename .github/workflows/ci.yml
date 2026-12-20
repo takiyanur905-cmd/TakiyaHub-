@@ -6,6 +6,15 @@ on:
 permissions:
   contents: read
 jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
   schema-static-check:
     runs-on: ubuntu-latest
     steps:
@@ -16,9 +25,11 @@ jobs:
           set -euo pipefail
           test -s supabase/migrations/0001_core_platform.sql
           test -s supabase/migrations/0002_feature_domains.sql
+          test -s supabase/migrations/0003_current_user_roles.sql
           for key in advertising digital_products affiliate sponsored_promotion services classifieds business_directory jobs courses premium_membership saas_tools event_tickets appointments physical_products hosting_reseller print_on_demand lead_generation paid_newsletter; do
             grep -q "'$key'" supabase/migrations/0001_core_platform.sql
           done
           grep -q "enable row level security" supabase/migrations/0002_feature_domains.sql
           grep -q "audit_logs_read_admin" supabase/migrations/0002_feature_domains.sql
+          grep -q "current_user_roles" supabase/migrations/0003_current_user_roles.sql
           ! grep -R -nE '(service_role|sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,})' --exclude-dir=.git .
