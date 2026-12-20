@@ -172,6 +172,11 @@ if (!js.includes("x.seller_note?'<p>'+esc(x.seller_note)") ||
   console.error('Seller/admin supplied payout notes must be escaped before HTML rendering.');
   process.exit(1);
 }
+if (!sql[2].includes('for share of p') ||
+    !sql[2].includes('order by p.id')) {
+  console.error('Order creation must lock published product rows while pricing and snapshotting order items.');
+  process.exit(1);
+}
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
 
 const migrationDir = 'supabase/migrations';
