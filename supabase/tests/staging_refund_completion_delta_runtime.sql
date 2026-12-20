@@ -73,7 +73,7 @@ values
 
 -- Non-admin cannot approve a refund; finance admin approval is recorded through RPC.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-do $
+do $$
 begin
   begin
     perform public.admin_review_refund(
@@ -83,7 +83,7 @@ begin
   exception when others then
     if sqlerrm not like '%finance administrator required%' then raise; end if;
   end;
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select public.admin_review_refund('40000000-0000-0000-0000-000000000001','approved','approved by finance admin');
