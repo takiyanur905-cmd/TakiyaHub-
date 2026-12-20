@@ -26,6 +26,18 @@ values(
  1000,'approved'
 );
 
+-- Seed the seller's already-earned 1,000-paisa liability. Two 20% refunds
+-- must reverse only 400 paisa from this same payable balance.
+select public.post_journal_entry(
+ 'fixture-seller-earning-refund','seller_earning',
+ '30000000-0000-0000-0000-000000000001',
+ 'Disposable fixture: seller earning before partial refunds',
+ jsonb_build_array(
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller_commission_reversal'),'debit_paisa',1000,'credit_paisa',0),
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller-payable:00000000-0000-0000-0000-000000000001'),'debit_paisa',0,'credit_paisa',1000)
+ )
+);
+
 insert into public.refunds(
  id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
 )
@@ -93,6 +105,7 @@ declare
   v_count integer;
   v_journal_total bigint;
   v_unbalanced integer;
+  v_seller_balance bigint;
 begin
   select coalesce(sum(amount_paisa),0),count(*)
     into v_total,v_count
@@ -114,6 +127,15 @@ begin
 
   if v_journal_total<>400 then
     raise exception 'expected commission reversal journal debit 400, got %',v_journal_total;
+  end if;
+
+  select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint
+    into v_seller_balance
+    from public.journal_lines jl
+   where jl.account_id=(select id from public.ledger_accounts
+     where account_code='seller-payable:00000000-0000-0000-0000-000000000001');
+  if v_seller_balance<>600 then
+    raise exception 'expected seller payable to fall from 1,000 to 600 paisa after refunds, got %',v_seller_balance;
   end if;
 
   select count(*) into v_unbalanced
