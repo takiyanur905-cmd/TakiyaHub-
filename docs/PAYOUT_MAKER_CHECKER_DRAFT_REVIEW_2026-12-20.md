@@ -269,3 +269,24 @@ Run #411 (commit \`5ffea2cbb23e5c6c0e7b81960dedede378d7b40f\`) was started with 
 **Important scope:** the new full-schema job, if it passes, will prove that the SQL migration chain and draft execute against PostgreSQL 16 with the explicitly documented Auth/Storage stubs and that the SQL Release Gate assertions pass in that disposable environment. It will not prove equivalence to Supabase's managed Auth/Storage internals, actual hosted RLS behavior under real JWTs, real external payment transfers, legacy data compatibility, or production readiness.
 
 No active migration was changed, no hosted database was modified, and no money was transferred. Draft remains separate and NOT READY TO APPLY pending full-schema results, legacy payout evidence review, and owner approval for any hosted schema change.
+
+
+## Revision 17 — full canonical migration chain and database Release Gate passed
+
+Run #411 (commit \`5ffea2cbb23e5c6c0e7b81960dedede378d7b40f\`) completed:
+- Static Checks: **successful**.
+- Isolated payout fixture lifecycle/RLS/concurrency job: **successful**.
+- Full-schema PostgreSQL 16 job: **successful**.
+  - Supabase Auth/Storage catalog bootstrap: successful.
+  - Canonical migrations 001–009 applied in exact order: successful.
+  - Maker-checker draft 010 applied to the disposable full schema: successful.
+  - The complete \`supabase/tests/release_gate_assertions.sql\` script executed: successful, returning **“TakiyaHub database security assertions passed”**.
+- The separate active-migration source Release Gate remained **blocked**, as intended, because maker-checker is still a draft and has not been promoted into the active migration sequence.
+
+This is a material validation milestone: the actual 001–009 migration chain and draft 010 are now proven to parse and execute together in PostgreSQL 16 against a full disposable marketplace schema, and the complete database Release Gate assertions pass in that environment. This supersedes the earlier limitation that only the draft had been applied to a purpose-built payout-only fixture.
+
+The test environment still uses minimal local Auth/Storage catalog stubs, not Supabase-managed services. It does not prove managed Supabase behavior, production data compatibility, live JWT isolation, real browser flows, or any external payment transfer. Most importantly, the disposable database starts with no legacy payout rows. The draft's fail-closed validation of historical payout actor attribution therefore remains untested against the actual hosted legacy data.
+
+A further step has now been added to run payout lifecycle/RLS and the concurrent settlement race against the **full migration schema**, not just the payout-only fixture. The run for that expanded step is pending at the time of this revision.
+
+No active migration was promoted, no hosted database was modified, and no money was transferred. The maker-checker draft remains separate from active migrations until legacy payout evidence is resolved and a controlled owner-approved rollout is planned.
