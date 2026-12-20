@@ -248,6 +248,35 @@ begin
   ) then
     raise exception 'One or more core marketplace access policies are missing';
   end if;
+
+  -- Maker-checker payout controls must exist before any payout is enabled.
+  if not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='approved_by')
+     or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='paid_by')
+     or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='seller_payout_requests' and column_name='rejected_by') then
+    raise exception 'Payout maker-checker actor columns are missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='admin_review_seller_payout'
+      and pg_get_functiondef(p.oid) like '%v_request.approved_by=auth.uid()%'
+      and pg_get_functiondef(p.oid) like '%A different finance administrator must confirm settlement%'
+  ) then raise exception 'Payout settlement does not enforce a different approver and payer'; end if;
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='seller_payout_events' and c.relrowsecurity=true
+  ) or not exists (
+    select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='seller_payout_requests'
+      and t.tgname='seller_payout_event_capture' and not t.tgisinternal
+  ) then raise exception 'Append-only payout event capture is missing'; end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='get_entitled_product_file'
+      and pg_get_functiondef(p.oid) like '%pr.status=''verified''%'
+      and pg_get_functiondef(p.oid) like '%p.status=''published''%'
+      and pg_get_functiondef(p.oid) like '%s.is_active=true%'
+  ) then raise exception 'Digital download entitlement is not revalidated against current payment and listing state'; end if;
+
 end $$;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
