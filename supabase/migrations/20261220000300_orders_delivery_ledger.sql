@@ -307,8 +307,14 @@ begin
   if v_order.status='paid' then
     select id into v_payment_id from public.payment_records
      where order_id=p_order_id and status='verified'
-       and provider=p_provider and provider_reference=p_provider_reference;
+       and provider=p_provider and provider_reference=p_provider_reference
+       and amount_minor=p_amount_minor and currency=upper(trim(p_currency))::char(3);
     if v_payment_id is not null then return v_payment_id; end if;
+    if exists(select 1 from public.payment_records
+      where order_id=p_order_id and status='verified'
+        and provider=p_provider and provider_reference=p_provider_reference) then
+      raise exception 'Payment retry details do not match the original verified record';
+    end if;
     raise exception 'Order already paid with a different payment reference';
   end if;
   if v_order.status <> 'pending_payment' then raise exception 'Order is not awaiting payment'; end if;
@@ -336,6 +342,11 @@ begin
   select count(*) into v_seller_count
   from (select seller_id from public.order_items where order_id=p_order_id group by seller_id) s;
   if v_seller_count=0 then raise exception 'Order has no line items'; end if;
+  select coalesce(sum(line_total_minor),0)::bigint into v_seller_gross
+  from public.order_items where order_id=p_order_id;
+  if v_seller_gross <> v_order.subtotal_minor or v_order.total_minor <> v_order.subtotal_minor then
+    raise exception 'Order totals do not reconcile with its line items';
+  end if;
 
   for v_seller in
     select seller_id,sum(line_total_minor)::bigint as gross
