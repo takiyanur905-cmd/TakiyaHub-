@@ -162,3 +162,55 @@ do $$ begin
  end;
 end $$;
 select 'full-schema payout maker-checker runtime checks passed' as result;
+
+-- Non-admin seller cannot invoke the privileged review RPC, even for a known request.
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+do $$ begin
+ begin
+  perform public.admin_review_seller_payout('60000000-0000-0000-0000-000000000002','approve',null,null);
+  raise exception 'seller unexpectedly invoked payout approval';
+ exception when others then
+  if sqlerrm='seller unexpectedly invoked payout approval' then raise; end if;
+  if sqlerrm not like '%Admin permission required%' then raise; end if;
+ end;
+end $$;
+reset role;
+
+-- A reused external transfer reference must roll back the second journal atomically.
+insert into public.ledger_accounts(code,name,account_type,currency,seller_id)
+values('SELLER-TEST-0002','Seller Two Payable','liability','BDT','40000000-0000-0000-0000-000000000001');
+insert into public.ledger_transactions(id,reference_type,reference_id,memo,created_by)
+values('51000000-0000-0000-0000-000000000002','test_seed',null,'Balanced disposable seller two payable seed','20000000-0000-0000-0000-000000000001');
+insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
+select '51000000-0000-0000-0000-000000000002'::uuid,a.id,10000,0 from public.ledger_accounts a where a.code='1000'
+union all
+select '51000000-0000-0000-0000-000000000002'::uuid,a.id,0,10000 from public.ledger_accounts a where a.seller_id='40000000-0000-0000-0000-000000000001';
+insert into public.seller_payout_requests(id,seller_id,amount_minor)
+values('60000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001',5000);
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
+select public.admin_review_seller_payout('60000000-0000-0000-0000-000000000003','approve',null,null);
+select set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',false);
+do $$ begin
+ begin
+  perform public.admin_review_seller_payout('60000000-0000-0000-0000-000000000003','mark_paid',null,'BANK-REF-0001');
+  raise exception 'duplicate transfer reference unexpectedly accepted';
+ exception when others then
+  if sqlerrm='duplicate transfer reference unexpectedly accepted' then raise; end if;
+  if sqlstate<>'23505' then raise; end if;
+ end;
+end $$;
+reset role;
+do $$ begin
+ if (select status from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000003')<>'approved' then
+  raise exception 'duplicate transfer reference changed payout status';
+ end if;
+ if (select count(*) from public.ledger_transactions where reference_type='seller_payout' and reference_id='60000000-0000-0000-0000-000000000003')<>0 then
+  raise exception 'duplicate transfer reference left a partial payout journal';
+ end if;
+ if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000003')<>2 then
+  raise exception 'duplicate transfer reference created an unexpected event';
+ end if;
+end $$;
+select 'extended full-schema payout authorization and duplicate-reference checks passed' as result;
