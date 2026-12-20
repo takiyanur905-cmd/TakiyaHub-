@@ -94,13 +94,13 @@ as $$
 declare v_click public.affiliate_clicks%rowtype; v_rate integer; v_amount bigint;
 begin
   if old.status is distinct from new.status and new.status='paid' then
-    select ac.*,ap.commission_bps into v_click
+    select ac.* into v_click
       from public.affiliate_clicks ac
       join public.affiliate_programs ap on ap.id=ac.program_id
      where ac.converted_order_id=new.id and ap.status='active'
      for update of ac;
     if found and v_click.referrer_user_id is not null then
-      v_rate:=v_click.commission_bps;
+      select ap.commission_bps into v_rate from public.affiliate_programs ap where ap.id=v_click.program_id;
       v_amount:=floor((new.total_paisa::numeric*v_rate)/10000)::bigint;
       insert into public.affiliate_commissions(order_id,click_id,program_id,referrer_user_id,amount_paisa,rate_bps)
       values(new.id,v_click.id,v_click.program_id,v_click.referrer_user_id,v_amount,v_rate)
