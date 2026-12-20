@@ -247,6 +247,19 @@ app.post("/api/v1/admin/users/:userId/roles", auth, requireRoles(["super_admin"]
   if(error){res.status(409).json({error:{code:"ROLE_CHANGE_REJECTED"}});return;}
   res.json({data:{updated:true}});
 }));
+app.get("/api/v1/admin/sellers", auth, requireRoles(["super_admin","seller_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({
+    status:z.enum(["all","pending","approved","rejected","suspended"]).default("pending"),
+    limit:z.coerce.number().int().min(1).max(100).default(50),
+    offset:z.coerce.number().int().min(0).default(0)
+  }).safeParse(req.query);
+  if(!parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {data,error}=await req.db!.rpc("admin_list_seller_applications",{
+    p_status:parsed.data.status,p_limit:parsed.data.limit,p_offset:parsed.data.offset
+  });
+  if(error){res.status(503).json({error:{code:"SELLER_REVIEW_QUEUE_UNAVAILABLE"}});return;}
+  res.json({data:data ?? []});
+}));
 app.post("/api/v1/admin/sellers/:sellerId/verification", auth, requireRoles(["super_admin","seller_admin"]), wrap(async(req,res)=>{
   const parsed=z.object({decision:z.enum(["approved","rejected","suspended"]),reason:z.string().trim().min(5).max(1000)}).safeParse(req.body);
   if(!id.safeParse(req.params.sellerId).success || !parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
