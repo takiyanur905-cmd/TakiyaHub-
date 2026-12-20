@@ -21,29 +21,41 @@ const requiredColumns = [
   'paid_at'
 ];
 const missingActiveColumns = requiredColumns.filter(column =>
-  !new RegExp(`\\b${column}\\b`, 'i').test(activeSql)
+  !new RegExp(`\\\\b${column}\\\\b`, 'i').test(activeSql)
 );
 const releaseGateRequiresMakerChecker =
   releaseGate.includes('seller_payout_approval_actor_time_pair') &&
   releaseGate.includes('seller_payout_rejection_actor_time_reason') &&
   releaseGate.includes('seller_payout_status_actor_consistency');
 
-const draftIsClearlySeparated = draft.includes('DRAFT ONLY') ||
-  draft.includes('NOT READY TO APPLY') ||
-  draft.includes('Do not apply');
+const payoutFunctionMatch = activeSql.match(
+  /create\\s+or\\s+replace\\s+function\\s+public\\.admin_review_seller_payout\\s*\\([\\s\\S]*?\\)\\s*returns[\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$/i
+);
+const payoutFunction = payoutFunctionMatch?.[1] || '';
+const missingFunctionGuards = [
+  ['approval actor attribution', /approved_by\\s*=\\s*auth\\.uid\\(\\)/i],
+  ['distinct approver and payer', /approved_by\\s*(?:<>|!=)\\s*auth\\.uid\\(\\)/i],
+  ['settlement actor attribution', /paid_by\\s*=\\s*auth\\.uid\\(\\)/i],
+  ['mandatory rejection reason', /length\\(trim\\(p_admin_note\\)\\)\\s*<\\s*5/i]
+].filter(([, pattern]) => !pattern.test(payoutFunction)).map(([label]) => label);
 
-if (releaseGateRequiresMakerChecker && missingActiveColumns.length) {
+const draftIsClearlySeparated =
+  /DRAFT ONLY|NOT READY TO APPLY|Do not run until/i.test(draft);
+
+if (releaseGateRequiresMakerChecker && (missingActiveColumns.length || missingFunctionGuards.length)) {
   console.error('PAYOUT RELEASE GATE: BLOCKED');
-  console.error('The database Release Gate requires two-person payout attribution, but active migrations do not implement all required columns.');
-  console.error('Missing from active migration source:', missingActiveColumns.join(', '));
+  if (missingActiveColumns.length) {
+    console.error('Missing from active migration source columns:', missingActiveColumns.join(', '));
+  }
+  if (!payoutFunctionMatch) {
+    console.error('The active payout RPC definition could not be isolated.');
+  }
+  if (missingFunctionGuards.length) {
+    console.error('Missing active payout RPC guards:', missingFunctionGuards.join(', '));
+  }
   console.error('A draft-only migration is present:', Boolean(draft));
+  console.error('Draft is clearly separated from active migrations:', draftIsClearlySeparated);
   console.error('Draft-only SQL is not counted as an active migration and must not be applied without legacy-row preflight and independent review.');
-  process.exit(1);
-}
-
-if (releaseGateRequiresMakerChecker && !/paid_by\s*=\s*auth\.uid\(\)/i.test(activeSql)) {
-  console.error('PAYOUT RELEASE GATE: BLOCKED');
-  console.error('Active payout settlement does not record a distinct paid_by actor.');
   process.exit(1);
 }
 
