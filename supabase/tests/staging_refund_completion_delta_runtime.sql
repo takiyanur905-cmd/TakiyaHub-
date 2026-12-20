@@ -250,7 +250,7 @@ begin
       raise exception 'unexpected debt payout rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- After the 400 debt is offset, a further 300 NET earning becomes payable.
@@ -267,7 +267,7 @@ begin
       jsonb_build_object('account_id',v_seller_account,'debit_paisa',0,'credit_paisa',300)
     )
   );
-end $;
+end $$;
 
 set role authenticated;
 do $$
@@ -294,7 +294,7 @@ begin
       raise exception 'unexpected over-reservation rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 reset role;
 
 rollback;
