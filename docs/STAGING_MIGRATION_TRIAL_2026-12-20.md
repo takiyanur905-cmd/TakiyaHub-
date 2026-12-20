@@ -47,3 +47,31 @@ All 19 PR #1 migrations (0001–0019) were applied successfully to this isolated
 - Two trigger-only functions (`adjust_affiliate_commission_after_refund()` and `create_affiliate_commission_after_payment()`) now have EXECUTE revoked from PUBLIC, anon and authenticated. Explicit privilege checks returned false for both anon and authenticated.
 - After that correction, Security Advisor shows zero anon-executable SECURITY DEFINER findings and 31 authenticated-executable SECURITY DEFINER findings. Those 31 are not automatically vulnerabilities; they include intended authenticated RPCs and admin functions with in-function role checks. Each still needs negative JWT tests.
 - Four informational RLS/no-policy findings remain for ledger tables and `user_roles`; these remain deny-by-default for API roles.
+
+
+## Targeted customer/seller/admin RPC source review — 2026-12-20
+Reviewed the deployed staging definitions (read-only catalog inspection) for the following self-service and privileged functions:
+- Customer/affiliate: `affiliate_commission_statement()`, `attribute_affiliate_order(uuid,text)`, `create_affiliate_click(uuid,text)`, `claim_digital_product_download(uuid)`, `request_refund(uuid,bigint,text,text)`, `request_campaign_checkout(text,uuid,text)`, `submit_campaign_payment_evidence(uuid,text,text)`.
+- Seller: `seller_commission_statement()`, `request_seller_payout(bigint,text,text,text)`, `seller_deliver_digital_product(uuid,uuid,text,text)`, `submit_seller_application(text)`.
+- Admin: `admin_complete_refund(uuid,text,text,text)`, `admin_set_user_role(uuid,text,boolean)`.
+
+### Positive source-level controls observed
+- Each reviewed function rejects a missing `auth.uid()`; seller statement additionally requires the seller role.
+- Customer refund request verifies payment ownership and approved payment status, checks remaining captured amount, uses a payment row lock, and has an idempotency-key lock plus unique index.
+- Seller payout requires an approved seller profile, locks that seller profile row (serializing separate payout requests), subtracts commission adjustments and already reserved/paid payouts, and enforces idempotency with a unique key.
+- Affiliate attribution verifies the authenticated customer owns an eligible order; the unique partial index on `affiliate_clicks(converted_order_id)` prevents two clicks being attributed to the same order even under a race.
+- Digital delivery checks seller ownership of the order and published product, checks product/order metadata match, and has a unique `(order_id, product_id)` index.
+- Campaign checkout checks campaign ownership, locks the campaign row, validates campaign type/state/amount and uses a request key lock.
+- Admin refund completion requires `is_finance_admin()`, locks refund/payment/order records and uses journal idempotency keys. Role assignment requires `super_admin` and writes an audit log.
+- The inspected SECURITY DEFINER functions retain an explicit empty search_path.
+
+### Follow-up findings / limitations
+- `seller_deliver_digital_product` accepts an `p_idempotency_key` but does not use it as a database uniqueness/idempotency guard; practical duplicate delivery is currently prevented by the unique order/product constraint. Clarify whether the unused key should be removed or persisted/enforced in a future migration.
+- `seller_deliver_digital_product` accepts a storage object path from the seller. Storage bucket policies and signed-download delivery were not validated in this source review; ensure object ownership/bucket path restrictions before enabling downloads.
+- `claim_digital_product_download` increments the download count and returns a storage path; it does not itself mint a signed URL. The application must perform a separately authorized signed-URL step, and that path must be verified.
+- Source inspection is not a substitute for executing calls as real customer/seller/admin JWTs. No users exist in staging, so no cross-user negative tests, role-escalation tests, or runtime storage checks were run.
+- No database changes were made during this review. Production remains untouched.
+
+### Current gate status
+Source review of the selected high-impact RPCs: completed, with the follow-ups above.
+Remaining: full 31-function authorization matrix, real staging JWT tests, Storage policy/signed URL validation, concurrent integration tests, and frontend/API browser smoke tests. PR #1 remains draft and is not approved for production deployment.
