@@ -55,9 +55,10 @@ begin
   if not found or v_active is distinct from true or v_role <> 'customer' then
     raise exception 'Active customer account required';
   end if;
-  if jsonb_typeof(p_items) <> 'array'
-     or jsonb_array_length(p_items) < 1
-     or jsonb_array_length(p_items) > 20 then
+  if p_items is null or jsonb_typeof(p_items) is distinct from 'array' then
+    raise exception 'Order items must be a JSON array';
+  end if;
+  if jsonb_array_length(p_items) < 1 or jsonb_array_length(p_items) > 20 then
     raise exception 'Order must contain between 1 and 20 items';
   end if;
   if exists (
@@ -288,7 +289,9 @@ declare
   v_seller_commission bigint;
   v_seller_gross bigint;
 begin
-  if auth.role() <> 'service_role' then raise exception 'Trusted payment backend required'; end if;
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Trusted payment backend required';
+  end if;
   if p_provider is null or p_provider_reference is null
      or p_amount_minor is null or p_commission_minor is null
      or length(trim(coalesce(p_provider,''))) < 2
