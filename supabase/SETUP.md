@@ -1,54 +1,85 @@
-# TakiyaHub — Supabase setup and release notes
+# TakiyaHub — verified setup and release status
 
-## Current repository state
-- `index.html` and `admin.html` are static UI prototypes.
-- `supabase/migrations/202612200001_initial_marketplace.sql` creates the initial marketplace schema and row-level security policies.
-- `supabase/migrations/202612200002_admin_workflows.sql` adds server-side admin RPCs for seller review, product review, and user suspension/status changes.
-- `supabase/migrations/202612200003_security_hardening.sql` tightens table permissions: profile role/status, moderation decisions, ledger writes and audit logs cannot be changed directly through the client API.
-- `supabase/migrations/202612200004_order_refund_workflows.sql` adds validated unpaid order creation/cancellation and refund request/review workflows. It does not confirm payments or transfer/refund money.
-- `supabase/migrations/202612200005_commission_admin_control.sql` adds an audited admin-only function to configure the commission rate; it deliberately does not set a rate.\n- `supabase/migrations/202612200006_refund_cumulative_limit.sql` prevents processed partial refunds from cumulatively exceeding the order total and defaults new requests to the remaining refundable balance.
-- These migrations are committed to GitHub but are **not automatically applied** to the Supabase project by GitHub.
+**Status checked:** 2026-12-20  
+**Release state: BLOCKED — do not connect the public frontend to either existing Supabase project yet.**
 
-## Apply migrations
-1. Open the correct TakiyaHub Supabase project.
-2. Open **SQL Editor**.
-3. Open the first migration file in this repository and copy its full SQL.
-4. Paste it into a new SQL query and run it.
-5. Only if it succeeds, repeat for the second migration.
-6. Only if both succeed, run the third migration: `202612200003_security_hardening.sql`.
-7. Only if the third succeeds, run the fourth migration: `202612200004_order_refund_workflows.sql`.
-8. Only if the fourth succeeds, run the fifth migration: `202612200005_commission_admin_control.sql`.
-9. Confirm the tables and functions exist in the Supabase Table Editor / Database Functions page.
+## Important correction
 
-Do not paste any service-role key, database password, or other secret into GitHub or a public page.
+This guide replaces an older setup note that referenced a six-file migration sequence and schema names that do not match the current `main` frontend contract. Do not follow instructions copied from older versions of this file.
 
-## Bootstrap the first administrator
-After the first migration succeeds and the intended admin has signed up through Supabase Auth, run this in the Supabase SQL Editor after replacing the email with the exact verified admin email:
+The current frontend expects a marketplace schema with (among others) `profiles`, `seller_applications`, `products`, `product_files`, `orders`, `order_items`, `order_status_events`, and `seller_payout_requests`. It also calls marketplace RPCs such as `create_order`, `get_entitled_product_file`, `get_seller_payable_summary`, and `admin_review_seller_payout`.
 
-```sql
-select id, email from auth.users where lower(email) = lower('YOUR_ADMIN_EMAIL');
-```
+Live read-only inspection on 2026-12-20 found:
+- Primary project `botosranvfrifjfudbtc` contains the older wallet/referral/game schema, not the marketplace schema required by the current frontend.
+- Staging project `gfayftyjrbpxnajxtcve` contains a different marketplace schema and RPC contract. It is not a drop-in match for the current frontend.
+- The current main-branch marketplace migrations have not been applied to the primary project.
+- The old PR #1 schema is a third incompatible model and remains draft/unmerged.
 
-Copy the matching user UUID. Then run (replace the UUID):
+**Therefore, do not paste migration files into either live project, do not set `config.js` to either project's URL/key, and do not merge PR #1 until a single canonical schema has been selected and reconciled.**
 
-```sql
-insert into public.profiles (id, display_name, role, account_status)
-select id, coalesce(raw_user_meta_data->>'display_name','TakiyaHub Admin'), 'admin', 'active'
-from auth.users
-where id = '00000000-0000-0000-0000-000000000000'::uuid
-on conflict (id) do update
-set role = 'admin', account_status = 'active', updated_at = now();
-```
+## Safe local/source checks
 
-Only bootstrap a trusted account. Do not expose this SQL as a public endpoint. Thereafter, admin-only actions are guarded by database-side role checks and audited.
+1. Review the current main-branch migration sequence and the documents under `docs/` and `supabase/ops/`.
+2. Confirm the exact ordered migration filenames from the repository before preparing any deployment.
+3. Reconcile all table names, column names, RPC signatures, enum values, amount units, Storage bucket names, and RLS policies against the current frontend.
+4. Resolve maker-checker controls for seller payouts and refunds. The approver must not be the actor who records settlement/completion.
+5. Approve a commission policy explicitly. No rate is selected by default.
+6. Add automated database assertions and authenticated tests before considering a release.
 
-## What is not live yet
-- The Supabase migrations have not been executed against the live project.
-- No real login page or deployed Supabase client configuration has been connected to the public site.
-- No payment gateway has been selected or connected; there are no merchant credentials or verified webhook secrets in this repository.
-- Order creation, unpaid cancellation and refund request/review RPCs are defined in migration 004, but they are not live until the migration is applied and tested. Refund approval is only an administrative decision; it does not send money.
-- Payment confirmation, digital file delivery, balanced ledger posting and seller payout are still not live. The third migration intentionally blocks direct ledger writes until a balanced, audited server-side posting workflow is implemented.
+## Secrets and frontend configuration
 
-## Commission configuration
-Migrations 004 and 005 intentionally leave the platform commission rate unconfigured. Order creation will fail safely until the owner chooses a commission rate. Do not choose a rate without explicit owner approval. After approval, a signed-in admin can call `admin_set_commission_bps(p_rate)` with basis points (100 = 1%, 1000 = 10%); the change is recorded in the audit log. Never expose a public settings-write endpoint.
-- Do not accept real customer payments until a provider is contracted/configured and webhook signature verification, reconciliation, refunds and release tests are complete.
+- Never put a Supabase service-role key, database password, SMTP password, payment secret, or webhook secret in GitHub or browser code.
+- The browser may use only the public anon/publishable key after the canonical schema and RLS policies have passed review.
+- Keep `config.js` disconnected until the release gate is passed.
+- Do not ask the owner to grant new external access as a shortcut.
+
+## Payments and seller payouts
+
+- No payment gateway is selected or active.
+- Order creation is not payment confirmation.
+- No webhook signature verification or provider reconciliation has been demonstrated.
+- A payout UI action that records a transfer reference does not send money.
+- Do not accept customer funds or mark a seller payout paid until an approved provider/process, proof validation, maker-checker controls, reconciliation, and tests exist.
+- Any paid service or provider must have its cost disclosed and receive the owner's explicit approval first.
+
+## Digital product delivery
+
+The current frontend uploads to private bucket `takiya-product-files`, records metadata in `product_files`, asks `get_entitled_product_file` for entitlement, then creates a 60-second signed URL in the browser.
+
+Before enabling this flow, verify on the selected canonical schema:
+- bucket is private and no public object-read policy exists;
+- seller upload is limited to that seller's own eligible product;
+- file size, MIME type, extension, and file signature are validated server-side (browser checks are not a security boundary);
+- download entitlement is checked server-side against customer, paid order, product state, refund/chargeback policy, and seller/product suspension;
+- download count/expiry/rate limits are enforced atomically if required;
+- signed URLs are short-lived and are not returned before authorization is finalized;
+- CORS is restricted to the exact production origin for any Edge Function;
+- runtime tests cover cross-customer access, expired entitlement, replay, concurrent downloads, refunds, and seller suspension.
+
+## Release gate — all must pass
+
+- One canonical schema selected and reconciled with the frontend.
+- Ordered migrations reviewed, repeatable, and applied only after explicit owner approval.
+- RLS and Storage policies independently reviewed.
+- SECURITY DEFINER functions reviewed individually, with fixed search_path and role/ownership checks.
+- Payout and refund maker-checker separation enforced by the database.
+- Commission policy approved and versioned.
+- Auth lifecycle tested using controlled customer, seller, and admin accounts.
+- Order/payment/webhook/refund/ledger flows tested without using real funds until provider approval.
+- Digital file upload/download security tests pass.
+- Browser smoke tests pass on deployed pages.
+- Backup/restore and rollback plan verified.
+- Public frontend config connected only after all preceding checks pass.
+
+## Current known blockers
+
+1. No canonical schema across main, primary, staging, and PR #1.
+2. Main frontend database contract is not present in either live project.
+3. Main payout workflow lacks a database-enforced distinct approver and settlement confirmer.
+4. Main migration set does not yet provide a complete refund lifecycle.
+5. Commission rate/policy has not been approved.
+6. Digital delivery needs the controls listed above verified and/or implemented.
+7. No controlled test identities are available for authenticated runtime testing.
+8. No payment provider or webhook verification is configured.
+
+This document is a source/release instruction only. It does not apply migrations, change live databases, configure credentials, activate payments, or transfer money.
