@@ -144,6 +144,35 @@ if (!sql[2].includes("auth.role() is distinct from 'service_role'") || !sql[2].i
   console.error('Payment posting RPC is not service-role restricted.');
   process.exit(1);
 }
+const paymentFnStart = sql[2].indexOf('create or replace function public.record_verified_order_payment');
+const paymentFnEnd = sql[2].indexOf('end $;', paymentFnStart) + 7;
+const paymentFn = sql[2].slice(paymentFnStart, paymentFnEnd);
+const cancelFnStart = sql[2].indexOf('create or replace function public.cancel_unpaid_order');
+const cancelFnEnd = sql[2].indexOf('end $;', cancelFnStart) + 7;
+const cancelFn = sql[2].slice(cancelFnStart, cancelFnEnd);
+if (paymentFnStart < 0 || paymentFnEnd < 7 ||
+    !paymentFn.includes('where id=p_order_id for update') ||
+    !paymentFn.includes("if v_order.status <> 'pending_payment'") ||
+    !paymentFn.includes('Payment retry details do not match the original verified record') ||
+    !paymentFn.includes('Order already paid with a different payment reference') ||
+    !paymentFn.includes('public.ledger_transaction_is_balanced(v_tx_id)') ||
+    !paymentFn.includes("update public.orders set status='paid'")) {
+  console.error('Verified payment posting must lock the order, accept only pending_payment, handle retries idempotently, and verify a balanced journal.');
+  process.exit(1);
+}
+if (!sql[2].includes('unique(provider, provider_reference)') ||
+    !sql[2].includes('payment_records_one_verified_per_order') ||
+    !sql[2].includes('ledger_transactions_reference_unique')) {
+  console.error('Payment and ledger references must be protected against duplicate posting.');
+  process.exit(1);
+}
+if (cancelFnStart < 0 || cancelFnEnd < 7 ||
+    !cancelFn.includes("status='cancelled'") ||
+    !cancelFn.includes("status='pending_payment'") ||
+    !cancelFn.includes('customer_id=auth.uid()')) {
+  console.error('Customer cancellation must be owner-scoped and limited to unpaid orders so it serializes against payment posting.');
+  process.exit(1);
+}
 if (/\.from\(['"]orders['"]\)\.(insert|update|upsert|delete)\(/.test(js)) {
   console.error('Browser code must not directly mutate orders.');
   process.exit(1);
