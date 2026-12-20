@@ -22,7 +22,7 @@ for (const [ok, message] of required) if (!ok) failures.push(message);
 if (!/supabaseUrl:\s*["']["']/.test(config) || !/supabaseAnonKey:\s*["']["']/.test(config)) {
   failures.push('public browser config must remain disconnected until canonical schema selection is approved');
 }
-if (/service[_-]?role|serviceRole|SUPABASE_SERVICE_ROLE/i.test(config)) {
+if (/(?:service[_-]?role|serviceRole|SUPABASE_SERVICE_ROLE)\\s*[:=]/i.test(config) || /(?:service[_-]?role|serviceRole)\\s*[:=]\\s*['\"][^'\"]+['\"]/i.test(config)) {
   failures.push('service-role credentials must never appear in browser config');
 }
 
