@@ -23,10 +23,11 @@ function requireMatch(source, pattern, message) {
 }
 
 // The seller payable row lock must happen before reading its balance.
-const lockAt = payoutDraft.indexOf('for update;');
+const sellerLookupAt = payoutDraft.indexOf('where owner_user_id=v.seller_id and account_type=\'liability\'');
+const sellerLockAt = payoutDraft.indexOf('for update;', sellerLookupAt);
 const balanceAt = payoutDraft.indexOf('sum(credit_paisa - debit_paisa)');
 const guardAt = payoutDraft.indexOf("raise exception 'seller payable balance is insufficient'");
-if (!(lockAt >= 0 && balanceAt > lockAt && guardAt > balanceAt)) {
+if (!(sellerLookupAt >= 0 && sellerLockAt > sellerLookupAt && balanceAt > sellerLockAt && guardAt > balanceAt)) {
   failures.push('payout must lock the seller liability account, read its balance, then reject insufficient funds');
 }
 requireMatch(payoutDraft, /where owner_user_id=v\.seller_id and account_type='liability'[\s\S]*?for update;/,
