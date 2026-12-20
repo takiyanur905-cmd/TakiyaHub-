@@ -18,6 +18,8 @@
 - Follow-up commit `461f6b63e8f81ff152ffc5c4008d6c686a5e06f0` adds a global assertion that every public SECURITY DEFINER function pins `search_path`, anon has no effective EXECUTE, and exactly 14 reviewed public SECURITY DEFINER RPCs are callable by authenticated users. A new CI run for the follow-up head is required before this additional assertion can be called CI-verified.
 - All PostgreSQL workflow tests use disposable databases. They do not prove live JWT-role behavior, real Auth/email, deployed browser journeys, or provider integrations.
 
+Current detailed review: `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`.
+
 ## Live SECURITY DEFINER review — static only
 
 Read-only catalog and function-body inspection of the connected Marketplace project found 19 public SECURITY DEFINER functions:
