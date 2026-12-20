@@ -13,6 +13,12 @@ declare
   v_file_path text;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
+  if p_note is not null and length(trim(p_note)) > 500 then
+    raise exception 'Review note must be 500 characters or fewer';
+  end if;
+  if not p_approve and length(trim(coalesce(p_note,''))) < 5 then
+    raise exception 'A rejection reason of at least 5 characters is required';
+  end if;
 
   select delivery_type,seller_id into v_delivery,v_seller_id
   from public.products
