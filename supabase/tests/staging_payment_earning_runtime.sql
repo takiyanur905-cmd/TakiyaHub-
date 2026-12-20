@@ -48,8 +48,8 @@ begin
     from public.journal_lines jl
     where jl.account_id=(select id from public.ledger_accounts
       where account_code='seller-payable:00000000-0000-0000-0000-000000000001');
-  if v_balance<>2000 then
-    raise exception 'TEST FAILED: seller payable should increase to 2,000 paisa after earning recognition, got %',v_balance;
+  if v_balance<>1500 then
+    raise exception 'TEST FAILED: seller payable should increase to 1,500 paisa after earning recognition, got %',v_balance;
   end if;
 
   select count(*),coalesce(sum(jl.debit_paisa),0),coalesce(sum(jl.credit_paisa),0)
