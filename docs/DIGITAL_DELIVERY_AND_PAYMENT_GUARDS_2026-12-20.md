@@ -16,6 +16,7 @@ Date: 2026-12-20
 - No generic digital-product payment submission UI or provider is configured. Campaign payment evidence is a separate existing flow and is not assumed to be the digital marketplace gateway.
 
 ## Verification limits
-- Staging function definitions read back with SECURITY DEFINER and empty search_path; anon cannot execute either function, authenticated can.
+- Staging migrations 0021–0024 were reapplied idempotently and are recorded in Supabase migration history.
+- Staging function definitions read back with SECURITY DEFINER and empty search_path; anon cannot execute privileged functions, authenticated execution is restricted by each function's internal identity/role/ownership checks.
 - No Auth users, paid orders, published products or Storage test fixtures exist in Staging, so actual seller delivery and finance approval were not run with signed JWTs.
 - No Production changes, payment provider activation, or external service spending.
