@@ -205,6 +205,8 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql
       - name: Apply Staging payment earning recognition draft
+        env:
+          PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_payment_earning_recognition_2026-12-21.sql
       - name: Run Staging refund delta and two-admin integration tests
         env:
@@ -217,4 +219,6 @@ jobs:
       - name: Run concurrent Staging payout settlement race
         run: bash scripts/test-staging-payout-concurrency.sh
       - name: Run Staging payment earning recognition tests
+        env:
+          PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_payment_earning_runtime.sql
