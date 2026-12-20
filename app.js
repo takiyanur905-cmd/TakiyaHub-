@@ -4,7 +4,7 @@ const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false;
-const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
+const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){
