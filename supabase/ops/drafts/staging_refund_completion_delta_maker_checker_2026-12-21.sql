@@ -29,7 +29,7 @@ begin
     raise exception 'finance administrator required';
   end if;
 
-  if p_decision not in ('approved','rejected')
+  if p_decision is null or p_decision not in ('approved','rejected')
      or length(trim(coalesce(p_reason,''))) < 5 then
     raise exception 'valid refund decision and reason required';
   end if;
