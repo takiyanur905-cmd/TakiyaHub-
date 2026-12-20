@@ -48,7 +48,7 @@ begin
 
   if p_decision = 'approved' then
     update public.orders set status = 'paid', updated_at = now() where id = v_order.id;
-    if v_order.seller_id is not null then
+    if v_order.seller_id is not null and v_order.commission_paisa > 0 then
       insert into public.commissions(order_id,seller_id,amount_paisa,rate_bps,status)
       values(v_order.id,v_order.seller_id,v_order.commission_paisa,null,'approved')
       on conflict(order_id,seller_id) do nothing;
