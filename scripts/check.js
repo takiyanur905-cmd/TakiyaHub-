@@ -99,7 +99,7 @@ if (!fs.existsSync(reconciliationPath)) {
   process.exit(1);
 }
 const reconciliation = fs.readFileSync(reconciliationPath,'utf8')
-  .replace(/--[^\\n]*/g,'')
+  .replace(/--[^\n]*/g,'')
   .trim();
 const reconciliationStatements = reconciliation.split(';').map(x=>x.trim()).filter(Boolean);
 if (reconciliationStatements.length < 7 ||
