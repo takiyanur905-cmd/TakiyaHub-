@@ -138,7 +138,7 @@ end $$;
 -- payment row, ledger journal, or paid order behind.
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $ begin
+do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
@@ -169,13 +169,13 @@ do $ begin
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
   if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- Authenticated browser sessions cannot invoke the trusted posting function.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-do $ begin
+do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
@@ -185,10 +185,10 @@ do $ begin
  exception when insufficient_privilege then
   null;
  end;
-end $;
+end $$;
 reset role;
 
-do $ begin
+do $$ begin
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000002')<>'pending_payment' then
    raise exception 'rejected payment attempt changed order status';
  end if;
@@ -198,7 +198,7 @@ do $ begin
  if exists(select 1 from public.ledger_transactions where reference_id='71000000-0000-0000-0000-000000000002') then
    raise exception 'rejected payment attempt left a ledger journal';
  end if;
-end $;
+end $$;
 
 
 -- Integrated earning -> seller request -> two-admin payout settlement.
@@ -217,7 +217,7 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 select public.admin_review_seller_payout((select payout_id from earning_to_payout_result),'approve',null,null);
-do $ begin
+do $$ begin
  begin
   perform public.admin_review_seller_payout((select payout_id from earning_to_payout_result),'mark_paid',null,'EARNING-PAYOUT-REF-01');
   raise exception 'approving admin also settled seller earning payout';
@@ -225,7 +225,7 @@ do $ begin
   if sqlerrm='approving admin also settled seller earning payout' then raise; end if;
   if sqlerrm not like '%different finance administrator%' then raise; end if;
  end;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
 select public.admin_review_seller_payout((select payout_id from earning_to_payout_result),'mark_paid',null,'EARNING-PAYOUT-REF-01');
 reset role;
@@ -252,13 +252,13 @@ begin
  if (select paid_by from public.seller_payout_requests where id=(select payout_id from earning_to_payout_result))<>'22000000-0000-0000-0000-000000000002' then
    raise exception 'integrated payout payer attribution mismatch';
  end if;
-end $;
+end $$;
 
 -- A payout request cannot exceed the seller's remaining accrued payable.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  begin
   perform public.request_seller_payout(4501,'must exceed remaining payable');
   raise exception 'payout above remaining seller payable unexpectedly accepted';
@@ -266,7 +266,7 @@ do $ begin
   if sqlerrm='payout above remaining seller payable unexpectedly accepted' then raise; end if;
   if sqlerrm not like '%exceeds available accrued payable%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 select 'trusted payment earning-recognition runtime checks passed' as result;
