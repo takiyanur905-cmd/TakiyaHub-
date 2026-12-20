@@ -515,6 +515,6 @@ begin
     raise exception 'Trusted payment posting RPC must be service_role-only';
   end if;
 
-end $;
+end $$;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
