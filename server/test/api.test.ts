@@ -120,6 +120,10 @@ describe("TakiyaHub release-gate API checks", () => {
     })).status).toBe(400);
   });
 
+  it("admin paid campaign queue requires authentication", async () => {
+    expect((await call("/api/v1/admin/campaigns")).status).toBe(401);
+  });
+
   it("campaign checkout requires authentication", async () => {
     expect((await call("/api/v1/customer/campaign-checkout", undefined, {
       method:"POST",body:JSON.stringify({
