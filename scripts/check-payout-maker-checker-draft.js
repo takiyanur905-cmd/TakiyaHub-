@@ -34,6 +34,8 @@ requireText(sql, "paid_by is not null and paid_at is not null and approved_by <>
 requireText(sql, 'seller_payout_approval_actor_time_pair', 'approval actor/time consistency constraint missing');
 requireText(sql, 'seller_payout_rejection_actor_time_reason', 'rejection actor/time/reason consistency constraint missing');
 requireText(sql, 'seller_payout_status_actor_consistency', 'payout lifecycle status consistency constraint missing');
+requireText(sql, "status='requested' and reviewed_by is null and reviewed_at is null and approved_by is null and approved_at is null", 'new requested payouts must not carry legacy review or approval metadata');
+requireText(sql, "status='cancelled' and reviewed_by is null and reviewed_at is null and approved_by is null and approved_at is null", 'cancelled payouts must not carry legacy review or approval metadata');
 requireText(sql, 'reviewed_by=approved_by and reviewed_at=approved_at', 'paid lifecycle must preserve original approval attribution');
 requireText(sql, 'reviewed_by=rejected_by and reviewed_at=rejected_at', 'rejected lifecycle review attribution must be consistent');
 requireText(sql, 'validate constraint seller_payout_status_actor_consistency', 'legacy lifecycle rows are not fail-closed validated');
