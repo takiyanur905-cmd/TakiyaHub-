@@ -21,7 +21,7 @@ alter table public.seller_payout_requests
 -- Fail closed on legacy rows: VALIDATE below intentionally aborts if old rows
 -- lack truthful actor/evidence fields. Resolve them in an evidence-backed,
 -- separately reviewed migration; never invent historical approver/payer IDs.
-do $
+do $$
 begin
   if not exists (select 1 from pg_constraint where conrelid='public.seller_payout_requests'::regclass and conname='seller_payout_approval_actor_time_pair') then
     alter table public.seller_payout_requests add constraint seller_payout_approval_actor_time_pair
@@ -57,7 +57,7 @@ alter table public.seller_payout_requests validate constraint seller_payout_appr
 alter table public.seller_payout_requests validate constraint seller_payout_rejection_actor_time_reason;
 alter table public.seller_payout_requests validate constraint seller_payout_status_actor_consistency;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
