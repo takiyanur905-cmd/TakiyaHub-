@@ -296,6 +296,12 @@ begin
       and tr.tgname='seller_payout_events_immutable' and not tr.tgisinternal
   ) then raise exception 'Payout audit history is not protected as append-only'; end if;
   if not exists (
+    select 1 from pg_trigger tr join pg_class c on c.oid=tr.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='seller_payout_events'
+      and tr.tgname='seller_payout_events_no_truncate' and not tr.tgisinternal
+  ) then raise exception 'Payout audit history can be truncated'; end if;
+  if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='capture_seller_payout_event'
       and pg_get_functiondef(p.oid) like '%seller_payout_events%'
