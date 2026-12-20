@@ -69,6 +69,8 @@ function App() {
   const [adminQueuesNotice, setAdminQueuesNotice] = React.useState("");
   const [adminDecisionReason, setAdminDecisionReason] = React.useState("");
   const [adminPayoutProof, setAdminPayoutProof] = React.useState("");
+  const [adminRefundProviderReference,setAdminRefundProviderReference]=React.useState("");
+  const [adminRefundProof,setAdminRefundProof]=React.useState("");
   const [adminDecisionBusy, setAdminDecisionBusy] = React.useState<string|null>(null);
   const [adminModerationTable,setAdminModerationTable]=React.useState("digital_products");
   const [adminModerationRows,setAdminModerationRows]=React.useState<Array<{id:string;status:string;created_at:string}>>([]);
@@ -323,6 +325,25 @@ function App() {
     const {data:summary,error:summaryError}=await supabase.rpc("admin_finance_reconciliation");
     if(summaryError) throw summaryError;
     setFinanceSummary(summary as typeof financeSummary);
+  };
+
+  const completeAdminRefund = async (refundId:string) => {
+    if(!supabase || adminDecisionBusy) return;
+    if(adminDecisionReason.trim().length<5 || adminRefundProviderReference.trim().length<4 || !/^https:\/\//i.test(adminRefundProof.trim())){
+      setAdminQueuesNotice("Refund completion requires a reason, provider reference and HTTPS proof URL.");return;
+    }
+    setAdminDecisionBusy(refundId);setAdminQueuesNotice("");
+    try{
+      const {error}=await supabase.rpc("admin_complete_refund",{
+        p_refund_id:refundId,p_provider_reference:adminRefundProviderReference.trim(),
+        p_proof_uri:adminRefundProof.trim(),p_reason:adminDecisionReason.trim()
+      });
+      if(error) throw error;
+      await refreshAdminQueues();
+      setAdminDecisionReason("");setAdminRefundProviderReference("");setAdminRefundProof("");
+      setAdminQueuesNotice("Provider-confirmed refund completion recorded and reconciliation refreshed.");
+    }catch{setAdminQueuesNotice("Refund completion was rejected. Verify provider confirmation, refund state and permissions.");}
+    finally{setAdminDecisionBusy(null);}
   };
 
   const reviewAdminFinanceItem = async (kind:"payment"|"refund"|"payout",id:string,decision:"approved"|"rejected"|"paid") => {
@@ -621,6 +642,8 @@ function App() {
         <div className="auth-form">
           <label>Decision reason (required)<input value={adminDecisionReason} onChange={(event)=>setAdminDecisionReason(event.target.value)} minLength={5} maxLength={1000} placeholder="Write the verification or rejection reason"/></label>
           <label>Payment proof URL (required only when marking payout as paid)<input type="url" value={adminPayoutProof} onChange={(event)=>setAdminPayoutProof(event.target.value)} placeholder="https://…"/></label>
+          <label>Refund provider reference<input value={adminRefundProviderReference} onChange={(event)=>setAdminRefundProviderReference(event.target.value)} maxLength={200} placeholder="Provider transaction reference"/></label>
+          <label>Refund proof URL<input type="url" value={adminRefundProof} onChange={(event)=>setAdminRefundProof(event.target.value)} placeholder="https://…"/></label>
         </div>
         <h3>Submitted payments ({adminPayments.length})</h3>
         {adminPayments.length===0?<p>No submitted payments awaiting review.</p>:adminPayments.map(item=><article className="seller-queue-item" key={item.id}>
@@ -630,7 +653,7 @@ function App() {
         <h3>Refund requests ({adminRefunds.length})</h3>
         {adminRefunds.length===0?<p>No open refund requests.</p>:adminRefunds.map(item=><article className="seller-queue-item" key={item.id}>
           <div><strong>৳{(item.amount_paisa/100).toFixed(2)} · {item.status}</strong><small>Payment {item.payment_id} · {item.reason}</small></div>
-          <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null || item.status!=="requested"} onClick={()=>void reviewAdminFinanceItem("refund",item.id,"approved")}>Approve</button><button disabled={adminDecisionBusy!==null || item.status!=="requested"} onClick={()=>void reviewAdminFinanceItem("refund",item.id,"rejected")}>Reject</button></div>
+          <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null || item.status!=="requested"} onClick={()=>void reviewAdminFinanceItem("refund",item.id,"approved")}>Approve</button><button disabled={adminDecisionBusy!==null || item.status!=="requested"} onClick={()=>void reviewAdminFinanceItem("refund",item.id,"rejected")}>Reject</button><button disabled={adminDecisionBusy!==null || !["approved","processing"].includes(item.status)} onClick={()=>void completeAdminRefund(item.id)}>Record provider-confirmed completion</button></div>
         </article>)}
         <h3>Seller payouts ({adminPayouts.length})</h3>
         {adminPayouts.length===0?<p>No open seller payouts.</p>:adminPayouts.map(item=><article className="seller-queue-item" key={item.id}>
