@@ -55,3 +55,8 @@ Use controlled test accounts created through the approved secure process. Never 
 ## Safe owner action when the environment is ready
 
 When asked to perform the browser checks, open the test website in Chrome and follow only the exact steps provided for that test. Report the visible result or share a screenshot with personal details hidden. Do not share credentials or approve a real payment.
+
+
+## Latest payment/order/payout audit
+
+See [`PAYMENT_ORDER_PAYOUT_SECURITY_MATRIX_2026-12-20.md`](./PAYMENT_ORDER_PAYOUT_SECURITY_MATRIX_2026-12-20.md) for the confirmed same-admin payout settlement gap, payment webhook and commission blockers, order lifecycle findings, and isolated runtime test matrix. These blockers remain unresolved; do not activate payments, refunds, or payouts.
