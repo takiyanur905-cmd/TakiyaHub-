@@ -10,27 +10,38 @@ The six older SQL files have been preserved, byte-for-byte, under
 `supabase/migrations/` directory. The active directory is intended to contain
 only the nine reviewed marketplace migrations listed in the README.
 
-This quarantine is based on the connected project's applied migration history:
-the history contains nine migrations named
-`takiya_hub_core_foundation`,
-`takiya_core_privilege_hardening`,
-`takiya_wallet_rpc_safe_operations`,
-`takiya_referral_codes_secure_rpc`,
-`takiya_referral_code_read_own_policy`,
-`takiya_auth_bootstrap_and_verified_game_rewards`,
-`fix_auth_username_fallback_length`,
-`takiya_profile_validation_and_game_audit_index`, and
-`takiya_game_audit_access_and_fk_index`. None of the six older marketplace
-migration filenames appears in that applied history.
+## Live applied migration history
+
+A fresh read-only check of the connected Supabase project
+`TakiyaHub` (`botosranvfrifjfudbtc`) on 2026-12-20 returned **15 applied
+migrations**, not the nine listed in the earlier version of this document:
+
+- `takiya_hub_core_foundation`
+- `takiya_core_privilege_hardening`
+- `takiya_wallet_rpc_safe_operations`
+- `takiya_referral_codes_secure_rpc`
+- `takiya_referral_code_read_own_policy`
+- `takiya_auth_bootstrap_and_verified_game_rewards`
+- `fix_auth_username_fallback_length`
+- `takiya_profile_validation_and_game_audit_index`
+- `takiya_game_audit_access_and_fk_index`
+- `block_anonymous_wallet_referral_rpcs`
+- `restrict_anonymous_referral_code_reads`
+- `profile_username_updated_at_trigger`
+- `harden_username_signup_race_fallback`
+- `restrict_future_postgres_public_object_grants`
+- `enforce_wallet_transaction_shape`
+
+This is a point-in-time observation; re-check migration history before any
+future migration or deployment.
 
 ## Live database mismatch
 
-The connected Supabase project is `TakiyaHub`
-(`botosranvfrifjfudbtc`). Its current public schema contains the game/demo
-wallet tables `profiles`, `game_scores`, `demo_wallets`,
+The current public schema contains nine game/demo-wallet tables:
+`profiles`, `game_scores`, `demo_wallets`,
 `demo_coin_transactions`, `wallet_balances`, `wallet_transactions`,
 `takiya_referrals`, `takiya_referral_codes`, and
-`game_result_events`.
+`game_result_events`. All nine currently report RLS enabled.
 
 Of the marketplace tables checked, only `profiles` exists. The marketplace
 tables such as `seller_applications`, `products`, `orders`,
@@ -61,9 +72,22 @@ strategy are confirmed. Do not drop or overwrite the existing game tables.
    signed webhook verification, refunds, payout controls, reconciliation, and
    independent security review are complete.
 
-## CI behavior
+## CI behavior and test limits
 
 The migration inventory check validates that only the nine reviewed marketplace
 migration files are active. Passing this check proves filename inventory only;
 it does not prove that PostgreSQL migrations execute or that the live Supabase
-project is compatible. Database and browser release checks remain separate.
+project is compatible.
+
+The current staging verification and order/delivery SQL files are primarily
+inspection queries and manual JWT-based test checklists, not self-running
+end-to-end test suites. The release-gate SQL contains automated catalog and
+privilege assertions, but it must run only after the marketplace migrations
+have been applied to a dedicated staging project. It does not replace actual
+customer/seller/admin JWT tests, concurrency tests, payment-provider webhook
+tests, browser journeys, or independent financial-security review.
+
+The latest inspected main-branch workflow run (run 133) passed its static-check
+and migration-inventory jobs. It did not execute the marketplace database
+migrations or the manual role-based test cases above. Database and browser
+release checks remain separate.
