@@ -40,7 +40,8 @@ where
       or paid_at is not null or transfer_reference is not null))
 order by created_at, id;
 
--- Expected result before draft validation: zero rows in the second query. All legacy
--- approved/paid/rejected rows are deliberately listed even when their old fields look complete.
--- Any returned row needs an owner-approved, evidence-backed disposition.
+-- Every row returned by the second query requires an owner-approved, evidence-backed disposition.
+-- A zero-row result means no approved/paid/rejected rows and no unexpected review/settlement
+-- metadata on requested/cancelled rows. It is NOT expected to be zero when historical rows exist.
+-- All legacy approved/paid/rejected rows are deliberately listed even when their old fields look complete.
 -- Never manufacture approved_by, paid_by, rejected_by, or historical timestamps.
