@@ -20,14 +20,14 @@ grant select on public.order_status_events to authenticated;
 
 create or replace function public.capture_order_status_change()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if new.status is distinct from old.status then
     insert into public.order_status_events(order_id,old_status,new_status,actor_id)
     values(new.id,old.status,new.status,auth.uid());
   end if;
   return new;
-end $;
+end $$;
 revoke all on function public.capture_order_status_change() from public,anon,authenticated;
 drop trigger if exists capture_order_status_change on public.orders;
 create trigger capture_order_status_change after update of status on public.orders
