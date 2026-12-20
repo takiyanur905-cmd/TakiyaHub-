@@ -109,6 +109,12 @@ select public.admin_complete_refund(
  '40000000-0000-0000-0000-000000000002',
  'provider-ref-002','https://proof.example/refund-2','provider confirmed'
 );
+select la.account_code, sum(jl.credit_paisa-jl.debit_paisa)::bigint as net_balance_paisa
+  from public.ledger_accounts la
+  join public.journal_lines jl on jl.account_id=la.id
+ where la.account_code like 'seller_payable_%'
+ group by la.account_code;
+
 
 do $$
 declare
@@ -155,7 +161,7 @@ begin
   if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
         from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id
        where la.account_code='seller_payable_00000000000000000000000000000001') <> -400 then
-    raise exception 'expected seller payable debit balance -400 after prior withdrawal and refunds';
+    raise exception 'expected seller payable debit balance -400 after prior withdrawal and refunds; actual balance %', (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0) from public.journal_lines jl join public.ledger_accounts la on la.id=jl.account_id where la.account_code='seller_payable_00000000000000000000000000000001');
   end if;
 
   if exists(
