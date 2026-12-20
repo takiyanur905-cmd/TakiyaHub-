@@ -21,7 +21,7 @@ requireText(sql, 'add column if not exists approved_by', 'approval actor column 
 requireText(sql, 'add column if not exists paid_by', 'settlement actor column missing');
 requireText(sql, 'approved_by <> paid_by', 'database actor inequality constraint missing');
 requireText(sql, 'for update;', 'payout row lock missing');
-requireText(sql, 'v_request.approved_by=v_actor', 'same-admin settlement rejection missing');
+requireText(sql, 'v_request.approved_by=auth.uid()', 'same-admin settlement rejection missing');
 requireText(sql, 'different finance administrator must confirm settlement', 'maker-checker rejection message missing');
 requireText(sql, 'create table if not exists public.seller_payout_events', 'append-only payout event table missing');
 requireText(sql, 'create trigger seller_payout_event_capture', 'status event capture trigger missing');
