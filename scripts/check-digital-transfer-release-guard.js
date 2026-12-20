@@ -3,7 +3,7 @@ const app = fs.readFileSync('app.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const failures = [];
 
-if (!/const\\s+DIGITAL_FILE_TRANSFER_ENABLED\\s*=\\s*false\\s*;/.test(app)) {
+if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('digital file transfer must remain explicitly disabled');
 }
 function functionBody(name, nextName) {
@@ -21,16 +21,14 @@ if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
     download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.rpc('get_entitled_product_file'")) {
   failures.push('download handler must fail closed before entitlement or signed-URL requests');
 }
-if (!/option\\s+value=["']digital_file["'][^>]*disabled/i.test(html)) {
+if (!/option\s+value=["']digital_file["'][^>]*disabled/i.test(html)) {
   failures.push('digital-file product type must remain unavailable in the seller form');
 }
 if (!html.includes('ডিজিটাল ফাইল আপলোড বর্তমানে বন্ধ') ||
     !html.includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) {
   failures.push('buyer and seller UI must explain that digital transfer is disabled');
 }
-if (/createSignedUrl\\(/.test(upload)) {
-  failures.push('upload handler must not create signed download URLs');
-}
+if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
 
 if (failures.length) {
   console.error('Digital transfer release guard failed:');
