@@ -89,6 +89,20 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 select public.admin_review_refund('40000000-0000-0000-0000-000000000001','approved','approved by finance admin');
 select public.admin_review_refund('40000000-0000-0000-0000-000000000002','approved','approved by finance admin');
 
+-- A second approval decision for the same refund is rejected after the state transition.
+do $$
+begin
+  begin
+    perform public.admin_review_refund(
+      '40000000-0000-0000-0000-000000000001','approved','duplicate approval attempt'
+    );
+    raise exception 'duplicate refund approval unexpectedly succeeded';
+  exception when others then
+    if sqlerrm not like '%refund is not reviewable%' then raise; end if;
+  end;
+end $$;
+
+
 -- Same approver cannot also confirm provider completion.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 do $$
