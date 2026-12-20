@@ -44,11 +44,69 @@ begin
       raise exception 'TEST FAILED: unexpected duplicate payment error: %',v_message;
     end if;
   end;
-end $$;
+end $;
+
+-- A stale/mismatched payment journal key must not be accepted as a successful
+-- payment recognition. The payment and order state must roll back atomically.
+reset role;
+insert into public.orders(
+  order_number,customer_id,seller_id,feature_key,status,currency,
+  subtotal_paisa,commission_paisa,total_paisa
+) values (
+  'NET-TEST-COLLISION',
+  '00000000-0000-0000-0000-000000000004',
+  '00000000-0000-0000-0000-000000000001',
+  'digital_product','pending','BDT',2000,1500,2000
+);
+insert into public.payments(
+  order_id,provider,provider_reference,idempotency_key,amount_paisa,status,evidence_uri
+)
+select id,'manual_test','test-provider-ref-collision',
+       'net-payment-idempotency-collision',2000,'submitted',
+       'https://proof.example/payment-collision'
+  from public.orders where order_number='NET-TEST-COLLISION';
+insert into public.journal_entries(idempotency_key,source_type,source_id,description)
+select 'customer-payment:'||p.id::text,'wrong_source',p.id,'Pre-existing mismatched payment journal key'
+  from public.payments p where p.idempotency_key='net-payment-idempotency-collision';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payment(
+      (select id from public.payments where idempotency_key='net-payment-idempotency-collision'),
+      'approved','Attempt payment journal collision'
+    );
+    raise exception 'TEST FAILED: pre-existing journal key accepted as payment recognition';
+  exception when others then
+    get stacked diagnostics v_message=message_text;
+    if v_message <> 'customer payment journal idempotency key already exists; manual reconciliation required' then
+      raise exception 'TEST FAILED: unexpected payment collision rejection: %',v_message;
+    end if;
+  end;
+end $;
+reset role;
+
+do $
+declare v_payment_status text; v_order_status text; v_lines int;
+begin
+  select p.status,o.status into v_payment_status,v_order_status
+    from public.payments p join public.orders o on o.id=p.order_id
+   where p.idempotency_key='net-payment-idempotency-collision';
+  select count(*) into v_lines from public.journal_lines jl
+   join public.journal_entries je on je.id=jl.journal_entry_id
+   where je.idempotency_key='customer-payment:'||
+     (select id::text from public.payments where idempotency_key='net-payment-idempotency-collision');
+  if v_payment_status<>'submitted' or v_order_status<>'pending' or v_lines<>0 then
+    raise exception 'TEST FAILED: payment collision changed payment/order or posted lines %, %, %',
+      v_payment_status,v_order_status,v_lines;
+  end if;
+end $;
 
 -- The payout row is test fixture setup, not a direct authenticated write.
 -- The actual approval and paid-state transitions below run as separate admins.
-reset role;
 insert into public.payouts(
   seller_id,idempotency_key,amount_paisa,method,destination_masked
 ) values (
