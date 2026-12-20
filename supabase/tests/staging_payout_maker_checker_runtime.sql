@@ -175,7 +175,7 @@ begin
     raise exception 'TEST FAILED: refund approver completed own refund';
   exception when others then
     get stacked diagnostics v_message = message_text;
-    if v_message <> 'a different finance administrator must confirm refund execution' then
+    if v_message <> 'a different finance administrator must complete the refund' then
       raise exception 'TEST FAILED: unexpected refund separation error: %',v_message;
     end if;
   end;
