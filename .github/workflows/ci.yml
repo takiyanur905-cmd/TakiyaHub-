@@ -132,4 +132,4 @@ jobs:
           grep -q 'affiliate finance reconciliation requires authentication' server/test/api.test.ts
           grep -q 'Affiliate commission statement' src/main.tsx
           grep -q 'affiliate_commission_statement' src/main.tsx
-          grep -q 'affiliate_commissions_read_owner' supabase/migrations/0017_affiliate_order_attribution.sql || grep -q 'affiliate_commissions_read_owner' supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'affiliate_commissions_read_owner' supabase/migrations/0017_affiliate_order_attribution.sql
