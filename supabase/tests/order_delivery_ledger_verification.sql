@@ -7,7 +7,7 @@
 select c.relname,c.relrowsecurity
 from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname='public'
-  and c.relname in ('orders','order_items','payment_records','product_files','ledger_accounts','ledger_transactions','ledger_entries')
+  and c.relname in ('orders','order_items','payment_records','product_files','ledger_accounts','ledger_transactions','ledger_entries','order_status_events')
 order by c.relname;
 
 select id,name,public,file_size_limit
@@ -78,3 +78,6 @@ order by lt.created_at desc;
 --   * Returned columns must not include buyer contact details or other sellers' line items.
 -- 7) Admin order fulfilment (migration 004): paid -> processing/completed and processing -> completed succeed;
 --   * pending_payment/cancelled/refunded transitions fail; status event row is created for each valid change.
+
+-- 8) Admin audit notes: after admin_advance_order(..., p_note), verify the note
+--    is visible only to an admin in order_status_events. Customer and seller reads fail.
