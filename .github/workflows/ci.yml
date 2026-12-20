@@ -41,7 +41,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          set -x
           test -s supabase/migrations/0001_core_platform.sql
           test -s supabase/migrations/0002_feature_domains.sql
           test -s supabase/migrations/0003_current_user_roles.sql
@@ -66,7 +65,7 @@ jobs:
           grep -Fq 'service_listings' src/main.tsx
           grep -Fq 'My orders' src/main.tsx
           grep -Fq 'Seller order management' src/main.tsx
-          grep -Fq 'seller status changes and fulfilment' src/main.tsx || grep -Fq 'Order status changes and fulfilment' src/main.tsx
+          grep -Fq 'Secure download' src/main.tsx
           grep -Fq 'orders-workspace-panel' src/styles.css
           grep -Fq 'Submit for review' src/main.tsx
           grep -Fq 'pending_review' src/main.tsx
