@@ -9,6 +9,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Core schema and RLS: `supabase/migrations/20261220000100_core_marketplace.sql`.
 - RPC privilege hardening: `supabase/migrations/20261220000200_security_hardening.sql`.
 - Secure order, private storage, entitlement and verified-payment ledger foundation: `supabase/migrations/20261220000300_orders_delivery_ledger.sql`.
+- Admin order fulfilment transitions and order-status audit trail: `supabase/migrations/20261220000400_admin_order_operations.sql`.
 - First-admin one-time runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Staging checks: `supabase/tests/staging_verification.sql` and `supabase/tests/order_delivery_ledger_verification.sql`.
 - Static CI checks: `.github/workflows/quality.yml` and `scripts/check.js`.
@@ -21,6 +22,8 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Admin can review pending seller applications and listings. Digital-file listings require a private file record before approval.
 - Customers can create an unpaid order request from a published listing and cancel their own pending unpaid order.
 - Customers can see order status. A paid order will expose an entitlement-checked short-lived download link.
+- Password recovery links can open a dedicated new-password form.
+- Admin can advance verified paid orders from paid to processing/completed through a protected RPC; status changes are audit logged.
 - Password recovery links can open a dedicated new-password form.
 - Admin can advance verified paid orders from paid to processing/completed and processing to completed through a protected RPC.
 - Private storage access is limited by seller ownership, admin role, or a paid/processing/completed customer order.
