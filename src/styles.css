@@ -8,3 +8,5 @@
 @media(max-width:560px){.admin-user-row{align-items:stretch;flex-direction:column}.admin-role-actions{max-width:none}.admin-role-actions select{flex-basis:auto;width:100%}.admin-user-search{flex-direction:column}.admin-user-pagination{flex-wrap:wrap}}
 
 .orders-workspace-panel h2{font-size:18px;margin:8px 0 14px}.orders-workspace-panel h3{font-size:13px;margin:18px 0 8px}.orders-workspace-panel p{font-size:11px;color:#9eacc0;line-height:1.5}.order-summary{display:flex;align-items:flex-end;flex-direction:column;gap:5px}.order-summary span{font-size:10px;color:#d9e9b4;text-transform:capitalize}.order-summary strong{font-size:12px}
+
+.seller-submit-review{border:1px solid #52643b;background:#202d1b;color:#e3f3bd;border-radius:8px;padding:8px 10px;font-size:10px;cursor:pointer}.seller-submit-review:disabled{opacity:.5;cursor:wait}
