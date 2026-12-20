@@ -1,0 +1,162 @@
+-- TakiyaHub operational workflows: admin identity, seller verification,
+-- listing moderation, digital delivery and balanced-ledger guardrails.
+begin;
+
+create table if not exists public.digital_product_deliveries (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  product_id uuid not null references public.digital_products(id),
+  customer_id uuid not null references auth.users(id),
+  seller_id uuid not null references auth.users(id),
+  storage_object_path text not null,
+  product_version integer not null check(product_version > 0),
+  download_limit integer not null default 5 check(download_limit between 1 and 100),
+  download_count integer not null default 0 check(download_count between 0 and download_limit),
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique(order_id, product_id)
+);
+alter table public.digital_product_deliveries enable row level security;
+create policy digital_delivery_participant_read on public.digital_product_deliveries
+ for select to authenticated using (customer_id=auth.uid() or seller_id=auth.uid());
+
+create or replace function public.admin_list_users(p_search text default null,p_limit integer default 50,p_offset integer default 0)
+returns table(user_id uuid,display_name text,phone text,created_at timestamptz,roles text[],seller_status text)
+language plpgsql stable security definer set search_path=public
+as $$
+begin
+ if auth.uid() is null or not public.has_any_role(array['super_admin','support_admin','seller_admin']) then
+   raise exception 'administrator required';
+ end if;
+ return query
+ select p.id,p.display_name,p.phone,p.created_at,
+        coalesce(array_agg(distinct r.role) filter(where r.role is not null),array[]::text[]),
+        sp.verification_status
+ from public.profiles p
+ left join public.user_roles r on r.user_id=p.id
+ left join public.seller_profiles sp on sp.user_id=p.id
+ where p_search is null or p.display_name ilike '%'||p_search||'%' or p.phone ilike '%'||p_search||'%'
+ group by p.id,sp.verification_status
+ order by p.created_at desc
+ limit greatest(1,least(p_limit,100)) offset greatest(p_offset,0);
+end $$;
+revoke all on function public.admin_list_users(text,integer,integer) from public,anon;
+grant execute on function public.admin_list_users(text,integer,integer) to authenticated;
+
+create or replace function public.admin_set_user_role(p_user_id uuid,p_role text,p_grant boolean)
+returns void language plpgsql security definer set search_path=public
+as $$
+begin
+ if auth.uid() is null or not public.has_any_role(array['super_admin']) then raise exception 'super administrator required'; end if;
+ if p_role not in ('customer','seller','support_admin','seller_admin','content_admin','finance_admin','analyst') then raise exception 'role is not assignable'; end if;
+ if p_user_id=auth.uid() and p_role='super_admin' then raise exception 'self role change denied'; end if;
+ if p_grant then
+   insert into public.user_roles(user_id,role,granted_by) values(p_user_id,p_role,auth.uid()) on conflict do nothing;
+ else
+   delete from public.user_roles where user_id=p_user_id and role=p_role;
+ end if;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+ values(auth.uid(),case when p_grant then 'user.role.grant' else 'user.role.revoke' end,'user',p_user_id,jsonb_build_object('role',p_role));
+end $$;
+revoke all on function public.admin_set_user_role(uuid,text,boolean) from public,anon;
+grant execute on function public.admin_set_user_role(uuid,text,boolean) to authenticated;
+
+create or replace function public.admin_review_seller(p_seller_id uuid,p_decision text,p_reason text)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare v_before jsonb;
+begin
+ if auth.uid() is null or not public.has_any_role(array['super_admin','seller_admin']) then raise exception 'seller administrator required'; end if;
+ if p_decision not in ('approved','rejected','suspended') or length(trim(coalesce(p_reason,'')))<5 then raise exception 'invalid seller decision'; end if;
+ select to_jsonb(sp) into v_before from public.seller_profiles sp where user_id=p_seller_id for update;
+ if v_before is null then raise exception 'seller profile not found'; end if;
+ update public.seller_profiles set verification_status=p_decision,verified_by=auth.uid(),
+   verified_at=case when p_decision='approved' then now() else null end,updated_at=now()
+ where user_id=p_seller_id;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,before_data,after_data)
+ values(auth.uid(),'seller.verification.'||p_decision,'seller_profile',p_seller_id,v_before,
+        jsonb_build_object('verification_status',p_decision,'reason',trim(p_reason)));
+end $$;
+revoke all on function public.admin_review_seller(uuid,text,text) from public,anon;
+grant execute on function public.admin_review_seller(uuid,text,text) to authenticated;
+
+create or replace function public.admin_moderate_listing(p_table text,p_listing_id uuid,p_decision text,p_reason text)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare v_owner_column text; v_before jsonb; v_after_status text;
+begin
+ if auth.uid() is null or not public.has_any_role(array['super_admin','content_admin','seller_admin']) then raise exception 'content administrator required'; end if;
+ if p_decision not in ('published','rejected','suspended') or length(trim(coalesce(p_reason,'')))<5 then raise exception 'invalid moderation decision'; end if;
+ v_owner_column := case p_table
+  when 'digital_products' then 'seller_id'
+  when 'service_listings' then 'seller_id'
+  when 'classified_listings' then 'seller_id'
+  when 'physical_products' then 'seller_id'
+  when 'courses' then 'instructor_id'
+  when 'business_directory_entries' then 'owner_id'
+  when 'job_posts' then 'employer_id'
+  when 'events' then 'organizer_id'
+  when 'print_products' then 'designer_id'
+  else null end;
+ if v_owner_column is null then raise exception 'listing type not supported'; end if;
+ if p_decision='suspended' and p_table not in ('business_directory_entries','physical_products') then raise exception 'suspension is not supported for this listing type'; end if;
+ execute format('select to_jsonb(t) from public.%I t where id=$1 for update',p_table) into v_before using p_listing_id;
+ if v_before is null then raise exception 'listing not found'; end if;
+ v_after_status := case when p_decision='suspended' then 'suspended' else p_decision end;
+ execute format('update public.%I set status=$1 where id=$2',p_table) using v_after_status,p_listing_id;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,before_data,after_data)
+ values(auth.uid(),'listing.moderation.'||p_decision,p_table,p_listing_id,v_before,
+        jsonb_build_object('status',v_after_status,'reason',trim(p_reason)));
+end $$;
+revoke all on function public.admin_moderate_listing(text,uuid,text,text) from public,anon;
+grant execute on function public.admin_moderate_listing(text,uuid,text,text) to authenticated;
+
+create or replace function public.seller_deliver_digital_product(p_order_id uuid,p_product_id uuid,p_storage_object_path text,p_idempotency_key text)
+returns uuid language plpgsql security definer set search_path=public
+as $$
+declare v_order public.orders%rowtype; v_product public.digital_products%rowtype; v_id uuid;
+begin
+ if auth.uid() is null then raise exception 'authentication required'; end if;
+ if length(trim(coalesce(p_storage_object_path,'')))<3 or length(trim(coalesce(p_idempotency_key,'')))<12 then raise exception 'invalid delivery data'; end if;
+ select * into v_order from public.orders where id=p_order_id for update;
+ if not found or v_order.seller_id<>auth.uid() or v_order.status not in ('paid','processing','fulfilled') then raise exception 'paid seller order required'; end if;
+ select * into v_product from public.digital_products where id=p_product_id and seller_id=auth.uid() and status='published';
+ if not found then raise exception 'published product not found'; end if;
+ if not exists(select 1 from public.orders where id=p_order_id and feature_key='digital_products') then raise exception 'order is not a digital product order'; end if;
+ if coalesce(v_order.metadata->>'product_id','')<>p_product_id::text then raise exception 'product does not match order'; end if;
+ insert into public.digital_product_deliveries(order_id,product_id,customer_id,seller_id,storage_object_path,product_version)
+ values(p_order_id,p_product_id,v_order.customer_id,auth.uid(),p_storage_object_path,v_product.version)
+ on conflict(order_id,product_id) do nothing returning id into v_id;
+ if v_id is null then select id into v_id from public.digital_product_deliveries where order_id=p_order_id and product_id=p_product_id; end if;
+ update public.orders set status='fulfilled',updated_at=now() where id=p_order_id;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+ values(auth.uid(),'digital_product.delivered','order',p_order_id,jsonb_build_object('delivery_id',v_id,'idempotency_key',p_idempotency_key));
+ return v_id;
+end $$;
+revoke all on function public.seller_deliver_digital_product(uuid,uuid,text,text) from public,anon;
+grant execute on function public.seller_deliver_digital_product(uuid,uuid,text,text) to authenticated;
+
+-- Deferred guard ensures every committed journal entry balances, including direct privileged inserts.
+create or replace function public.assert_journal_entry_balanced()
+returns trigger language plpgsql set search_path=public
+as $$
+declare v_id uuid; v_debit numeric; v_credit numeric; v_count integer;
+begin
+ v_id := coalesce(new.journal_entry_id, new.id);
+ select count(*),coalesce(sum(debit_paisa),0),coalesce(sum(credit_paisa),0)
+ into v_count,v_debit,v_credit from public.journal_lines where journal_entry_id=v_id;
+ if v_count<2 or v_debit<=0 or v_debit<>v_credit then
+   raise exception 'journal entry % is not balanced',v_id;
+ end if;
+ return null;
+end $$;
+drop trigger if exists journal_entry_balance_guard on public.journal_entries;
+create constraint trigger journal_entry_balance_guard
+after insert on public.journal_entries deferrable initially deferred
+for each row execute function public.assert_journal_entry_balanced();
+drop trigger if exists journal_line_balance_guard on public.journal_lines;
+create constraint trigger journal_line_balance_guard
+after insert on public.journal_lines deferrable initially deferred
+for each row execute function public.assert_journal_entry_balanced();
+
+commit;
