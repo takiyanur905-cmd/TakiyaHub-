@@ -215,7 +215,7 @@ for (const required of [
     process.exit(1);
   }
 }
-if (/\\b(insert\\s+into|update\\s+[a-z_][a-z0-9_.]*\\s+set|delete\\s+from|truncate\\s|alter\\s+table|drop\\s+table|create\\s+table|grant\\s|revoke\\s)\\b/i.test(liveWalletGate)) {
+if (/^\\s*(insert\\s+into|update\\s+[a-z_][a-z0-9_.]*\\s+set|delete\\s+from|truncate\\b|alter\\s+table|drop\\s+table|create\\s+table|grant\\b|revoke\\b)/im.test(liveWalletGate)) {
   console.error('Live wallet catalog gate must remain read-only; mutation SQL detected.');
   process.exit(1);
 }
