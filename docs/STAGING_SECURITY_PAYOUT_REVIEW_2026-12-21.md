@@ -185,3 +185,15 @@ No ACLs, function definitions, data, or feature flags were changed. These findin
 ## CI Run #490 confirmation (2026-12-21)
 
 GitHub Actions Run #490 (50664114164), commit 601ed6dc90889f04b24056bda954be3576a71319, completed successfully in all five jobs: static checks, migration inventory/release gate, full-schema PostgreSQL release gate, main payout maker-checker tests, and Staging payout/refund maker-checker draft tests. The Staging job log confirms the two-admin payout and refund runtime tests passed. Its concurrent settlement race also passed: exactly one payer, one journal and one paid transition; the losing concurrent attempt was rejected by the approved-state guard. All of this ran against disposable PostgreSQL fixtures. It does not authorize applying the draft to live Staging, and no live SQL writes or DDL were performed.
+
+
+## Fresh live payout/refund activation preflight (read-only, 2026-12-21)
+
+A new aggregate SELECT-only check against live Staging returned: 0 payout rows; 0 payouts in under_review/approved/processing/paid/rejected; 0 refund rows; 0 completed refunds missing an approver; 0 active seller-owned liability ledger accounts; and 1 active global cash_clearing account.
+
+Interpretation:
+- The current observed payout/refund data does not trigger the draft's legacy reviewed/finalized-row abort condition. This is only a point-in-time count; re-run immediately before any future migration.
+- The seller-liability prerequisite is not met: there are currently no active seller-owned liability accounts. Therefore the draft's paid transition must continue to fail closed even if the schema remediation is later approved.
+- The global cash-clearing account alone is insufficient to represent seller-specific payable liabilities. Do not create financial account rows or apply the draft without an approved account-mapping policy and owner sign-off.
+
+No DDL, DML, account creation, payout, refund, or other live mutation was performed.
