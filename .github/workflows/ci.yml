@@ -34,6 +34,7 @@ jobs:
           test -s supabase/migrations/0003_current_user_roles.sql
           test -s supabase/migrations/0004_financial_workflows.sql
           test -s supabase/migrations/0005_rls_hardening.sql
+          test -s supabase/migrations/0006_admin_delivery_ledger.sql
           for key in advertising digital_products affiliate sponsored_promotion services classifieds business_directory jobs courses premium_membership saas_tools event_tickets appointments physical_products hosting_reseller print_on_demand lead_generation paid_newsletter; do
             grep -q "'$key'" supabase/migrations/0001_core_platform.sql
           done
@@ -43,4 +44,8 @@ jobs:
           grep -q "request_seller_payout" supabase/migrations/0004_financial_workflows.sql
           grep -q "admin_review_payment" supabase/migrations/0004_financial_workflows.sql
           grep -q "enable row level security" supabase/migrations/0005_rls_hardening.sql
+          grep -q "admin_list_users" supabase/migrations/0006_admin_delivery_ledger.sql
+          grep -q "admin_review_seller" supabase/migrations/0006_admin_delivery_ledger.sql
+          grep -q "seller_deliver_digital_product" supabase/migrations/0006_admin_delivery_ledger.sql
+          grep -q "assert_journal_entry_balanced" supabase/migrations/0006_admin_delivery_ledger.sql
           ! grep -R -nE '(service_role|sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,})' --exclude-dir=.git .
