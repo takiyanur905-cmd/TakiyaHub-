@@ -157,7 +157,7 @@ for select to authenticated using (
   and (
     exists(select 1 from public.products p
       where p.id::text=(storage.foldername(name))[1] and p.seller_id=(select auth.uid())
-        and p.delivery_type='digital_file' and p.status in ('draft','pending_review','rejected')
+        and p.delivery_type='digital_file' and p.status in ('draft','pending_review','published','rejected')
         and exists(select 1 from public.profiles s where s.id=p.seller_id and s.role='seller' and s.is_active=true))
     or public.is_admin()
     or exists(
