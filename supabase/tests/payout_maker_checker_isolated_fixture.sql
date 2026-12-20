@@ -9,6 +9,7 @@ create type public.account_role as enum ('customer','seller','admin');
 create table public.profiles(id uuid primary key,role public.account_role not null,is_active boolean not null default true);
 create or replace function public.is_admin() returns boolean language sql stable security definer set search_path=''
 as $$ select exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin' and p.is_active) $$;
+-- Third finance identity is used only for the concurrent settlement race test.
 create table public.seller_payout_requests(
  id uuid primary key default gen_random_uuid(),seller_id uuid not null references public.profiles(id),
  amount_minor bigint not null check(amount_minor>0),status text not null default 'requested',
