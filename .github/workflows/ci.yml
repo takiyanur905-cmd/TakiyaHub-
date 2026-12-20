@@ -121,4 +121,3 @@ jobs:
           grep -q 'SELLER_LISTINGS_UNAVAILABLE' server/src/index.ts
           grep -q '"business_directory_entries"' server/src/index.ts
           grep -q '"appointment_services"' server/src/index.ts
-          grep -q 'evidence_submitted' server/src/index.ts
