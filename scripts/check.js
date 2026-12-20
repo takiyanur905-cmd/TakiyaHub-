@@ -93,6 +93,26 @@ for (const required of ['record_verified_order_payment','order_status_events','l
     process.exit(1);
   }
 }
+const reconciliationPath = 'supabase/ops/reconciliation_diagnostics.sql';
+if (!fs.existsSync(reconciliationPath)) {
+  console.error('Missing read-only financial reconciliation diagnostics.');
+  process.exit(1);
+}
+const reconciliation = fs.readFileSync(reconciliationPath,'utf8')
+  .replace(/--[^\\n]*/g,'')
+  .trim();
+const reconciliationStatements = reconciliation.split(';').map(x=>x.trim()).filter(Boolean);
+if (reconciliationStatements.length < 7 ||
+    reconciliationStatements.some(statement => !/^(select|with)\\b/i.test(statement))) {
+  console.error('Reconciliation diagnostics must contain at least seven read-only SELECT/CTE statements.');
+  process.exit(1);
+}
+for (const required of ['payment_records','ledger_transactions','seller_payout_requests','order_items','available_after_reservations_minor']) {
+  if (!reconciliation.includes(required)) {
+    console.error('Reconciliation diagnostics missing required check:', required);
+    process.exit(1);
+  }
+}
 const bootstrap = fs.readFileSync('supabase/ops/bootstrap_first_admin.template.sql','utf8');
 if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_admin_count') || !bootstrap.includes("current_user not in ('postgres','supabase_admin')")) {
   console.error('First-admin bootstrap must verify identity and reject existing admins.');
