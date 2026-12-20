@@ -19,6 +19,23 @@ A read-only Supabase inventory on 2026-12-20 returned:
 
 No SQL was executed against either live project. No migrations were applied. No data was changed. The latest project inventory still shows exactly two active projects: TakiyaHub and TakiyaHub-Staging.
 
+## Exact live schema contract differences (read-only table inspection)
+
+A follow-up read-only table/column inspection confirmed the incompatibility is structural, not only a naming preference:
+
+| Contract | Current main migrations/frontend | Primary TakiyaHub | TakiyaHub-Staging |
+|---|---|---|---|
+| Profile role | `profiles.role` enum + `is_active` | `profiles.username`; no role or active column | role is in separate `user_roles`; `profiles` has display_name/phone, no role or active column |
+| Product table | `products` | Not present in inspected game schema | `digital_products` |
+| Order amount | `subtotal_minor`, `commission_minor`, `total_minor` | No marketplace orders contract | `subtotal_paisa`, `commission_paisa`, `total_paisa` |
+| Payout request | `seller_payout_requests` with maker-checker migration 010 | Not present | `payouts` plus separate `payout_reviews` |
+| Seller payable model | Main-schema liability ledger and seller payout requests | Demo/reward wallets and wallet transactions | Separate accounting ledger and payout workflow |
+| Migration history | Repository's reviewed 001–010 sequence | 15 game/platform migrations | 39 staging marketplace migrations |
+
+The primary project has a game-focused profile shape and no inspected Marketplace product/order tables. Staging has a more extensive Marketplace feature schema, but its profile-role model, product/order/payment/payout structures and accounting units do not match the current main frontend. Therefore neither database is a drop-in target for the current `app.js`.
+
+This inspection was read-only. Row counts returned zero for the inspected primary game tables and staging core account/order tables; this is not a complete data backup or proof that every table is empty. Do not infer that the projects are safe to reset.
+
 ## Compatibility decision
 
 **Do not apply main-branch migrations 001–010 to either existing project.**
