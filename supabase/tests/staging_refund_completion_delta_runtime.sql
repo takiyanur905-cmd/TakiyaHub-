@@ -113,6 +113,30 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 select public.admin_review_refund('40000000-0000-0000-0000-000000000001','approved','approved by finance admin');
 select public.admin_review_refund('40000000-0000-0000-0000-000000000002','approved','approved by finance admin');
 
+-- RLS exposes refunds only to the requester/finance admins and reviews only to finance admins.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $
+declare v_refunds integer; v_reviews integer;
+begin
+  select count(*) into v_refunds from public.refunds;
+  select count(*) into v_reviews from public.refund_reviews;
+  if v_refunds<>2 or v_reviews<>0 then
+    raise exception 'requester RLS visibility mismatch: refunds %, reviews %',v_refunds,v_reviews;
+  end if;
+end $;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $
+declare v_refunds integer; v_reviews integer;
+begin
+  select count(*) into v_refunds from public.refunds;
+  select count(*) into v_reviews from public.refund_reviews;
+  if v_refunds<2 or v_reviews<>2 then
+    raise exception 'finance-admin RLS visibility mismatch: refunds %, reviews %',v_refunds,v_reviews;
+  end if;
+end $;
+reset role;
+
 -- A second approval decision for the same refund is rejected after the state transition.
 do $$
 begin
