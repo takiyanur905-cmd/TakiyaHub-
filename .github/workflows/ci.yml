@@ -117,3 +117,9 @@ jobs:
           grep -q 'commission_adjustments' supabase/migrations/0015_net_commission_payable.sql
           grep -q 'v_available := greatest(v_available - v_adjustments, 0)' supabase/migrations/0015_net_commission_payable.sql
           grep -q 'approved_net_paisa' supabase/migrations/0015_net_commission_payable.sql
+          test -s supabase/migrations/0016_seller_commission_statement.sql
+          grep -q 'seller_commission_statement' supabase/migrations/0016_seller_commission_statement.sql
+          grep -q 'available_paisa' supabase/migrations/0016_seller_commission_statement.sql
+          grep -q 'seller/statement' server/src/index.ts
+          grep -q 'seller commission statement is protected' server/test/api.test.ts
+          grep -q 'Commission & earnings statement' src/main.tsx
