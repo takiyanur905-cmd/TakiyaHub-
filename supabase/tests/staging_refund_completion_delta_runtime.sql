@@ -224,5 +224,73 @@ begin
     raise exception 'future NET earnings did not fully offset seller refund debt';
   end if;
 end $$;
+
+-- Seller debt must block withdrawals until future NET earnings offset it.
+insert into public.seller_profiles(user_id,verification_status)
+values('00000000-0000-0000-0000-000000000001','approved');
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+set role authenticated;
+do $
+declare v_message text;
+begin
+  begin
+    perform public.request_seller_payout(
+      1,'bank_transfer','***1234','seller-debt-blocked-payout-001'
+    );
+    raise exception 'seller with refund debt unexpectedly requested payout';
+  exception when others then
+    get stacked diagnostics v_message=message_text;
+    if v_message not like '%payout exceeds available net seller payable%' then
+      raise exception 'unexpected debt payout rejection: %',v_message;
+    end if;
+  end;
+end $;
+reset role;
+
+-- After the 400 debt is offset, a further 300 NET earning becomes payable.
+do $
+declare v_seller_account uuid; v_cash uuid;
+begin
+  select id into v_seller_account from public.ledger_accounts
+   where account_code='seller_payable_00000000000000000000000000000001';
+  select id into v_cash from public.ledger_accounts where account_code='cash_clearing';
+  perform public.post_journal_entry(
+    'fixture-future-net-earning-300','fixture',null,'Additional NET earning after refund debt offset',
+    jsonb_build_array(
+      jsonb_build_object('account_id',v_cash,'debit_paisa',300,'credit_paisa',0),
+      jsonb_build_object('account_id',v_seller_account,'debit_paisa',0,'credit_paisa',300)
+    )
+  );
+end $;
+
+set role authenticated;
+do $
+declare v_first uuid; v_retry uuid; v_message text;
+begin
+  v_first := public.request_seller_payout(
+    300,'bank_transfer','***1234','seller-debt-offset-payout-001'
+  );
+  v_retry := public.request_seller_payout(
+    300,'bank_transfer','***1234','seller-debt-offset-payout-001'
+  );
+  if v_first is distinct from v_retry then
+    raise exception 'same payout idempotency key did not return the original request';
+  end if;
+
+  begin
+    perform public.request_seller_payout(
+      1,'bank_transfer','***1234','seller-debt-offset-payout-002'
+    );
+    raise exception 'seller requested more than the post-debt available balance';
+  exception when others then
+    get stacked diagnostics v_message=message_text;
+    if v_message not like '%payout exceeds available net seller payable%' then
+      raise exception 'unexpected over-reservation rejection: %',v_message;
+    end if;
+  end;
+end $;
+reset role;
+
 rollback;
 select 'Staging refund delta + maker-checker integration test passed' as result;
