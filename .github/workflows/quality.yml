@@ -17,8 +17,11 @@ jobs:
           node --check app.js
           node --check config.js
           node --check scripts/check.js
+          node --check scripts/check-storage-contract.js
       - name: Check frontend DOM references
         run: node scripts/check.js
+      - name: Check digital Storage access contract
+        run: node scripts/check-storage-contract.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
