@@ -17,6 +17,69 @@ alter table public.sponsored_campaigns
 create index if not exists ad_campaigns_owner_created_idx on public.ad_campaigns(owner_id,created_at desc);
 create index if not exists sponsored_campaigns_owner_created_idx on public.sponsored_campaigns(sponsor_id,created_at desc);
 
+-- Campaign owners may edit campaign content, but cannot forge payment/review state
+-- or alter the billed amount after checkout has been created.
+create or replace function public.guard_campaign_owner_writes()
+returns trigger language plpgsql security definer set search_path=public,pg_temp
+as $
+declare v_owner uuid;
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  if tg_table_name='ad_campaigns' then v_owner:=new.owner_id; else v_owner:=new.sponsor_id; end if;
+
+  if tg_op='INSERT' then
+    if v_owner<>auth.uid() and not public.has_any_role(array['super_admin']) then
+      raise exception 'campaign owner mismatch';
+    end if;
+    new.payment_order_id:=null;
+    new.payment_status:='unpaid';
+    new.review_status:='pending';
+    if tg_table_name='ad_campaigns' then new.status:='draft'; else new.status:='pending_review'; end if;
+    return new;
+  end if;
+
+  if auth.uid()=v_owner and not public.has_any_role(array['super_admin','content_admin','finance_admin']) then
+    if new.payment_order_id is distinct from old.payment_order_id
+      or new.payment_status is distinct from old.payment_status
+      or new.review_status is distinct from old.review_status then
+      raise exception 'campaign payment and review state are system controlled';
+    end if;
+    if tg_table_name='ad_campaigns' then
+      if new.status is distinct from old.status
+        and not (old.status='draft' and new.status='pending_review') then
+        raise exception 'campaign status requires admin review';
+      end if;
+      if old.payment_order_id is not null and
+        (new.budget_paisa is distinct from old.budget_paisa
+         or new.starts_at is distinct from old.starts_at
+         or new.ends_at is distinct from old.ends_at) then
+        raise exception 'billed campaign terms are locked after checkout';
+      end if;
+    else
+      if new.status is distinct from old.status then raise exception 'campaign status requires admin review'; end if;
+      if old.payment_order_id is not null and
+        (new.price_paisa is distinct from old.price_paisa
+         or new.starts_at is distinct from old.starts_at
+         or new.ends_at is distinct from old.ends_at) then
+        raise exception 'billed campaign terms are locked after checkout';
+      end if;
+    end if;
+    if (tg_table_name='ad_campaigns' and new.owner_id is distinct from old.owner_id)
+      or (tg_table_name='sponsored_campaigns' and new.sponsor_id is distinct from old.sponsor_id) then
+      raise exception 'campaign ownership is immutable';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists ad_campaign_owner_write_guard on public.ad_campaigns;
+create trigger ad_campaign_owner_write_guard before insert or update on public.ad_campaigns
+for each row execute function public.guard_campaign_owner_writes();
+drop trigger if exists sponsored_campaign_owner_write_guard on public.sponsored_campaigns;
+create trigger sponsored_campaign_owner_write_guard before insert or update on public.sponsored_campaigns
+for each row execute function public.guard_campaign_owner_writes();
+
 create or replace function public.request_campaign_checkout(
   p_campaign_type text,p_campaign_id uuid,p_idempotency_key text
 ) returns jsonb
