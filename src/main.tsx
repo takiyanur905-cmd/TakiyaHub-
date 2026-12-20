@@ -53,6 +53,8 @@ function App() {
   const [serviceListings, setServiceListings] = React.useState<Array<{id:string;title:string;price_paisa:number;status:string;created_at:string}>>([]);
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
   const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string}>>([]);
+  const [sellerStatement,setSellerStatement]=React.useState<{totals?:{pending_paisa?:number;approved_gross_paisa?:number;approved_adjustments_paisa?:number;paid_commission_paisa?:number;payout_reserved_paisa?:number;payout_paid_paisa?:number;available_paisa?:number};items?:Array<{commission_id:string;order_id:string;amount_paisa:number;adjustments_paisa:number;net_paisa:number;status:string;created_at:string}>}|null>(null);
+  const [sellerStatementNotice,setSellerStatementNotice]=React.useState("");
   const [ordersNotice, setOrdersNotice] = React.useState("");
   const [financeSummary, setFinanceSummary] = React.useState<{
     payments?: {submitted_count?:number;approved_total_paisa?:number};
@@ -119,6 +121,11 @@ function App() {
         }
       }
       if (loadedRoles.includes("seller")) {
+        const {data: statement,error: statementError}=await supabase.rpc("seller_commission_statement");
+        if(alive){
+          if(statementError) setSellerStatementNotice("Commission statement unavailable. Apply migration 0016 and check seller permissions.");
+          else setSellerStatement(statement as typeof sellerStatement);
+        }
         const { data: orders, error: ordersError } = await supabase.from("orders")
           .select("id,order_number,feature_key,status,total_paisa,created_at")
           .eq("seller_id",session.user.id).order("created_at",{ascending:false}).limit(50);
@@ -557,6 +564,18 @@ function App() {
             <div className="order-summary"><span>{order.status}</span><strong>৳{(order.total_paisa/100).toFixed(2)}</strong></div>
           </article>)}
           <p>Order status changes and fulfilment are locked until the dedicated verified transaction workflow is enabled.</p>
+          <h3>Commission & earnings statement</h3>
+          {sellerStatementNotice && <div className="auth-message" role="status">{sellerStatementNotice}</div>}
+          {sellerStatement?.totals && <div className="metric-grid">
+            <article className="metric"><span>Pending commission</span><strong>৳{((sellerStatement.totals.pending_paisa??0)/100).toFixed(2)}</strong></article>
+            <article className="metric"><span>Approved gross</span><strong>৳{((sellerStatement.totals.approved_gross_paisa??0)/100).toFixed(2)}</strong><small>Adjustments ৳{((sellerStatement.totals.approved_adjustments_paisa??0)/100).toFixed(2)}</small></article>
+            <article className="metric"><span>Available for payout</span><strong>৳{((sellerStatement.totals.available_paisa??0)/100).toFixed(2)}</strong><small>After reserved and paid payouts</small></article>
+            <article className="metric"><span>Paid out</span><strong>৳{((sellerStatement.totals.payout_paid_paisa??0)/100).toFixed(2)}</strong><small>Commission paid ৳{((sellerStatement.totals.paid_commission_paisa??0)/100).toFixed(2)}</small></article>
+          </div>}
+          {!sellerStatement?.items?.length ? <p>No commission entries yet. Earnings appear after an order payment is approved.</p> : sellerStatement.items.map(item=><article className="seller-queue-item" key={item.commission_id}>
+            <div><strong>Order {item.order_id}</strong><small>{item.status} · {new Date(item.created_at).toLocaleDateString()} · Adjustment ৳{(item.adjustments_paisa/100).toFixed(2)}</small></div>
+            <strong>৳{(item.net_paisa/100).toFixed(2)}</strong>
+          </article>)} 
         </>}
       </section>}
       {userEmail && isSeller && <section className="panel seller-workspace-panel">
