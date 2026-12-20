@@ -39,7 +39,8 @@ create table public.payouts(
 create table public.orders(
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references auth.users(id),
-  seller_id uuid references auth.users(id)
+  seller_id uuid references auth.users(id),
+  commission_paisa bigint not null default 0 check(commission_paisa>=0)
 );
 create table public.payments(
   id uuid primary key default gen_random_uuid(),
@@ -273,6 +274,7 @@ values
  ('seller_payable_00000000000000000000000000000001','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
  ('cash_clearing','Provider clearing','asset',null),
  ('refunds_payable','Refunds payable','liability',null),
+ ('marketplace_retained_clearing','Marketplace retained pending classification','liability',null),
  ('seller_commission_reversal','Seller commission reversal','expense',null);
 
 
