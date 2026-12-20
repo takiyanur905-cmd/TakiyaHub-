@@ -185,3 +185,14 @@ This correction supersedes the earlier “no Storage policies” statement. Prod
 - These are source-level potential control gaps, not confirmed exploits; staging has zero Auth users, so no real JWT proof exists.
 - No SQL changes were made in this review. No Edge Function deployed, no secrets/test users added, no payment actions executed, and Production remains untouched.
 - Release remains blocked on resolving or formally accepting these separation-of-duties/privacy findings, then running positive and negative JWT tests.
+
+
+## Staging-only administrator conflict-of-interest guards — 2026-12-20
+
+Applied a staging-only migration named `add_admin_conflict_of_interest_guards` to `TakiyaHub-Staging` (`gfayftyjrbpxnajxtcve`). It adds three explicit self-review denials:
+
+- `admin_review_payment`: the finance reviewer cannot approve or reject payment evidence for an order where they are the customer (`orders.customer_id = auth.uid()`).
+- `admin_review_seller`: a seller administrator cannot review their own seller profile.
+- `admin_moderate_listing`: a moderator cannot publish/reject/suspend their own listing. The owner-column mapping is fixed per supported table (`seller_id`, `instructor_id`, `owner_id`, `employer_id`, `organizer_id`, `designer_id`); table names remain allowlisted and the row is locked before ownership is checked.
+
+Read-back verification passed for all three guards. All three functions retain explicit safe `search_path` settings; `anon` does not have EXECUTE on any of them. This is a catalog/definition verification only: no Auth users exist in staging, so positive/negative JWT tests and real moderator workflows remain untested. Production and the open Draft PR #1 were not changed. The broader privacy questions about phone-number visibility in admin list RPCs remain open for a least-privilege review.
