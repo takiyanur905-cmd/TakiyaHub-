@@ -63,7 +63,7 @@ begin
     raise exception 'TEST FAILED: duplicate settlement succeeded';
   exception when others then
     get stacked diagnostics v_message = message_text;
-    if v_message <> 'only approved payouts can be marked paid' then
+    if v_message <> 'payout is not reviewable' then
       raise exception 'TEST FAILED: unexpected duplicate settlement error: %',v_message;
     end if;
   end;
