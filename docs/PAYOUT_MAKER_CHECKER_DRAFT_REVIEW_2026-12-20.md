@@ -170,3 +170,13 @@ A further source review found that the lifecycle constraint required the new act
 The static draft checker now asserts the requested/cancelled clauses, and the SQL Release Gate now inspects the catalog-rendered constraint definition for both conditions. This makes unexpected legacy review metadata fail closed rather than allowing a row to appear open while carrying historical review attribution.
 
 This is a source-level correction only. It may expose additional legacy rows during constraint validation and does not resolve them automatically. The read-only preflight must be reviewed on an isolated clone, and the SQL must be executed and tested in disposable PostgreSQL. No active migration was changed, no database was modified, and the Release Gate remains intentionally blocked until maker-checker is part of the reviewed active migration sequence.
+
+## Revision 11 — CI result after Revision 10
+
+The GitHub Actions runs triggered by the Revision 10 source and Release Gate assertion changes have completed:
+- Run #391 (commit `923b744ad1fd70f0bd1c1469067ac118276e57f8`): Static Checks **successful**; Migration Release Gate **failed** at the active payout maker-checker contract.
+- Run #392 (commit `3489787018995c3635ab3d184631428f65b2d60d`): Static Checks **successful**; Migration Release Gate **failed** at the same active payout maker-checker contract.
+
+The static job confirms the source-contract scripts pass, including the payout draft checker, preflight checker, legacy attribution checker, commission allocation checker, auth lifecycle checker, refund guard, and digital-transfer guard. The failed Release Gate is expected under the current repository state: active migration 009 still lacks the maker-checker columns and distinct approver/payer enforcement. The draft remains outside the active migrations directory.
+
+These CI results do **not** prove PostgreSQL syntax validity or runtime behavior. The SQL delimiter step is skipped after the active migration gate fails. No SQL was run, no database was changed, and no payment or payout was activated. The next valid evidence step remains an isolated disposable PostgreSQL test environment; no Primary or Staging migration is authorized.
