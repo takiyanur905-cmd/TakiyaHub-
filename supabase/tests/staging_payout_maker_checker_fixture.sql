@@ -158,3 +158,32 @@ values
  ('cash_clearing','Provider clearing','asset',null),
  ('refunds_payable','Refunds payable','liability',null),
  ('seller_commission_reversal','Seller commission reversal','expense',null);
+
+
+-- Match the production helper contract in the isolated refund fixture.
+create or replace function public.ensure_seller_payable_account(p_seller_id uuid)
+returns uuid language plpgsql security definer set search_path=''
+as $$
+declare v_id uuid; v_code text;
+begin
+  if auth.uid() is null or not public.is_finance_admin() then
+    raise exception 'finance administrator required';
+  end if;
+  if p_seller_id is null then raise exception 'seller id is required'; end if;
+  v_code := 'seller_payable_' || replace(p_seller_id::text,'-','');
+  insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id,currency,is_active)
+  values(v_code,'Seller Payable - '||p_seller_id::text,'liability',p_seller_id,'BDT',true)
+  on conflict(account_code) do update set is_active=true
+   where public.ledger_accounts.account_type='liability'
+     and public.ledger_accounts.owner_user_id=p_seller_id
+  returning id into v_id;
+  if v_id is null then
+    select id into v_id from public.ledger_accounts
+     where account_code=v_code and account_type='liability'
+       and owner_user_id=p_seller_id and currency='BDT' and is_active for update;
+  end if;
+  if v_id is null then raise exception 'incompatible seller payable account'; end if;
+  return v_id;
+end $$;
+revoke all on function public.ensure_seller_payable_account(uuid) from public,anon,authenticated;
+grant execute on function public.ensure_seller_payable_account(uuid) to authenticated;
