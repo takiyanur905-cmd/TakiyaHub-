@@ -113,6 +113,10 @@ jobs:
           grep -q "pg_advisory_xact_lock" supabase/migrations/0010_financial_idempotency_locking.sql
           grep -q "takiya-refund-key" supabase/migrations/0010_financial_idempotency_locking.sql
           grep -q "takiya-payout-key" supabase/migrations/0010_financial_idempotency_locking.sql
+          test -s supabase/migrations/0015_net_commission_payable.sql
+          grep -q 'commission_adjustments' supabase/migrations/0015_net_commission_payable.sql
+          grep -q 'v_available - v_adjustments' supabase/migrations/0015_net_commission_payable.sql
+          grep -q 'approved_net_paisa' supabase/migrations/0015_net_commission_payable.sql
           grep -q 'customer/orders/:orderId' server/src/index.ts
           grep -q 'SELLER_LISTINGS_UNAVAILABLE' server/src/index.ts
           grep -q '"business_directory_entries"' server/src/index.ts
