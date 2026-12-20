@@ -426,6 +426,6 @@ begin
     raise exception 'Private Storage buyer policy does not call the scoped entitlement helper';
   end if;
 
-end $;
+end $$;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
