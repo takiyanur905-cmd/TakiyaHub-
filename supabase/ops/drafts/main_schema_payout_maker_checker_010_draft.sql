@@ -18,7 +18,46 @@ alter table public.seller_payout_requests
   add column if not exists rejection_reason text,
   add column if not exists paid_by uuid references public.profiles(id);
 
-do $$
+-- Fail closed on legacy rows: VALIDATE below intentionally aborts if old rows
+-- lack truthful actor/evidence fields. Resolve them in an evidence-backed,
+-- separately reviewed migration; never invent historical approver/payer IDs.
+do $
+begin
+  if not exists (select 1 from pg_constraint where conrelid='public.seller_payout_requests'::regclass and conname='seller_payout_approval_actor_time_pair') then
+    alter table public.seller_payout_requests add constraint seller_payout_approval_actor_time_pair
+      check ((approved_by is null) = (approved_at is null)) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.seller_payout_requests'::regclass and conname='seller_payout_rejection_actor_time_reason') then
+    alter table public.seller_payout_requests add constraint seller_payout_rejection_actor_time_reason
+      check (
+        (rejected_by is null and rejected_at is null and rejection_reason is null)
+        or
+        (rejected_by is not null and rejected_at is not null and length(trim(coalesce(rejection_reason,''))) >= 5)
+      ) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.seller_payout_requests'::regclass and conname='seller_payout_status_actor_consistency') then
+    alter table public.seller_payout_requests add constraint seller_payout_status_actor_consistency
+      check (
+        (status='requested' and approved_by is null and rejected_by is null and paid_by is null and paid_at is null and transfer_reference is null)
+        or
+        (status='cancelled' and approved_by is null and rejected_by is null and paid_by is null and paid_at is null and transfer_reference is null)
+        or
+        (status='approved' and approved_by is not null and approved_at is not null and rejected_by is null and rejected_at is null and rejection_reason is null and paid_by is null and paid_at is null and transfer_reference is null)
+        or
+        (status='rejected' and approved_by is null and rejected_by is not null and rejected_at is not null and length(trim(coalesce(rejection_reason,''))) >= 5 and paid_by is null and paid_at is null and transfer_reference is null)
+        or
+        (status='paid' and approved_by is not null and approved_at is not null and paid_by is not null and paid_at is not null and approved_by <> paid_by and transfer_reference is not null and length(trim(transfer_reference)) >= 4 and rejected_by is null and rejected_at is null and rejection_reason is null)
+      ) not valid;
+  end if;
+end $;
+
+-- Validation is deliberately fail-closed for legacy rows. Any invalid legacy
+-- approved/paid/rejected request must be dispositioned before this draft can apply.
+alter table public.seller_payout_requests validate constraint seller_payout_approval_actor_time_pair;
+alter table public.seller_payout_requests validate constraint seller_payout_rejection_actor_time_reason;
+alter table public.seller_payout_requests validate constraint seller_payout_status_actor_consistency;
+
+do $
 begin
   if not exists (
     select 1 from pg_constraint
