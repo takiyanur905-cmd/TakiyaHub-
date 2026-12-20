@@ -114,3 +114,7 @@ GitHub Actions CI run #446 (50662334237), commit 3efcbdf0daced85f47117b02090ab93
 Read-only inspection of Staging policies, triggers, SECURITY DEFINER definitions and ACLs found a critical payout blocker: `admin_review_payout` checks finance-admin status and blocks seller self-review, but does not enforce that the finance administrator marking a payout paid is different from the administrator who approved it. The inspected `payouts` table has `reviewed_by`, but no distinct `approved_by` and `paid_by` actor fields. Real payout settlement must remain disabled until database-enforced maker-checker evidence and two-admin negative/positive/concurrency tests are implemented.
 
 Full findings and remediation requirements: `docs/STAGING_SECURITY_PAYOUT_REVIEW_2026-12-21.md`. No live data or database objects were changed.
+
+## 2026-12-21 Staging finance hardening CI result
+
+GitHub Actions Run #484 (50663561033) passed all five jobs. The Staging-specific payout/refund draft passed disposable PostgreSQL tests for separate approval and completion actors, append-only payout events, required balanced/idempotent payout journal, duplicate settlement denial, and a concurrent two-finance-admin settlement race. This does not authorize live application: no live Staging changes were made, and the draft's legacy-row preflight, seller liability account mapping, canonical project selection, provider integration, Auth identities and browser/Storage tests remain required.
