@@ -107,6 +107,29 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/seller/listings")).status).toBe(401);
   });
 
+  it("campaign checkout requires authentication", async () => {
+    expect((await call("/api/v1/customer/campaign-checkout", undefined, {
+      method:"POST",body:JSON.stringify({
+        p_campaign_type:"advertising",
+        p_campaign_id:"00000000-0000-0000-0000-000000000000",
+        p_idempotency_key:"campaign-checkout-test-001"
+      })
+    })).status).toBe(401);
+  });
+
+  it("admin campaign decision requires authentication", async () => {
+    expect((await call("/api/v1/admin/campaigns/advertising/00000000-0000-0000-0000-000000000000/decision", undefined, {
+      method:"POST",body:JSON.stringify({p_decision:"approved",p_reason:"review campaign request"})
+    })).status).toBe(401);
+  });
+
+  it("admin campaign decision rejects malformed identifiers", async () => {
+    if(!userToken) return;
+    expect((await call("/api/v1/admin/campaigns/advertising/not-a-uuid/decision",userToken,{
+      method:"POST",body:JSON.stringify({p_decision:"approved",p_reason:"review campaign request"})
+    })).status).toBe(400);
+  });
+
   it("affiliate click creation requires authentication", async () => {
     expect((await call("/api/v1/affiliate/clicks", undefined, {
       method: "POST", body: JSON.stringify({ p_program_id: "00000000-0000-0000-0000-000000000000", p_click_token_hash: "a".repeat(64) })
