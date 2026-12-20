@@ -116,7 +116,7 @@ begin
   end if;
 
   -- Every browser-facing RPC must be callable by authenticated users only.
-  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text)','EXECUTE')
+  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
      or has_function_privilege('anon','public.apply_as_seller(text,text,text,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.review_seller_application(uuid,boolean,text)','EXECUTE')
      or has_function_privilege('anon','public.review_seller_application(uuid,boolean,text)','EXECUTE')
@@ -185,6 +185,34 @@ begin
      or not has_column_privilege('authenticated','public.profiles','phone','UPDATE') then
     raise exception 'Authenticated users may update only profile display_name and phone columns';
   end if;
+
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='seller_application_documents' and c.relrowsecurity
+  ) or not exists (
+    select 1 from storage.buckets where id='seller-application-documents' and public=false
+      and file_size_limit=10485760
+  ) then raise exception 'Private seller-application evidence storage or RLS is missing'; end if;
+  if has_table_privilege('anon','public.seller_application_documents','SELECT')
+     or has_table_privilege('anon','public.seller_application_documents','INSERT')
+     or has_table_privilege('authenticated','public.seller_application_documents','UPDATE')
+     or has_table_privilege('authenticated','public.seller_application_documents','TRUNCATE')
+     or not has_table_privilege('authenticated','public.seller_application_documents','INSERT')
+     or not has_table_privilege('authenticated','public.seller_application_documents','SELECT') then
+    raise exception 'Seller application evidence table grants are too broad or incomplete';
+  end if;
+  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
+     or has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Seller application RPC must require the qualifying business identifier';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and policyname='seller_app_docs_insert' and cmd='INSERT'
+  ) or not exists (
+    select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and policyname='seller_app_docs_read' and cmd='SELECT'
+  ) then raise exception 'Private seller application Storage policies are missing'; end if;
 
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
