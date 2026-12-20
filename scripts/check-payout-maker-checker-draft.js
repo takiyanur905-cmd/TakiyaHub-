@@ -26,6 +26,10 @@ requireText(sql, 'add column if not exists rejected_at', 'rejection timestamp co
 requireText(sql, 'add column if not exists rejection_reason', 'mandatory rejection reason field missing');
 requireText(sql, 'add column if not exists paid_by', 'settlement actor column missing');
 requireText(sql, 'approved_by <> paid_by', 'database actor inequality constraint missing');
+requireText(sql, 'seller_payout_approval_actor_time_pair', 'approval actor/time consistency constraint missing');
+requireText(sql, 'seller_payout_rejection_actor_time_reason', 'rejection actor/time/reason consistency constraint missing');
+requireText(sql, 'seller_payout_status_actor_consistency', 'payout lifecycle status consistency constraint missing');
+requireText(sql, 'validate constraint seller_payout_status_actor_consistency', 'legacy lifecycle rows are not fail-closed validated');
 requireText(sql, 'for update;', 'payout row lock missing');
 requireText(sql, 'v_request.approved_by=auth.uid()', 'same-admin settlement rejection missing');
 requireText(sql, 'different finance administrator must confirm settlement', 'maker-checker rejection message missing');
