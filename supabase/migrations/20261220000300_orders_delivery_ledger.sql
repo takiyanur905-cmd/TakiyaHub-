@@ -203,7 +203,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_product_id uuid;
 begin
@@ -232,7 +232,7 @@ begin
       and seller_profile.role='seller'
       and seller_profile.is_active=true
   );
-end $;
+end $$;
 revoke all on function public.can_read_digital_product_file(text) from public,anon;
 grant execute on function public.can_read_digital_product_file(text) to authenticated;
 
