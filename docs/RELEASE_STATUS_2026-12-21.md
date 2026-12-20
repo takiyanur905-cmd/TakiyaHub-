@@ -12,11 +12,13 @@
 
 ## CI evidence
 
-- GitHub Actions Run `50693670707` passed all six jobs on exact commit `ff79a51e569e91e1dce2d3eabc054aebd72e6707`.
-- The full-schema PostgreSQL workflow already applies migrations 001–012 in order. The step label was stale (it said 001–010); the workflow label has now been corrected.
-- The existing `release_gate_assertions.sql` already checked the Migration 012 seller-evidence table, private bucket, grants and Storage policies.
-- Follow-up commit `461f6b63e8f81ff152ffc5c4008d6c686a5e06f0` adds a global assertion that every public SECURITY DEFINER function pins `search_path`, anon has no effective EXECUTE, and exactly 14 reviewed public SECURITY DEFINER RPCs are callable by authenticated users. A new CI run for the follow-up head is required before this additional assertion can be called CI-verified.
-- All PostgreSQL workflow tests use disposable databases. They do not prove live JWT-role behavior, real Auth/email, deployed browser journeys, or provider integrations.
+- Latest PR head: `3f9f1e4c11cd0cc08a7b67250b2de437a530c954`.
+- Push workflow run `50696309814` completed successfully with all six jobs passing.
+- Pull-request workflow run `50696313802` completed successfully with all six jobs passing on the same exact head.
+- Passing jobs: `seller-net-payable-postgres-test`, `staging-payout-maker-checker-draft-test`, `static-checks`, `migration-release-gate`, `payout-maker-checker-postgres-test`, and `full-schema-postgres-release-gate`.
+- The full-schema disposable PostgreSQL job applied migrations 001–012, ran global SECURITY DEFINER assertions, seller-evidence owner/admin RLS runtime checks, payout lifecycle/RLS checks, payment earning-recognition checks, cumulative partial-refund regression, and concurrent settlement race tests.
+- The isolated Seller NET job passed payment/payout NET lifecycle, integrated refund debt/future NET payout, and Seller NET ledger release assertions.
+- These are CI tests on disposable PostgreSQL fixtures. They do not prove the current Live main-schema payment RPC matches the owner's Seller NET policy, nor do they replace live JWT/Auth/email/browser/provider testing.
 
 Current detailed review: `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`.
 
