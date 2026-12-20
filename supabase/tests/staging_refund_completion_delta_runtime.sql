@@ -147,7 +147,7 @@ begin
     );
     raise exception 'duplicate refund approval unexpectedly succeeded';
   exception when others then
-    if sqlerrm not like '%refund is not reviewable%' then raise; end if;
+    if sqlerrm not like '%refund is not awaiting review%' then raise; end if;
   end;
 end $$;
 
