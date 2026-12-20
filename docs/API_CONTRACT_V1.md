@@ -25,6 +25,7 @@ All routes below are server-side contracts to implement. They are not live endpo
 - `GET /api/v1/seller/overview` — seller-owned order and payable summaries.
 - `GET /api/v1/seller/orders` — seller-owned orders.
 - `GET /api/v1/seller/commissions` — approved, reversed and paid commission statement.
+- `GET /api/v1/seller/statement` — seller-only totals for pending, gross approved, refund adjustments, reserved payouts, paid payouts and available balance; backed by `seller_commission_statement()`.
 - `GET /api/v1/seller/payouts` — own payout requests and status.
 - `POST /api/v1/seller/payouts` — request payout; server calculates available payable balance.
 
