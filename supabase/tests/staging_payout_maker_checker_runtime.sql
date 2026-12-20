@@ -30,8 +30,42 @@ begin
   end;
 end $$;
 
--- Finance Admin B completes the externally evidenced payout.
+-- No seller earnings have been posted yet: settlement must fail closed.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payout(
+      :'payout_id'::uuid,'paid','No earned balance exists','https://proof.example/receipt-123'
+    );
+    raise exception 'TEST FAILED: payout exceeded zero seller payable balance';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'seller payable balance is insufficient' then
+      raise exception 'TEST FAILED: unexpected insufficient-balance error: %',v_message;
+    end if;
+  end;
+end $;
+
+-- Simulate a verified earning recognition: 7,000 paisa credited to the
+-- seller liability account, balanced against the clearing asset.
+select public.post_journal_entry(
+  'test-seller-earning-seed','test_seller_earning',null,
+  'Disposable fixture: verified seller earnings',
+  jsonb_build_array(
+    jsonb_build_object(
+      'account_id',(select id from public.ledger_accounts where owner_user_id='00000000-0000-0000-0000-000000000001' and account_type='liability'),
+      'debit_paisa',0,'credit_paisa',7000
+    ),
+    jsonb_build_object(
+      'account_id',(select id from public.ledger_accounts where account_code='cash_clearing'),
+      'debit_paisa',7000,'credit_paisa',0
+    )
+  )
+);
+
+-- Finance Admin B completes the externally evidenced payout from the earned balance.
 select public.admin_review_payout(:'payout_id'::uuid,'paid','Provider transfer verified','https://proof.example/receipt-123');
 
 -- A second settlement must fail and must not create a second journal.
@@ -71,6 +105,45 @@ begin
     raise exception 'TEST FAILED: journal/events/reviews counts %, %, %',n_journals,n_events,n_reviews;
   end if;
 end $$;
+
+-- A second payout larger than the remaining 2,000 paisa liability must fail.
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001','test-payout-key-overspend',2500,'provider','***1234');
+select id as overspend_payout_id from public.payouts
+ where idempotency_key='test-payout-key-overspend' \\gset
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.admin_review_payout(:'overspend_payout_id'::uuid,'approved','Second payout approval',null);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payout(
+      :'overspend_payout_id'::uuid,'paid','Attempt to exceed earned balance','https://proof.example/receipt-overspend'
+    );
+    raise exception 'TEST FAILED: payout exceeded remaining seller payable';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'seller payable balance is insufficient' then
+      raise exception 'TEST FAILED: unexpected overspend rejection: %',v_message;
+    end if;
+  end;
+end $;
+
+do $
+declare v_balance bigint;
+begin
+  select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)::bigint into v_balance
+    from public.journal_lines jl
+    where jl.account_id=(select id from public.ledger_accounts
+      where owner_user_id='00000000-0000-0000-0000-000000000001' and account_type='liability');
+  if v_balance<>2000 then
+    raise exception 'TEST FAILED: seller payable should remain 2,000 paisa, got %',v_balance;
+  end if;
+  if (select status from public.payouts where id=:'overspend_payout_id'::uuid)<>'approved' then
+    raise exception 'TEST FAILED: rejected overspend must leave payout approved';
+  end if;
+end $;
 
 -- Event records are immutable even for the table owner; ordinary authenticated
 -- users have no UPDATE privilege and cannot mutate their own event history.
