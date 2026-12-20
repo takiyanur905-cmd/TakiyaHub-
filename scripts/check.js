@@ -1,9 +1,16 @@
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html','utf8');
 const js = fs.readFileSync('app.js','utf8');
-const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
+const config = fs.readFileSync('config.js','utf8');
+const htmlIds = [...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+const duplicateIds = htmlIds.filter((id,i)=>htmlIds.indexOf(id)!==i);
+const htmlIdSet = new Set(htmlIds);
 const usedIds = new Set([...js.matchAll(/\$\('([^']+)'\)/g)].map(m=>m[1]));
-const missing = [...usedIds].filter(id=>!htmlIds.has(id));
+const missing = [...usedIds].filter(id=>!htmlIdSet.has(id));
+if (duplicateIds.length) {
+  console.error('Duplicate HTML IDs:', [...new Set(duplicateIds)].join(', '));
+  process.exit(1);
+}
 if (missing.length) {
   console.error('Missing DOM IDs referenced by app.js:', missing.join(', '));
   process.exit(1);
@@ -12,28 +19,56 @@ if (!html.includes('./config.js') || !html.includes('./app.js')) {
   console.error('Frontend script references are missing.');
   process.exit(1);
 }
-if (/service_role\s*[:=]/i.test(fs.readFileSync('config.js','utf8'))) {
-  console.error('A service_role reference must never be placed in browser configuration.');
+if (/service_role\s*[:=]/i.test(config) || /service_role/i.test(config.replace(/\/\/[^\n]*/g,''))) {
+  console.error('A service_role key or identifier must never be placed in browser configuration.');
   process.exit(1);
 }
-for (const file of [
+const migrations = [
   'supabase/migrations/20261220000100_core_marketplace.sql',
   'supabase/migrations/20261220000200_security_hardening.sql',
   'supabase/migrations/20261220000300_orders_delivery_ledger.sql',
   'supabase/migrations/20261220000400_admin_order_operations.sql',
   'supabase/migrations/20261220000500_seller_order_view.sql'
-]) {
-  const migration = fs.readFileSync(file,'utf8');
-  const dollarQuotes = (migration.match(/\$\$/g) || []).length;
-  if (dollarQuotes % 2 !== 0) {
-    console.error('Unbalanced SQL dollar quotes:', file);
+];
+const sql = migrations.map(file => {
+  if (!fs.existsSync(file)) {
+    console.error('Missing migration:', file);
+    process.exit(1);
+  }
+  return fs.readFileSync(file,'utf8');
+});
+for (let i=0;i<sql.length;i++) {
+  const quotes = (sql[i].match(/\$\$/g) || []).length;
+  if (quotes % 2 !== 0) {
+    console.error('Unbalanced SQL dollar quotes:', migrations[i]);
     process.exit(1);
   }
 }
-for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD_RECOVERY']) {
+for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD_RECOVERY','order_status_events']) {
   if (!js.includes(required)) {
     console.error('Missing frontend integration:', required);
     process.exit(1);
   }
 }
-console.log('Static checks passed: DOM references, public config, SQL quoting and key integrations.');
+if (!sql[3].includes("current_setting('app.order_status_note'") || !sql[3].includes('note text')) {
+  console.error('Admin order notes are not persisted in audit events.');
+  process.exit(1);
+}
+if (!sql[4].includes('where oi.seller_id=auth.uid()')) {
+  console.error('Seller order RPC is missing seller ownership filter.');
+  process.exit(1);
+}
+if (!sql[2].includes('to service_role') || !sql[2].includes('from public,anon,authenticated')) {
+  console.error('Payment posting RPC is not service-role restricted.');
+  process.exit(1);
+}
+if (/\.from\(['"]orders['"]\)\.(insert|update|upsert|delete)\(/.test(js)) {
+  console.error('Browser code must not directly mutate orders.');
+  process.exit(1);
+}
+const bootstrap = fs.readFileSync('supabase/ops/bootstrap_first_admin.template.sql','utf8');
+if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_admin_count')) {
+  console.error('First-admin bootstrap must verify identity and reject existing admins.');
+  process.exit(1);
+}
+console.log('Static checks passed: unique DOM IDs, DOM references, public config, migration quoting, seller scope, admin audit and payment RPC privileges.');
