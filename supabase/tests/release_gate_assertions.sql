@@ -58,11 +58,58 @@ begin
     raise exception 'Browser roles have direct ledger mutation privileges';
   end if;
 
+  if has_table_privilege('anon','public.payment_records','SELECT')
+     or has_table_privilege('authenticated','public.payment_records','INSERT')
+     or has_table_privilege('authenticated','public.payment_records','UPDATE')
+     or has_table_privilege('authenticated','public.payment_records','DELETE')
+     or has_table_privilege('anon','public.product_files','SELECT')
+     or has_table_privilege('authenticated','public.product_files','DELETE') then
+    raise exception 'Payment or product-file metadata table grants are too broad';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname='takiyah_private_upload' and cmd='INSERT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname='takiyah_private_read' and cmd='SELECT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname='takiyah_private_update' and cmd='UPDATE'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname='takiyah_private_delete' and cmd='DELETE'
+  ) then
+    raise exception 'One or more private Storage policies are missing';
+  end if;
+
   if not exists (
     select 1 from information_schema.columns
     where table_schema='public' and table_name='payment_records' and column_name='currency'
   ) then
     raise exception 'Payment currency is not stored';
+  end if;
+
+  -- Every browser-facing RPC must be callable by authenticated users only.
+  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.review_seller_application(uuid,boolean,text)','EXECUTE')
+     or has_function_privilege('anon','public.review_seller_application(uuid,boolean,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.review_product_listing(uuid,boolean,text)','EXECUTE')
+     or has_function_privilege('anon','public.review_product_listing(uuid,boolean,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.create_order(jsonb)','EXECUTE')
+     or has_function_privilege('anon','public.create_order(jsonb)','EXECUTE')
+     or not has_function_privilege('authenticated','public.cancel_unpaid_order(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.cancel_unpaid_order(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.get_entitled_product_file(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.is_admin()','EXECUTE')
+     or has_function_privilege('anon','public.is_admin()','EXECUTE') then
+    raise exception 'One or more authenticated RPC privilege boundaries are incorrect';
   end if;
 
   if not has_function_privilege('authenticated','public.get_seller_order_items()','EXECUTE')
@@ -113,6 +160,26 @@ begin
       and policyname='order_status_events_admin_read'
   ) then
     raise exception 'Admin-only order status audit policy is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='products'
+      and policyname='products_public_read' and cmd='SELECT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='seller_applications'
+      and policyname='seller_apps_select_owner_admin' and cmd='SELECT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='orders'
+      and policyname='orders_customer_read' and cmd='SELECT'
+  ) or not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='order_items'
+      and policyname='order_items_customer_seller_admin_read' and cmd='SELECT'
+  ) then
+    raise exception 'One or more core marketplace access policies are missing';
   end if;
 end $$;
 
