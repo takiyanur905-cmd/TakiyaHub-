@@ -67,7 +67,7 @@ begin
     );
     raise exception 'same finance admin unexpectedly completed refund';
   exception when others then
-    if sqlerrm not like '%refund approver cannot complete provider settlement%' then
+    if sqlerrm not like '%a different finance administrator must complete the refund%' then
       raise;
     end if;
   end;
