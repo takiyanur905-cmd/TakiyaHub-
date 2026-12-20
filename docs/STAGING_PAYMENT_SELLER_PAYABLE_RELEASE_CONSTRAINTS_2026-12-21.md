@@ -18,7 +18,7 @@ The live `admin_complete_refund` path previously calculated cumulative commissio
    - debit `seller_commission_reversal` expense for the seller earning;
    - credit the seller-specific payable liability for the same amount.
 3. Payout completion locks the same seller liability account, reads credit-minus-debit balance, and rejects any settlement larger than the available balance.
-4. Partial-refund commission reversal locks the same seller payable account, checks sufficient balance, debits the seller liability by the incremental commission reversal, and credits the commission expense account. The payment-row lock serializes refunds for one payment; the seller-account lock serializes refunds against payouts.
+4. Partial-refund commission reversal locks the same seller payable account, checks sufficient unreserved balance, debits the seller liability by the incremental commission reversal, and credits the commission expense account. It also protects amounts reserved by open payout requests. The payment-row lock serializes refunds for one payment; the seller-account lock serializes refunds against payouts.
 5. The disposable PostgreSQL test fixture covers two partial refunds, insufficient payout, duplicate payout, concurrent settlement, payment amount mismatch, and seller earnings exceeding the order total.
 
 ## Important release blockers
