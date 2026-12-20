@@ -183,7 +183,9 @@ begin
   end if;
 
   update public.refunds
-     set status='completed'
+     set status='completed',
+         completed_by=auth.uid(),
+         completed_at=now()
    where id=v_ref.id;
 
   insert into public.refund_reviews(
