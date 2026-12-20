@@ -12,11 +12,15 @@ as $$ select exists(select 1 from public.profiles p where p.id=auth.uid() and p.
 -- Third finance identity is used only for the concurrent settlement race test.
 create table public.seller_payout_requests(
  id uuid primary key default gen_random_uuid(),seller_id uuid not null references public.profiles(id),
- amount_minor bigint not null check(amount_minor>0),status text not null default 'requested',
- admin_note text,transfer_reference text unique,reviewed_by uuid references public.profiles(id),
+ amount_minor bigint not null check(amount_minor>0),currency char(3) not null default 'BDT' check(currency='BDT'),
+ status text not null default 'requested' check(status in ('requested','approved','rejected','paid','cancelled')),
+ seller_note text check(seller_note is null or length(seller_note)<=500),
+ admin_note text check(admin_note is null or length(admin_note)<=500),
+ transfer_reference text unique,reviewed_by uuid references public.profiles(id),
  reviewed_at timestamptz,paid_at timestamptz,created_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
 );
+create unique index seller_one_open_payout_request on public.seller_payout_requests(seller_id) where status in ('requested','approved');
 create table public.ledger_accounts(
  id uuid primary key default gen_random_uuid(),seller_id uuid references public.profiles(id),
  account_type text not null,is_active boolean not null default true,currency char(3) not null default 'BDT',code text
