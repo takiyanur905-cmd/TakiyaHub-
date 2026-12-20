@@ -316,3 +316,21 @@ This materially improves confidence in SQL execution and the payout state machin
 **Next remaining release blocker:** perform a read-only, evidence-backed legacy payout inventory on the chosen canonical hosted database, then prepare a separately reviewed migration plan for any historical rows that cannot satisfy the maker-checker constraints. Do not promote draft 010 or modify a hosted database until that data disposition and owner approval are complete.
 
 No active migration was promoted, no hosted database was modified, and no real payout was sent.
+
+
+## Revision 10 — active Migration 010 and disposable PostgreSQL verification
+
+The maker-checker SQL is now promoted from the draft-only folder into the ordered active migration set as `supabase/migrations/20261220001000_seller_payout_maker_checker.sql`. The active migration adds separate approval and payer attribution, rejection actor/time/reason, status/actor consistency constraints, and an append-only payout lifecycle event table. It preserves the original approval identity when a different administrator confirms an externally completed transfer.
+
+The migration inventory and release runbook now describe ten reviewed migrations. GitHub Actions now applies Migration 010 in both disposable PostgreSQL test paths instead of applying the draft. The active source Release Gate checks the latest active payout RPC definition.
+
+**Verified CI evidence:** GitHub Actions Run #432, commit `4a41e7d13f2f5d17744d4a9829edfd4019737502`:
+- static checks: success;
+- migration source Release Gate: success;
+- full-schema PostgreSQL Release Gate: success;
+- payout maker-checker PostgreSQL lifecycle/RLS/concurrency job: success;
+- full-schema runtime and concurrent settlement race: success.
+
+The runtime race test confirms exactly one payer, one payout journal, and one paid transition. The disposable database also passed the full database Release Gate and duplicate-reference/authorization/rollback assertions.
+
+**Remaining production boundary:** These are disposable CI databases, not the user's live Supabase database. Migration 010 intentionally fails closed if historical approved/paid/rejected payout rows do not have evidence-backed actor attribution. The target database's read-only legacy preflight has not been executed, and no owner-approved row disposition or independent production SQL/security review has been supplied. Therefore no live migration was applied and no payout was activated. This migration is not authorization to accept real funds or send payouts.
