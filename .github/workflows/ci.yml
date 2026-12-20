@@ -65,4 +65,11 @@ jobs:
           grep -q "pg_advisory_xact_lock" supabase/migrations/0010_financial_idempotency_locking.sql
           grep -q "takiya-refund-key" supabase/migrations/0010_financial_idempotency_locking.sql
           grep -q "takiya-payout-key" supabase/migrations/0010_financial_idempotency_locking.sql
+          grep -q 'customer/orders/:orderId' server/src/index.ts
+          grep -q 'SELLER_LISTINGS_UNAVAILABLE' server/src/index.ts
+          grep -q '"business_directory_entries"' server/src/index.ts
+          grep -q '"appointment_services"' server/src/index.ts
+          grep -q 'evidence_submitted: Boolean(evidence_uri)' server/src/index.ts
+          grep -q 'customer order detail is protected' server/test/api.test.ts
+          grep -q 'seller listings workspace is protected' server/test/api.test.ts
           ! grep -R -nE '(service_role|sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,})' --exclude-dir=.git .
