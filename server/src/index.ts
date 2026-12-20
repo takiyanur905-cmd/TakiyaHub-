@@ -96,6 +96,24 @@ app.post("/api/v1/customer/refunds", auth, callRpc("request_refund", z.object({
   p_idempotency_key: z.string().min(12).max(128)
 })));
 
+// Affiliate attribution and earnings.
+app.post("/api/v1/affiliate/clicks", auth, callRpc("create_affiliate_click", z.object({
+  p_program_id: id, p_click_token_hash: z.string().regex(/^[a-f0-9]{64}$/)
+})));
+app.post("/api/v1/affiliate/attribute-order", auth, callRpc("attribute_affiliate_order", z.object({
+  p_order_id: id, p_click_token_hash: z.string().regex(/^[a-f0-9]{64}$/)
+})));
+app.get("/api/v1/affiliate/statement", auth, wrap(async (req, res) => {
+  const { data, error } = await req.db!.rpc("affiliate_commission_statement");
+  if (error) { res.status(503).json({ error: { code: "AFFILIATE_STATEMENT_UNAVAILABLE" } }); return; }
+  res.json({ data });
+}));
+app.get("/api/v1/admin/affiliate-reconciliation", auth, requireRoles(["super_admin","finance_admin","analyst"]), wrap(async (req, res) => {
+  const { data, error } = await req.db!.rpc("admin_affiliate_reconciliation");
+  if (error) { res.status(503).json({ error: { code: "AFFILIATE_RECONCILIATION_UNAVAILABLE" } }); return; }
+  res.json({ data });
+}));
+
 // Seller workspace.
 app.get("/api/v1/seller/orders", auth, list("orders", "id,order_number,feature_key,status,total_paisa,created_at", "seller_id"));
 app.get("/api/v1/seller/commissions", auth, list("commissions", "id,order_id,amount_paisa,rate_bps,status,created_at", "seller_id"));
