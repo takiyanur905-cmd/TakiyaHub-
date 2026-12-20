@@ -50,14 +50,14 @@ requireMatch(concurrency, /test-payout-race-0001',1000/,
   'concurrency race amount must fit the 2,000-paisa balance left by the preceding runtime test');
 requireMatch(concurrency, /payable_balance.*1000/,
   'concurrency race must assert exact remaining seller payable');
-requireMatch(fixture, /seller-payable:00000000-0000-0000-0000-000000000001[\\s\\S]*?'liability'/,
+requireMatch(fixture, /seller-payable:00000000-0000-0000-0000-000000000001[\s\S]*?'liability'/,
   'disposable fixture must include a seller-specific liability account');
 
-requireMatch(paymentDraft, /create or replace function public\\.admin_review_payment/i,
+requireMatch(paymentDraft, /create or replace function public\.admin_review_payment/i,
   'Staging payment approval override missing');
 requireMatch(paymentDraft, /seller-earning:/,
   'payment approval must post one idempotent seller earning journal');
-requireMatch(paymentDraft, /account_type='liability'[\\s\\S]*?for update/i,
+requireMatch(paymentDraft, /account_type='liability'[\s\S]*?for update/i,
   'payment approval must validate and lock the seller payable account');
 requireMatch(paymentRuntime, /seller payable should increase to 2,000 paisa/,
   'payment earning runtime balance assertion missing');
