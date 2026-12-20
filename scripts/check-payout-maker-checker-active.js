@@ -5,7 +5,7 @@ const activeFiles = fs.readdirSync(activeDir)
   .filter(name => name.endsWith('.sql'))
   .sort();
 const activeSql = activeFiles
-  .map(name => fs.readFileSync(`${activeDir}/${name}`, 'utf8'))
+  .map(name => fs.readFileSync(activeDir + '/' + name, 'utf8'))
   .join('\n');
 const releaseGate = fs.readFileSync('supabase/tests/release_gate_assertions.sql', 'utf8');
 const draftPath = 'supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql';
@@ -21,7 +21,7 @@ const requiredColumns = [
   'paid_at'
 ];
 const missingActiveColumns = requiredColumns.filter(column =>
-  !new RegExp(`\\\\b${column}\\\\b`, 'i').test(activeSql)
+  new RegExp('\\b' + column + '\\b', 'i').test(activeSql) === false
 );
 const releaseGateRequiresMakerChecker =
   releaseGate.includes('seller_payout_approval_actor_time_pair') &&
@@ -29,15 +29,15 @@ const releaseGateRequiresMakerChecker =
   releaseGate.includes('seller_payout_status_actor_consistency');
 
 const payoutFunctionMatch = activeSql.match(
-  /create\\s+or\\s+replace\\s+function\\s+public\\.admin_review_seller_payout\\s*\\([\\s\\S]*?\\)\\s*returns[\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$/i
+  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$/i
 );
-const payoutFunction = payoutFunctionMatch?.[1] || '';
+const payoutFunction = payoutFunctionMatch ? payoutFunctionMatch[1] : '';
 const missingFunctionGuards = [
-  ['approval actor attribution', /approved_by\\s*=\\s*auth\\.uid\\(\\)/i],
-  ['distinct approver and payer', /approved_by\\s*(?:<>|!=)\\s*auth\\.uid\\(\\)/i],
-  ['settlement actor attribution', /paid_by\\s*=\\s*auth\\.uid\\(\\)/i],
-  ['mandatory rejection reason', /length\\(trim\\(p_admin_note\\)\\)\\s*<\\s*5/i]
-].filter(([, pattern]) => !pattern.test(payoutFunction)).map(([label]) => label);
+  ['approval actor attribution', /approved_by\s*=\s*auth\.uid\(\)/i],
+  ['distinct approver and payer', /approved_by\s*(?:<>|!=)\s*auth\.uid\(\)/i],
+  ['settlement actor attribution', /paid_by\s*=\s*auth\.uid\(\)/i],
+  ['mandatory rejection reason', /length\(trim\(p_admin_note\)\)\s*<\s*5/i]
+].filter(([label, pattern]) => !pattern.test(payoutFunction)).map(([label]) => label);
 
 const draftIsClearlySeparated =
   /DRAFT ONLY|NOT READY TO APPLY|Do not run until/i.test(draft);
