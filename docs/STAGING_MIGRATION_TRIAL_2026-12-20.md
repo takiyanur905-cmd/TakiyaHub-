@@ -5,38 +5,37 @@
 - Project ref: `gfayftyjrbpxnajxtcve`
 - Region: `eu-west-1`
 - Project status verified: `ACTIVE_HEALTHY`
-- The production `TakiyaHub` project was not modified.
-- The legacy `takiya-win` project was paused with the user's approval to free the second free-project slot. It was not deleted.
+- Production `TakiyaHub` was not modified.
+- Legacy `takiya-win` was paused with the user's approval to free the second free-project slot. It was not deleted.
 
-## Applied to staging
-The following PR #1 foundation migrations were trialed in staging:
-1. `0001_core_platform.sql` — applied as `core_platform`.
-2. `0002_feature_domains.sql` — original source failed due to malformed PL/pgSQL dollar-quote delimiters. A staging-only patched copy was applied as `feature_domains_staging_hardened`; the SECURITY DEFINER helper's search_path was changed from `public` to empty.
-3. `0003_current_user_roles.sql` — staging-only copy applied as `current_user_roles_staging_hardened`; SECURITY DEFINER search_path changed to empty.
-4. `0004_financial_workflows.sql` — staging-only copy applied as `financial_workflows_staging_hardened`; six SECURITY DEFINER functions had search_path changed from `public` to empty.
-5. `0005_rls_hardening.sql` — applied as `rls_hardening`.
+## Migration trial
+All 19 PR #1 migrations (0001–0019) were applied successfully to this isolated staging project. Several staging-only corrections were necessary:
+- `0002_feature_domains.sql`: fixed malformed DO-block dollar quoting; changed SECURITY DEFINER helper search_path from `public` to empty.
+- `0003_current_user_roles.sql`: changed SECURITY DEFINER search_path to empty.
+- `0004_financial_workflows.sql`: changed all six SECURITY DEFINER function search_paths to empty.
+- `0006_admin_delivery_ledger.sql`: fixed three malformed function-body dollar delimiters and changed SECURITY DEFINER search_paths to empty.
+- `0007`–`0019`: changed SECURITY DEFINER function search_paths from `public` to empty before applying.
+- Original GitHub branch migration files were not modified by these staging patches.
 
-The original GitHub branch files were not changed by these staging patches.
+## Post-migration catalog verification
+- 44 public tables found.
+- 44/44 public tables have RLS enabled; 0 RLS-disabled public tables.
+- RLS policies exist for 40 tables. Four tables intentionally currently have no policies: `journal_entries`, `journal_lines`, `ledger_accounts`, and `user_roles`. With RLS enabled and no policies, API roles are denied by default. Confirm intended privileged access before adding policies.
+- SECURITY DEFINER functions were reviewed for search_path. One inherited function, `post_journal_entry(text,text,uuid,text,jsonb)`, was separately changed to an empty search_path and its ACL confirmed as postgres/service_role only.
+- Two trigger-only affiliate commission functions had EXECUTE revoked from PUBLIC, anon and authenticated; catalog checks confirmed anon/authenticated cannot invoke them directly.
+- Security Advisor now reports no anon-executable SECURITY DEFINER warnings. It reports 31 authenticated-executable SECURITY DEFINER warnings, including intended role-guarded admin/customer/seller RPCs. These require role/JWT authorization tests, not blanket revocation.
+- Security Advisor's four no-policy RLS findings are the ledger and role tables above; do not add broad read/write policies just to silence the informational lint.
 
-## Verification
-- PostgreSQL 17.12.
-- 40 public tables found.
-- 40/40 public tables have RLS enabled.
-- Security Advisor reported 4 RLS-enabled tables with no policies (`journal_entries`, `journal_lines`, `ledger_accounts`, `user_roles`). These are currently deny-by-default; confirm intended privileged access before changing.
-- Security Advisor reported 8 authenticated-executable SECURITY DEFINER functions. These include role-introspection and financial/admin RPCs; their internal role checks and grants require further review and JWT tests. Do not broadly revoke without checking app dependencies.
-- No Auth users or JWT role-isolation tests have been created/run in this staging trial.
-- No live payment provider, webhook, seller payout, or real-money transfer was activated.
-
-## Blockers
-- `0002_feature_domains.sql` in the PR branch contains malformed DO-block dollar quoting and an unsafe `search_path = public` on `has_any_role`; staging-only corrections were needed.
-- `0003_current_user_roles.sql` and `0004_financial_workflows.sql` also used `search_path = public` on SECURITY DEFINER functions; staging-only copies use an empty search_path.
-- `0006_admin_delivery_ledger.sql` failed preflight because its DO-block delimiter check did not pass. It was not applied.
-- Migrations `0007`–`0019` have not been applied.
-- PR #1 remains draft/unmerged. Its schema is not yet compatible with production main, and staging trial does not authorize merging or production deployment.
+## Not yet verified
+- No Auth test users were created; anonymous/customer/seller/admin JWT isolation tests remain pending.
+- No actual concurrent payout/refund/order tests have been run.
+- No payment provider, signed webhook, live seller payout or real-money payment has been activated.
+- The migrations' successful application proves SQL parsed and applied in staging; it does not prove all business logic or authorization paths are correct.
+- PR #1 remains draft/unmerged and is still incompatible with production main's schema/frontend. Do not merge or deploy this branch to production based only on the staging trial.
 
 ## Next release gates
-1. Repair and review `0006` before attempting it.
-2. Review all remaining SECURITY DEFINER functions for empty search_path and fully schema-qualified references.
-3. Apply remaining migrations sequentially in staging only, with a rollback/recovery plan.
-4. Run JWT tests for anonymous/customer/seller/admin roles, RLS isolation, payout/refund authorization, idempotency and concurrency.
-5. Only after those gates pass, plan a separate production-compatible vertical slice and browser/API integration.
+1. Review the 31 authenticated SECURITY DEFINER RPCs individually for role checks, grants, search_path and ownership isolation.
+2. Create controlled staging customer/seller/admin test identities and run JWT/RLS tests.
+3. Test order/refund/payout idempotency and concurrency, including negative/unauthorized cases.
+4. Verify API/frontend integration against the staging schema and run browser smoke tests.
+5. Only then design a production-compatible vertical-slice migration; no production migration is authorized by this trial.
