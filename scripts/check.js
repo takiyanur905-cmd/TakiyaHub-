@@ -58,7 +58,7 @@ if (!sql[4].includes('where oi.seller_id=auth.uid()')) {
   console.error('Seller order RPC is missing seller ownership filter.');
   process.exit(1);
 }
-if (!sql[2].includes("auth.role() is distinct from 'service_role'") || !sql[2].includes('currency char(3)') || !sql[2].includes('upper(trim(p_currency))') || !sql[2].includes('to service_role') || !sql[2].includes('from public,anon,authenticated')) {
+if (!sql[2].includes("auth.role() is distinct from 'service_role'") || !sql[2].includes('currency char(3)') || !sql[2].includes('upper(trim(p_currency))') || !sql[2].includes('Payment retry details do not match') || !sql[2].includes('Order totals do not reconcile') || !sql[2].includes('to service_role') || !sql[2].includes('from public,anon,authenticated')) {
   console.error('Payment posting RPC is not service-role restricted.');
   process.exit(1);
 }
