@@ -32,7 +32,7 @@ end $$;
 
 -- No seller earnings have been posted yet: settlement must fail closed.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -46,7 +46,7 @@ begin
       raise exception 'TEST FAILED: unexpected insufficient-balance error: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
 -- Simulate a verified earning recognition: 7,000 paisa credited to the
 -- seller liability account, balanced against the clearing asset.
@@ -119,7 +119,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.admin_review_payout(:'overspend_payout_id'::uuid,'approved','Second payout approval',null);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -135,6 +135,7 @@ begin
   end;
 end $;
 
+reset role;
 do $
 declare v_balance bigint;
 begin
@@ -148,7 +149,7 @@ begin
   if (select status from public.payouts where id=(select id from public.payouts where idempotency_key='test-payout-key-overspend'))<>'approved' then
     raise exception 'TEST FAILED: rejected overspend must leave payout approved';
   end if;
-end $;
+end $$;
 
 -- Event records are immutable even for the table owner; ordinary authenticated
 -- users have no UPDATE privilege and cannot mutate their own event history.
