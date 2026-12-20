@@ -23,6 +23,7 @@ jobs:
           node --check scripts/check-auth-lifecycle.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
+          node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
@@ -48,6 +49,8 @@ jobs:
         run: node scripts/check-refund-release-guard.js
       - name: Check digital transfer release boundary
         run: node scripts/check-digital-transfer-release-guard.js
+      - name: Check Staging refund delta and maker-checker draft
+        run: node scripts/check-staging-refund-draft.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
