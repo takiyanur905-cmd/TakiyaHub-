@@ -359,18 +359,37 @@ begin
     raise exception 'Order totals do not reconcile with its line items';
   end if;
 
+  -- Largest-remainder allocation: each seller receives floor(pro-rata share),
+  -- then the remaining minor units go to the largest fractional remainders.
+  -- This prevents a small final seller from absorbing all rounding remainder.
   for v_seller in
-    select seller_id,sum(line_total_minor)::bigint as gross
-    from public.order_items where order_id=p_order_id
-    group by seller_id order by seller_id
+    with seller_gross as (
+      select seller_id,sum(line_total_minor)::bigint as gross
+      from public.order_items
+      where order_id=p_order_id
+      group by seller_id
+    ),
+    base_shares as (
+      select seller_id,gross,
+             floor(p_commission_minor::numeric*gross/v_order.subtotal_minor)::bigint as base_commission,
+             mod(p_commission_minor::numeric*gross,v_order.subtotal_minor::numeric) as remainder_numerator
+      from seller_gross
+    ),
+    ranked_shares as (
+      select seller_id,gross,base_commission,
+             (p_commission_minor::numeric-sum(base_commission) over ()) as residual_minor_units,
+             row_number() over (order by remainder_numerator desc,seller_id) as remainder_rank
+      from base_shares
+    )
+    select seller_id,gross,
+           base_commission + case when remainder_rank<=residual_minor_units then 1 else 0 end as commission_minor
+    from ranked_shares
+    order by seller_id
   loop
-    v_seller_index := v_seller_index + 1;
     v_seller_gross := v_seller.gross;
-    if v_seller_index=v_seller_count then
-      v_seller_commission := p_commission_minor-v_allocated_commission;
-    else
-      v_seller_commission := floor(p_commission_minor::numeric*v_seller_gross/v_order.subtotal_minor)::bigint;
-      v_allocated_commission := v_allocated_commission+v_seller_commission;
+    v_seller_commission := v_seller.commission_minor;
+    if v_seller_commission<0 or v_seller_commission>v_seller_gross then
+      raise exception 'Allocated seller commission exceeds seller gross';
     end if;
 
     insert into public.ledger_accounts(code,name,account_type,seller_id)
