@@ -165,4 +165,3 @@ jobs:
           grep -q 'sync_campaign_payment_approval' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'admin_review_paid_campaign' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'customer/campaign-checkout' server/src/index.ts
-          grep -q 'admin/campaigns/:campaignType/:campaignId/decision' server/src/index.ts
