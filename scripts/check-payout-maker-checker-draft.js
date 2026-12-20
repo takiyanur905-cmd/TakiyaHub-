@@ -18,6 +18,9 @@ function requireText(text, phrase, message) {
 }
 
 requireText(sql, 'add column if not exists approved_by', 'approval actor column missing');
+requireText(sql, 'add column if not exists approved_at', 'approval timestamp column missing');
+requireText(sql, 'add column if not exists rejected_at', 'rejection timestamp column missing');
+requireText(sql, 'add column if not exists rejection_reason', 'mandatory rejection reason field missing');
 requireText(sql, 'add column if not exists paid_by', 'settlement actor column missing');
 requireText(sql, 'approved_by <> paid_by', 'database actor inequality constraint missing');
 requireText(sql, 'for update;', 'payout row lock missing');
@@ -25,6 +28,9 @@ requireText(sql, 'v_request.approved_by=auth.uid()', 'same-admin settlement reje
 requireText(sql, 'different finance administrator must confirm settlement', 'maker-checker rejection message missing');
 requireText(sql, 'create table if not exists public.seller_payout_events', 'append-only payout event table missing');
 requireText(sql, 'create trigger seller_payout_event_capture', 'status event capture trigger missing');
+requireText(sql, 'after insert or update on public.seller_payout_requests', 'initial request creation event capture missing');
+requireText(sql, "if tg_op = 'INSERT' then", 'INSERT-safe event trigger branch missing');
+requireText(sql, 'A rejection reason of at least 5 characters is required', 'mandatory rejection reason enforcement missing');
 requireText(sql, 'create trigger seller_payout_events_immutable', 'audit immutability trigger missing');
 requireText(sql, 'before truncate on public.seller_payout_events', 'audit truncate guard missing');
 requireText(sql, 'ledger_transaction_is_balanced', 'balanced ledger check missing');
