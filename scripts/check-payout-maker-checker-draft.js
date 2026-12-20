@@ -102,6 +102,8 @@ requireText(releaseAssertions, "end $$;\n\nselect 'TakiyaHub database security a
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_by IS NOT NULL%'", 'database Release Gate must assert a recorded payer');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_at IS NOT NULL%'", 'database Release Gate must assert a settlement timestamp');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%approved_by <> paid_by%'", 'database Release Gate must assert distinct approver and payer');
+requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%status = ''requested''%reviewed_by IS NULL%reviewed_at IS NULL%'", 'database Release Gate must reject legacy review metadata on requested payouts');
+requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%status = ''cancelled''%reviewed_by IS NULL%reviewed_at IS NULL%'", 'database Release Gate must reject legacy review metadata on cancelled payouts');
 requireText(releaseAssertions, "has_table_privilege('authenticated','public.seller_payout_events','INSERT')", 'database Release Gate must deny direct audit-event writes');
 requireText(releaseAssertions, "not has_table_privilege('authenticated','public.seller_payout_events','SELECT')", 'database Release Gate must require authenticated RLS-protected event reads');
 requireText(releaseAssertions, "policyname='seller_payout_events_owner_admin_read'", 'database Release Gate must verify seller/admin event visibility policy');
