@@ -138,3 +138,8 @@ jobs:
           grep -q 'admin_affiliate_reconciliation' src/main.tsx
           grep -q 'affiliate_commissions_read_owner' supabase/migrations/0017_affiliate_order_attribution.sql
           grep -q 'affiliate_programs_read_active' supabase/migrations/0017_affiliate_order_attribution.sql
+          test -s supabase/migrations/0018_affiliate_program_admin_review.sql
+          grep -q 'admin_review_affiliate_program' supabase/migrations/0018_affiliate_program_admin_review.sql
+          grep -q 'admin_list_affiliate_programs' server/src/index.ts
+          grep -q 'admin affiliate program decision rejects malformed identifiers' server/test/api.test.ts
+          grep -q 'Affiliate program approvals' src/main.tsx
