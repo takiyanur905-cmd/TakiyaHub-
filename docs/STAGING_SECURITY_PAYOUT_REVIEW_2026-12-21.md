@@ -125,9 +125,9 @@ A second read-only catalog pass was performed against the live Staging project a
 
 ### ACL classification
 
-- The catalog contains 37 public SECURITY DEFINER functions.
-- 32 are executable by `authenticated`; none of the inspected functions is executable by `anon`.
-- Five are not executable by authenticated users: trigger functions `adjust_affiliate_commission_after_refund`, `create_affiliate_commission_after_payment`, `guard_campaign_owner_writes`, `handle_new_auth_user`, `sync_campaign_payment_approval`; and service-role-only/internal RPCs `claim_digital_product_download`, `finalize_digital_product_download`, `post_journal_entry`. (The trigger functions are not API-callable; internal RPC grants remain service-role restricted.)
+- The initial catalog pass recorded 37 public SECURITY DEFINER functions; a fresh count and row-by-row ACL read-back on 2026-12-21 found 40.
+- 32 are executable by `authenticated`; none of the 40 inspected functions is executable by `anon` or `PUBLIC`.
+- Eight are not executable by authenticated users: trigger functions `adjust_affiliate_commission_after_refund`, `create_affiliate_commission_after_payment`, `guard_campaign_owner_writes`, `handle_new_auth_user`, `sync_campaign_payment_approval`; and service-role-only/internal functions `claim_digital_product_download`, `finalize_digital_product_download`, `post_journal_entry`. (The trigger functions are not API-callable; internal functions remain restricted.)
 - The 32 authenticated-executable SECURITY DEFINER functions are not automatically vulnerabilities. Most admin functions contain explicit role checks; seller/customer functions generally bind operations to `auth.uid()`. The linter warning is an exposure inventory that requires review, not proof of exploitability.
 - Helper functions `has_any_role` and `is_finance_admin` are authenticated-executable. Their callers run with SECURITY DEFINER privileges, so direct authenticated execution is not required for those internal calls; evaluate revoking direct EXECUTE from authenticated after confirming no frontend or other direct RPC caller depends on them.
 - `list_published_digital_products()` is authenticated-executable and does not contain an `auth.uid()` check in its definition. This may be an intentional signed-in catalog endpoint, but its output and intended anonymous-vs-authenticated access contract should be confirmed before changing grants.
@@ -164,3 +164,8 @@ The current GitHub `main` `app.js` was read back and compared with the live Stag
 - Only two names from the inspected Staging warning inventory appear as literal strings in current `app.js` (`admin_review_seller` and `request_seller_payout`); the latter is still argument-incompatible. This does not establish compatibility through other clients, dashboards, or backend services.
 
 Decision: do not populate `config.js` with the Staging URL/key and do not enable the frontend against Staging. The correct next engineering task is a documented API/schema adapter or a deliberate migration to one canonical schema, with end-to-end tests; a blind RPC rename is unsafe.
+
+
+## ACL count correction — fresh live read-back (2026-12-21)
+
+A fresh aggregate count and row-by-row ACL query against live Staging returned 40 public SECURITY DEFINER functions: 32 executable by authenticated, zero executable by anon, and zero executable by PUBLIC. Eight are not executable by authenticated: five trigger functions and three internal/service-role-only functions. This corrects the earlier 37-function inventory count; no ACL or database changes were made. The count is based on PostgreSQL privilege checks for the roles shown, not a full review of every function body's authorization logic.
