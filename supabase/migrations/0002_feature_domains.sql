@@ -186,23 +186,24 @@ create index if not exists appointment_slots_start_idx on public.appointment_slo
 create index if not exists event_ticket_types_event_idx on public.event_ticket_types(event_id);
 
 -- RLS defaults: owners manage their own domain records; public reads only published/active catalog entries.
-do $$
-declare t text; owner_col text;
+do $
+declare r record;
 begin
- foreach t,owner_col in array array[
-  ['ad_campaigns','owner_id'],['digital_products','seller_id'],['affiliate_programs','owner_id'],
-  ['sponsored_campaigns','sponsor_id'],['service_listings','seller_id'],['classified_listings','seller_id'],
-  ['business_directory_entries','owner_id'],['job_posts','employer_id'],['courses','instructor_id'],
-  ['membership_plans','owner_id'],['saas_products','owner_id'],['events','organizer_id'],
-  ['appointment_services','provider_id'],['physical_products','seller_id'],['reseller_offers','reseller_id'],
-  ['print_products','designer_id'],['lead_forms','owner_id'],['newsletters','publisher_id']
- ] loop
-   execute format('alter table public.%I enable row level security',t);
-   execute format('create policy %I on public.%I for select to authenticated using (%I = auth.uid() or public.has_any_role(array[''super_admin'',''content_admin'',''seller_admin'']))',t||'_owner_or_admin_read',t,owner_col);
-   execute format('create policy %I on public.%I for insert to authenticated with check (%I = auth.uid())',t||'_owner_insert',t,owner_col);
-   execute format('create policy %I on public.%I for update to authenticated using (%I = auth.uid()) with check (%I = auth.uid())',t||'_owner_update',t,owner_col,owner_col);
+ for r in select * from (values
+  ('ad_campaigns','owner_id'),('digital_products','seller_id'),('affiliate_programs','owner_id'),
+  ('sponsored_campaigns','sponsor_id'),('service_listings','seller_id'),('classified_listings','seller_id'),
+  ('business_directory_entries','owner_id'),('job_posts','employer_id'),('courses','instructor_id'),
+  ('membership_plans','owner_id'),('saas_products','owner_id'),('events','organizer_id'),
+  ('appointment_services','provider_id'),('physical_products','seller_id'),('reseller_offers','reseller_id'),
+  ('print_products','designer_id'),('lead_forms','owner_id'),('newsletters','publisher_id')
+ ) as x(table_name,owner_column)
+ loop
+   execute format('alter table public.%I enable row level security',r.table_name);
+   execute format('create policy %I on public.%I for select to authenticated using (%I = auth.uid() or public.has_any_role(array[''super_admin'',''content_admin'',''seller_admin'']))',r.table_name||'_owner_or_admin_read',r.table_name,r.owner_column);
+   execute format('create policy %I on public.%I for insert to authenticated with check (%I = auth.uid())',r.table_name||'_owner_insert',r.table_name,r.owner_column);
+   execute format('create policy %I on public.%I for update to authenticated using (%I = auth.uid()) with check (%I = auth.uid())',r.table_name||'_owner_update',r.table_name,r.owner_column,r.owner_column);
  end loop;
-end $$;
+end $;
 
 alter table public.affiliate_clicks enable row level security;
 create policy affiliate_clicks_read_owner on public.affiliate_clicks for select to authenticated
