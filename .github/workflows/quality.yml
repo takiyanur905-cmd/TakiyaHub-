@@ -57,6 +57,8 @@ jobs:
         run: node scripts/check-staging-rpc-auth-matrix.js
       - name: Check Staging payout balance and concurrency contract
         run: node scripts/check-staging-payout-balance.js
+      - name: Check Staging payout concurrency shell syntax
+        run: bash -n scripts/test-staging-payout-concurrency.sh
 
   migration-release-gate:
     runs-on: ubuntu-latest
