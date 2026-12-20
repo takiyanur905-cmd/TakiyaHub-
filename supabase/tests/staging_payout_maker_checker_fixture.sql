@@ -176,6 +176,22 @@ create trigger refunds_adjust_affiliate_commission
 after update of status on public.refunds
 for each row execute function public.adjust_affiliate_commission_after_refund();
 
+grant all on public.affiliate_commissions, public.affiliate_commission_adjustments to anon, authenticated;
+alter table public.affiliate_commissions enable row level security;
+alter table public.affiliate_commission_adjustments enable row level security;
+create policy affiliate_commissions_read_owner on public.affiliate_commissions
+  for select to authenticated
+  using (referrer_user_id=auth.uid() or public.is_finance_admin());
+create policy affiliate_adjustments_read_owner on public.affiliate_commission_adjustments
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.affiliate_commissions c
+       where c.id=commission_id
+         and (c.referrer_user_id=auth.uid() or public.is_finance_admin())
+    )
+  );
+
 create table public.audit_logs(
   id uuid primary key default gen_random_uuid(),
   actor_id uuid,
@@ -287,3 +303,5 @@ begin
 end $$;
 revoke all on function public.ensure_seller_payable_account(uuid) from public,anon,authenticated;
 grant execute on function public.ensure_seller_payable_account(uuid) to authenticated;
+
+grant truncate on all tables in schema public to anon, authenticated;
