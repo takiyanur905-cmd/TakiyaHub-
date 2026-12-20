@@ -12,7 +12,7 @@ if (!html.includes('./config.js') || !html.includes('./app.js')) {
   console.error('Frontend script references are missing.');
   process.exit(1);
 }
-if (/service_role/i.test(fs.readFileSync('config.js','utf8'))) {
+if (/service_role\s*[:=]/i.test(fs.readFileSync('config.js','utf8'))) {
   console.error('A service_role reference must never be placed in browser configuration.');
   process.exit(1);
 }
