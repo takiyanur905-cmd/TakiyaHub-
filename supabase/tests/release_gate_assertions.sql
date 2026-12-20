@@ -29,15 +29,20 @@ begin
     raise exception 'Digital product storage bucket is absent or public';
   end if;
 
-  if not has_function_privilege('anon',
+  if has_function_privilege('anon',
        'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE')
-     and has_function_privilege('authenticated',
-       'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE') = false
-     and has_function_privilege('service_role',
+     or has_function_privilege('authenticated',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE')
+     or not has_function_privilege('service_role',
        'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE') then
-    null;
-  else
     raise exception 'Payment posting RPC privilege boundary is incorrect';
+  end if;
+
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='storage' and c.relname='objects' and c.relrowsecurity=true
+  ) then
+    raise exception 'Storage object RLS is not enabled';
   end if;
 
   if has_table_privilege('anon','public.orders','INSERT')
