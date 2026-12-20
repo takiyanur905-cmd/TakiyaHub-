@@ -77,7 +77,7 @@ if (!sql[6].includes('v_seller_active') ||
 }
 const sellerReviewFn = sql[0].slice(
   sql[0].indexOf('create or replace function public.review_seller_application'),
-  sql[0].indexOf('end $;', sql[0].indexOf('create or replace function public.review_seller_application')) + 7
+  sql[0].indexOf('end $$;', sql[0].indexOf('create or replace function public.review_seller_application')) + 7
 );
 if (!sellerReviewFn.includes('from public.profiles where id=v_user_id for update') ||
     !sellerReviewFn.includes('Only an active account can be approved as a seller')) {
