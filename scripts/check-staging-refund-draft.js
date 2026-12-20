@@ -12,17 +12,14 @@ const sql = fs.readFileSync(
   'utf8'
 );
 const required = [
-  [/affiliate_commission_adjustments[\s\S]*?v_target_adjustment/i, 'affiliate cumulative refund delta trigger'],
-
   [/revoke all on table public\.refunds, public\.refund_reviews from anon, authenticated/i, 'remove broad client table privileges'],
   [/grant select on table public\.refunds, public\.refund_reviews to authenticated/i, 'preserve authenticated read-only access'],
-
   [/create or replace function public\.admin_review_refund/i, 'server-side refund approval RPC'],
   [/p_decision is null or p_decision not in \('approved','rejected'\)/i, 'strict refund decision validation'],
   [/refund is not awaiting review/i, 'refund approval state transition'],
+  [/requester cannot approve own refund/i, 'requester self-approval prevention'],
   [/revoke all on function public\.admin_review_refund/i, 'refund approval privilege reset'],
   [/grant execute on function public\.admin_review_refund/i, 'authenticated RPC grant with finance-admin gate'],
-
   [/set search_path to ''/i, 'empty search_path'],
   [/decision\s*=\s*'approved'/i, 'approved refund reviewer lookup'],
   [/v_approver\s*=\s*auth\.uid\(\)/i, 'distinct refund completer'],
@@ -39,6 +36,8 @@ for (const [pattern, label] of required) {
   if (!pattern.test(sql)) throw new Error('Missing refund draft contract: ' + label);
 }
 for (const [pattern, label] of [
+  [/create trigger refunds_adjust_affiliate_commission/i, 'affiliate refund adjustment trigger in fixture'],
+  [/affiliate_commission_adjustments[\s\S]*?v_target_adjustment/i, 'affiliate cumulative refund delta trigger']
 ]) {
   if (!pattern.test(fixture)) throw new Error('Missing affiliate refund fixture contract: ' + label);
 }
