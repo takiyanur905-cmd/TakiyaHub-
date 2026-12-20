@@ -237,3 +237,19 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 - Ledger trigger hardening: `prevent_ledger_mutation()` is a SECURITY INVOKER trigger function that only raises an exception. Its search_path was changed from `public` to empty. Read-back confirms both ledger trigger functions are non-definer, empty-search_path, not directly executable by anon/authenticated, and all four ledger triggers remain enabled.
 - Current Security Advisor findings are not equivalent to confirmed vulnerabilities: 31 authenticated-executable SECURITY DEFINER functions are role-checked in source, but runtime JWT verification is still outstanding. Four no-policy internal tables remain intentionally deny-by-default.
 - No production changes, no merge, no user/payment test data, and no paid services.
+
+
+## 2026-12-20 follow-up: signed-download endpoint and admin phone minimization
+
+### Staging-only changes
+- Applied migration `secure_signed_download_finalize_and_admin_phone_scope` to Staging.
+- `admin_list_users` now returns a phone number only to `super_admin` and `support_admin`; `seller_admin` still sees seller-applicant phone numbers through the separate seller-application workflow, but no longer receives phone numbers from the general user directory. Seller-admin phone-number search in the general directory is also disabled.
+- The old customer-callable `claim_digital_product_download(uuid)` RPC has EXECUTE revoked from `PUBLIC`, `anon`, and `authenticated`, preventing direct count consumption/path disclosure.
+- Added `finalize_digital_product_download(uuid,uuid)`, callable only by `service_role`. It atomically increments the download count only when delivery ownership, expiry, and remaining limit still match. This is called only after a signed URL has been created, so signing failure does not consume a download; if the final count update loses a race, the URL is not returned.
+- Deployed Staging Edge Function `digital-product-download` (version 1, ACTIVE, platform JWT verification enabled). It accepts only a delivery ID, validates the bearer token with `auth.getUser`, looks up the delivery using the authenticated customer ID, checks expiry and count, creates a 60-second signed URL from the private `digital-deliveries` bucket using server-side credentials, then calls the service-role-only atomic finalizer. It never accepts a client-supplied bucket or object path.
+
+### Verification and limits
+- Read-back confirmed: the legacy claim RPC is not executable by anon/authenticated; the finalizer is not executable by anon/authenticated and is executable by service_role; both retain empty search_path. The Edge Function is ACTIVE with `verify_jwt=true`.
+- Read-back confirmed the seller-only Storage SELECT policy remains present. Staging currently has zero Auth users, zero digital delivery rows, and zero objects in the delivery bucket. Therefore no live customer JWT, expiry, download-limit, race, or actual file-download test has yet been possible. Do not mark the download feature production-ready until those tests pass.
+- The Admin privacy change is a least-privilege reduction, but its effect on the admin UI still needs role-specific integration checks.
+- No secrets were manually added, no test users or files were created, no payment actions were taken, and Production was not modified. PR #1 remains Draft/unmerged.
