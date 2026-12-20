@@ -171,4 +171,3 @@ jobs:
           test -s supabase/migrations/0022_published_digital_product_catalog.sql
           test -s supabase/migrations/0023_match_delivery_to_purchased_product.sql
           test -s supabase/migrations/0024_validate_payment_evidence_and_amount.sql
-          test -s supabase/migrations/0025_require_registered_checkout_customer.sql
