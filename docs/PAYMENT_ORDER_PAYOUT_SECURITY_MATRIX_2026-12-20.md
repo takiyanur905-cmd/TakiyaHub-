@@ -19,7 +19,7 @@ Source: `supabase/migrations/20261220000900_seller_payout_requests.sql`.
 ### Confirmed gap
 The same `admin_review_seller_payout` RPC handles both `approve` and `mark_paid`. It writes `reviewed_by=auth.uid()` during approval, but the paid branch does not compare the current actor with the original approver. It overwrites `reviewed_by` with the settlement actor. Therefore one admin can approve and mark the same payout paid.
 
-The maker-checker SQL and design files are drafts for a different schema generation in parts; they are not applied migrations for the main branch. Do not apply the Staging draft blindly. The main release assertion already expects `approved_by`, `paid_by`, `rejected_by`, append-only payout events and a distinct settlement actor. Those requirements are not present in migration 009, so the release gate must remain blocked until a reviewed main-schema migration implements them.
+A new main-schema draft now exists at `supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql`. It targets the BDT minor-unit tables in migrations 001–009, adds separate `approved_by`, `rejected_by`, and `paid_by` actors, enforces different approver/payer identities, and captures status changes in an append-only event table. It is deliberately stored outside `supabase/migrations/`; it has NOT been applied or executed. The earlier Staging draft remains a different schema generation and must not be applied to this main schema.
 
 ## 2. Payment posting — guarded but not ready for real payments
 
@@ -73,7 +73,7 @@ Use an isolated database and separate controlled JWT identities only after the c
 ## 5. Work required before activation
 
 1. Confirm one canonical schema generation and frontend contract.
-2. Prepare a main-schema maker-checker migration with separate approval/settlement actor columns, append-only event history, actor inequality check, immutable audit trigger, and one-time ledger settlement.
+2. Review `supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql` as a candidate main-schema maker-checker migration; do not apply it yet.
 3. Review and test that migration against the exact main migrations in an isolated PostgreSQL database.
 4. Add a versioned owner-approved commission policy and server-side deterministic calculation.
 5. Implement and verify a selected provider's webhook signature/idempotency flow in a trusted backend; no provider is selected now.
@@ -83,8 +83,13 @@ Use an isolated database and separate controlled JWT identities only after the c
 
 ## 6. Current disposition
 
-- Payouts: **BLOCKED** — same-admin approve/mark-paid gap.
+- Payouts: **BLOCKED** — migration 009 still permits same-admin approve/mark-paid; a separate main-schema draft has been prepared but is unexecuted.
 - Customer payments: **BLOCKED** — no provider webhook implementation and no approved commission policy.
 - Refunds: **NOT IMPLEMENTED**.
 - Order draft/progression source: **static source-reviewed; runtime untested**.
 - Production readiness: **NOT READY**.
+
+
+## Main-schema maker-checker draft added
+
+A draft-only migration and a GitHub Actions source-contract check have been added. The check verifies the intended SQL source patterns, but it does not parse or execute PostgreSQL and does not prove runtime authorization. The draft still requires independent SQL review and isolated-database tests before it can move into the active migration sequence.
