@@ -23,8 +23,8 @@ begin
     end if;
   end loop;
 
-  select public into v_bucket_public
-  from storage.buckets where id='takiya-product-files';
+  select b.public into v_bucket_public
+  from storage.buckets b where b.id='takiya-product-files';
   if not found or v_bucket_public is distinct from false then
     raise exception 'Digital product storage bucket is absent or public';
   end if;
@@ -85,8 +85,8 @@ begin
       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
       where n.nspname='public' and p.proname=v_routine and p.prosecdef
         and exists (
-          select 1 from unnest(coalesce(p.proconfig,array[]::text[])) cfg
-          where cfg like 'search_path=%'
+          select 1 from unnest(coalesce(p.proconfig,array[]::text[])) as settings(setting)
+          where settings.setting like 'search_path=%'
         )
     ) then
       raise exception 'SECURITY DEFINER function missing or fixed search_path absent: %',v_routine;
