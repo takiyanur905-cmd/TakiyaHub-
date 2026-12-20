@@ -98,6 +98,31 @@ end $$;
 
 -- Different finance admin completes the first partial refund.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+
+-- A 900-paisa open payout reserves most of the 1,000-paisa seller balance.
+-- A 200-paisa refund commission reversal must not consume that reservation.
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001',
+       'test-refund-reserved-payout',900,'provider','***9000');
+do $test$
+declare v_message text;
+begin
+  begin
+    perform public.admin_complete_refund(
+      '40000000-0000-0000-0000-000000000001',
+      'provider-ref-001','https://proof.example/refund-1','provider confirmed'
+    );
+    raise exception 'TEST FAILED: refund consumed seller earnings reserved for payout';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message<>'seller payable balance is reserved for pending payouts' then
+      raise exception 'TEST FAILED: unexpected payout-reservation error: %',v_message;
+    end if;
+  end;
+end
+$test$;
+delete from public.payouts where idempotency_key='test-refund-reserved-payout';
+
 select public.admin_complete_refund(
  '40000000-0000-0000-0000-000000000001',
  'provider-ref-001','https://proof.example/refund-1','provider confirmed'
