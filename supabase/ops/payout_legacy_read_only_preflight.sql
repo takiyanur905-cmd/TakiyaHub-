@@ -14,7 +14,8 @@ from public.seller_payout_requests
 group by status
 order by status;
 
--- Rows that would require evidence-backed disposition before lifecycle constraints validate.
+-- Every legacy approved/paid/rejected row requires evidence-backed disposition: migration 009
+-- has only one reviewer field and cannot prove the separate approver/payer identities added here.
 select
   id,
   status,
@@ -22,29 +23,24 @@ select
   reviewed_at,
   paid_at,
   case
-    when status='approved' and (reviewed_by is null or reviewed_at is null)
-      then 'approved_without_reviewer_evidence'
-    when status='paid' and (reviewed_by is null or reviewed_at is null or paid_at is null
-      or transfer_reference is null or length(trim(transfer_reference)) < 4)
-      then 'paid_without_complete_legacy_evidence'
-    when status='rejected' and (reviewed_by is null or reviewed_at is null
-      or length(trim(coalesce(admin_note,''))) < 5)
-      then 'rejected_without_complete_legacy_evidence'
+    when status='approved'
+      then 'legacy_approved_requires_new_actor_attribution_review'
+    when status='paid'
+      then 'legacy_paid_requires_new_approver_and_payer_attribution_review'
+    when status='rejected'
+      then 'legacy_rejected_requires_new_actor_time_reason_attribution_review'
     when status in ('requested','cancelled') and (reviewed_by is not null or reviewed_at is not null
       or paid_at is not null or transfer_reference is not null)
       then 'unexpected_legacy_review_or_settlement_fields'
   end as disposition_reason
 from public.seller_payout_requests
 where
-  (status='approved' and (reviewed_by is null or reviewed_at is null))
-  or (status='paid' and (reviewed_by is null or reviewed_at is null or paid_at is null
-      or transfer_reference is null or length(trim(transfer_reference)) < 4))
-  or (status='rejected' and (reviewed_by is null or reviewed_at is null
-      or length(trim(coalesce(admin_note,''))) < 5))
+  status in ('approved','paid','rejected')
   or (status in ('requested','cancelled') and (reviewed_by is not null or reviewed_at is not null
       or paid_at is not null or transfer_reference is not null))
 order by created_at, id;
 
--- Expected result before draft validation: zero rows in the second query.
+-- Expected result before draft validation: zero rows in the second query. All legacy
+-- approved/paid/rejected rows are deliberately listed even when their old fields look complete.
 -- Any returned row needs an owner-approved, evidence-backed disposition.
 -- Never manufacture approved_by, paid_by, rejected_by, or historical timestamps.
