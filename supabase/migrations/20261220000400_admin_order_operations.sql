@@ -9,6 +9,7 @@ create table if not exists public.order_status_events (
   old_status public.order_status,
   new_status public.order_status not null,
   actor_id uuid references public.profiles(id),
+  note text check (note is null or length(note) <= 500),
   changed_at timestamptz not null default now()
 );
 alter table public.order_status_events enable row level security;
@@ -23,8 +24,8 @@ returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   if new.status is distinct from old.status then
-    insert into public.order_status_events(order_id,old_status,new_status,actor_id)
-    values(new.id,old.status,new.status,auth.uid());
+    insert into public.order_status_events(order_id,old_status,new_status,actor_id,note)
+    values(new.id,old.status,new.status,auth.uid(),nullif(current_setting('app.order_status_note',true),''));
   end if;
   return new;
 end $$;
@@ -57,6 +58,10 @@ begin
     raise exception 'Invalid order status transition';
   end if;
 
+  if p_note is not null and length(trim(p_note)) > 500 then
+    raise exception 'Order note must be 500 characters or fewer';
+  end if;
+  perform set_config('app.order_status_note',coalesce(trim(p_note),''),true);
   update public.orders set status=p_next_status,updated_at=now()
   where id=p_order_id;
 end $$;
