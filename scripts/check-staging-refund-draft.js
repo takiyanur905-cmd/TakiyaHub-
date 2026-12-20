@@ -10,7 +10,7 @@ const sql = fs.readFileSync(
 const required = [
   [/create or replace function public\.admin_review_refund/i, 'server-side refund approval RPC'],
   [/p_decision is null or p_decision not in \('approved','rejected'\)/i, 'strict refund decision validation'],
-  [/refund is not reviewable/i, 'refund approval state transition'],
+  [/refund is not awaiting review/i, 'refund approval state transition'],
   [/revoke all on function public\.admin_review_refund/i, 'refund approval privilege reset'],
   [/grant execute on function public\.admin_review_refund/i, 'authenticated RPC grant with finance-admin gate'],
 
