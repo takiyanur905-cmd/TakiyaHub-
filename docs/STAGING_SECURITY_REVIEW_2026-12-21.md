@@ -9,7 +9,7 @@ This report describes the current Staging schema only. Staging is not the canoni
 ## Confirmed positive controls
 
 - All inspected public tables have RLS enabled.
-- All 32 SECURITY DEFINER functions inspected have an explicit function-level `search_path` setting (empty or empty plus `pg_temp`).
+- All SECURITY DEFINER functions returned by the catalog inspection have an explicit function-level `search_path` setting (empty or empty plus `pg_temp`). The linter separately reports 32 of these as executable by `authenticated`.
 - None of the inspected SECURITY DEFINER functions is executable by `anon`.
 - The four tables reported by the linter as RLS-enabled with no policies — `journal_entries`, `journal_lines`, `ledger_accounts`, and `user_roles` — also have no direct SELECT/INSERT/UPDATE/DELETE privilege for `authenticated` or `anon`. This appears intentionally closed rather than an exposure.
 - The digital delivery table has an authenticated SELECT policy limited to the customer or seller participants; direct authenticated writes are not granted.
