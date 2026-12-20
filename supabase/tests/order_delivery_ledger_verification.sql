@@ -3,7 +3,7 @@
 -- manual test cases; they are NOT a substitute for separate JWT-based tests.
 -- Use staging only and never use real customer funds.
 
--- 1) Verify required tables, bucket privacy, and RLS.
+-- 1) Verify required tables, bucket privacy, currency capture and RLS.
 select c.relname,c.relrowsecurity
 from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname='public'
@@ -12,6 +12,11 @@ order by c.relname;
 
 select id,name,public,file_size_limit
 from storage.buckets where id='takiya-product-files';
+
+select column_name,data_type,column_default
+from information_schema.columns
+where table_schema='public' and table_name='payment_records'
+  and column_name in ('amount_minor','currency','status');
 
 -- 2) Inspect RPC privileges. Browser roles must not execute payment posting.
 select routine_name,grantee,privilege_type
