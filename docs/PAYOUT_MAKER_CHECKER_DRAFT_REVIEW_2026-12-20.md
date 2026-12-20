@@ -111,3 +111,17 @@ The SQL Release Gate now inspects the validated lifecycle constraint for all thr
 The draft source checker also requires these paid-state conditions and verifies that the database Release Gate checks them. This closes a gap where a test could previously confirm the distinct-actor RPC branch but fail to assert that the stored paid row itself contains a separate payer and settlement timestamp.
 
 The Release Gate script is a database assertion suite, not a migration and not a test that has been executed. The updated SQL has not been run against PostgreSQL. The maker-checker draft remains outside active migrations and NOT READY TO APPLY.
+
+
+## Revision 5 — legacy attribution evidence matrix
+
+Added `docs/PAYOUT_LEGACY_ATTRIBUTION_EVIDENCE_MATRIX_2026-12-20.md` after comparing each status branch in active migration 009 with the proposed actor fields.
+
+Key source-derived distinction:
+- For an `approved` row, `reviewed_by/reviewed_at` are written by the approval branch and may be candidates for approval attribution after row-level provenance is checked.
+- For a `rejected` row, those fields and `admin_note` may be candidates for rejection attribution only when actor/time/reason are present and independently supported.
+- For a `paid` row, migration 009 writes `reviewed_by=auth.uid()` again during settlement. The old row therefore cannot prove the original approver; a populated reviewer field must not be copied into both actor fields.
+
+A completed legacy paid payout must not be cancelled or recreated just to satisfy new columns. Any exception for historical rows must be narrow, immutable, tied to an owner-approved pre-activation row set, and incapable of bypassing maker-checker for new payouts.
+
+This is still documentation/source review only. No legacy rows were queried, no backfill was written, no SQL was executed, and no database was changed.
