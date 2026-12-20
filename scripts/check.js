@@ -116,6 +116,22 @@ for (const required of ['payment_records','ledger_transactions','seller_payout_r
     process.exit(1);
   }
 }
+const inspectionFiles = [
+  'supabase/ops/inspect_migration_history.sql',
+  'supabase/ops/inspect_live_schema.sql'
+];
+for (const file of inspectionFiles) {
+  if (!fs.existsSync(file)) {
+    console.error('Missing read-only Supabase inspection query:', file);
+    process.exit(1);
+  }
+  const source = fs.readFileSync(file,'utf8').replace(/--[^\\n]*/g,'').trim();
+  const statements = source.split(';').map(x=>x.trim()).filter(Boolean);
+  if (!statements.length || statements.some(statement => !/^(select|with)\\b/i.test(statement))) {
+    console.error('Supabase inspection queries must contain SELECT/CTE statements only:', file);
+    process.exit(1);
+  }
+}
 const refundGatePath = 'supabase/ops/refund_accounting_policy_gate.md';
 if (!fs.existsSync(refundGatePath)) {
   console.error('Missing refund accounting policy gate.');
