@@ -87,6 +87,95 @@ create table public.commission_adjustments(
   reason text not null,
   unique(commission_id,refund_id)
 );
+create table public.affiliate_clicks(id uuid primary key);
+create table public.affiliate_programs(id uuid primary key);
+create table public.affiliate_commissions(
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) unique,
+  click_id uuid not null references public.affiliate_clicks(id),
+  program_id uuid not null references public.affiliate_programs(id),
+  referrer_user_id uuid not null references auth.users(id),
+  amount_paisa bigint not null check(amount_paisa>=0),
+  rate_bps integer not null check(rate_bps between 0 and 10000),
+  status text not null default 'approved' check(status in ('approved','reversed')),
+  created_at timestamptz not null default now()
+);
+create table public.affiliate_commission_adjustments(
+  id uuid primary key default gen_random_uuid(),
+  commission_id uuid not null references public.affiliate_commissions(id),
+  refund_id uuid not null references public.refunds(id),
+  amount_paisa bigint not null check(amount_paisa>0),
+  reason text not null,
+  created_at timestamptz not null default now(),
+  unique(commission_id,refund_id)
+);
+
+create or replace function public.adjust_affiliate_commission_after_refund()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_payment public.payments%rowtype;
+  v_commission public.affiliate_commissions%rowtype;
+  v_adjustment bigint;
+  v_prior_adjustment bigint;
+  v_completed_refunds bigint;
+  v_target_adjustment bigint;
+begin
+  if old.status is distinct from new.status and new.status='completed' then
+    select * into v_payment from public.payments where id=new.payment_id;
+    if found and v_payment.amount_paisa>0 then
+      select * into v_commission
+        from public.affiliate_commissions
+       where order_id=v_payment.order_id
+       for update;
+      if found then
+        select coalesce(sum(amount_paisa),0)
+          into v_prior_adjustment
+          from public.affiliate_commission_adjustments
+         where commission_id=v_commission.id;
+        select coalesce(sum(amount_paisa),0)
+          into v_completed_refunds
+          from public.refunds
+         where payment_id=v_payment.id and status='completed';
+        v_target_adjustment:=floor(
+          (v_commission.amount_paisa::numeric
+           * least(v_completed_refunds,v_payment.amount_paisa))
+          / v_payment.amount_paisa
+        )::bigint;
+        v_adjustment:=greatest(
+          least(v_target_adjustment,v_commission.amount_paisa)-v_prior_adjustment,0
+        );
+        if v_adjustment>0 then
+          insert into public.affiliate_commission_adjustments(
+            commission_id,refund_id,amount_paisa,reason
+          )
+          values(
+            v_commission.id,new.id,v_adjustment,
+            'Pro-rata adjustment for completed customer refund'
+          )
+          on conflict(commission_id,refund_id) do nothing;
+          if (select coalesce(sum(amount_paisa),0)
+                from public.affiliate_commission_adjustments
+               where commission_id=v_commission.id)>=v_commission.amount_paisa then
+            update public.affiliate_commissions
+               set status='reversed'
+             where id=v_commission.id;
+          end if;
+        end if;
+      end if;
+    end if;
+  end if;
+  return new;
+end
+$function$;
+
+create trigger refunds_adjust_affiliate_commission
+after update of status on public.refunds
+for each row execute function public.adjust_affiliate_commission_after_refund();
+
 create table public.audit_logs(
   id uuid primary key default gen_random_uuid(),
   actor_id uuid,
