@@ -373,3 +373,19 @@ grant execute on function public.record_verified_order_payment(uuid,text,text,bi
 -- Keep direct ledger writes unavailable to browser roles.
 revoke all on public.payment_records,public.product_files from anon;
 revoke insert,update,delete on public.ledger_accounts,public.ledger_transactions,public.ledger_entries from anon,authenticated;
+
+-- Journal history is append-only. Corrections must be represented by new
+-- reversing entries, never by editing or deleting posted history.
+create or replace function public.reject_ledger_mutation()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  raise exception 'Ledger history is immutable; post a reversing transaction instead';
+end $$;
+revoke all on function public.reject_ledger_mutation() from public,anon,authenticated;
+drop trigger if exists ledger_transactions_immutable on public.ledger_transactions;
+create trigger ledger_transactions_immutable before update or delete
+on public.ledger_transactions for each row execute function public.reject_ledger_mutation();
+drop trigger if exists ledger_entries_immutable on public.ledger_entries;
+create trigger ledger_entries_immutable before update or delete
+on public.ledger_entries for each row execute function public.reject_ledger_mutation();
