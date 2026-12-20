@@ -10,6 +10,10 @@ GitHub Actions run 50661336353 (run #440), commit 8051a45c5a325f8e59e60cd8025bb5
 
 The full-schema job bootstrapped disposable Auth/Storage catalog stubs, applied migrations 001–010 in order, ran the read-only legacy payout preflight, applied the maker-checker migration, and passed full database Release Gate assertions, payout lifecycle/RLS checks, and concurrent settlement race checks. The maker-checker job also passed its two-admin lifecycle/RLS and concurrent settlement tests. Static checks include the auth lifecycle source contract, but explicitly do not prove real email delivery, sessions, recovery, or browser behavior. This is CI/disposable PostgreSQL evidence only, not a live Supabase or browser test.
 
+## Latest CI verification
+
+GitHub Actions run 50661679680 (run #442) completed successfully in all four jobs: static-checks, migration-release-gate, full-schema-postgres-release-gate, and payout-maker-checker-postgres-test. The full-schema job applied migrations 001–010 to a disposable PostgreSQL database, then passed release assertions, payout lifecycle/RLS checks, and a concurrent settlement race. The maker-checker job passed its two-admin lifecycle/RLS and concurrent settlement tests. This remains disposable CI evidence only; it does not validate either live Supabase project or real browser sessions.
+
 ## Read-only live project inventory
 
 A read-only Supabase inventory on 2026-12-20 returned:
