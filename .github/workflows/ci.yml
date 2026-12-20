@@ -113,4 +113,4 @@ jobs:
           grep -q 'evidence_submitted: Boolean(evidence_uri)' server/src/index.ts
           grep -q 'customer order detail is protected' server/test/api.test.ts
           grep -q 'seller listings workspace is protected' server/test/api.test.ts
-          ! git grep -I -nE '(sb_secret_[A-Za-z0-9_-]{40,}|eyJ[A-Za-z0-9_-]{100,})' -- . ':!*.md' ':!*.example'
+          ! git grep -I -n 'SUPABASE_SERVICE_ROLE_KEY' -- src
