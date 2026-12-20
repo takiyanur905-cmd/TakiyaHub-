@@ -1,0 +1,204 @@
+-- TakiyaHub-Staging-specific payout maker-checker remediation.
+-- DRAFT ONLY: do not apply to live Staging or any canonical database.
+-- Based on read-only Staging inventory on 2026-12-21.
+-- This migration intentionally aborts if finalized/under-review legacy payouts
+-- exist, because their historical approval actor cannot be truthfully inferred.
+-- It does not move money or create a provider integration.
+
+begin;
+
+do $$
+begin
+  if exists (
+    select 1 from public.payouts
+    where status in ('under_review','approved','processing','paid','rejected')
+  ) then
+    raise exception 'Staging payout migration blocked: legacy reviewed/finalized payouts require evidence-backed disposition before actor constraints can be validated';
+  end if;
+end $$;
+
+alter table public.payouts
+  add column if not exists approved_by uuid references auth.users(id),
+  add column if not exists approved_at timestamptz,
+  add column if not exists paid_by uuid references auth.users(id),
+  add column if not exists rejected_by uuid references auth.users(id),
+  add column if not exists rejected_at timestamptz,
+  add column if not exists rejection_reason text;
+
+alter table public.payouts
+  add constraint staging_payout_approval_pair
+    check ((approved_by is null) = (approved_at is null)) not valid,
+  add constraint staging_payout_rejection_pair
+    check (
+      (rejected_by is null and rejected_at is null and rejection_reason is null)
+      or (rejected_by is not null and rejected_at is not null
+          and length(trim(coalesce(rejection_reason,''))) >= 5)
+    ) not valid,
+  add constraint staging_payout_paid_actor_separation
+    check (
+      (status <> 'paid' and paid_by is null and paid_at is null)
+      or (status = 'paid' and approved_by is not null and approved_at is not null
+          and paid_by is not null and paid_by <> approved_by
+          and paid_at is not null and proof_uri is not null
+          and length(trim(proof_uri)) >= 8)
+    ) not valid;
+
+alter table public.payouts validate constraint staging_payout_approval_pair;
+alter table public.payouts validate constraint staging_payout_rejection_pair;
+alter table public.payouts validate constraint staging_payout_paid_actor_separation;
+
+create table if not exists public.payout_events (
+  id uuid primary key default gen_random_uuid(),
+  payout_id uuid not null references public.payouts(id) on delete restrict,
+  seller_id uuid not null references auth.users(id) on delete restrict,
+  old_status text,
+  new_status text not null,
+  actor_id uuid references auth.users(id),
+  approved_by uuid references auth.users(id),
+  paid_by uuid references auth.users(id),
+  rejected_by uuid references auth.users(id),
+  proof_uri text,
+  rejection_reason text,
+  occurred_at timestamptz not null default now()
+);
+
+create index if not exists payout_events_payout_time_idx
+  on public.payout_events(payout_id, occurred_at, id);
+
+alter table public.payout_events enable row level security;
+revoke all on public.payout_events from public, anon, authenticated;
+grant select on public.payout_events to authenticated;
+drop policy if exists payout_events_finance_or_seller_read on public.payout_events;
+create policy payout_events_finance_or_seller_read
+  on public.payout_events for select to authenticated
+  using (
+    public.is_finance_admin()
+    or seller_id = (select auth.uid())
+  );
+
+create or replace function public.reject_payout_event_mutation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'Payout events are append-only';
+end;
+$$;
+revoke all on function public.reject_payout_event_mutation() from public, anon, authenticated;
+drop trigger if exists payout_events_immutable on public.payout_events;
+create trigger payout_events_immutable
+before update or delete on public.payout_events
+for each row execute function public.reject_payout_event_mutation();
+
+create or replace function public.capture_payout_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' or new.status is distinct from old.status then
+    insert into public.payout_events(
+      payout_id,seller_id,old_status,new_status,actor_id,
+      approved_by,paid_by,rejected_by,proof_uri,rejection_reason
+    ) values (
+      new.id,new.seller_id,
+      case when tg_op='INSERT' then null else old.status end,
+      new.status,auth.uid(),new.approved_by,new.paid_by,
+      new.rejected_by,new.proof_uri,new.rejection_reason
+    );
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.capture_payout_event() from public, anon, authenticated;
+drop trigger if exists payout_event_capture on public.payouts;
+create trigger payout_event_capture
+after insert or update on public.payouts
+for each row execute function public.capture_payout_event();
+
+create or replace function public.admin_review_payout(
+  p_payout_id uuid,
+  p_decision text,
+  p_reason text,
+  p_proof_uri text default null
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.payouts%rowtype;
+  v_actor uuid := auth.uid();
+begin
+  if v_actor is null or not public.is_finance_admin() then
+    raise exception 'finance administrator required';
+  end if;
+  if p_decision not in ('approved','rejected','paid')
+     or length(trim(coalesce(p_reason,''))) < 5 then
+    raise exception 'invalid payout decision or reason';
+  end if;
+
+  select * into v from public.payouts
+   where id=p_payout_id for update;
+  if not found then raise exception 'payout not found'; end if;
+  if v.seller_id=v_actor then raise exception 'seller cannot review own payout'; end if;
+
+  if p_decision='approved' then
+    if v.status not in ('requested','under_review') then
+      raise exception 'only requested payouts can be approved';
+    end if;
+    update public.payouts
+       set status='approved', reviewed_by=v_actor, reviewed_at=now(),
+           approved_by=v_actor, approved_at=now()
+     where id=p_payout_id;
+
+  elsif p_decision='rejected' then
+    if v.status not in ('requested','under_review') then
+      raise exception 'only requested payouts can be rejected';
+    end if;
+    update public.payouts
+       set status='rejected', reviewed_by=v_actor, reviewed_at=now(),
+           rejected_by=v_actor, rejected_at=now(),
+           rejection_reason=trim(p_reason)
+     where id=p_payout_id;
+
+  else
+    if v.status not in ('approved','processing') then
+      raise exception 'only approved payouts can be marked paid';
+    end if;
+    if v.approved_by is null or v.approved_at is null then
+      raise exception 'recorded approval is required';
+    end if;
+    if v.approved_by=v_actor then
+      raise exception 'a different finance administrator must confirm payment';
+    end if;
+    if p_proof_uri is null or length(trim(p_proof_uri)) < 8 then
+      raise exception 'external transfer proof is required';
+    end if;
+    update public.payouts
+       set status='paid', paid_by=v_actor, paid_at=now(),
+           proof_uri=trim(p_proof_uri)
+     where id=p_payout_id;
+  end if;
+
+  insert into public.payout_reviews(
+    payout_id,decision,reviewer_id,reason,proof_uri
+  ) values (
+    p_payout_id,p_decision,v_actor,trim(p_reason),
+    case when p_decision='paid' then trim(p_proof_uri) else null end
+  );
+end;
+$$;
+
+revoke all on function public.admin_review_payout(uuid,text,text,text)
+  from public, anon;
+grant execute on function public.admin_review_payout(uuid,text,text,text)
+  to authenticated;
+
+commit;
+
+-- This migration records an externally completed payout only. It does not
+-- initiate a transfer. A provider integration and a reconciled ledger posting
+-- are separate release gates. Do not enable settlement until both are tested.
