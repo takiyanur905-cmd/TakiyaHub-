@@ -30,6 +30,8 @@ All routes below are server-side contracts to implement. They are not live endpo
 - `POST /api/v1/affiliate/attribute-order` — customer binds their own unpaid order to a click token before payment.
 - `GET /api/v1/affiliate/statement` — own paid-order affiliate commissions, refund adjustments and net earnings.
 - `GET /api/v1/admin/affiliate-reconciliation` — finance/analyst reconciliation for affiliate commissions and unmatched attributed clicks.
+- `GET /api/v1/admin/affiliate-programs?status=pending_review&limit=50&offset=0` — admin review queue for affiliate program applications.
+- `POST /api/v1/admin/affiliate-programs/:id/decision` — approve, reject or pause an affiliate program with a mandatory audit reason.
 - `GET /api/v1/seller/payouts` — own payout requests and status.
 - `POST /api/v1/seller/payouts` — request payout; server calculates available payable balance.
 
