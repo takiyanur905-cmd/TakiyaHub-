@@ -298,3 +298,12 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 - Added three targeted Staging-only indexes on `digital_product_deliveries(customer_id)`, `(seller_id)`, and `(product_id)` under migration `index_digital_delivery_participant_lookups`; all three definitions were read back successfully. A fresh performance scan now reports 38 unindexed foreign keys. The three new indexes are currently unused because Staging has no delivery rows or traffic; retain them for the known customer/seller/product lookup paths and reassess after realistic load tests.
 - No Auth test-user administration/sign-in tool is available in the connected Supabase toolset, so no synthetic users or emails were created. Real JWT, RLS, seller upload, customer download, expiry/limit, and concurrent-download runtime tests remain outstanding.
 - Production remains untouched; PR #1 remains Draft/unmerged. No paid services or external access grants were added.
+
+
+## Foreign-key indexing batch (2026-12-20)
+
+- Added 38 Staging-only B-tree indexes covering every remaining public-schema foreign key identified by the database audit, including affiliate, seller/listing, order/payment/refund, journal, newsletter, SaaS, and role-review relationships. Migration: `index_remaining_public_foreign_keys`.
+- Post-change catalog verification reports `public_foreign_keys_without_leading_index = 0`; the latest Supabase performance scan no longer reports the `unindexed_foreign_keys` finding.
+- The advisor now reports 56 unused indexes. This is expected in an empty, no-traffic Staging database and is not evidence that the new indexes are harmful. Do not remove indexes solely on this scan; reassess with representative query plans and workload after seed/JWT tests.
+- The 72 RLS initialization-plan warnings remain. No mass policy rewrite was applied: policy expressions need exact review and regression tests before optimization.
+- Staging only; Production untouched, PR #1 remains Draft/unmerged, no paid services or new access grants.
