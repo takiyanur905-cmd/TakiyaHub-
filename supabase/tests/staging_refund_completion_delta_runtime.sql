@@ -8,6 +8,10 @@ begin;
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000005'),
  ('00000000-0000-0000-0000-000000000006') on conflict do nothing;
+
+insert into public.user_roles(user_id,role)
+values('00000000-0000-0000-0000-000000000006','finance_admin')
+on conflict do nothing;
 values(
  '10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000001',
