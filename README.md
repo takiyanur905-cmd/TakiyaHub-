@@ -12,7 +12,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Admin order fulfilment transitions and status audit trail: `supabase/migrations/20261220000400_admin_order_operations.sql`.
 - Seller-scoped order view: `supabase/migrations/20261220000500_seller_order_view.sql`.
 - First-admin one-time runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
-- Staging checks: `supabase/tests/staging_verification.sql` and `supabase/tests/order_delivery_ledger_verification.sql`.
+- Staging checks: `supabase/tests/staging_verification.sql`, `supabase/tests/order_delivery_ledger_verification.sql`, and `supabase/tests/release_gate_assertions.sql`.
 - Static CI checks: `.github/workflows/quality.yml` and `scripts/check.js`.
 
 ## Implemented in code (not yet live-verified)
