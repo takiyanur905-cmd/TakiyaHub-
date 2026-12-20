@@ -121,7 +121,13 @@ begin
   end;
 end
 $test$;
-delete from public.payouts where idempotency_key='test-refund-reserved-payout';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.admin_review_payout(
+  (select id from public.payouts where idempotency_key='test-refund-reserved-payout'),
+  'rejected','Release test reservation after refund guard assertion',null
+);
+reset role;
 
 select public.admin_complete_refund(
  '40000000-0000-0000-0000-000000000001',
