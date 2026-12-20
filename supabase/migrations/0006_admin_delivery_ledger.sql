@@ -208,4 +208,121 @@ using(bucket_id='digital-deliveries' and exists(
  where d.storage_object_path=name and (d.customer_id=auth.uid() or d.seller_id=auth.uid())
 ));
 
+
+-- Reconciliation-safe refund completion: provider confirmation is mandatory.
+create table if not exists public.commission_adjustments (
+ id uuid primary key default gen_random_uuid(),
+ commission_id uuid not null references public.commissions(id),
+ refund_id uuid not null references public.refunds(id),
+ amount_paisa bigint not null check(amount_paisa>0),
+ reason text not null,
+ created_at timestamptz not null default now(),
+ unique(commission_id,refund_id)
+);
+alter table public.commission_adjustments enable row level security;
+drop policy if exists commission_adjustments_finance_read on public.commission_adjustments;
+create policy commission_adjustments_finance_read on public.commission_adjustments
+ for select to authenticated using(public.is_finance_admin());
+
+insert into public.ledger_accounts(account_code,account_name,account_type)
+values ('cash_clearing','Payment Provider Clearing','asset'),
+       ('refunds_payable','Refunds Payable','liability'),
+       ('seller_commission_reversal','Seller Commission Reversal','expense')
+on conflict(account_code) do nothing;
+
+create or replace function public.admin_complete_refund(
+ p_refund_id uuid,p_provider_reference text,p_proof_uri text,p_reason text
+) returns void language plpgsql security definer set search_path=public
+as $
+declare
+ v_ref public.refunds%rowtype; v_payment public.payments%rowtype;
+ v_order public.orders%rowtype; v_comm public.commissions%rowtype;
+ v_reverse bigint; v_entry uuid; v_refundable bigint;
+ v_cash uuid; v_refund_liability uuid; v_comm_expense uuid;
+begin
+ if auth.uid() is null or not public.is_finance_admin() then raise exception 'finance administrator required'; end if;
+ if length(trim(coalesce(p_provider_reference,'')))<4 or length(trim(coalesce(p_proof_uri,'')))<8
+    or length(trim(coalesce(p_reason,'')))<5 then raise exception 'provider reference, proof and reason required'; end if;
+ select * into v_ref from public.refunds where id=p_refund_id for update;
+ if not found or v_ref.status not in ('approved','processing') then raise exception 'refund is not ready for provider confirmation'; end if;
+ select * into v_payment from public.payments where id=v_ref.payment_id for update;
+ select * into v_order from public.orders where id=v_payment.order_id for update;
+ select id into v_cash from public.ledger_accounts where account_code='cash_clearing' and is_active;
+ select id into v_refund_liability from public.ledger_accounts where account_code='refunds_payable' and is_active;
+ select id into v_comm_expense from public.ledger_accounts where account_code='seller_commission_reversal' and is_active;
+ if v_cash is null or v_refund_liability is null or v_comm_expense is null then raise exception 'ledger accounts are not configured'; end if;
+ -- Reversal uses a balanced cash-clearing / refund-payable journal.
+ insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
+ values('refund:'||p_refund_id::text,'refund',p_refund_id,'Provider-confirmed customer refund',auth.uid())
+ on conflict(idempotency_key) do nothing returning id into v_entry;
+ if v_entry is not null then
+   insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+   values(v_entry,v_refund_liability,v_ref.amount_paisa,0),(v_entry,v_cash,0,v_ref.amount_paisa);
+ end if;
+ if v_order.seller_id is not null then
+   select * into v_comm from public.commissions where order_id=v_order.id and seller_id=v_order.seller_id for update;
+   if found and v_comm.amount_paisa>0 then
+     select coalesce(sum(amount_paisa),0) into v_refundable from public.refunds
+      where payment_id=v_ref.payment_id and status='completed';
+     v_reverse := least(v_comm.amount_paisa,
+       floor(v_comm.amount_paisa::numeric * (v_refundable+v_ref.amount_paisa) / greatest(v_payment.amount_paisa,1))::bigint);
+     if v_reverse>0 then
+       insert into public.commission_adjustments(commission_id,refund_id,amount_paisa,reason)
+       values(v_comm.id,v_ref.id,v_reverse,trim(p_reason)) on conflict(commission_id,refund_id) do nothing;
+       if not exists(select 1 from public.journal_entries where idempotency_key='refund-commission:'||v_ref.id::text) then
+         insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
+         values('refund-commission:'||v_ref.id::text,'commission_refund',v_ref.id,'Commission reversal for refund',auth.uid())
+         returning id into v_entry;
+         insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+         values(v_entry,v_comm_expense,v_reverse,0),(v_entry,v_refund_liability,0,v_reverse);
+       end if;
+     end if;
+     if v_refundable+v_ref.amount_paisa>=v_payment.amount_paisa then
+       update public.commissions set status='reversed' where id=v_comm.id;
+     end if;
+   end if;
+ end if;
+ update public.refunds set status='completed' where id=v_ref.id;
+ insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+ values(v_ref.id,'completed',auth.uid(),trim(p_reason))
+ on conflict(refund_id,decision) do nothing;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+ values(auth.uid(),'refund.provider_confirmed','refund',v_ref.id,
+ jsonb_build_object('provider_reference',p_provider_reference,'proof_uri',p_proof_uri,'reason',trim(p_reason)));
+end $;
+revoke all on function public.admin_complete_refund(uuid,text,text,text) from public,anon;
+grant execute on function public.admin_complete_refund(uuid,text,text,text) to authenticated;
+
+create or replace function public.admin_finance_reconciliation()
+returns jsonb language plpgsql stable security definer set search_path=public
+as $
+declare v jsonb;
+begin
+ if auth.uid() is null or not public.has_any_role(array['super_admin','finance_admin','analyst']) then
+   raise exception 'finance administrator required';
+ end if;
+ select jsonb_build_object(
+  'generated_at',now(),
+  'payments',jsonb_build_object('submitted_count',(select count(*) from public.payments where status='submitted'),
+    'approved_total_paisa',(select coalesce(sum(amount_paisa),0) from public.payments where status='approved')),
+  'refunds',jsonb_build_object('open_count',(select count(*) from public.refunds where status in ('requested','approved','processing')),
+    'completed_total_paisa',(select coalesce(sum(amount_paisa),0) from public.refunds where status='completed')),
+  'commissions',jsonb_build_object('pending_count',(select count(*) from public.commissions where status='pending'),
+    'approved_total_paisa',(select coalesce(sum(amount_paisa),0) from public.commissions where status='approved'),
+    'paid_total_paisa',(select coalesce(sum(amount_paisa),0) from public.commissions where status='paid'),
+    'adjusted_total_paisa',(select coalesce(sum(amount_paisa),0) from public.commission_adjustments)),
+  'payouts',jsonb_build_object('open_count',(select count(*) from public.payouts where status in ('requested','under_review','approved','processing')),
+    'paid_total_paisa',(select coalesce(sum(amount_paisa),0) from public.payouts where status='paid')),
+  'commission_mismatches',(select count(*) from public.commissions c join public.orders o on o.id=c.order_id
+    where c.seller_id<>o.seller_id or c.amount_paisa<>o.commission_paisa),
+  'unbalanced_journals',(select count(*) from (
+    select je.id from public.journal_entries je left join public.journal_lines jl on jl.journal_entry_id=je.id
+    group by je.id having count(jl.id)<2 or coalesce(sum(jl.debit_paisa),0)<>coalesce(sum(jl.credit_paisa),0)
+  ) x)
+ ) into v;
+ return v;
+end $;
+revoke all on function public.admin_finance_reconciliation() from public,anon;
+grant execute on function public.admin_finance_reconciliation() to authenticated;
+
 commit;
