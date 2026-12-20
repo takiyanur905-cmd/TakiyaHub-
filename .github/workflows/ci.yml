@@ -145,6 +145,11 @@ jobs:
           grep -q 'Affiliate program approvals' src/main.tsx
           test -s supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'request_campaign_checkout' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'guard_campaign_owner_writes' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'submit_campaign_payment_evidence' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'customer/payments/:paymentId/submit-evidence' server/src/index.ts
+          grep -q 'campaign payment evidence rejects non-HTTPS proof URLs' server/test/api.test.ts
+          grep -q 'submit-evidence' docs/API_CONTRACT_V1.md
           grep -q 'sync_campaign_payment_approval' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'admin_review_paid_campaign' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'customer/campaign-checkout' server/src/index.ts
