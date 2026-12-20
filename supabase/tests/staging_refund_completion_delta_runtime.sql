@@ -115,7 +115,7 @@ begin
      or has_table_privilege('authenticated','public.orders','REFERENCES') then
     raise exception 'client roles retain global table privileges that bypass/alter RLS';
   end if;
-end $;
+end $$;
 
 -- Non-admin cannot approve a refund; finance admin approval is recorded through RPC.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
@@ -230,7 +230,7 @@ select public.admin_complete_refund(
 -- Affiliate commissions and their refund adjustments follow the same owner/admin RLS.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare v_commissions integer; v_adjustments integer;
 begin
   select count(*) into v_commissions from public.affiliate_commissions;
@@ -238,9 +238,9 @@ begin
   if v_commissions<>1 or v_adjustments<>2 then
     raise exception 'affiliate referrer RLS visibility mismatch: commissions %, adjustments %',v_commissions,v_adjustments;
   end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
-do $
+do $$
 declare v_commissions integer; v_adjustments integer;
 begin
   select count(*) into v_commissions from public.affiliate_commissions;
@@ -248,9 +248,9 @@ begin
   if v_commissions<>0 or v_adjustments<>0 then
     raise exception 'non-referrer seller must not see affiliate ledger rows';
   end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $
+do $$
 declare v_commissions integer; v_adjustments integer;
 begin
   select count(*) into v_commissions from public.affiliate_commissions;
@@ -258,7 +258,7 @@ begin
   if v_commissions<>1 or v_adjustments<>2 then
     raise exception 'finance-admin affiliate RLS visibility mismatch';
   end if;
-end $;
+end $$;
 reset role;
 
 -- Reject zero-value and cumulative over-refund attempts before any ledger posting.
