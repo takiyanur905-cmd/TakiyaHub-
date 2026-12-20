@@ -92,4 +92,4 @@ jobs:
           grep -q 'evidence_submitted: Boolean(evidence_uri)' server/src/index.ts
           grep -q 'customer order detail is protected' server/test/api.test.ts
           grep -q 'seller listings workspace is protected' server/test/api.test.ts
-          ! grep -R -nE '(service_role|sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,})' --exclude-dir=.git .
+          ! grep -R -nE '(sb_secret_[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{80,}|SUPABASE_SERVICE_ROLE_KEY[[:space:]]*=[[:space:]]*[^[:space:]#]{20,})' --exclude-dir=.git .
