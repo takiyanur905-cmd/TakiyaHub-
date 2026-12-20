@@ -81,7 +81,7 @@ requireMatch(paymentDraft, /seller-earning:/,
   'payment approval must post one idempotent seller earning journal');
 requireMatch(paymentDraft, /account_type='liability'[\s\S]*?for update/i,
   'payment approval must validate and lock the seller payable account');
-requireMatch(paymentRuntime, /seller payable should increase to 2,000 paisa/,
+requireMatch(paymentRuntime, /seller payable should increase to 1,500 paisa/,
   'payment earning runtime balance assertion missing');
 requireMatch(paymentRuntime, /seller earning above order total was accepted/,
   'seller earning must be capped at order total');
