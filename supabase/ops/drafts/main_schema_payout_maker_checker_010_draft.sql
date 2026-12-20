@@ -49,7 +49,7 @@ begin
         (status='paid' and approved_by is not null and approved_at is not null and paid_by is not null and paid_at is not null and approved_by <> paid_by and transfer_reference is not null and length(trim(transfer_reference)) >= 4 and rejected_by is null and rejected_at is null and rejection_reason is null)
       ) not valid;
   end if;
-end $;
+end $$;
 
 -- Validation is deliberately fail-closed for legacy rows. Any invalid legacy
 -- approved/paid/rejected request must be dispositioned before this draft can apply.
