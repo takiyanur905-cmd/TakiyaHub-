@@ -295,11 +295,22 @@ begin
     raise exception 'refund journal already exists; manual reconciliation required';
   end if;
 
+  if v_order.seller_id is null and coalesce(v_order.commission_paisa,0)<>0 then
+    raise exception 'order without a seller cannot carry seller NET payable';
+  end if;
+
   if v_order.seller_id is not null then
     select * into v_comm
       from public.commissions
      where order_id=v_order.id and seller_id=v_order.seller_id
      for update;
+
+    if coalesce(v_order.commission_paisa,0)>0 and not found then
+      raise exception 'seller NET commission record is missing for refund';
+    end if;
+    if found and v_comm.amount_paisa<>v_order.commission_paisa then
+      raise exception 'seller commission amount does not match original order NET payable';
+    end if;
 
     if found and v_comm.amount_paisa>0 then
       select coalesce(sum(amount_paisa),0)
