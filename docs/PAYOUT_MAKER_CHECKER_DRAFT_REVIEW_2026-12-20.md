@@ -248,3 +248,24 @@ Run #405 (commit \`ba6c097d27bdcf59448acb9341b2fb8392e8235b\`) completed:
 - Active Migration Release Gate: **still blocked**, because maker-checker is not in active migration 009.
 
 The concurrency test exercises the draft's row-lock/status guard against two simultaneous sessions. It is not a full Supabase production-equivalence test and does not resolve existing hosted database legacy payout rows. The draft remains separate from active migrations and NOT READY TO APPLY.
+
+
+## Revision 16 — expanded PostgreSQL checks and full migration-chain CI
+
+Run #409 (commit \`efa88248a4a6d45ef78507d97511d79bb49cefd3\`) completed:
+- Static Checks: **successful**.
+- Disposable PostgreSQL 16 fixture build: **successful**.
+- Maker-checker draft application: **successful**.
+- Lifecycle, rejection-reason, one-open-request, seller/admin audit visibility, event ACL/immutability, and concurrent settlement tests: **successful**.
+- Concurrent race again confirmed exactly one settlement winner, one journal, and one paid transition.
+- Active Migration Release Gate: **blocked by design**, because active migration 009 does not yet contain maker-checker.
+
+The isolated runtime test now also asserts that a second open request for the same seller violates the unique partial index, that Finance Admin can read the audit trail, and that anon/authenticated cannot directly insert/update/delete payout events. This remains a purpose-built fixture test.
+
+To close the largest remaining gap, added a separate CI job \`full-schema-postgres-release-gate\` and a minimal disposable Supabase Auth/Storage catalog bootstrap. The new job attempts to apply the actual canonical migrations 001–009 in order, apply the maker-checker draft, and execute the existing full \`release_gate_assertions.sql\` against PostgreSQL 16. It uses only an ephemeral CI container and local catalog stubs; it does not connect to any hosted Supabase project.
+
+Run #411 (commit \`5ffea2cbb23e5c6c0e7b81960dedede378d7b40f\`) was started with this additional job. At the time of this revision, the full-schema job was still initializing its PostgreSQL service container; **no result is claimed yet**. The independent static checks passed, and the active-migration Release Gate remained blocked as expected.
+
+**Important scope:** the new full-schema job, if it passes, will prove that the SQL migration chain and draft execute against PostgreSQL 16 with the explicitly documented Auth/Storage stubs and that the SQL Release Gate assertions pass in that disposable environment. It will not prove equivalence to Supabase's managed Auth/Storage internals, actual hosted RLS behavior under real JWTs, real external payment transfers, legacy data compatibility, or production readiness.
+
+No active migration was changed, no hosted database was modified, and no money was transferred. Draft remains separate and NOT READY TO APPLY pending full-schema results, legacy payout evidence review, and owner approval for any hosted schema change.
