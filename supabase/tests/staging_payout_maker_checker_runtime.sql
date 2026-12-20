@@ -188,7 +188,7 @@ select 'seller-payout:'||id::text,'wrong_source',id,'Pre-existing mismatched jou
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -203,10 +203,10 @@ begin
       raise exception 'TEST FAILED: unexpected collision rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 reset role;
 
-do $
+do $$
 declare v_status text; v_balance bigint; v_lines int;
 begin
   select status into v_status from public.payouts
@@ -221,7 +221,7 @@ begin
   if v_status<>'approved' or v_balance<>2000 or v_lines<>0 then
     raise exception 'TEST FAILED: collision altered payout/ledger status %, balance %, lines %',v_status,v_balance,v_lines;
   end if;
-end $;
+end $$;
 
 -- Refund approval and provider completion must also be performed by different
 -- finance administrators.
@@ -270,7 +270,7 @@ select public.admin_complete_refund(
 );
 reset role;
 
-do $
+do $$
 declare v public.refunds%rowtype; n int;
 begin
   select * into v from public.refunds where idempotency_key='test-refund-key-0001';
@@ -283,7 +283,7 @@ begin
   select count(*) into n from public.journal_entries
    where idempotency_key='refund:'||v.id::text;
   if n<>1 then raise exception 'TEST FAILED: refund journal missing or duplicated'; end if;
-end $;
+end $$;
 
 -- A pre-existing refund journal key must not be accepted as a new refund
 -- posting. Completion must remain approved and leave the ledger untouched.
@@ -306,7 +306,7 @@ select 'refund:'||id::text,'wrong_source',id,'Pre-existing mismatched refund jou
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -322,10 +322,10 @@ begin
       raise exception 'TEST FAILED: unexpected refund collision rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 reset role;
 
-do $
+do $$
 declare v_status text; v_lines int;
 begin
   select status into v_status from public.refunds
@@ -337,7 +337,7 @@ begin
   if v_status<>'approved' or v_lines<>0 then
     raise exception 'TEST FAILED: refund collision changed status or posted lines %, %',v_status,v_lines;
   end if;
-end $;
+end $$;
 
 \echo 'Staging payout and refund maker-checker runtime tests passed.'
 
