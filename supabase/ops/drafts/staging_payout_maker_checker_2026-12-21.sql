@@ -102,15 +102,23 @@ security definer
 set search_path = ''
 as $$
 begin
-  if tg_op = 'INSERT' or new.status is distinct from old.status then
+  if tg_op = 'INSERT' then
     insert into public.payout_events(
       payout_id,seller_id,old_status,new_status,actor_id,
       approved_by,paid_by,rejected_by,proof_uri,rejection_reason
     ) values (
-      new.id,new.seller_id,
-      case when tg_op='INSERT' then null else old.status end,
-      new.status,auth.uid(),new.approved_by,new.paid_by,
-      new.rejected_by,new.proof_uri,new.rejection_reason
+      new.id,new.seller_id,null,new.status,auth.uid(),
+      new.approved_by,new.paid_by,new.rejected_by,
+      new.proof_uri,new.rejection_reason
+    );
+  elsif new.status is distinct from old.status then
+    insert into public.payout_events(
+      payout_id,seller_id,old_status,new_status,actor_id,
+      approved_by,paid_by,rejected_by,proof_uri,rejection_reason
+    ) values (
+      new.id,new.seller_id,old.status,new.status,auth.uid(),
+      new.approved_by,new.paid_by,new.rejected_by,
+      new.proof_uri,new.rejection_reason
     );
   end if;
   return new;
