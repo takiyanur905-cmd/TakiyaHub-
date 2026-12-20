@@ -38,9 +38,9 @@ begin
   if not exists (select 1 from pg_constraint where conrelid='public.seller_payout_requests'::regclass and conname='seller_payout_status_actor_consistency') then
     alter table public.seller_payout_requests add constraint seller_payout_status_actor_consistency
       check (
-        (status='requested' and approved_by is null and rejected_by is null and paid_by is null and paid_at is null and transfer_reference is null)
+        (status='requested' and reviewed_by is null and reviewed_at is null and approved_by is null and approved_at is null and rejected_by is null and rejected_at is null and rejection_reason is null and paid_by is null and paid_at is null and transfer_reference is null)
         or
-        (status='cancelled' and approved_by is null and rejected_by is null and paid_by is null and paid_at is null and transfer_reference is null)
+        (status='cancelled' and reviewed_by is null and reviewed_at is null and approved_by is null and approved_at is null and rejected_by is null and rejected_at is null and rejection_reason is null and paid_by is null and paid_at is null and transfer_reference is null)
         or
         (status='approved' and approved_by is not null and approved_at is not null and reviewed_by=approved_by and reviewed_at=approved_at and rejected_by is null and rejected_at is null and rejection_reason is null and paid_by is null and paid_at is null and transfer_reference is null)
         or
