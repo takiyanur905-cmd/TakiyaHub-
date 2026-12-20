@@ -270,7 +270,7 @@ select public.admin_complete_refund(
 );
 reset role;
 
-do $$
+do $
 declare v public.refunds%rowtype; n int;
 begin
   select * into v from public.refunds where idempotency_key='test-refund-key-0001';
@@ -283,7 +283,61 @@ begin
   select count(*) into n from public.journal_entries
    where idempotency_key='refund:'||v.id::text;
   if n<>1 then raise exception 'TEST FAILED: refund journal missing or duplicated'; end if;
-end $$;
+end $;
+
+-- A pre-existing refund journal key must not be accepted as a new refund
+-- posting. Completion must remain approved and leave the ledger untouched.
+insert into public.refunds(
+  payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
+)
+values(
+  :'refund_payment_id'::uuid,'test-refund-key-collision',1000,
+  'Refund collision guard test','approved',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000002'
+);
+insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+select id,'approved','00000000-0000-0000-0000-000000000002',
+       'Approved for refund journal collision test'
+  from public.refunds where idempotency_key='test-refund-key-collision';
+insert into public.journal_entries(idempotency_key,source_type,source_id,description)
+select 'refund:'||id::text,'wrong_source',id,'Pre-existing mismatched refund journal key'
+  from public.refunds where idempotency_key='test-refund-key-collision';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $
+declare v_message text;
+begin
+  begin
+    perform public.admin_complete_refund(
+      (select id from public.refunds where idempotency_key='test-refund-key-collision'),
+      'provider-ref-collision','https://proof.example/refund-collision',
+      'Attempt refund journal collision'
+    );
+    raise exception 'TEST FAILED: pre-existing journal key accepted as refund posting';
+  exception when others then
+    get stacked diagnostics v_message=message_text;
+    if v_message <> 'refund journal already exists; manual reconciliation required' then
+      raise exception 'TEST FAILED: unexpected refund collision rejection: %',v_message;
+    end if;
+  end;
+end $;
+reset role;
+
+do $
+declare v_status text; v_lines int;
+begin
+  select status into v_status from public.refunds
+   where idempotency_key='test-refund-key-collision';
+  select count(*) into v_lines from public.journal_lines jl
+   join public.journal_entries je on je.id=jl.journal_entry_id
+   where je.idempotency_key='refund:'||
+     (select id::text from public.refunds where idempotency_key='test-refund-key-collision');
+  if v_status<>'approved' or v_lines<>0 then
+    raise exception 'TEST FAILED: refund collision changed status or posted lines %, %',v_status,v_lines;
+  end if;
+end $;
 
 \echo 'Staging payout and refund maker-checker runtime tests passed.'
 
