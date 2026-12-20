@@ -20,7 +20,7 @@ const extra = actual.filter(name => !expected.has(name));
 const malformedSql = actual.filter(name => {
   const sql = fs.readFileSync(migrationDir + '/' + name, 'utf8');
   const quoteCount = (sql.match(/\$\$/g) || []).length;
-  return quoteCount % 2 !== 0 || /^as \$/m.test(sql) || /^end \$;$/m.test(sql);
+  return quoteCount % 2 !== 0 || /^as \$$/m.test(sql) || /^end \$;$/m.test(sql);
 });
 
 if (missing.length || extra.length || malformedSql.length) {
