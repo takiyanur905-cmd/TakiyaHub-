@@ -66,6 +66,17 @@ if (/\.from\(['"]orders['"]\)\.(insert|update|upsert|delete)\(/.test(js)) {
   console.error('Browser code must not directly mutate orders.');
   process.exit(1);
 }
+if (!fs.existsSync('supabase/tests/release_gate_assertions.sql')) {
+  console.error('Missing automated database release gate assertions.');
+  process.exit(1);
+}
+const releaseGate = fs.readFileSync('supabase/tests/release_gate_assertions.sql','utf8');
+for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files']) {
+  if (!releaseGate.includes(required)) {
+    console.error('Database release gate is missing assertion:', required);
+    process.exit(1);
+  }
+}
 const bootstrap = fs.readFileSync('supabase/ops/bootstrap_first_admin.template.sql','utf8');
 if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_admin_count')) {
   console.error('First-admin bootstrap must verify identity and reject existing admins.');
