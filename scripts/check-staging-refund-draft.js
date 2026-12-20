@@ -3,6 +3,10 @@ const runtimeTest = fs.readFileSync(
   'supabase/tests/staging_refund_completion_delta_runtime.sql',
   'utf8'
 );
+const fixture = fs.readFileSync(
+  'supabase/tests/staging_payout_maker_checker_fixture.sql',
+  'utf8'
+);
 const sql = fs.readFileSync(
   'supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql',
   'utf8'
@@ -34,6 +38,12 @@ const required = [
 ];
 for (const [pattern, label] of required) {
   if (!pattern.test(sql)) throw new Error('Missing refund draft contract: ' + label);
+}
+for (const [pattern, label] of [
+  [/create trigger refunds_adjust_affiliate_commission/i, 'affiliate refund adjustment trigger in fixture'],
+  [/affiliate_commission_adjustments[\\s\\S]*?v_target_adjustment/i, 'affiliate cumulative refund delta trigger']
+]) {
+  if (!pattern.test(fixture)) throw new Error('Missing affiliate refund fixture contract: ' + label);
 }
 if (/^do \$(?!\$)/m.test(runtimeTest) || /^end \$(?!\$);/m.test(runtimeTest)) {
   throw new Error('Refund runtime test contains a malformed dollar-quote delimiter');
