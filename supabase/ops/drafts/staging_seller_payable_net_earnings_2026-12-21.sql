@@ -62,6 +62,7 @@ begin
     set is_active=true
     where public.ledger_accounts.account_type='liability'
       and public.ledger_accounts.owner_user_id=p_seller_id
+      and public.ledger_accounts.currency='BDT'
   returning id into v_account_id;
 
   if v_account_id is null then
