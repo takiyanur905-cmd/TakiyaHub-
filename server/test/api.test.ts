@@ -26,8 +26,7 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/admin/payments")).status).toBe(401);
   });
 
-  it("malformed payout request is rejected", async () => {
-    if (!userToken) return;
+  it.skipIf(!userToken)("malformed payout request is rejected", async () => {
     const r = await call("/api/v1/seller/payouts", userToken, {
       method: "POST",
       body: JSON.stringify({ p_amount_paisa: 0, p_method: "", p_destination_masked: "x", p_idempotency_key: "short" })
@@ -35,16 +34,14 @@ describe("TakiyaHub release-gate API checks", () => {
     expect(r.status).toBe(400);
   });
 
-  it("invalid payment decision identifier is rejected before RPC", async () => {
-    if (!userToken) return;
+  it.skipIf(!userToken)("invalid payment decision identifier is rejected before RPC", async () => {
     const r = await call("/api/v1/admin/payments/not-a-uuid/decision", userToken, {
       method: "POST", body: JSON.stringify({ p_decision: "approved", p_reason: "valid reason" })
     });
     expect(r.status).toBe(400);
   });
 
-  it("cross-account customer order access remains scoped", async () => {
-    if (!userToken || !otherUserToken) return;
+  it.skipIf(!userToken || !otherUserToken)("cross-account customer order access remains scoped", async () => {
     const [a,b] = await Promise.all([
       call("/api/v1/customer/orders", userToken),
       call("/api/v1/customer/orders", otherUserToken)
@@ -56,8 +53,7 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((bb.data ?? []).some((x: {id:string})=>idsA.has(x.id))).toBe(false);
   });
 
-  it("cross-account customer order detail returns not found", async () => {
-    if (!userToken || !otherUserToken) return;
+  it.skipIf(!userToken || !otherUserToken)("cross-account customer order detail returns not found", async () => {
     const ownOrders = await call("/api/v1/customer/orders", userToken);
     expect(ownOrders.status).toBe(200);
     const payload = await ownOrders.json();
@@ -74,8 +70,7 @@ describe("TakiyaHub release-gate API checks", () => {
     expect(response.status).toBe(401);
   });
 
-  it("invalid moderation table is rejected for authenticated users", async () => {
-    if (!userToken) return;
+  it.skipIf(!userToken)("invalid moderation table is rejected for authenticated users", async () => {
     const response = await call("/api/v1/admin/moderation/not_a_table", userToken);
     expect([400,403]).toContain(response.status);
   });
@@ -163,8 +158,7 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/affiliate/statement")).status).toBe(401);
   });
 
-  it("admin affiliate program decision rejects malformed identifiers", async () => {
-    if (!userToken) return;
+  it.skipIf(!userToken)("admin affiliate program decision rejects malformed identifiers", async () => {
     expect((await call("/api/v1/admin/affiliate-programs/not-a-uuid/decision", userToken, {
       method: "POST", body: JSON.stringify({ p_decision: "approved", p_reason: "valid review reason" })
     })).status).toBe(400);
@@ -238,15 +232,18 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/admin/orders")).status).toBe(401);
   });
 
-  it("admin finance queues reject invalid status filters", async () => {
-    if (!userToken) return;
+  it.skipIf(!userToken)("admin finance queues reject invalid status filters", async () => {
     for (const path of ["/api/v1/admin/refunds?status=unknown", "/api/v1/admin/payouts?status=unknown", "/api/v1/admin/orders?status=unknown"]) {
       const response = await call(path, userToken);
       expect([400,403]).toContain(response.status);
     }
   });
 
-  it("finance credentials are optional in local smoke mode but must be supplied in release CI", () => {
-    if (process.env.RELEASE_GATE === "true") expect(financeToken).toBeTruthy();
+  it("release mode requires all role-specific test sessions", () => {
+    if (process.env.RELEASE_GATE === "true") {
+      expect(userToken, "TEST_USER_ACCESS_TOKEN is required").toBeTruthy();
+      expect(otherUserToken, "TEST_OTHER_USER_ACCESS_TOKEN is required").toBeTruthy();
+      expect(financeToken, "TEST_FINANCE_ADMIN_ACCESS_TOKEN is required").toBeTruthy();
+    }
   });
 });
