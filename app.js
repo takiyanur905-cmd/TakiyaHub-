@@ -144,7 +144,7 @@ async function applySeller(){
  }
  pendingSellerApplicationId=null;
  $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
- say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।');
+ say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন।':''));
  await loadAccountActivity();
 }
 async function submitProduct(){
