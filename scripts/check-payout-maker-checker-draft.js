@@ -80,6 +80,7 @@ requireText(sql, 'grant execute on function public.admin_review_seller_payout', 
 requireText(sql, 'DRAFT ONLY', 'draft-only warning missing');
 requireText(sql, 'does not send money', 'no-transfer boundary missing');
 requireText(review, 'currently not enforced by migration 009', 'release matrix does not disclose current migration gap');
+requireText(releaseAssertions, "end $;\n\nselect 'TakiyaHub database security assertions passed'", 'database Release Gate anonymous block must close with a balanced dollar-quote delimiter');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_by IS NOT NULL%'", 'database Release Gate must assert a recorded payer');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_at IS NOT NULL%'", 'database Release Gate must assert a settlement timestamp');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%approved_by <> paid_by%'", 'database Release Gate must assert distinct approver and payer');
