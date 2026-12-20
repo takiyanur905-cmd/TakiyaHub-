@@ -30,11 +30,11 @@ begin
   end if;
 
   if has_function_privilege('anon',
-       'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE')
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
      or has_function_privilege('authenticated',
-       'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE')
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
      or not has_function_privilege('service_role',
-       'public.record_verified_order_payment(uuid,text,text,bigint,bigint)','EXECUTE') then
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE') then
     raise exception 'Payment posting RPC privilege boundary is incorrect';
   end if;
 
