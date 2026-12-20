@@ -1,4 +1,8 @@
 const fs = require('node:fs');
+const runtimeTest = fs.readFileSync(
+  'supabase/tests/staging_refund_completion_delta_runtime.sql',
+  'utf8'
+);
 const sql = fs.readFileSync(
   'supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql',
   'utf8'
@@ -24,6 +28,12 @@ const required = [
 ];
 for (const [pattern, label] of required) {
   if (!pattern.test(sql)) throw new Error('Missing refund draft contract: ' + label);
+}
+if (!/admin_review_refund\([^;]*'approved'/is.test(runtimeTest)) {
+  throw new Error('Runtime test must exercise the server-side refund approval RPC');
+}
+if (/insert into public\\.refund_reviews/i.test(runtimeTest)) {
+  throw new Error('Runtime test must not forge approval evidence with direct table inserts');
 }
 const target = sql.indexOf('v_target_reverse :=');
 const paymentLock = sql.indexOf('from public.payments');
