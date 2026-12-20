@@ -75,3 +75,7 @@ Do not call TakiyaHub 100% complete until:
 
 ## Run locally
 Open `index.html` in a modern browser after setting `config.js`. Without valid Supabase configuration, the app intentionally displays a setup notice and does not pretend real marketplace operations are available.
+
+### Migration inventory release blocker
+
+- [Migration inventory blocker](supabase/ops/migration_inventory_blocker.md) documents six older SQL migration files that must be reconciled against the live Supabase migration history before any migration is applied. CI now fails closed while those extra files remain in the active migrations directory.
