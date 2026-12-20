@@ -90,6 +90,22 @@ begin
     raise exception 'refund order is missing';
   end if;
 
+  -- The payment row is locked above, serializing all completion attempts for
+  -- this payment. Reject zero/negative refunds and cumulative completed refunds
+  -- above the original captured payment before creating any journal entries.
+  if v_ref.amount_paisa is null or v_ref.amount_paisa <= 0 then
+    raise exception 'refund amount must be greater than zero';
+  end if;
+
+  select coalesce(sum(amount_paisa),0)
+    into v_refundable
+    from public.refunds
+   where payment_id=v_ref.payment_id and status='completed';
+
+  if v_refundable + v_ref.amount_paisa > v_payment.amount_paisa then
+    raise exception 'cumulative completed refunds cannot exceed the captured payment amount';
+  end if;
+
   -- Require exactly one correctly typed BDT clearing account for each side.
   -- Account-code uniqueness is expected, but validate the financial contract here
   -- rather than silently accepting an inactive, wrong-currency, or wrong-type row.
@@ -141,11 +157,6 @@ begin
      for update;
 
     if found and v_comm.amount_paisa>0 then
-      select coalesce(sum(amount_paisa),0)
-        into v_refundable
-        from public.refunds
-       where payment_id=v_ref.payment_id and status='completed';
-
       select coalesce(sum(amount_paisa),0)
         into v_prior_adjustments
         from public.commission_adjustments
