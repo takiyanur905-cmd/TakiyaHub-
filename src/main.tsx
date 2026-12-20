@@ -59,6 +59,10 @@ function App() {
   const [digitalProductNotice,setDigitalProductNotice]=React.useState("");
   const [digitalProductDraftId,setDigitalProductDraftId]=React.useState<string|null>(null);
   const [sellerDigitalProducts,setSellerDigitalProducts]=React.useState<Array<{id:string;title:string;price_paisa:number;status:string;created_at:string}>>([]);
+  const [digitalCatalog,setDigitalCatalog]=React.useState<Array<{id:string;title:string;description:string|null;price_paisa:number;seller_id:string;version:number;created_at:string}>>([]);
+  const [digitalCheckoutBusy,setDigitalCheckoutBusy]=React.useState<string|null>(null);
+  const [digitalCheckoutNotice,setDigitalCheckoutNotice]=React.useState("");
+
 
   const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
   const [digitalDeliveries,setDigitalDeliveries]=React.useState<Array<{id:string;order_id:string;product_id:string;download_count:number;download_limit:number;expires_at:string|null;created_at:string}>>([]);
@@ -149,6 +153,11 @@ function App() {
         setProfilePhone(profile.phone ?? "");
       }
       if (loadedRoles.includes("customer")) {
+        const {data:catalog,error:catalogError}=await supabase.rpc("list_published_digital_products");
+        if(alive){
+          if(catalogError) setDigitalCheckoutNotice("Digital product catalog is unavailable until the latest database migrations are applied.");
+          else setDigitalCatalog((catalog??[]) as typeof digitalCatalog);
+        }
         const { data: orders, error: ordersError } = await supabase.from("orders")
           .select("id,order_number,feature_key,status,total_paisa,currency,created_at")
           .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
@@ -661,6 +670,29 @@ function App() {
     }finally{setDigitalProductBusy(false);}
   };
 
+  const createDigitalProductOrder = async (productId:string) => {
+    if(!supabase || digitalCheckoutBusy) return;
+    setDigitalCheckoutBusy(productId);setDigitalCheckoutNotice("");
+    try{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user) throw new Error("Sign in required.");
+      const {data:orderId,error}=await supabase.rpc("create_digital_product_order",{
+        p_product_id:productId,p_checkout_key:crypto.randomUUID()
+      });
+      if(error) throw error;
+      const {data:order,error:orderReadError}=await supabase.from("orders")
+        .select("id,order_number,feature_key,status,total_paisa,currency,created_at")
+        .eq("id",orderId).maybeSingle();
+      if(orderReadError || !order) throw new Error("Order created but could not be read back.");
+      setCustomerOrders(current=>[order as typeof customerOrders[number],...current.filter(item=>item.id!==order.id)]);
+      setDigitalCheckoutNotice("Order created. Payment is not enabled yet; no money has been charged.");
+    }catch(error){
+      setDigitalCheckoutNotice(error instanceof Error && /not enabled/i.test(error.message)
+        ?"Digital Products Marketplace is currently disabled by Admin."
+        :"Could not create the order. Confirm the product is published and checkout is enabled.");
+    }finally{setDigitalCheckoutBusy(null);}
+  };
+
   const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase || profileBusy) return;
@@ -787,6 +819,16 @@ function App() {
           <span>Showing {adminUsers.length} · Offset {adminUserOffset}</span>
           <button disabled={adminUsersBusy || adminUsers.length < 50} onClick={() => void loadAdminUsers(adminUserOffset+50)}>Next</button>
         </div>
+      </section>}
+      {userEmail && roles.includes("customer") && section === "Digital Products" && <section className="panel digital-marketplace-panel">
+        <span className="eyebrow">CUSTOMER · DIGITAL PRODUCTS</span>
+        <h2>Published digital products</h2>
+        <p>Only administrator-approved products appear here. Checkout creates an order; payment stays unavailable until a verified payment method is configured.</p>
+        {digitalCheckoutNotice && <div className="auth-message" role="status">{digitalCheckoutNotice}</div>}
+        {digitalCatalog.length===0?<p>No published digital products are currently available. The marketplace may be disabled or awaiting approved listings.</p>:digitalCatalog.map(product=><article className="seller-queue-item" key={product.id}>
+          <div><strong>{product.title}</strong><small>{product.description || "Digital product"} · ৳{(product.price_paisa/100).toFixed(2)} · Version {product.version}</small></div>
+          <button disabled={digitalCheckoutBusy!==null} onClick={()=>void createDigitalProductOrder(product.id)}>{digitalCheckoutBusy===product.id?"Creating order…":"Create order"}</button>
+        </article>)}
       </section>}
       {userEmail && (roles.includes("customer") || isSeller) && <section className="panel orders-workspace-panel">
         <span className="eyebrow">ORDERS · PRIVATE WORKSPACE</span>
