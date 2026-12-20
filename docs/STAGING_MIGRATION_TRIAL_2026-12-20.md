@@ -267,3 +267,11 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 
 - Additional isolated SQL negative check: simulated the `authenticated` request role inside a rolled-back transaction and verified `finalize_digital_product_download` rejects it with `service role required`; the test made no data changes. This validates the function's internal role guard, but is not a real signed JWT test.
 - Fresh RLS inventory: 44 public tables, 0 with RLS disabled.
+
+
+## Customer digital-download UI integration — PR branch only
+
+- Updated `src/main.tsx` on the existing Draft PR branch (`foundation/core-platform`, commit `ef75f9336b182a8caeb2ebb78b98ff2e39bd9a55`) to load only the signed-in customer's `digital_product_deliveries` rows under the existing customer-scoped RLS policy and display download usage/expiry.
+- Added a customer action that calls `supabase.functions.invoke('digital-product-download', { body: { delivery_id } })`; the UI does not accept a bucket or object path and only opens an HTTPS signed URL returned by the Edge Function. Download count is updated locally after success; denied/expired/limit failures show a generic safe message.
+- GitHub Actions run 328 is currently in progress at the time of this note. The schema-static-check step completed; frontend-build is queued. Do not treat this UI change as CI-passed until the workflow completes.
+- This change is on the Draft PR branch only. It has not been merged, deployed, or connected to Production. Real Auth/browser/download tests remain blocked by zero Staging Auth users and zero delivery fixtures.
