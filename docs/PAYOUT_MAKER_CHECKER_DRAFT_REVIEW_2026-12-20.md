@@ -99,3 +99,15 @@ A source-level consistency issue was found and corrected before any database exe
 The legacy preflight was also corrected: **every existing approved, rejected, or paid request is now listed for evidence-backed disposition**, even if old reviewer/timestamp/reference fields appear complete. Migration 009 cannot prove the new separate approver and payer identities from those legacy fields. Requested/cancelled rows are still checked for unexpected review or settlement data.
 
 This remains a source-only change. The SQL has not been parsed or applied by PostgreSQL, and the legacy preflight has not been executed. The draft remains NOT READY TO APPLY.
+
+
+## Revision 4 — settlement attribution asserted at the database gate
+
+The SQL Release Gate now inspects the validated lifecycle constraint for all three paid-state requirements:
+- a non-null `paid_by`;
+- a non-null `paid_at`;
+- `approved_by <> paid_by`.
+
+The draft source checker also requires these paid-state conditions and verifies that the database Release Gate checks them. This closes a gap where a test could previously confirm the distinct-actor RPC branch but fail to assert that the stored paid row itself contains a separate payer and settlement timestamp.
+
+The Release Gate script is a database assertion suite, not a migration and not a test that has been executed. The updated SQL has not been run against PostgreSQL. The maker-checker draft remains outside active migrations and NOT READY TO APPLY.
