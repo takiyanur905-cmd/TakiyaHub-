@@ -140,3 +140,12 @@ The database Release Gate now asserts:
 The static source checker also checks the corresponding draft and Release Gate clauses. These checks are still source assertions until run against an isolated database. They do not prove the actual policy expression, function owner, role inheritance, trigger behavior, or bypass resistance at runtime.
 
 **No SQL was executed and no database was changed.** The payout draft remains NOT READY TO APPLY; PostgreSQL ACL/RLS behavior, two-user isolation, append-only enforcement under privileged roles, and concurrent settlement still require isolated runtime tests.
+
+
+## Revision 7 — SQL block delimiter correction and CI guard
+
+A source inspection found two anonymous PL/pgSQL DO blocks in the draft opened with a single-dollar delimiter while closing with the double-dollar delimiter. Both openers have been corrected to `DO $$`, and the draft checker now rejects a single-dollar DO opener and checks the count of DO openers against `END $$;` closers.
+
+The resulting GitHub Actions run reports **Static Checks: successful**. The separate Migration Release Gate still fails at the active payout maker-checker contract because migration 009 has not been replaced by an approved active migration. This is an intentional fail-closed block, not a SQL parser result. The SQL delimiter step is skipped when the active maker-checker gate fails.
+
+The correction does not establish PostgreSQL syntax validity or runtime security. The draft remains outside active migrations and NOT READY TO APPLY. No database was changed and no payment or payout was activated.
