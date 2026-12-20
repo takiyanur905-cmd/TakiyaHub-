@@ -79,6 +79,8 @@ requireMatch(paymentDraft, /account_type='liability'[\s\S]*?for update/i,
   'payment approval must validate and lock the seller payable account');
 requireMatch(paymentRuntime, /seller payable should increase to 2,000 paisa/,
   'payment earning runtime balance assertion missing');
+requireMatch(paymentRuntime, /seller earning above order total was accepted/,
+  'seller earning must be capped at order total');
 requireMatch(paymentRuntime, /payment amount mismatch was approved/,
   'payment amount mismatch fail-closed test missing');
 
