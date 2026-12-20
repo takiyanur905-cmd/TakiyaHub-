@@ -46,12 +46,14 @@ async function uploadProductFile(productId){
  if(!file){say('productMsg','আপলোডের জন্য ফাইল নির্বাচন করুন।');return;}
  if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'digital-file';
+ const previous=await db.from('product_files').select('object_path').eq('product_id',productId).maybeSingle();
  const path=productId+'/'+crypto.randomUUID()+'-'+safeName;
  const {error:uploadError}=await db.storage.from('takiya-product-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
  if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
  const {error:metaError}=await db.from('product_files').upsert({product_id:productId,object_path:path,original_name:file.name,mime_type:file.type||'application/octet-stream',byte_size:file.size,uploaded_by:user.id},{onConflict:'product_id'});
  if(metaError){await db.storage.from('takiya-product-files').remove([path]);say('productMsg','ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
- if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যুক্ত হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। অ্যাডমিনকে জানাতে হবে।');await loadAccountActivity();return;}}\n say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন.');
+ if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যুক্ত হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। অ্যাডমিনকে জানাতে হবে।');await loadAccountActivity();return;}}
+ say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন।');
  await loadAccountActivity();
 }
 async function downloadProductFile(productId){
