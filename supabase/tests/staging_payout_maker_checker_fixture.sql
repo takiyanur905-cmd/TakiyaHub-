@@ -1,0 +1,103 @@
+-- Disposable fixture for the Staging-specific payout maker-checker draft.
+create schema auth;
+create role authenticated nologin;
+create role anon nologin;
+create role service_role nologin;
+create table auth.users(id uuid primary key);
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+
+create table public.user_roles(
+  user_id uuid not null references auth.users(id),
+  role text not null,
+  primary key(user_id,role)
+);
+create or replace function public.is_finance_admin()
+returns boolean language sql stable security definer set search_path=''
+as $$ select exists(select 1 from public.user_roles where user_id=auth.uid() and role in ('super_admin','finance_admin')) $$;
+
+create table public.payouts(
+  id uuid primary key default gen_random_uuid(),
+  seller_id uuid not null references auth.users(id),
+  idempotency_key text not null unique,
+  amount_paisa bigint not null check(amount_paisa>0),
+  method text not null,
+  destination_masked text not null,
+  status text not null default 'requested'
+    check(status in ('requested','under_review','approved','processing','paid','rejected','failed')),
+  proof_uri text,
+  requested_at timestamptz not null default now(),
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz,
+  paid_at timestamptz
+);
+create table public.payout_reviews(
+  id uuid primary key default gen_random_uuid(),
+  payout_id uuid not null references public.payouts(id),
+  decision text not null check(decision in ('approved','rejected','paid')),
+  reviewer_id uuid not null references auth.users(id),
+  reason text not null,
+  proof_uri text,
+  created_at timestamptz not null default now(),
+  unique(payout_id,decision)
+);
+create table public.ledger_accounts(
+  id uuid primary key default gen_random_uuid(),
+  account_code text not null unique,
+  account_name text not null,
+  account_type text not null,
+  owner_user_id uuid references auth.users(id),
+  currency char(3) not null default 'BDT',
+  is_active boolean not null default true
+);
+create table public.journal_entries(
+  id uuid primary key default gen_random_uuid(),
+  idempotency_key text not null unique,
+  source_type text not null,
+  source_id uuid,
+  description text not null,
+  posted_by uuid references auth.users(id),
+  posted_at timestamptz not null default now()
+);
+create table public.journal_lines(
+  id bigint generated always as identity primary key,
+  journal_entry_id uuid not null references public.journal_entries(id),
+  account_id uuid not null references public.ledger_accounts(id),
+  debit_paisa bigint not null default 0,
+  credit_paisa bigint not null default 0,
+  check((debit_paisa>0 and credit_paisa=0) or (credit_paisa>0 and debit_paisa=0))
+);
+create or replace function public.post_journal_entry(
+  p_idempotency_key text,p_source_type text,p_source_id uuid,
+  p_description text,p_lines jsonb
+) returns uuid language plpgsql security definer set search_path=''
+as $$
+declare v_id uuid; v_debit numeric; v_credit numeric; v_count int;
+begin
+  select id into v_id from public.journal_entries where idempotency_key=p_idempotency_key;
+  if v_id is not null then return v_id; end if;
+  select count(*),sum((x->>'debit_paisa')::numeric),sum((x->>'credit_paisa')::numeric)
+    into v_count,v_debit,v_credit from jsonb_array_elements(p_lines) x;
+  if v_count<2 or v_debit<=0 or v_debit<>v_credit then raise exception 'unbalanced journal'; end if;
+  insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
+    values(p_idempotency_key,p_source_type,p_source_id,p_description,auth.uid()) returning id into v_id;
+  insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+    select v_id,(x->>'account_id')::uuid,(x->>'debit_paisa')::bigint,(x->>'credit_paisa')::bigint
+    from jsonb_array_elements(p_lines) x;
+  return v_id;
+end $$;
+
+insert into auth.users(id) values
+ ('00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000002'),
+ ('00000000-0000-0000-0000-000000000003');
+insert into public.user_roles(user_id,role) values
+ ('00000000-0000-0000-0000-000000000002','finance_admin'),
+ ('00000000-0000-0000-0000-000000000003','finance_admin');
+insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id)
+values
+ ('seller-payable-1','Seller payable','liability','00000000-0000-0000-0000-000000000001'),
+ ('cash_clearing','Provider clearing','asset',null);
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001','test-payout-key-0001',5000,'provider','***1234');
