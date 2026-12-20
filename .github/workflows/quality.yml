@@ -24,6 +24,7 @@ jobs:
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-payout-legacy-preflight.js
+          node --check scripts/check-payout-legacy-attribution.js
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
@@ -32,6 +33,8 @@ jobs:
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
         run: node scripts/check-payout-legacy-preflight.js
+      - name: Check legacy payout actor attribution evidence
+        run: node scripts/check-payout-legacy-attribution.js
       - name: Check payout UI settlement guard
         run: node scripts/check-payout-ui-settlement-guard.js
       - name: Check multi-seller commission allocation
