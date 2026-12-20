@@ -156,8 +156,8 @@ jobs:
           grep -q 'Create an advertising or sponsored campaign' src/main.tsx
           grep -q 'Advertising & sponsored campaigns' src/main.tsx
           grep -q 'campaign-payment:' supabase/migrations/0019_paid_campaign_checkout_activation.sql
-          grep -q 'v_payment_status in ('"'"'rejected'"'"','"'"'failed'"'"')' supabase/migrations/0019_paid_campaign_checkout_activation.sql
-          grep -q 'status<>'"'"'paused'"'"'' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q "v_payment_status in ('rejected','failed')" supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q "status<>'paused'" supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'advertising_revenue' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'admin_campaign_reconciliation' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -q 'Advertising & sponsored revenue ledger' src/main.tsx
