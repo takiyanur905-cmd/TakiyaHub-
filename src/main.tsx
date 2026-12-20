@@ -52,6 +52,9 @@ function App() {
   const [serviceBusy, setServiceBusy] = React.useState(false);
   const [serviceNotice, setServiceNotice] = React.useState("");
   const [serviceListings, setServiceListings] = React.useState<Array<{id:string;title:string;price_paisa:number;status:string;created_at:string}>>([]);
+  const [customerOrders, setCustomerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;currency:string;created_at:string}>>([]);
+  const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string}>>([]);
+  const [ordersNotice, setOrdersNotice] = React.useState("");
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -83,7 +86,23 @@ function App() {
         setProfileName(profile.display_name ?? "");
         setProfilePhone(profile.phone ?? "");
       }
+      if (loadedRoles.includes("customer")) {
+        const { data: orders, error: ordersError } = await supabase.from("orders")
+          .select("id,order_number,feature_key,status,total_paisa,currency,created_at")
+          .eq("customer_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+        if (alive) {
+          if (ordersError) setOrdersNotice("Customer orders could not be loaded.");
+          else setCustomerOrders((orders ?? []) as typeof customerOrders);
+        }
+      }
       if (loadedRoles.includes("seller")) {
+        const { data: orders, error: ordersError } = await supabase.from("orders")
+          .select("id,order_number,feature_key,status,total_paisa,created_at")
+          .eq("seller_id",session.user.id).order("created_at",{ascending:false}).limit(50);
+        if (alive) {
+          if (ordersError) setOrdersNotice("Seller orders could not be loaded.");
+          else setSellerOrders((orders ?? []) as typeof sellerOrders);
+        }
         const { data: listings } = await supabase.from("service_listings")
           .select("id,title,price_paisa,status,created_at").eq("seller_id",session.user.id)
           .order("created_at",{ascending:false}).limit(50);
@@ -352,6 +371,23 @@ function App() {
           <span>Showing {adminUsers.length} · Offset {adminUserOffset}</span>
           <button disabled={adminUsersBusy || adminUsers.length < 50} onClick={() => void loadAdminUsers(adminUserOffset+50)}>Next</button>
         </div>
+      </section>}
+      {userEmail && (roles.includes("customer") || isSeller) && <section className="panel orders-workspace-panel">
+        <span className="eyebrow">ORDERS · PRIVATE WORKSPACE</span>
+        <h2>{isSeller ? "Seller order management" : "My orders"}</h2>
+        {ordersNotice && <div className="auth-message" role="status">{ordersNotice}</div>}
+        {roles.includes("customer") && <><h3>Customer purchases ({customerOrders.length})</h3>
+          {customerOrders.length === 0 ? <p>No customer orders yet.</p> : customerOrders.map((order) => <article className="seller-queue-item" key={order.id}>
+            <div><strong>{order.order_number}</strong><small>{order.feature_key.replaceAll("_"," ")} · {new Date(order.created_at).toLocaleDateString()}</small></div>
+            <div className="order-summary"><span>{order.status}</span><strong>৳{(order.total_paisa/100).toFixed(2)} {order.currency}</strong></div>
+          </article>)}</>}
+        {isSeller && <><h3>Orders assigned to your seller account ({sellerOrders.length})</h3>
+          {sellerOrders.length === 0 ? <p>No seller orders yet.</p> : sellerOrders.map((order) => <article className="seller-queue-item" key={order.id}>
+            <div><strong>{order.order_number}</strong><small>{order.feature_key.replaceAll("_"," ")} · {new Date(order.created_at).toLocaleDateString()}</small></div>
+            <div className="order-summary"><span>{order.status}</span><strong>৳{(order.total_paisa/100).toFixed(2)}</strong></div>
+          </article>)}
+          <p>Order status changes and fulfilment are locked until the dedicated verified transaction workflow is enabled.</p>
+        </>}
       </section>}
       {userEmail && isSeller && <section className="panel seller-workspace-panel">
         <span className="eyebrow">SELLER · LISTING WORKSPACE</span><h2>Create a service listing</h2>
