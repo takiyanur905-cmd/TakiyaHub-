@@ -96,6 +96,28 @@ app.post("/api/v1/customer/refunds", auth, callRpc("request_refund", z.object({
   p_idempotency_key: z.string().min(12).max(128)
 })));
 
+// Paid advertising and sponsored-promotion checkout.
+app.post("/api/v1/customer/campaign-checkout", auth, callRpc("request_campaign_checkout", z.object({
+  p_campaign_type: z.enum(["advertising","sponsored_promotion"]),
+  p_campaign_id: id,
+  p_idempotency_key: z.string().trim().min(12).max(128)
+})));
+app.post("/api/v1/admin/campaigns/:campaignType/:campaignId/decision", auth, wrap(async (req,res)=>{
+  const type=z.enum(["advertising","sponsored_promotion"]).safeParse(req.params.campaignType);
+  const campaignId=id.safeParse(req.params.campaignId);
+  const body=z.object({p_decision:z.enum(["approved","rejected","paused"]),p_reason:z.string().trim().min(5).max(1000)}).safeParse(req.body);
+  if(!type.success||!campaignId.success||!body.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {data:roles,error:roleError}=await req.db!.rpc("current_user_roles");
+  if(roleError||!(roles??[]).some((role:string)=>["super_admin","content_admin","finance_admin"].includes(role))){
+    res.status(403).json({error:{code:"FORBIDDEN"}});return;
+  }
+  const {error}=await req.db!.rpc("admin_review_paid_campaign",{
+    p_campaign_type:type.data,p_campaign_id:campaignId.data,...body.data
+  });
+  if(error){res.status(409).json({error:{code:"CAMPAIGN_REVIEW_REJECTED"}});return;}
+  res.json({data:{success:true}});
+}));
+
 // Affiliate attribution and earnings.
 app.post("/api/v1/affiliate/clicks", auth, callRpc("create_affiliate_click", z.object({
   p_program_id: id, p_click_token_hash: z.string().regex(/^[a-f0-9]{64}$/)
