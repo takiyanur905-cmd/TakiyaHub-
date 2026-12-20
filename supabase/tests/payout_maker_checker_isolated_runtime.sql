@@ -18,6 +18,14 @@ values ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-00000000
 do $$ begin
  if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'initial event missing/duplicated'; end if;
 end $$;
+do $$ begin
+ begin
+  insert into public.seller_payout_requests(id,seller_id,amount_minor)
+  values ('60000000-0000-0000-0000-000000000009','10000000-0000-0000-0000-000000000001',1000);
+  raise exception 'second open payout request unexpectedly accepted';
+ exception when unique_violation then null;
+ end;
+end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 select public.admin_review_seller_payout('60000000-0000-0000-0000-000000000001','approve',null,null);
@@ -33,14 +41,14 @@ end $$;
 select set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',false);
 select public.admin_review_seller_payout('60000000-0000-0000-0000-000000000001','mark_paid',null,'BANK-REF-0001');
 reset role;
-do $ begin
+do $$ begin
  if (select status from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000001')<>'paid' then raise exception 'payout not paid'; end if;
  if (select approved_by from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000001')<>'20000000-0000-0000-0000-000000000001' then raise exception 'approver attribution lost'; end if;
  if (select paid_by from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000001')<>'30000000-0000-0000-0000-000000000001' then raise exception 'payer attribution missing'; end if;
  if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001')<>3 then raise exception 'expected 3 lifecycle events'; end if;
  if (select count(*) from public.ledger_transactions where reference_id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'expected one payout journal'; end if;
  if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001' and new_status='paid')<>1 then raise exception 'paid event duplicated'; end if;
-end $;
+end $$;
 insert into public.seller_payout_requests(id,seller_id,amount_minor)
 values ('60000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001',5000);
 set role authenticated;
@@ -63,7 +71,13 @@ do $$ begin
  if (select count(*) from public.seller_payout_events where seller_id='40000000-0000-0000-0000-000000000001')<>0 then raise exception 'seller can read other seller events'; end if;
 end $$;
 reset role;
-do $ begin
+set role authenticated;
+select set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',false);
+do $$ begin
+ if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001')<>3 then raise exception 'admin cannot read payout events'; end if;
+end $$;
+reset role;
+do $$ begin
  if has_table_privilege('anon','public.seller_payout_events','select') then raise exception 'anon can read payout events'; end if;
  if has_table_privilege('authenticated','public.seller_payout_events','insert') then raise exception 'authenticated can insert payout events'; end if;
  if has_table_privilege('authenticated','public.seller_payout_events','update') then raise exception 'authenticated can update payout events'; end if;
