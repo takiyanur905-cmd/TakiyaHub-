@@ -75,6 +75,26 @@ values
  null
 );
 
+-- Client roles must not retain direct mutation or TRUNCATE privileges.
+do $
+declare
+  v_table text;
+  v_priv text;
+begin
+  foreach v_table in array array['public.refunds','public.refund_reviews'] loop
+    foreach v_priv in array array['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] loop
+      if has_table_privilege('anon',v_table,v_priv)
+         or has_table_privilege('authenticated',v_table,v_priv) then
+        raise exception 'client role retains % on %',v_priv,v_table;
+      end if;
+    end loop;
+    if has_table_privilege('anon',v_table,'SELECT')
+       or not has_table_privilege('authenticated',v_table,'SELECT') then
+      raise exception 'unexpected client SELECT privilege on %',v_table;
+    end if;
+  end loop;
+end $;
+
 -- Non-admin cannot approve a refund; finance admin approval is recorded through RPC.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 do $$
