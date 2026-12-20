@@ -28,6 +28,10 @@ create unique index if not exists affiliate_clicks_converted_order_uidx
 create index if not exists affiliate_commissions_referrer_created_idx
   on public.affiliate_commissions(referrer_user_id,created_at desc);
 
+drop policy if exists affiliate_programs_read_active on public.affiliate_programs;
+create policy affiliate_programs_read_active on public.affiliate_programs
+  for select to authenticated using(status='active');
+
 alter table public.affiliate_commissions enable row level security;
 alter table public.affiliate_commission_adjustments enable row level security;
 drop policy if exists affiliate_commissions_read_owner on public.affiliate_commissions;
