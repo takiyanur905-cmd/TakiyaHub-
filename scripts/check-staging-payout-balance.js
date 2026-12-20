@@ -16,6 +16,14 @@ const fixture = fs.readFileSync(
   'supabase/tests/staging_payout_maker_checker_fixture.sql',
   'utf8'
 );
+const refundDraft = fs.readFileSync(
+  'supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql',
+  'utf8'
+);
+const refundRuntime = fs.readFileSync(
+  'supabase/tests/staging_refund_completion_delta_runtime.sql',
+  'utf8'
+);
 const paymentDraft = fs.readFileSync(
   'supabase/ops/drafts/staging_payment_earning_recognition_2026-12-21.sql',
   'utf8'
@@ -55,6 +63,16 @@ requireMatch(fixture, /seller-payable:00000000-0000-0000-0000-000000000001[\s\S]
 
 requireMatch(paymentDraft, /create or replace function public\.admin_review_payment/i,
   'Staging payment approval override missing');
+requireMatch(paymentDraft, /seller-commission-reversal[\\s\\S]*?debit_paisa/,
+  'seller earnings must debit the commission expense account');
+requireMatch(refundDraft, /where owner_user_id=v_comm.seller_id[\\s\\S]*?for update/i,
+  'refund reversal must lock the same seller payable account');
+requireMatch(refundDraft, /v_seller_available < v_reverse_delta/,
+  'refund reversal must fail closed when seller payable is insufficient');
+requireMatch(refundDraft, /v_seller_payable,v_reverse_delta,0[\\s\\S]*?v_comm_expense,0,v_reverse_delta/,
+  'refund commission reversal must debit seller payable and credit commission expense');
+requireMatch(refundRuntime, /seller payable to fall from 1,000 to 600 paisa/,
+  'partial refund test must assert seller payable reduction');
 requireMatch(paymentDraft, /seller-earning:/,
   'payment approval must post one idempotent seller earning journal');
 requireMatch(paymentDraft, /account_type='liability'[\s\S]*?for update/i,
