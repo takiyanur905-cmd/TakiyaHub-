@@ -31,6 +31,9 @@ function App() {
   const [sellerApplicationStatus, setSellerApplicationStatus] = React.useState<string | null>(null);
   const [sellerApplicationBusy, setSellerApplicationBusy] = React.useState(false);
   const [sellerApplicationNotice, setSellerApplicationNotice] = React.useState("");
+  const [sellerQueue, setSellerQueue] = React.useState<Array<{user_id:string;business_name:string;display_name:string|null;phone:string|null;verification_status:string;submitted_at:string}>>([]);
+  const [sellerQueueNotice, setSellerQueueNotice] = React.useState("");
+  const [sellerQueueBusy, setSellerQueueBusy] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -44,7 +47,19 @@ function App() {
       const { data, error } = await supabase.rpc("current_user_roles");
       if (!alive) return;
       if (error) setNotice("Signed in. Secure role lookup is not available until the latest database migration is applied.");
-      else setRoles((data ?? []) as Role[]);
+      else {
+        const loadedRoles = (data ?? []) as Role[];
+        setRoles(loadedRoles);
+        if (loadedRoles.some((role) => role === "super_admin" || role === "seller_admin")) {
+          const { data: queue, error: queueError } = await supabase.rpc("admin_list_seller_applications", {
+            p_status: "pending", p_limit: 50, p_offset: 0
+          });
+          if (alive) {
+            if (queueError) setSellerQueueNotice("Seller review queue is not available. Apply the latest database migrations.");
+            else setSellerQueue((queue ?? []) as typeof sellerQueue);
+          }
+        }
+      }
       const { data: sellerApplication } = await supabase.from("seller_profiles")
         .select("business_name,verification_status").eq("user_id",session.user.id).maybeSingle();
       if (alive && sellerApplication) {
@@ -103,6 +118,25 @@ function App() {
     }
   };
 
+  const reviewSeller = async (sellerId: string, decision: "approved" | "rejected" | "suspended") => {
+    if (!supabase || sellerQueueBusy) return;
+    const reason = decision === "approved" ? "Seller application verified by administrator" : decision === "rejected" ? "Seller application did not meet verification requirements" : "Seller account suspended after administrator review";
+    setSellerQueueBusy(sellerId);
+    setSellerQueueNotice("");
+    try {
+      const { error } = await supabase.rpc("admin_review_seller", {
+        p_seller_id: sellerId, p_decision: decision, p_reason: reason
+      });
+      if (error) throw error;
+      setSellerQueue((items) => items.filter((item) => item.user_id !== sellerId));
+      setSellerQueueNotice("Seller review saved and audit logged.");
+    } catch (error) {
+      setSellerQueueNotice(error instanceof Error ? error.message : "Seller review failed.");
+    } finally {
+      setSellerQueueBusy(null);
+    }
+  };
+
   const submitSellerApplication = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase || sellerApplicationBusy) return;
@@ -132,6 +166,7 @@ function App() {
   const adminRoles: Role[] = ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"];
   const isAdmin = roles.some((r) => adminRoles.includes(r));
   const isSeller = roles.includes("seller");
+  const canReviewSellers = roles.includes("super_admin") || roles.includes("seller_admin");
   const nav = isAdmin
     ? ["Overview","18 Income Features","Users & Sellers","Listings & Moderation","Orders & Payments","Commissions & Ledger","Refunds & Payouts","Reports","Audit & Security"]
     : isSeller
@@ -165,6 +200,18 @@ function App() {
         </div>
       </section>}
       {userEmail && notice && <div className="notice">{notice}</div>}
+      {userEmail && canReviewSellers && <section className="panel seller-queue-panel">
+        <span className="eyebrow">ADMIN · SELLER VERIFICATION</span>
+        <h2>Pending seller applications ({sellerQueue.length})</h2>
+        {sellerQueueNotice && <div className="auth-message" role="status">{sellerQueueNotice}</div>}
+        {sellerQueue.length === 0 ? <p>No pending seller applications are currently in the queue.</p> : sellerQueue.map((seller) => <article className="seller-queue-item" key={seller.user_id}>
+          <div><strong>{seller.business_name}</strong><small>{seller.display_name || "No display name"} · {seller.phone || "No phone"}</small><small>{seller.verification_status} · {new Date(seller.submitted_at).toLocaleDateString()}</small></div>
+          <div className="seller-queue-actions">
+            <button disabled={sellerQueueBusy !== null} onClick={() => void reviewSeller(seller.user_id,"approved")}>Approve</button>
+            <button disabled={sellerQueueBusy !== null} onClick={() => void reviewSeller(seller.user_id,"rejected")}>Reject</button>
+          </div>
+        </article>)}
+      </section>}
       {userEmail && !isAdmin && <section className="panel seller-apply-panel">
         <span className="eyebrow">SELLER ONBOARDING</span>
         <h2>{sellerApplicationStatus ? "Your seller application" : "Start selling on TakiyaHub"}</h2>
