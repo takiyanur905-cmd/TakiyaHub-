@@ -87,7 +87,10 @@ have been applied to a dedicated staging project. It does not replace actual
 customer/seller/admin JWT tests, concurrency tests, payment-provider webhook
 tests, browser journeys, or independent financial-security review.
 
-The latest inspected main-branch workflow run (run 133) passed its static-check
-and migration-inventory jobs. It did not execute the marketplace database
-migrations or the manual role-based test cases above. Database and browser
-release checks remain separate.
+The latest inspected main-branch workflow run for the Frontend/API audit commit
+(run 136, commit `6dabcbc4da54e8006b6ad17aa6a51a3be910b817`) passed both
+`static-checks` and `migration-release-gate`. The static job checked JavaScript
+syntax and frontend DOM references; the migration job verified the reviewed
+migration inventory. Neither job executed the marketplace database migrations
+or the manual role-based test cases above. Database and browser release checks
+remain separate.
