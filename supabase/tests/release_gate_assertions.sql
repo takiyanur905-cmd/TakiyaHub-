@@ -271,10 +271,21 @@ begin
   ) then raise exception 'Append-only payout event capture is missing'; end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='capture_seller_payout_event'
+      and pg_get_functiondef(p.oid) like '%seller_payout_events%'
+  ) or exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='admin_review_seller_payout'
+      and pg_get_functiondef(p.oid) like '%insert into public.seller_payout_events%'
+  ) then raise exception 'Payout event audit must be captured exactly once by the status trigger'; end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='get_entitled_product_file'
       and pg_get_functiondef(p.oid) like '%pr.status=''verified''%'
       and pg_get_functiondef(p.oid) like '%p.status=''published''%'
       and pg_get_functiondef(p.oid) like '%s.is_active=true%'
+      and pg_get_functiondef(p.oid) like '%pr.amount_minor=o.total_minor%'
+      and pg_get_functiondef(p.oid) like '%p.delivery_type=''digital_file''%'
   ) then raise exception 'Digital download entitlement is not revalidated against current payment and listing state'; end if;
 
 end $$;
