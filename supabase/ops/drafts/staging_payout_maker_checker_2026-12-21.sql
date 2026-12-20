@@ -239,12 +239,12 @@ grant execute on function public.admin_review_payout(uuid,text,text,text)
 
 -- Refund completion uses the same two-person control: the finance admin who
 -- approved a refund cannot also confirm its provider execution.
-do $
+do $$
 begin
   if exists (select 1 from public.refunds where status='completed') then
     raise exception 'Staging refund migration blocked: completed legacy refunds have no verified completion actor';
   end if;
-end $;
+end $$;
 
 alter table public.refunds
   add column if not exists completed_by uuid references auth.users(id),
@@ -269,7 +269,7 @@ create or replace function public.admin_complete_refund(
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
  v_ref public.refunds%rowtype;
  v_payment public.payments%rowtype;
@@ -361,7 +361,7 @@ begin
    jsonb_build_object('provider_reference',p_provider_reference,
                       'proof_uri',p_proof_uri,'reason',trim(p_reason)));
 end;
-$;
+$$;
 revoke all on function public.admin_complete_refund(uuid,text,text,text) from public,anon;
 grant execute on function public.admin_complete_refund(uuid,text,text,text) to authenticated;
 
