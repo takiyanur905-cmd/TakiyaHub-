@@ -141,16 +141,35 @@ begin
 end;
 $fn$;
 
+insert into public.ledger_accounts(account_code,account_name,account_type)
+values ('advertising_revenue','Advertising Campaign Revenue','revenue'),
+       ('sponsored_promotion_revenue','Sponsored Promotion Revenue','revenue')
+on conflict(account_code) do nothing;
+
 create or replace function public.sync_campaign_payment_approval()
 returns trigger language plpgsql security definer set search_path=public,pg_temp
 as $fn$
-declare v_order public.orders%rowtype; v_type text; v_campaign_id uuid;
+declare v_order public.orders%rowtype; v_type text; v_campaign_id uuid; v_cash uuid; v_revenue uuid; v_entry uuid;
 begin
   if new.status='approved' and old.status is distinct from new.status then
     select * into v_order from public.orders where id=new.order_id;
     v_type:=v_order.metadata->>'billable_type';
     begin v_campaign_id:=(v_order.metadata->>'campaign_id')::uuid;
     exception when others then v_campaign_id:=null; end;
+    if v_type in ('advertising','sponsored_promotion') then
+      select id into v_cash from public.ledger_accounts where account_code='cash_clearing' and is_active;
+      select id into v_revenue from public.ledger_accounts
+        where account_code=case when v_type='advertising' then 'advertising_revenue' else 'sponsored_promotion_revenue' end
+          and is_active;
+      if v_cash is null or v_revenue is null then raise exception 'campaign revenue ledger accounts are not configured'; end if;
+      insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
+      values('campaign-payment:'||new.id::text,'campaign_payment',new.id,'Approved campaign payment revenue',auth.uid())
+      on conflict(idempotency_key) do nothing returning id into v_entry;
+      if v_entry is not null then
+        insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+        values(v_entry,v_cash,new.amount_paisa,0),(v_entry,v_revenue,0,new.amount_paisa);
+      end if;
+    end if;
     perform set_config('app.campaign_internal_write','on',true);
     if v_type='advertising' and v_campaign_id is not null then
       update public.ad_campaigns set payment_status='paid',
@@ -196,6 +215,28 @@ begin
     select 'sponsored_promotion'::text,s.id,s.sponsor_id,s.title,s.price_paisa,s.payment_status,s.review_status,s.starts_at,s.ends_at,s.created_at
       from public.sponsored_campaigns s where p_review_status='all' or s.review_status=p_review_status
     order by created_at asc limit p_limit;
+end;
+$fn$;
+
+create or replace function public.admin_campaign_reconciliation()
+returns jsonb language plpgsql stable security definer set search_path=public,pg_temp
+as $fn$
+begin
+  if auth.uid() is null or not public.has_any_role(array['super_admin','finance_admin','analyst']) then
+    raise exception 'finance administrator required';
+  end if;
+  return jsonb_build_object(
+    'paid_advertising_paisa',(select coalesce(sum(p.amount_paisa),0) from public.payments p
+      join public.orders o on o.id=p.order_id where p.status='approved' and o.feature_key='advertising'),
+    'paid_sponsored_paisa',(select coalesce(sum(p.amount_paisa),0) from public.payments p
+      join public.orders o on o.id=p.order_id where p.status='approved' and o.feature_key='sponsored_promotion'),
+    'campaign_payment_count',(select count(*) from public.payments p join public.orders o on o.id=p.order_id
+      where p.status='approved' and o.feature_key in ('advertising','sponsored_promotion')),
+    'posted_campaign_journals',(select count(*) from public.journal_entries where source_type='campaign_payment'),
+    'missing_campaign_journals',(select count(*) from public.payments p join public.orders o on o.id=p.order_id
+      where p.status='approved' and o.feature_key in ('advertising','sponsored_promotion')
+        and not exists(select 1 from public.journal_entries je where je.idempotency_key='campaign-payment:'||p.id::text))
+  );
 end;
 $fn$;
 
@@ -251,9 +292,11 @@ revoke all on function public.submit_campaign_payment_evidence(uuid,text,text) f
 revoke all on function public.sync_campaign_payment_approval() from public,anon,authenticated;
 revoke all on function public.admin_list_paid_campaigns(text,integer) from public,anon;
 revoke all on function public.admin_review_paid_campaign(text,uuid,text,text) from public,anon;
+revoke all on function public.admin_campaign_reconciliation() from public,anon;
 grant execute on function public.request_campaign_checkout(text,uuid,text) to authenticated;
 grant execute on function public.submit_campaign_payment_evidence(uuid,text,text) to authenticated;
 grant execute on function public.admin_list_paid_campaigns(text,integer) to authenticated;
 grant execute on function public.admin_review_paid_campaign(text,uuid,text,text) to authenticated;
+grant execute on function public.admin_campaign_reconciliation() to authenticated;
 
 commit;
