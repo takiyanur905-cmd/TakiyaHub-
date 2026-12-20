@@ -58,7 +58,7 @@ if (!rejectUpdate.includes('reviewed_by=v_actor') || !rejectUpdate.includes('rej
 if (!paidUpdate.includes('paid_by=v_actor') || !paidUpdate.includes('paid_at=now()')) {
   failures.push('settlement must record payer and paid timestamp');
 }
-if (/reviewed_by\\s*=|reviewed_at\\s*=/.test(paidUpdate)) {
+if (/reviewed_by\s*=|reviewed_at\s*=/.test(paidUpdate)) {
   failures.push('settlement must preserve the original approval reviewer and timestamp');
 }
 
