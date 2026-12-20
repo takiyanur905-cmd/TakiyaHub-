@@ -29,13 +29,13 @@ const deletePolicy = section(migration, 'create policy takiyah_private_delete', 
 const entitlement = section(migration, 'create or replace function public.get_entitled_product_file', '-- Listing approval');
 const readHelper = section(migration, 'create or replace function public.can_read_digital_product_file', 'revoke all on function public.can_read_digital_product_file');
 
+const failures = [];
 const dollarQuoteCount = (migration.match(/\$\$/g) || []).length;
 if (dollarQuoteCount % 2 !== 0) failures.push('migration has an unbalanced $ function delimiter count');
 if (/^as \$/m.test(migration) || /^end \$;$/m.test(migration)) {
   failures.push('migration contains a malformed single-dollar PL/pgSQL function delimiter');
 }
 
-const failures = [];
 if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('private bucket restriction missing from read policy');
 if (!readPolicy.includes('p.seller_id=(select auth.uid())')) failures.push('seller ownership read path missing');
 if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path missing');
