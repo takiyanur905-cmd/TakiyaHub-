@@ -21,7 +21,8 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Read-only order/payment/seller-payout reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (staging/operator use only; no writes).
 
 ## Implemented in code (not yet live-verified)
-- Email/password signup, login, logout, password-reset request and password recovery completion.
+- Public email/password signup without prior approval, login, logout, password-reset request and password recovery completion. New profiles default to active `customer`; Seller privileges require a separate Admin-approved application, and Admin cannot be assigned through public signup.
+- Profile self-service writes are limited to `display_name` and `phone`; account role, activation state and identity columns are not client-updatable (migration 011).
 - Published product catalog.
 - Seller applications, seller approval and status display.
 - Approved sellers can submit product metadata and upload a private digital file (max 50 MiB).
