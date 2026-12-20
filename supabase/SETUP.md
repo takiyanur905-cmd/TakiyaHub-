@@ -83,3 +83,7 @@ Before enabling this flow, verify on the selected canonical schema:
 8. No payment provider or webhook verification is configured.
 
 This document is a source/release instruction only. It does not apply migrations, change live databases, configure credentials, activate payments, or transfer money.
+
+## Latest activation recheck
+
+See [ACTIVATION_READINESS_RECHECK_2026-12-20.md](../docs/ACTIVATION_READINESS_RECHECK_2026-12-20.md) for the latest read-only primary/staging schema and security-linter findings. The payout and digital-entitlement hardening SQL remains a draft only; it has not been applied or runtime-tested.
