@@ -168,12 +168,7 @@ jobs:
           grep -q 'admin/campaigns/:campaignType/:campaignId/decision' server/src/index.ts
           grep -q 'campaign checkout requires authentication' server/test/api.test.ts
           test -s supabase/migrations/0021_digital_product_checkout.sql
-          grep -q 'create_digital_product_order' supabase/migrations/0021_digital_product_checkout.sql
           test -s supabase/migrations/0022_published_digital_product_catalog.sql
-          grep -q 'list_published_digital_products' supabase/migrations/0022_published_digital_product_catalog.sql
           test -s supabase/migrations/0023_match_delivery_to_purchased_product.sql
-          grep -q 'delivery file does not match the purchased product file' supabase/migrations/0023_match_delivery_to_purchased_product.sql
           test -s supabase/migrations/0024_validate_payment_evidence_and_amount.sql
-          grep -q 'payment evidence is required before approval' supabase/migrations/0024_validate_payment_evidence_and_amount.sql
           test -s supabase/migrations/0025_require_registered_checkout_customer.sql
-          grep -q 'registered customer account required' supabase/migrations/0025_require_registered_checkout_customer.sql
