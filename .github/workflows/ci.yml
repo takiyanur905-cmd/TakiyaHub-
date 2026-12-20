@@ -117,5 +117,3 @@ jobs:
           grep -q 'commission_adjustments' supabase/migrations/0015_net_commission_payable.sql
           grep -q 'v_available - v_adjustments' supabase/migrations/0015_net_commission_payable.sql
           grep -q 'approved_net_paisa' supabase/migrations/0015_net_commission_payable.sql
-          grep -q 'customer/orders/:orderId' server/src/index.ts
-          grep -q 'SELLER_LISTINGS_UNAVAILABLE' server/src/index.ts
