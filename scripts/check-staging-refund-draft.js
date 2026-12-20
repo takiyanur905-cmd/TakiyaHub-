@@ -8,6 +8,9 @@ const sql = fs.readFileSync(
   'utf8'
 );
 const required = [
+  [/create trigger refunds_adjust_affiliate_commission/i, 'affiliate refund adjustment trigger in fixture'],
+  [/affiliate_commission_adjustments[\s\S]*?v_target_adjustment/i, 'affiliate cumulative refund delta trigger'],
+
   [/revoke all on table public\.refunds, public\.refund_reviews from anon, authenticated/i, 'remove broad client table privileges'],
   [/grant select on table public\.refunds, public\.refund_reviews to authenticated/i, 'preserve authenticated read-only access'],
 
