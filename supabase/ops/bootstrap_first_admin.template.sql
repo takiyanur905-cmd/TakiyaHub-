@@ -1,5 +1,6 @@
 -- TakiyaHub first-admin bootstrap template (one-time, fail-closed).
--- Apply migrations 001 through 005 first.
+-- Apply migrations 001 through 006 first.
+-- Run this in Supabase SQL Editor using the project database owner role.
 -- Replace BOTH placeholders with values copied directly from Supabase Auth > Users.
 -- Verify the UUID and email belong to the intended owner before running.
 -- Never use a browser key or expose service_role credentials.
@@ -14,6 +15,9 @@ declare
   v_profile_count integer;
   v_existing_admin_count integer;
 begin
+  if current_user not in ('postgres','supabase_admin') then
+    raise exception 'Run first-admin bootstrap only as a trusted database administrator';
+  end if;
   if v_admin_id = '00000000-0000-0000-0000-000000000000'
      or v_expected_email = 'REPLACE_WITH_EXACT_AUTH_EMAIL' then
     raise exception 'Replace both admin identity placeholders before running';
