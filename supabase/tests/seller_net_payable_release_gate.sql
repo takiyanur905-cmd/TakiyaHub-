@@ -59,6 +59,63 @@ begin
     raise exception 'approved seller earnings are missing matching Seller Payable journal credits';
   end if;
 
+  -- Every approved payment must have the exact original recognition journal:
+  -- cash debit = captured gross; seller NET credit = order commission_paisa;
+  -- retained-liability credit = gross less seller NET. Check source identity too.
+  select count(*) into v_count
+    from public.payments p
+    join public.orders o on o.id=p.order_id
+    left join public.journal_entries je
+      on je.idempotency_key='customer-payment:'||p.id::text
+    left join public.ledger_accounts cash_la
+      on cash_la.account_code='cash_clearing'
+     and cash_la.account_type='asset' and cash_la.currency='BDT' and cash_la.is_active
+    left join public.ledger_accounts retained_la
+      on retained_la.account_code='marketplace_retained_clearing'
+     and retained_la.account_type='liability' and retained_la.currency='BDT' and retained_la.is_active
+   where p.status='approved'
+     and (
+       je.id is null
+       or je.source_type<>'customer_payment'
+       or je.source_id is distinct from p.id
+       or cash_la.id is null
+       or retained_la.id is null
+       or (select coalesce(sum(jl.debit_paisa),0)
+             from public.journal_lines jl
+            where jl.journal_entry_id=je.id and jl.account_id=cash_la.id) <> p.amount_paisa
+       or (select coalesce(sum(jl.credit_paisa),0)
+             from public.journal_lines jl
+            where jl.journal_entry_id=je.id and jl.account_id=retained_la.id)
+          <> p.amount_paisa-case when o.seller_id is null then 0 else coalesce(o.commission_paisa,0) end
+       or (o.seller_id is not null and coalesce(o.commission_paisa,0)>0 and
+           (select coalesce(sum(jl.credit_paisa),0)
+              from public.journal_lines jl
+              join public.ledger_accounts seller_la on seller_la.id=jl.account_id
+             where jl.journal_entry_id=je.id
+               and seller_la.account_code='seller_payable_'||replace(o.seller_id::text,'-','')
+               and seller_la.owner_user_id=o.seller_id
+               and seller_la.account_type='liability') <> o.commission_paisa)
+     );
+  if v_count > 0 then
+    raise exception 'approved payment journal does not exactly reconcile gross, seller NET and retained clearing';
+  end if;
+
+  -- With no completed refunds permitted by this Release Gate, the retained
+  -- liability balance must equal the unclassified residual from approved payments.
+  if (select coalesce(sum(jl.credit_paisa-jl.debit_paisa),0)
+        from public.journal_lines jl
+        join public.ledger_accounts la on la.id=jl.account_id
+       where la.account_code='marketplace_retained_clearing'
+         and la.account_type='liability' and la.currency='BDT' and la.is_active)
+     <> (select coalesce(sum(
+            p.amount_paisa-case when o.seller_id is null then 0 else coalesce(o.commission_paisa,0) end
+          ),0)
+           from public.payments p
+           join public.orders o on o.id=p.order_id
+          where p.status='approved') then
+    raise exception 'marketplace retained clearing does not reconcile to approved payment residuals';
+  end if;
+
   -- Every paid payout must have the matching debit to the seller's liability
   -- and credit to cash clearing for exactly the paid amount.
   select count(*) into v_count
@@ -98,18 +155,13 @@ begin
   end if;
 
   -- Refund accounting is deliberately not claimed as complete by this draft.
-  -- Block release whenever seller commission adjustments or completed seller
-  -- refunds exist until their payable-debit journal path is independently tested.
+  -- Block release for every completed refund (seller or no-seller) until the
+  -- refund journal correctly reverses both Seller NET and retained clearing.
   if exists (select 1 from public.commission_adjustments) then
-    raise exception 'seller commission adjustments exist; refund payable journal path is not release-verified';
+    raise exception 'seller commission adjustments exist; refund accounting is not release-verified';
   end if;
-  if exists (
-    select 1 from public.refunds r
-    join public.payments p on p.id=r.payment_id
-    join public.orders o on o.id=p.order_id
-    where r.status='completed' and o.seller_id is not null
-  ) then
-    raise exception 'completed seller refunds exist; refund payable journal path is not release-verified';
+  if exists (select 1 from public.refunds where status='completed') then
+    raise exception 'completed refunds exist; refund accounting is not release-verified';
   end if;
 
   -- With no refund adjustments, the posted liability must equal approved NET
