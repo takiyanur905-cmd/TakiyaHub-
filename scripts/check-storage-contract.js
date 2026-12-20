@@ -27,6 +27,7 @@ const uploadPolicy = section(migration, 'create policy takiyah_private_upload', 
 const updatePolicy = section(migration, 'create policy takiyah_private_update', 'drop policy if exists takiyah_private_delete');
 const deletePolicy = section(migration, 'create policy takiyah_private_delete', 'create or replace function public.get_entitled_product_file');
 const entitlement = section(migration, 'create or replace function public.get_entitled_product_file', '-- Listing approval');
+const readHelper = section(migration, 'create or replace function public.can_read_digital_product_file', 'revoke all on function public.can_read_digital_product_file');
 
 const failures = [];
 if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('private bucket restriction missing from read policy');
@@ -42,10 +43,16 @@ if (!readPolicy.includes('o.customer_id=(select auth.uid())') || !readPolicy.inc
 if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
   failures.push('download RPC is not tied to authenticated customer and requested product');
 }
-for (const [source, label] of [[readPolicy, 'Storage buyer read policy'], [entitlement, 'download entitlement RPC']]) {
+if (!readPolicy.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
+  failures.push('Storage buyer read policy must call the scoped current-entitlement helper');
+}
+for (const [source, label] of [[readHelper, 'Storage entitlement helper'], [entitlement, 'download entitlement RPC']]) {
   for (const phrase of ["join public.payment_records pr", "pr.status='verified'", 'pr.amount_minor=o.total_minor', 'pr.currency=o.currency', "p.status='published'", "p.delivery_type='digital_file'", "seller_profile.role='seller'", 'seller_profile.is_active=true']) {
     if (!source.includes(phrase)) failures.push(label + ' must revalidate ' + phrase);
   }
+}
+for (const phrase of ['security definer', "set search_path = ''", 'exception when invalid_text_representation', 'revoke all on function public.can_read_digital_product_file(text) from public,anon', 'grant execute on function public.can_read_digital_product_file(text) to authenticated']) {
+  if (!migration.toLowerCase().includes(phrase.toLowerCase())) failures.push('scoped Storage entitlement helper missing or unsafe: ' + phrase);
 }
 
 if (!uploadPolicy.includes("s.is_active=true") || !updatePolicy.includes("s.is_active=true") || !deletePolicy.includes("s.is_active=true")) {
