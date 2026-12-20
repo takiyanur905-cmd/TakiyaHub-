@@ -67,6 +67,10 @@ requireMatch(paymentDraft, /account_code='seller_commission_reversal'[\s\S]*?deb
   'seller earnings must debit the commission expense account');
 requireMatch(refundDraft, /where owner_user_id=v_comm.seller_id[\s\S]*?for update/i,
   'refund reversal must lock the same seller payable account');
+requireMatch(refundDraft, /v_seller_available-v_seller_reserved < v_reverse_delta/,
+  'refund reversal must preserve already-reserved payout amounts');
+requireMatch(refundRuntime, /refund consumed seller earnings reserved for payout/,
+  'refund runtime test must reject consuming payout-reserved seller earnings');
 requireMatch(refundDraft, /v_seller_available < v_reverse_delta/,
   'refund reversal must fail closed when seller payable is insufficient');
 requireMatch(refundDraft, /v_seller_payable,v_reverse_delta,0[\s\S]*?v_comm_expense,0,v_reverse_delta/,
