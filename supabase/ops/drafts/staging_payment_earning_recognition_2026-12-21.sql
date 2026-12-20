@@ -21,7 +21,7 @@ begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
   end if;
-  if p_decision not in ('approved','rejected')
+  if p_decision is null or p_decision not in ('approved','rejected')
      or length(trim(coalesce(p_reason,''))) < 5 then
     raise exception 'invalid review decision';
   end if;
@@ -54,8 +54,14 @@ begin
      and nullif(trim(coalesce(v_payment.evidence_uri,'')),'') is null then
     raise exception 'payment evidence is required before approval';
   end if;
+  if v_order.currency <> 'BDT' then
+    raise exception 'only BDT payment approval is supported by this ledger draft';
+  end if;
   if v_order.commission_paisa < 0 then
     raise exception 'seller earning amount cannot be negative';
+  end if;
+  if v_order.seller_id is null and v_order.commission_paisa <> 0 then
+    raise exception 'seller earning amount requires an assigned seller';
   end if;
 
   update public.payments
