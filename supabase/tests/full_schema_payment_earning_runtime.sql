@@ -129,4 +129,71 @@ do $$ begin
  end if;
 end $$;
 
+
+-- Invalid provider details and amount/commission mismatches must leave no
+-- payment row, ledger journal, or paid order behind.
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-WRONG-CURRENCY',5000,250,'USD'
+  );
+  raise exception 'wrong currency unexpectedly accepted';
+ exception when others then
+  if sqlerrm='wrong currency unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%Invalid verified payment details%' then raise; end if;
+ end;
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-WRONG-AMOUNT',4999,250,'BDT'
+  );
+  raise exception 'wrong captured amount unexpectedly accepted';
+ exception when others then
+  if sqlerrm='wrong captured amount unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
+ end;
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-EXCESS-COMMISSION',5000,5001,'BDT'
+  );
+  raise exception 'commission greater than captured amount unexpectedly accepted';
+ exception when others then
+  if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
+ end;
+end $;
+reset role;
+
+-- Authenticated browser sessions cannot invoke the trusted posting function.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+do $ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-BROWSER-ATTEMPT',5000,250,'BDT'
+  );
+  raise exception 'authenticated browser unexpectedly executed payment posting';
+ exception when insufficient_privilege then
+  null;
+ end;
+end $;
+reset role;
+
+do $ begin
+ if (select status from public.orders where id='71000000-0000-0000-0000-000000000002')<>'pending_payment' then
+   raise exception 'rejected payment attempt changed order status';
+ end if;
+ if exists(select 1 from public.payment_records where order_id='71000000-0000-0000-0000-000000000002') then
+   raise exception 'rejected payment attempt persisted a payment record';
+ end if;
+ if exists(select 1 from public.ledger_transactions where reference_id='71000000-0000-0000-0000-000000000002') then
+   raise exception 'rejected payment attempt left a ledger journal';
+ end if;
+end $;
+
 select 'trusted payment earning-recognition runtime checks passed' as result;
