@@ -5,9 +5,9 @@
 begin;
 
 -- Use a dedicated seller so prior NET payment/payout fixtures cannot contaminate this debt test.
-insert into auth.users(id) values ('00000000-0000-0000-0000-000000000005') on conflict do nothing;
-
-insert into public.orders(id,customer_id,seller_id)
+insert into auth.users(id) values
+ ('00000000-0000-0000-0000-000000000005'),
+ ('00000000-0000-0000-0000-000000000006') on conflict do nothing;
 values(
  '10000000-0000-0000-0000-000000000001',
  '00000000-0000-0000-0000-000000000001',
@@ -99,6 +99,29 @@ begin
     raise exception 'duplicate refund approval unexpectedly succeeded';
   exception when others then
     if sqlerrm not like '%refund is not reviewable%' then raise; end if;
+  end;
+end $$;
+
+
+-- A finance administrator who requested a refund cannot approve their own request.
+insert into public.refunds(
+ id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by
+) values (
+ '40000000-0000-0000-0000-000000000005',
+ '20000000-0000-0000-0000-000000000001',
+ 'refund-requester-is-admin',100,'requester self-approval test','requested',
+ '00000000-0000-0000-0000-000000000006'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',true);
+do $$
+begin
+  begin
+    perform public.admin_review_refund(
+      '40000000-0000-0000-0000-000000000005','approved','self approval attempt'
+    );
+    raise exception 'refund requester unexpectedly approved own refund';
+  exception when others then
+    if sqlerrm not like '%requester cannot approve own refund%' then raise; end if;
   end;
 end $$;
 
