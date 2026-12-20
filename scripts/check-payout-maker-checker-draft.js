@@ -66,6 +66,11 @@ if (/reviewed_by\s*=|reviewed_at\s*=/.test(paidUpdate)) {
 
 requireText(sql, 'create trigger seller_payout_events_immutable', 'audit immutability trigger missing');
 requireText(sql, 'before truncate on public.seller_payout_events', 'audit truncate guard missing');
+requireText(sql, 'seller_payout_events_owner_admin_read', 'seller/admin event visibility policy missing');
+requireText(sql, 'revoke all on public.seller_payout_events from public, anon, authenticated', 'audit table direct grants are not revoked');
+requireText(sql, 'grant select on public.seller_payout_events to authenticated', 'authenticated read grant for RLS-protected audit events missing');
+requireText(sql, 'security definer', 'event capture must use a controlled definer context');
+requireText(sql, "revoke all on function public.capture_seller_payout_event() from public, anon, authenticated", 'event capture function direct execution is not revoked');
 requireText(sql, 'ledger_transaction_is_balanced', 'balanced ledger check missing');
 requireText(sql, 'revoke all on function public.admin_review_seller_payout', 'RPC PUBLIC/anon revoke missing');
 requireText(sql, 'grant execute on function public.admin_review_seller_payout', 'authenticated RPC grant missing');
@@ -75,6 +80,9 @@ requireText(review, 'currently not enforced by migration 009', 'release matrix d
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_by IS NOT NULL%'", 'database Release Gate must assert a recorded payer');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%paid_at IS NOT NULL%'", 'database Release Gate must assert a settlement timestamp');
 requireText(releaseAssertions, "pg_get_constraintdef(oid) like '%approved_by <> paid_by%'", 'database Release Gate must assert distinct approver and payer');
+requireText(releaseAssertions, "has_table_privilege('authenticated','public.seller_payout_events','INSERT')", 'database Release Gate must deny direct audit-event writes');
+requireText(releaseAssertions, "policyname='seller_payout_events_owner_admin_read'", 'database Release Gate must verify seller/admin event visibility policy');
+requireText(releaseAssertions, "p.proname='capture_seller_payout_event'", 'database Release Gate must inspect the protected event capture function');
 
 if (/supabase\/migrations\//.test(draftPath)) {
   failures.push('Draft must not be placed in the active migrations directory');
