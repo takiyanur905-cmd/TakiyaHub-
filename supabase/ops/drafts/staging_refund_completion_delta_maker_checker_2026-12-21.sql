@@ -1,3 +1,12 @@
+-- Refund completion needs explicit actor/time audit columns; the live
+-- Staging schema currently has neither column. This remains draft-only DDL.
+alter table public.refunds
+  add column if not exists completed_by uuid references auth.users(id),
+  add column if not exists completed_at timestamptz;
+
+-- Prerequisite: apply the seller payable account helper from the paired
+-- seller-net draft in the same disposable test transaction/environment.
+
 -- DRAFT ONLY: Staging refund completion correction.
 -- Apply ONLY to a disposable Staging-shaped PostgreSQL fixture.
 -- Never apply to live Supabase without owner approval, backup, and migration review.
