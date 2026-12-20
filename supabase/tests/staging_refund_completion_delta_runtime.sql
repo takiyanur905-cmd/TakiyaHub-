@@ -28,12 +28,9 @@ values(
 
 -- Model the seller having earned 1,000 and already withdrawn all 1,000.
 -- Refunds below must therefore create a -400 seller payable debit balance.
-insert into public.ledger_accounts(account_code,account_name,account_type,owner_user_id,currency)
-values(
- 'seller_payable_00000000000000000000000000000001',
- 'Seller Payable - already withdrawn seller','liability',
- '00000000-0000-0000-0000-000000000001','BDT'
-);
+-- Refund completion creates/reuses the seller payable account through the helper.
+select public.ensure_seller_payable_account('00000000-0000-0000-0000-000000000001');
+
 insert into public.journal_entries(idempotency_key,source_type,description)
 values
  ('fixture-seller-net-earned','fixture','Original seller NET earning'),
@@ -231,7 +228,7 @@ values('00000000-0000-0000-0000-000000000001','approved');
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 set role authenticated;
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -249,7 +246,7 @@ end $;
 reset role;
 
 -- After the 400 debt is offset, a further 300 NET earning becomes payable.
-do $
+do $$
 declare v_seller_account uuid; v_cash uuid;
 begin
   select id into v_seller_account from public.ledger_accounts
@@ -265,7 +262,7 @@ begin
 end $;
 
 set role authenticated;
-do $
+do $$
 declare v_first uuid; v_retry uuid; v_message text;
 begin
   v_first := public.request_seller_payout(
