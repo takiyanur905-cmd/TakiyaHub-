@@ -47,3 +47,17 @@
 ## Explicit non-actions
 
 No rate was invented. No provider was selected. No refund was issued. No seller was paid. No live schema was modified. No production secrets or credentials were requested.
+
+## Revision 2 — multi-seller rounding defect found and corrected in source
+
+A further arithmetic review of `record_verified_order_payment` found that the earlier allocation gave every seller a floored pro-rata share, then assigned **all** remaining minor units to the last seller ordered by UUID. That is unsafe: with gross amounts 100, 100, and 1 and a test commission of 50 minor units, the old algorithm assigned 2 commission units to the 1-unit seller. The resulting seller net could not be represented as a non-negative payable and the journal would fail its balance check.
+
+The unexecuted main migration source was revised to use deterministic largest-remainder allocation:
+1. Calculate each seller's integer floor share.
+2. Rank fractional remainders descending, with seller UUID as a deterministic tie-break.
+3. Distribute the remaining minor units one each to the highest-ranked sellers.
+4. Reject any allocation outside zero through that seller's gross.
+
+A new CI property/source checker exhaustively tests small positive seller-gross combinations (up to four sellers, each gross 1–5 minor units) across every commission amount from zero through total gross, plus targeted edge cases. It verifies exact commission conservation and that no seller's commission exceeds gross. This is a JavaScript model/source-contract test, **not PostgreSQL execution**.
+
+The owner-approved commission rate remains unset. This correction does not authorize payment activation, and no provider or rate has been selected. Refund lifecycle remains unimplemented in main migrations 001–009.
