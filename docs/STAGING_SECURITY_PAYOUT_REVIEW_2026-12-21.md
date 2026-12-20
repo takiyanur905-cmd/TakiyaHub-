@@ -113,3 +113,7 @@ Staging has one ACTIVE Edge Function, `digital-product-download`, with JWT verif
 - Calls the database finalization RPC, which atomically enforces the download limit before returning the URL.
 
 This is a positive source-level review. It is not a live end-to-end test. The function currently returns wildcard CORS (`Access-Control-Allow-Origin: *`); restrict this to the canonical frontend origin when that origin/project is selected. Keep the frontend digital-transfer release guard disabled until authenticated buyer tests, simultaneous download attempts, expired delivery, wrong-customer access, invalid JWT, and signed URL expiry are verified.
+
+## CI validation result
+
+GitHub Actions Run #484 (50663561033) completed successfully in all five jobs: static-checks, migration-release-gate, main payout-maker-checker tests, full-schema release gate, and the dedicated Staging payout/refund draft test. The Staging test applied the draft only to disposable PostgreSQL and passed Admin A approval, Admin A self-settlement denial, Admin B settlement, duplicate settlement denial, balanced idempotent journal, append-only event checks, refund Admin A/ B separation, and the concurrent B-vs-C settlement race (exactly one paid transition, one journal, one payout event sequence). This is disposable fixture evidence only; no live Staging migration or data change was performed.
