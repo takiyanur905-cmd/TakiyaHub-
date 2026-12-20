@@ -58,6 +58,13 @@ begin
     raise exception 'Browser roles have direct ledger mutation privileges';
   end if;
 
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='payment_records' and column_name='currency'
+  ) then
+    raise exception 'Payment currency is not stored';
+  end if;
+
   if not has_function_privilege('authenticated','public.get_seller_order_items()','EXECUTE')
      or has_function_privilege('anon','public.get_seller_order_items()','EXECUTE') then
     raise exception 'Seller order RPC grants are incorrect';
