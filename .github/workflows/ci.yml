@@ -137,3 +137,4 @@ jobs:
           grep -q 'Affiliate commission reconciliation' src/main.tsx
           grep -q 'admin_affiliate_reconciliation' src/main.tsx
           grep -q 'affiliate_commissions_read_owner' supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'affiliate_programs_read_active' supabase/migrations/0017_affiliate_order_attribution.sql
