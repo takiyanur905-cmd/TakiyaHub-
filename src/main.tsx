@@ -68,7 +68,8 @@ function App() {
   const [digitalDeliveries,setDigitalDeliveries]=React.useState<Array<{id:string;order_id:string;product_id:string;download_count:number;download_limit:number;expires_at:string|null;created_at:string}>>([]);
   const [digitalDownloadNotice,setDigitalDownloadNotice]=React.useState("");
   const [digitalDownloadBusy,setDigitalDownloadBusy]=React.useState<string|null>(null);
-  const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string}>>([]);
+  const [sellerOrders, setSellerOrders] = React.useState<Array<{id:string;order_number:string;feature_key:string;status:string;total_paisa:number;created_at:string;metadata:Record<string,unknown>}>>([]);
+  const [sellerDeliveryBusy,setSellerDeliveryBusy]=React.useState<string|null>(null);
   const [sellerStatement,setSellerStatement]=React.useState<{totals?:{pending_paisa?:number;approved_gross_paisa?:number;approved_adjustments_paisa?:number;paid_commission_paisa?:number;payout_reserved_paisa?:number;payout_paid_paisa?:number;available_paisa?:number};items?:Array<{commission_id:string;order_id:string;amount_paisa:number;adjustments_paisa:number;net_paisa:number;status:string;created_at:string}>}|null>(null);
   const [sellerStatementNotice,setSellerStatementNotice]=React.useState("");
   const [affiliateStatement,setAffiliateStatement]=React.useState<{totals?:{approved_gross_paisa?:number;adjustments_paisa?:number;net_approved_paisa?:number;reversed_gross_paisa?:number};items?:Array<{commission_id:string;order_id:string;amount_paisa:number;adjustments_paisa:number;net_paisa:number;status:string;created_at:string}>}|null>(null);
@@ -180,7 +181,7 @@ function App() {
           else setSellerStatement(statement as typeof sellerStatement);
         }
         const { data: orders, error: ordersError } = await supabase.from("orders")
-          .select("id,order_number,feature_key,status,total_paisa,created_at")
+          .select("id,order_number,feature_key,status,total_paisa,created_at,metadata")
           .eq("seller_id",session.user.id).order("created_at",{ascending:false}).limit(50);
         if (alive) {
           if (ordersError) setOrdersNotice("Seller orders could not be loaded.");
@@ -670,6 +671,27 @@ function App() {
     }finally{setDigitalProductBusy(false);}
   };
 
+  const deliverDigitalProductOrder = async (orderId:string,productId:string) => {
+    if(!supabase || sellerDeliveryBusy) return;
+    setSellerDeliveryBusy(orderId);setOrdersNotice("");
+    try{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user) throw new Error("Sign in required.");
+      const {data:product,error:productError}=await supabase.from("digital_products")
+        .select("file_object_path").eq("id",productId).eq("seller_id",user.id).single();
+      if(productError || !product?.file_object_path) throw new Error("Product file unavailable.");
+      const {error}=await supabase.rpc("seller_deliver_digital_product",{
+        p_order_id:orderId,p_product_id:productId,p_storage_object_path:product.file_object_path,
+        p_idempotency_key:crypto.randomUUID()
+      });
+      if(error) throw error;
+      setSellerOrders(current=>current.map(order=>order.id===orderId?{...order,status:"fulfilled"}:order));
+      setOrdersNotice("Digital product delivered securely. The customer can now use Secure download.");
+    }catch{
+      setOrdersNotice("Delivery failed. Confirm the order is paid, the product is still published, and its purchased version matches.");
+    }finally{setSellerDeliveryBusy(null);}
+  };
+
   const createDigitalProductOrder = async (productId:string) => {
     if(!supabase || digitalCheckoutBusy) return;
     setDigitalCheckoutBusy(productId);setDigitalCheckoutNotice("");
@@ -846,11 +868,15 @@ function App() {
             <button disabled={digitalDownloadBusy!==null || item.download_count>=item.download_limit || Boolean(item.expires_at && new Date(item.expires_at).getTime()<=Date.now())} onClick={()=>void downloadDigitalDelivery(item.id)}>{digitalDownloadBusy===item.id?"Preparing…":"Secure download"}</button>
           </article>)}</>}
         {isSeller && <><h3>Orders assigned to your seller account ({sellerOrders.length})</h3>
-          {sellerOrders.length === 0 ? <p>No seller orders yet.</p> : sellerOrders.map((order) => <article className="seller-queue-item" key={order.id}>
-            <div><strong>{order.order_number}</strong><small>{order.feature_key.replaceAll("_"," ")} · {new Date(order.created_at).toLocaleDateString()}</small></div>
-            <div className="order-summary"><span>{order.status}</span><strong>৳{(order.total_paisa/100).toFixed(2)}</strong></div>
-          </article>)}
-          <p>Order status changes and fulfilment are locked until the dedicated verified transaction workflow is enabled.</p>
+          {sellerOrders.length === 0 ? <p>No seller orders yet.</p> : sellerOrders.map((order) => {
+            const productId=typeof order.metadata?.product_id==="string"?order.metadata.product_id:null;
+            return <article className="seller-queue-item" key={order.id}>
+              <div><strong>{order.order_number}</strong><small>{order.feature_key.replaceAll("_"," ")} · {new Date(order.created_at).toLocaleDateString()}</small></div>
+              <div className="order-summary"><span>{order.status}</span><strong>৳{(order.total_paisa/100).toFixed(2)}</strong></div>
+              {order.feature_key==="digital_products" && productId && ["paid","processing"].includes(order.status) && <button disabled={sellerDeliveryBusy!==null} onClick={()=>void deliverDigitalProductOrder(order.id,productId)}>{sellerDeliveryBusy===order.id?"Delivering…":"Deliver digital product"}</button>}
+            </article>;
+          })}
+          {ordersNotice && <div className="auth-message" role="status">{ordersNotice}</div>}
           <h3>Commission & earnings statement</h3>
           {sellerStatementNotice && <div className="auth-message" role="status">{sellerStatementNotice}</div>}
           {sellerStatement?.totals && <div className="metric-grid">
