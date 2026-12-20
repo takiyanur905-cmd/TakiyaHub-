@@ -289,7 +289,9 @@ declare
   v_seller_gross bigint;
 begin
   if auth.role() <> 'service_role' then raise exception 'Trusted payment backend required'; end if;
-  if length(trim(coalesce(p_provider,''))) < 2
+  if p_provider is null or p_provider_reference is null
+     or p_amount_minor is null or p_commission_minor is null
+     or length(trim(coalesce(p_provider,''))) < 2
      or length(trim(coalesce(p_provider_reference,''))) < 3
      or p_amount_minor <= 0 or p_commission_minor < 0 then
     raise exception 'Invalid verified payment details';
