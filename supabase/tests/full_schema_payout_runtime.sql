@@ -17,15 +17,14 @@ set role=case id
  else role end;
 insert into public.ledger_accounts(code,name,account_type,currency,seller_id)
 values('SELLER-TEST-0001','Seller One Payable','liability','BDT','10000000-0000-0000-0000-000000000001');
-insert into public.ledger_transactions(reference_type,reference_id,memo,created_by)
-values('test_seed',null,'Balanced disposable seller payable seed','20000000-0000-0000-0000-000000000001')
-returning id \gset seed_
+insert into public.ledger_transactions(id,reference_type,reference_id,memo,created_by)
+values('51000000-0000-0000-0000-000000000001','test_seed',null,'Balanced disposable seller payable seed','20000000-0000-0000-0000-000000000001');
 insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
-select :'seed_id',a.id,25000,0 from public.ledger_accounts a where a.code='1000'
+select '51000000-0000-0000-0000-000000000001'::uuid,a.id,25000,0 from public.ledger_accounts a where a.code='1000'
 union all
-select :'seed_id',a.id,0,25000 from public.ledger_accounts a where a.seller_id='10000000-0000-0000-0000-000000000001';
+select '51000000-0000-0000-0000-000000000001'::uuid,a.id,0,25000 from public.ledger_accounts a where a.seller_id='10000000-0000-0000-0000-000000000001';
 do $$ begin
- if not public.ledger_transaction_is_balanced(:'seed_id'::uuid) then raise exception 'seed journal not balanced'; end if;
+ if not public.ledger_transaction_is_balanced('51000000-0000-0000-0000-000000000001'::uuid) then raise exception 'seed journal not balanced'; end if;
 end $$;
 insert into public.seller_payout_requests(id,seller_id,amount_minor)
 values('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',10000);
