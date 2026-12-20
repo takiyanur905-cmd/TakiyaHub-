@@ -12,6 +12,7 @@ Date: 2026-12-20
 - Staging `admin_review_payment` now refuses approval unless the submitted evidence URI is non-empty and the submitted amount exactly equals the order total.
 - Mismatched payments can still be rejected; the amount match is only required for approval.
 - Finance role gate, own-order conflict guard, row locks, state checks and review audit history remain.
+- Commission rows are created only when an explicit positive commission amount is already stored on the order; the current checkout uses zero because no commission policy has been approved.
 - No generic digital-product payment submission UI or provider is configured. Campaign payment evidence is a separate existing flow and is not assumed to be the digital marketplace gateway.
 
 ## Verification limits
