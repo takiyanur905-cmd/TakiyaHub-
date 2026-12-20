@@ -295,6 +295,7 @@ function App() {
   const isAdmin = roles.some((r) => adminRoles.includes(r));
   const isSeller = roles.includes("seller");
   const canReviewSellers = roles.includes("super_admin") || roles.includes("seller_admin");
+  const canManageUsers = roles.includes("super_admin") || roles.includes("support_admin") || roles.includes("seller_admin");
   const nav = isAdmin
     ? ["Overview","18 Income Features","Users & Sellers","Listings & Moderation","Orders & Payments","Commissions & Ledger","Refunds & Payouts","Reports","Audit & Security"]
     : isSeller
@@ -328,7 +329,7 @@ function App() {
         </div>
       </section>}
       {userEmail && notice && <div className="notice">{notice}</div>}
-      {userEmail && isAdmin && <section className="panel admin-users-panel">
+      {userEmail && canManageUsers && <section className="panel admin-users-panel">
         <span className="eyebrow">ADMIN · USER MANAGEMENT</span>
         <h2>User directory</h2>
         <form className="admin-user-search" onSubmit={(event) => { event.preventDefault(); void loadAdminUsers(0,adminUserSearch); }}>
