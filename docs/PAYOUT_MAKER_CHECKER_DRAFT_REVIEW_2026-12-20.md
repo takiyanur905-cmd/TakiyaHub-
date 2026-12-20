@@ -125,3 +125,18 @@ Key source-derived distinction:
 A completed legacy paid payout must not be cancelled or recreated just to satisfy new columns. Any exception for historical rows must be narrow, immutable, tied to an owner-approved pre-activation row set, and incapable of bypassing maker-checker for new payouts.
 
 This is still documentation/source review only. No legacy rows were queried, no backfill was written, no SQL was executed, and no database was changed.
+
+
+## Revision 6 — audit-event ACL and visibility assertions
+
+A further source review confirmed the draft intends the payout event table to be readable only through an authenticated SELECT grant constrained by RLS, with no direct browser-role INSERT/UPDATE/DELETE/TRUNCATE privileges. The event capture trigger uses a fixed-search-path SECURITY DEFINER function whose direct execution is revoked from public, anon, and authenticated roles.
+
+The database Release Gate now asserts:
+- authenticated has SELECT but no direct write/truncate privileges on seller_payout_events;
+- anon has no table privileges;
+- the owner/admin SELECT policy is present and scoped through the seller payout request;
+- the event capture function is SECURITY DEFINER with a configured search_path and is not directly executable by anon/authenticated.
+
+The static source checker also checks the corresponding draft and Release Gate clauses. These checks are still source assertions until run against an isolated database. They do not prove the actual policy expression, function owner, role inheritance, trigger behavior, or bypass resistance at runtime.
+
+**No SQL was executed and no database was changed.** The payout draft remains NOT READY TO APPLY; PostgreSQL ACL/RLS behavior, two-user isolation, append-only enforcement under privileged roles, and concurrent settlement still require isolated runtime tests.
