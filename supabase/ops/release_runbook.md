@@ -32,6 +32,7 @@ This runbook is deliberately fail-closed. A green GitHub static check is not a p
    - `20261220000700_storage_object_approval_guard.sql`
    - `20261220000800_seller_payable_summary.sql`
    - `20261220000900_seller_payout_requests.sql`
+   - `20261220001000_seller_payout_maker_checker.sql`
 5. Stop on the first SQL error. Do not skip a migration or continue against a partially migrated database.
 6. Run `supabase/tests/release_gate_assertions.sql`. Save the complete output. A successful static check is not a substitute for this database execution.
 
@@ -71,7 +72,7 @@ The current database payment-posting RPC is service-role-only; it is not a payme
 5. Implement provider-supported seller payout or a documented manual settlement process with destination verification, dual control, transfer proof, and reconciliation.
 6. Have the payment and accounting design independently reviewed before real funds are accepted.
 
-Migration 009 records seller payout requests and an accounting settlement only after an administrator independently verifies an external transfer. It does not send money or store verified payout destinations.
+Migration 009 records seller payout requests; Migration 010 adds separate approval/payer attribution, rejection evidence and immutable payout lifecycle events and an accounting settlement only after an administrator independently verifies an external transfer. It does not send money or store verified payout destinations.
 
 ## 6. External browser smoke tests
 
@@ -85,7 +86,7 @@ After staging configuration and deployment, test the actual deployed site in a c
 
 Production may be considered only after all are true:
 
-- [ ] All nine migrations applied successfully to staging and then production with backup/rollback plan.
+- [ ] All ten migrations applied successfully to staging and then production with backup/rollback plan.
 - [ ] Database Release Gate assertions pass on the deployed database.
 - [ ] Customer, seller, admin, and cross-account authorization tests pass.
 - [ ] Auth email and password recovery pass end-to-end.
