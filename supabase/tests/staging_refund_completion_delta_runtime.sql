@@ -261,18 +261,29 @@ begin
 end $$;
 reset role;
 
--- Reject zero-value and cumulative over-refund attempts before any ledger posting.
+-- Match the live positive-amount CHECK constraint. A zero-value row must
+-- be rejected by the database before the completion RPC can ever see it.
+do $
+begin
+  begin
+    insert into public.refunds(
+      id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by
+    ) values (
+      '40000000-0000-0000-0000-000000000003',
+      '20000000-0000-0000-0000-000000000001',
+      'refund-zero-amount',0,'zero amount constraint test','requested',
+      '00000000-0000-0000-0000-000000000001'
+    );
+    raise exception 'zero-value refund row unexpectedly passed the database constraint';
+  exception when check_violation then
+    null;
+  end;
+end $;
+
+-- Reject cumulative over-refund before any ledger posting.
 insert into public.refunds(
  id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
-) values
-(
- '40000000-0000-0000-0000-000000000003',
- '20000000-0000-0000-0000-000000000001',
- 'refund-zero-amount',0,'zero amount negative test','requested',
- '00000000-0000-0000-0000-000000000001',
- null
-),
-(
+) values (
  '40000000-0000-0000-0000-000000000004',
  '20000000-0000-0000-0000-000000000001',
  'refund-over-payment-cap',7000,'over payment cap negative test','requested',
@@ -280,26 +291,12 @@ insert into public.refunds(
  null
 );
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-select public.admin_review_refund('40000000-0000-0000-0000-000000000003','approved','approved test');
 select public.admin_review_refund('40000000-0000-0000-0000-000000000004','approved','approved test');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 
-do $$
+do $
 declare v_message text;
 begin
-  begin
-    perform public.admin_complete_refund(
-      '40000000-0000-0000-0000-000000000003',
-      'provider-ref-zero','https://proof.example/refund-zero','zero refund test'
-    );
-    raise exception 'zero-value refund unexpectedly completed';
-  exception when others then
-    get stacked diagnostics v_message=message_text;
-    if v_message <> 'refund amount must be greater than zero' then
-      raise exception 'unexpected zero-refund rejection: %',v_message;
-    end if;
-  end;
-
   begin
     perform public.admin_complete_refund(
       '40000000-0000-0000-0000-000000000004',
