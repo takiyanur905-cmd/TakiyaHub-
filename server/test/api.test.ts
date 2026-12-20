@@ -80,6 +80,20 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/seller/payouts")).status).toBe(401);
   });
 
+  it("seller application status is protected", async () => {
+    expect((await call("/api/v1/seller/application")).status).toBe(401);
+  });
+
+  it("seller application submission is protected", async () => {
+    expect((await call("/api/v1/seller/application", undefined, {
+      method: "POST", body: JSON.stringify({ business_name: "Test Shop" })
+    })).status).toBe(401);
+  });
+
+  it("admin seller review queue is protected", async () => {
+    expect((await call("/api/v1/admin/sellers")).status).toBe(401);
+  });
+
   it("admin seller verification is protected", async () => {
     expect((await call("/api/v1/admin/sellers/00000000-0000-0000-0000-000000000000/verification", undefined, {
       method: "POST", body: JSON.stringify({ decision: "approved", reason: "verified seller" })
