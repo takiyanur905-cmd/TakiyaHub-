@@ -28,7 +28,8 @@ const migrations = [
   'supabase/migrations/20261220000200_security_hardening.sql',
   'supabase/migrations/20261220000300_orders_delivery_ledger.sql',
   'supabase/migrations/20261220000400_admin_order_operations.sql',
-  'supabase/migrations/20261220000500_seller_order_view.sql'
+  'supabase/migrations/20261220000500_seller_order_view.sql',
+  'supabase/migrations/20261220000600_admin_bootstrap_guard.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -78,8 +79,8 @@ for (const required of ['record_verified_order_payment','order_status_events','l
   }
 }
 const bootstrap = fs.readFileSync('supabase/ops/bootstrap_first_admin.template.sql','utf8');
-if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_admin_count')) {
+if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_admin_count') || !bootstrap.includes("current_user not in ('postgres','supabase_admin')")) {
   console.error('First-admin bootstrap must verify identity and reject existing admins.');
   process.exit(1);
 }
-console.log('Static checks passed: unique DOM IDs, DOM references, public config, migration quoting, seller scope, admin audit and payment RPC privileges.');
+console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
