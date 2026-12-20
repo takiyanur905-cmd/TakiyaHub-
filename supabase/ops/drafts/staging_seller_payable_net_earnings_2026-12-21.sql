@@ -270,7 +270,8 @@ begin
     end if;
 
     select id into v_seller_account from public.ledger_accounts
-     where owner_user_id=v.seller_id and account_type='liability'
+     where account_code='seller_payable_' || replace(v.seller_id::text,'-','')
+       and owner_user_id=v.seller_id and account_type='liability'
        and currency='BDT' and is_active for update;
     select id into v_cash_account from public.ledger_accounts
      where account_code='cash_clearing' and account_type='asset'
