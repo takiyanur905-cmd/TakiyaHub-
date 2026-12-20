@@ -3,7 +3,7 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false;
+let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null;
 // Fail closed: settlement recording stays disabled until the active database schema
 // enforces two-person approval and the isolated release gate has passed.
 const PAYOUT_SETTLEMENT_ENABLED = false;
@@ -106,8 +106,36 @@ async function auth(action){
 }
 async function applySeller(){
  if(!user){say('sellerMsg','আগে লগইন করুন।');return;}
- const args={p_legal_name:$('legalName').value,p_shop_name:$('shopName').value,p_description:$('sellerDesc').value,p_contact_phone:$('sellerPhone').value};
- const {data,error}=await db.rpc('apply_as_seller',args);say('sellerMsg',error?'আবেদন ব্যর্থ: '+error.message:'আবেদন জমা হয়েছে। আবেদন আইডি: '+data);if(!error)await loadAccountActivity();
+ const file=$('sellerPrimaryDoc')?.files?.[0];
+ if(!file){say('sellerMsg','প্রযোজ্য ব্যবসায়িক কাগজপত্রের স্ক্যান/ছবি নির্বাচন করুন।');return;}
+ const allowed=['application/pdf','image/jpeg','image/png'];
+ if(!allowed.includes(file.type)||file.size<1||file.size>10485760){say('sellerMsg','শুধু PDF, JPG বা PNG ফাইল; সর্বোচ্চ ১০ MB।');return;}
+ const identifierType=$('sellerIdentifierType').value;
+ const identifierNumber=$('sellerIdentifierNumber').value.trim();
+ if(!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
+ let applicationId=pendingSellerApplicationId;
+ if(!applicationId){
+  const existing=await db.from('seller_applications').select('id').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
+  applicationId=existing.data?.id||null;
+ }
+ if(!applicationId){
+  const args={p_legal_name:$('legalName').value.trim(),p_shop_name:$('shopName').value.trim(),p_description:$('sellerDesc').value.trim(),p_contact_phone:$('sellerPhone').value.trim(),p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
+  const created=await db.rpc('apply_as_seller',args);
+  if(created.error){say('sellerMsg','আবেদন তৈরি হয়নি: '+created.error.message);return;}
+  applicationId=created.data;pendingSellerApplicationId=applicationId;
+ }
+ const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'business-document';
+ const path=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+safeName;
+ say('sellerMsg','আবেদন তৈরি হয়েছে। গোপনীয় স্টোরেজে কাগজপত্র আপলোড হচ্ছে…');
+ const uploaded=await db.storage.from('seller-application-documents').upload(path,file,{upsert:false,contentType:file.type});
+ if(uploaded.error){say('sellerMsg','আবেদন সংরক্ষিত আছে, কিন্তু ফাইল আপলোড হয়নি: '+uploaded.error.message+'। একই আবেদন আবার চেষ্টা করতে পারবেন।');return;}
+ const meta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:identifierType,object_path:path,original_name:file.name,mime_type:file.type,byte_size:file.size});
+ if(meta.error){await db.storage.from('seller-application-documents').remove([path]);say('sellerMsg','ফাইলের যাচাইযোগ্য রেকর্ড তৈরি হয়নি: '+meta.error.message+'। একই আবেদন আবার চেষ্টা করুন।');return;}
+ pendingSellerApplicationId=null;
+ $('sellerPrimaryDoc').value='';
+ say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।');
+ await loadAccountActivity();
 }
 async function submitProduct(){
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
@@ -118,8 +146,15 @@ async function submitProduct(){
  const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
 }
 async function loadQueues(){
- const a=await db.from('seller_applications').select('id,legal_name,shop_name,description,contact_phone,created_at').eq('status','pending').order('created_at');
- $('sellerQueue').innerHTML=a.error?'<p>'+esc(a.error.message)+'</p>':(a.data.length?a.data.map(x=>'<article class="tile"><b>'+esc(x.shop_name)+'</b><p>'+esc(x.legal_name)+' · '+esc(x.contact_phone)+'</p><p>'+esc(x.description)+'</p><input class="field" id="seller-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-seller="'+x.id+'" data-approve="true">অনুমোদন</button><button class="btn" data-seller="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো অপেক্ষমাণ আবেদন নেই।');
+ const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
+ if(a.error){$('sellerQueue').innerHTML='<p>'+esc(a.error.message)+'</p>';}else{
+  const cards=await Promise.all((a.data||[]).map(async x=>{
+   const docs=await db.from('seller_application_documents').select('document_type,object_path,original_name,mime_type,byte_size,created_at').eq('application_id',x.id).order('created_at');
+   let docHtml=docs.error?'<p>কাগজপত্র লোড হয়নি: '+esc(docs.error.message)+'</p>':(docs.data?.length?'<ul>'+ (await Promise.all(docs.data.map(async d=>{const signed=await db.storage.from('seller-application-documents').createSignedUrl(d.object_path,300);return '<li>'+esc(d.document_type)+' · '+esc(d.original_name)+' · '+Math.ceil(d.byte_size/1024)+' KB '+(signed.error?'(নিরাপদ লিংক তৈরি হয়নি)':'<a target="_blank" rel="noopener" href="'+esc(signed.data.signedUrl)+'">প্রমাণপত্র দেখুন</a>');}))).join('')+'</ul>':'<p class="small">প্রমাণপত্র এখনো নেই—অনুমোদন করা যাবে না।</p>');
+   return '<article class="tile"><b>'+esc(x.shop_name)+'</b><p>'+esc(x.legal_name)+' · '+esc(x.contact_phone)+'</p><p>'+esc(x.description)+'</p><p>পরিচয়পত্র: '+esc(x.business_identifier_type||'নেই')+' · নম্বর: '+esc(x.business_identifier_number||'নেই')+'</p><p>আবেদনকারী: '+esc(x.user_id)+'</p>'+docHtml+'<input class="field" id="seller-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-seller="'+x.id+'" data-approve="true" '+(!docs.data?.some(d=>d.document_type===x.business_identifier_type)?'disabled':'')+'>অনুমোদন</button><button class="btn" data-seller="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>';
+  }));
+  $('sellerQueue').innerHTML=cards.join('')||'কোনো অপেক্ষমাণ আবেদন নেই।';
+ }
  const p=await db.from('products').select('id,title,summary,category,price_minor').eq('status','pending_review').order('created_at');
  $('productQueue').innerHTML=p.error?'<p>'+esc(p.error.message)+'</p>':(p.data.length?p.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>'+esc(x.category)+' · '+money(x.price_minor)+'</p><p>'+esc(x.summary)+'</p><input class="field" id="product-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-product="'+x.id+'" data-approve="true">প্রকাশ অনুমোদন</button><button class="btn" data-product="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো অপেক্ষমাণ পণ্য নেই।');
  const payouts=await db.from('seller_payout_requests').select('id,seller_id,amount_minor,status,seller_note,admin_note,created_at').in('status',['requested','approved']).order('created_at');
