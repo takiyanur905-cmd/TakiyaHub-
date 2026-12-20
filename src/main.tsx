@@ -34,6 +34,17 @@ function App() {
   const [sellerQueue, setSellerQueue] = React.useState<Array<{user_id:string;business_name:string;display_name:string|null;phone:string|null;verification_status:string;submitted_at:string}>>([]);
   const [sellerQueueNotice, setSellerQueueNotice] = React.useState("");
   const [sellerQueueBusy, setSellerQueueBusy] = React.useState<string | null>(null);
+  const [adminUsers, setAdminUsers] = React.useState<Array<{user_id:string;display_name:string|null;phone:string|null;created_at:string;roles:string[];seller_status:string|null}>>([]);
+  const [adminUserSearch, setAdminUserSearch] = React.useState("");
+  const [adminUserOffset, setAdminUserOffset] = React.useState(0);
+  const [adminUsersNotice, setAdminUsersNotice] = React.useState("");
+  const [adminUsersBusy, setAdminUsersBusy] = React.useState(false);
+  const [roleTarget, setRoleTarget] = React.useState("");
+  const [roleChoice, setRoleChoice] = React.useState<Role>("seller");
+  const [profileName, setProfileName] = React.useState("");
+  const [profilePhone, setProfilePhone] = React.useState("");
+  const [profileNotice, setProfileNotice] = React.useState("");
+  const [profileBusy, setProfileBusy] = React.useState(false);
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -58,6 +69,20 @@ function App() {
             if (queueError) setSellerQueueNotice("Seller review queue is not available. Apply the latest database migrations.");
             else setSellerQueue((queue ?? []) as typeof sellerQueue);
           }
+        }
+      }
+      const { data: profile } = await supabase.from("profiles").select("display_name,phone").eq("id",session.user.id).maybeSingle();
+      if (alive && profile) {
+        setProfileName(profile.display_name ?? "");
+        setProfilePhone(profile.phone ?? "");
+      }
+      if (loadedRoles.some((role) => ["super_admin","support_admin","seller_admin"].includes(role))) {
+        const { data: users, error: usersError } = await supabase.rpc("admin_list_users", {
+          p_search: null, p_limit: 50, p_offset: 0
+        });
+        if (alive) {
+          if (usersError) setAdminUsersNotice("User directory unavailable. Check the admin permissions and database migrations.");
+          else setAdminUsers((users ?? []) as typeof adminUsers);
         }
       }
       const { data: sellerApplication } = await supabase.from("seller_profiles")
@@ -115,6 +140,62 @@ function App() {
       setAuthNotice(error instanceof Error ? error.message : "Authentication request failed.");
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const loadAdminUsers = async (offset = 0, search = adminUserSearch) => {
+    if (!supabase || adminUsersBusy) return;
+    setAdminUsersBusy(true);
+    setAdminUsersNotice("");
+    try {
+      const { data, error } = await supabase.rpc("admin_list_users", {
+        p_search: search.trim() || null, p_limit: 50, p_offset: offset
+      });
+      if (error) throw error;
+      setAdminUsers((data ?? []) as typeof adminUsers);
+      setAdminUserOffset(offset);
+    } catch {
+      setAdminUsersNotice("Could not load users. Please retry.");
+    } finally {
+      setAdminUsersBusy(false);
+    }
+  };
+
+  const changeUserRole = async (userId: string, grant: boolean) => {
+    if (!supabase || !roles.includes("super_admin")) return;
+    setAdminUsersBusy(true);
+    setAdminUsersNotice("");
+    try {
+      const { error } = await supabase.rpc("admin_set_user_role", {
+        p_user_id: userId, p_role: roleChoice, p_grant: grant
+      });
+      if (error) throw error;
+      await loadAdminUsers(adminUserOffset);
+      setAdminUsersNotice(grant ? "Role granted and audit logged." : "Role revoked and audit logged.");
+    } catch {
+      setAdminUsersNotice("Role change was rejected. Check permissions and try again.");
+    } finally {
+      setAdminUsersBusy(false);
+    }
+  };
+
+  const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || profileBusy) return;
+    setProfileBusy(true);
+    setProfileNotice("");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in required.");
+      const { error } = await supabase.from("profiles").update({
+        display_name: profileName.trim(), phone: profilePhone.trim() || null, updated_at: new Date().toISOString()
+      }).eq("id", user.id);
+      if (error) throw error;
+      setProfileNotice("Profile updated successfully.");
+    } catch {
+      setProfileNotice("Profile update failed. Please check your details and retry.");
+    } finally {
+      setProfileBusy(false);
     }
   };
 
@@ -200,6 +281,39 @@ function App() {
         </div>
       </section>}
       {userEmail && notice && <div className="notice">{notice}</div>}
+      {userEmail && isAdmin && <section className="panel admin-users-panel">
+        <span className="eyebrow">ADMIN · USER MANAGEMENT</span>
+        <h2>User directory</h2>
+        <form className="admin-user-search" onSubmit={(event) => { event.preventDefault(); void loadAdminUsers(0,adminUserSearch); }}>
+          <input aria-label="Search users" value={adminUserSearch} onChange={(event) => setAdminUserSearch(event.target.value)} placeholder="Search by display name or phone" />
+          <button type="submit" disabled={adminUsersBusy}>{adminUsersBusy ? "Loading…" : "Search"}</button>
+        </form>
+        {adminUsersNotice && <div className="auth-message" role="status">{adminUsersNotice}</div>}
+        {adminUsers.map((account) => <article className="admin-user-row" key={account.user_id}>
+          <div className="admin-user-info"><strong>{account.display_name || "Unnamed user"}</strong><small>{account.phone || "No phone"} · Joined {new Date(account.created_at).toLocaleDateString()}</small><small>Roles: {account.roles.join(", ") || "none"} · Seller: {account.seller_status || "not applied"}</small><code>{account.user_id}</code></div>
+          {roles.includes("super_admin") && <div className="admin-role-actions">
+            <select aria-label="Role to change" value={roleChoice} onChange={(event) => setRoleChoice(event.target.value as Role)}>
+              {(["customer","seller","support_admin","seller_admin","content_admin","finance_admin","analyst"] as Role[]).map((role) => <option key={role} value={role}>{role}</option>)}
+            </select>
+            <button disabled={adminUsersBusy || account.roles.includes(roleChoice)} onClick={() => void changeUserRole(account.user_id,true)}>Grant</button>
+            <button disabled={adminUsersBusy || !account.roles.includes(roleChoice) || roleChoice === "super_admin"} onClick={() => void changeUserRole(account.user_id,false)}>Revoke</button>
+          </div>}
+        </article>)}
+        <div className="admin-user-pagination">
+          <button disabled={adminUsersBusy || adminUserOffset === 0} onClick={() => void loadAdminUsers(Math.max(0,adminUserOffset-50))}>Previous</button>
+          <span>Showing {adminUsers.length} · Offset {adminUserOffset}</span>
+          <button disabled={adminUsersBusy || adminUsers.length < 50} onClick={() => void loadAdminUsers(adminUserOffset+50)}>Next</button>
+        </div>
+      </section>}
+      {userEmail && !isAdmin && <section className="panel profile-panel">
+        <span className="eyebrow">CUSTOMER · PROFILE & SECURITY</span><h2>My profile</h2>
+        <form className="auth-form" onSubmit={(event) => void saveProfile(event)}>
+          <label>Display name<input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={80} required /></label>
+          <label>Phone number<input type="tel" value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} maxLength={30} /></label>
+          <button className="auth-submit" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save profile"}</button>
+        </form>
+        {profileNotice && <div className="auth-message" role="status">{profileNotice}</div>}
+      </section>}
       {userEmail && canReviewSellers && <section className="panel seller-queue-panel">
         <span className="eyebrow">ADMIN · SELLER VERIFICATION</span>
         <h2>Pending seller applications ({sellerQueue.length})</h2>
