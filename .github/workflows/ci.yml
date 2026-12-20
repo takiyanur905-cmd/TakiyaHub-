@@ -143,3 +143,11 @@ jobs:
           grep -q 'admin_list_affiliate_programs' server/src/index.ts
           grep -q 'admin affiliate program decision rejects malformed identifiers' server/test/api.test.ts
           grep -q 'Affiliate program approvals' src/main.tsx
+          test -s supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'request_campaign_checkout' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'sync_campaign_payment_approval' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'admin_review_paid_campaign' supabase/migrations/0019_paid_campaign_checkout_activation.sql
+          grep -q 'customer/campaign-checkout' server/src/index.ts
+          grep -q 'admin/campaigns/:campaignType/:campaignId/decision' server/src/index.ts
+          grep -q 'campaign checkout requires authentication' server/test/api.test.ts
+          grep -q 'campaign-checkout' docs/API_CONTRACT_V1.md
