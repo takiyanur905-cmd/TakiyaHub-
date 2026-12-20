@@ -88,6 +88,7 @@ create table public.commissions(
   order_id uuid not null references public.orders(id),
   seller_id uuid not null references auth.users(id),
   amount_paisa bigint not null,
+  rate_bps integer,
   status text not null
 );
 create table public.commission_adjustments(
