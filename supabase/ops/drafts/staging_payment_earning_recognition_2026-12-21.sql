@@ -57,8 +57,14 @@ begin
   if v_order.currency <> 'BDT' then
     raise exception 'only BDT payment approval is supported by this ledger draft';
   end if;
+  if v_order.total_paisa <= 0 or v_payment.amount_paisa <= 0 then
+    raise exception 'payment and order totals must be positive';
+  end if;
   if v_order.commission_paisa < 0 then
     raise exception 'seller earning amount cannot be negative';
+  end if;
+  if v_order.commission_paisa > v_order.total_paisa then
+    raise exception 'seller earning amount cannot exceed the order total';
   end if;
   if v_order.seller_id is null and v_order.commission_paisa <> 0 then
     raise exception 'seller earning amount requires an assigned seller';
