@@ -337,3 +337,12 @@ Read-back verification: zero remaining direct table grants to `anon` or `authent
 7. Complete final Production backup, migration ordering, rollback, monitoring, and release verification plan.
 
 No percentage-complete claim is made from static checks alone. These are material release gates; Staging-only work does not make Production ready.
+
+
+## CI test-honesty hardening (2026-12-20)
+
+- Reviewed `server/test/api.test.ts` and found seven credential-dependent checks that previously returned early when test tokens were absent; Vitest therefore counted them as passing rather than skipped.
+- Updated PR #1 branch `foundation/core-platform` at commit `44cc5fee29ed9e276824cbd5a1b07efc00655880`: those seven checks now use explicit `it.skipIf(...)`, so missing customer/other-customer tokens appear as skipped rather than false passes.
+- Strengthened `RELEASE_GATE=true` guard to require all three role-specific sessions: `TEST_USER_ACCESS_TOKEN`, `TEST_OTHER_USER_ACCESS_TOKEN`, and `TEST_FINANCE_ADMIN_ACCESS_TOKEN`.
+- GitHub Actions run 329 (`50632825680`) was queued after the commit; its result has not yet been observed. No claim of CI pass.
+- This is test-reporting integrity improvement only. It does not create credentials or execute authenticated tests. PR remains Draft/unmerged; Production untouched.
