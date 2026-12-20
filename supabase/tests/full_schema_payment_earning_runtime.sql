@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable PostgreSQL only. Exercises the trusted payment -> seller payable
 -- recognition path before payout tests. No live provider or database is used.
 
