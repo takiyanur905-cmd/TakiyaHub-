@@ -10,6 +10,12 @@ insert into auth.users(id,raw_user_meta_data) values
 update public.profiles set role='seller'::public.account_role
  where id in ('11000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000002');
 
+insert into public.products(id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status)
+values
+ ('72000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','Seller A item','earning-seller-a','A test product summary','A test product description','test',10001,'BDT','service','published'),
+ ('72000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002','Seller B item','earning-seller-b','B test product summary','B test product description','test',10000,'BDT','service','published'),
+ ('72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order','earning-second-order','Second test product summary','Second test product description','test',5000,'BDT','service','published');
+
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
 values
  ('71000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001','pending_payment','BDT',20001,0,20001),
@@ -17,9 +23,9 @@ values
 
 insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
 values
- ('71000000-0000-0000-0000-000000000001',gen_random_uuid(),'11000000-0000-0000-0000-000000000001','Seller A item',10001,1,10001),
- ('71000000-0000-0000-0000-000000000001',gen_random_uuid(),'11000000-0000-0000-0000-000000000002','Seller B item',10000,1,10000),
- ('71000000-0000-0000-0000-000000000002',gen_random_uuid(),'11000000-0000-0000-0000-000000000001','Second order',5000,1,5000);
+ ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','Seller A item',10001,1,10001),
+ ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002','Seller B item',10000,1,10000),
+ ('71000000-0000-0000-0000-000000000002','72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order',5000,1,5000);
 
 -- Browser roles must not execute the trusted payment posting RPC.
 do $$ begin
@@ -36,6 +42,7 @@ select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000001',
  'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
 ) as payment_id;
+grant select on payment_post_result to service_role;
 
 -- Exact journal conservation and seller-level allocation are checked from ledger rows.
 reset role;
