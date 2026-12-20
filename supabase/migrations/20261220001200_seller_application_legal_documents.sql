@@ -77,7 +77,7 @@ with check (
   and (storage.foldername(name))[1]=(select auth.uid())::text
   and exists (
     select 1 from public.seller_applications a
-    where a.id=((storage.foldername(name))[2])::uuid
+    where a.id::text=(storage.foldername(name))[2]
       and a.user_id=(select auth.uid()) and a.status='pending'
   )
 );
@@ -126,6 +126,7 @@ begin
     or length(trim(coalesce(p_shop_name,'')))<2
     or length(trim(coalesce(p_description,'')))<20
     or length(trim(coalesce(p_contact_phone,'')))<7
+    or p_business_identifier_type is null
     or p_business_identifier_type not in ('trade_license','tin','vat_bin','ubid','pra')
     or length(trim(coalesce(p_business_identifier_number,'')))<3 then
     raise exception 'Provide complete seller details and one valid business identifier';
