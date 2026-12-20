@@ -22,7 +22,7 @@ for (const [pattern, label] of required) {
 const target = sql.indexOf('v_target_reverse :=');
 const paymentLock = sql.indexOf('from public.payments');
 const priorSum = sql.indexOf('from public.commission_adjustments');
-if (!(paymentLock >= 0 && paymentLock < target && target < priorSum)) {
-  throw new Error('Refund draft lock/calculation ordering is unsafe');
+if (!(paymentLock >= 0 && paymentLock < priorSum && priorSum < target)) {
+  throw new Error('Refund draft lock/prior-balance/calculation ordering is unsafe');
 }
 console.log('Staging refund delta + maker-checker draft static contract passed');
