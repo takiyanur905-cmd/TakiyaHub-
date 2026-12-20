@@ -74,9 +74,13 @@ begin
     select x.product_id,x.quantity,p.seller_id,p.title,p.price_minor,p.currency,p.delivery_type
     from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer)
     join public.products p on p.id=x.product_id
+    join public.profiles seller_profile
+      on seller_profile.id=p.seller_id
+     and seller_profile.role='seller'
+     and seller_profile.is_active=true
     where p.status='published'
     order by p.id
-    for share of p
+    for share of p, seller_profile
   loop
     if v_item.seller_id=v_customer then raise exception 'You cannot purchase your own listing'; end if;
     if v_item.currency <> 'BDT' then raise exception 'Unsupported currency'; end if;
@@ -87,7 +91,9 @@ begin
 
   if (select count(*) from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer))
      <> (select count(*) from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer)
-         join public.products p on p.id=x.product_id and p.status='published') then
+         join public.products p on p.id=x.product_id and p.status='published'
+         join public.profiles seller_profile on seller_profile.id=p.seller_id
+           and seller_profile.role='seller' and seller_profile.is_active=true) then
     raise exception 'One or more products are unavailable'; end if;
   if v_subtotal <= 0 or v_subtotal > 9000000000000000 then
     raise exception 'Order total must be greater than zero and within supported limit';
