@@ -40,21 +40,22 @@ Therefore, do not:
 
 ## Required operator resolution
 
-1. Run the read-only [migration history and schema inventory query](inspect_migration_history.sql) in the correct Supabase project. It reads applied migration records, selected public tables/routines, and the private Storage bucket metadata; it does not change anything. If the migration history table is absent or the query errors, stop and investigate rather than assuming a clean database.
-2. Inspect the Supabase migration history for this project (including
+1. Run [the read-only migration history query](inspect_migration_history.sql) in the correct Supabase project. It reads applied migration records only. If the history table is absent or access is denied, stop and investigate rather than assuming a clean database.
+2. Independently run [the read-only live schema inventory](inspect_live_schema.sql). It lists selected public tables, routines, and private Storage bucket metadata. Keeping these queries separate allows schema inspection even if the migration-history relation is unavailable.
+3. Inspect the Supabase migration history for this project (including
    `supabase_migrations.schema_migrations`, where accessible).
-3. Determine whether any of the six older migrations were applied.
-4. Compare the live schema against both migration generations and identify
+4. Determine whether any of the six older migrations were applied.
+5. Compare the live schema against both migration generations and identify
    any data or RPCs that must be preserved.
-5. Prepare a reviewed, explicit baseline/reconciliation plan. If none of the
+6. Prepare a reviewed, explicit baseline/reconciliation plan. If none of the
    old migrations were applied, quarantine them outside the active migrations
    directory in a separately reviewed commit. If any were applied, write
    forward-only corrective migrations; do not rewrite deployed history.
-6. Run all migrations against a disposable staging project, then run
+7. Run all migrations against a disposable staging project, then run
    `supabase/tests/staging_verification.sql`,
    `supabase/tests/order_delivery_ledger_verification.sql`, and
    `supabase/tests/release_gate_assertions.sql`.
-7. Only after successful staging verification may the Release Gate proceed.
+8. Only after successful staging verification may the Release Gate proceed.
 
 ## CI behavior
 
