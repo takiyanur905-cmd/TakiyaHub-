@@ -92,6 +92,7 @@ declare
   v_payment public.payments%rowtype;
   v_order public.orders%rowtype;
   v_seller_account uuid;
+  v_existing_commission public.commissions%rowtype;
   v_cash_account uuid;
   v_retained_account uuid;
   v_lines jsonb;
@@ -156,6 +157,12 @@ begin
         insert into public.commissions(order_id,seller_id,amount_paisa,rate_bps,status)
         values(v_order.id,v_order.seller_id,v_order.commission_paisa,null,'approved')
         on conflict(order_id,seller_id) do nothing;
+        select * into v_existing_commission from public.commissions
+         where order_id=v_order.id and seller_id=v_order.seller_id for update;
+        if not found or v_existing_commission.amount_paisa<>v_order.commission_paisa
+           or v_existing_commission.status<>'approved' then
+          raise exception 'existing seller commission does not match approved order net payable';
+        end if;
       end if;
       v_lines := jsonb_build_array(
         jsonb_build_object('account_id',v_cash_account,'debit_paisa',v_order.total_paisa,'credit_paisa',0)
