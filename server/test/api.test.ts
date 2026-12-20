@@ -123,6 +123,13 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/affiliate/statement")).status).toBe(401);
   });
 
+  it("admin affiliate program decision rejects malformed identifiers", async () => {
+    if (!userToken) return;
+    expect((await call("/api/v1/admin/affiliate-programs/not-a-uuid/decision", userToken, {
+      method: "POST", body: JSON.stringify({ p_decision: "approved", p_reason: "valid review reason" })
+    })).status).toBe(400);
+  });
+
   it("admin affiliate program queue requires authentication", async () => {
     expect((await call("/api/v1/admin/affiliate-programs")).status).toBe(401);
   });
