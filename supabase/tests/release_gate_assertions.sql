@@ -202,7 +202,7 @@ begin
     raise exception 'Seller application evidence table grants are too broad or incomplete';
   end if;
   if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
-     or has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text)','EXECUTE')
+     or to_regprocedure('public.apply_as_seller(text,text,text,text)') is not null
      or has_function_privilege('anon','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE') then
     raise exception 'Seller application RPC must require the qualifying business identifier';
   end if;
