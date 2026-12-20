@@ -48,7 +48,7 @@ Disallow browser updates to payment/order financial state. Define allowed order 
 
 ## 5. Refund and partial-refund requirements
 
-Refunds are not implemented yet. The owner policy decisions in `refund_accounting_policy_gate.md` must be approved before writing the refund migration or ledger-posting RPC. In particular, seller recovery after prior payout and entitlement after full/partial refund must not be guessed. After approval, add a separate migration and trusted backend flow that:
+Provider-connected refund execution is not implemented. The owner has approved proportional Seller NET reversal and full recovery of any resulting seller debt from future Seller NET earnings; the draft SQL and disposable CI tests cover those rules. The remaining eligibility, tax/shipping/discount/provider-fee, entitlement, multi-seller and provider-contract decisions in `refund_accounting_policy_gate.md` must be resolved before a provider-connected flow is enabled. After approval, add a trusted backend flow that:
 
 - Allows refund initiation only for an eligible verified payment and only under an approved admin/customer-support policy.
 - Uses a server-side refund request with a unique idempotency key; never sends a refund directly from browser code.
