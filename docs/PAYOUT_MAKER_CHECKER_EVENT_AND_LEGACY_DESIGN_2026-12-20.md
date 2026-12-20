@@ -90,3 +90,11 @@ Test transaction rollback if any journal or event step fails. Test two concurren
 ## Safety boundary
 
 No provider is configured. No actual payment, payout, bank/MFS transfer, or production data write is part of this design.
+
+## Revision 3 — reviewer attribution and legacy preflight
+
+The current draft preserves the original approval reviewer in the compatibility fields `reviewed_by/reviewed_at` when a second administrator records settlement. The distinct settlement actor/time remain in `paid_by/paid_at`. Rejection similarly requires the compatibility reviewer/time to match `rejected_by/rejected_at`. The lifecycle constraint and Release Gate assert these relationships.
+
+The SELECT-only legacy preflight now lists **all** legacy approved, rejected, and paid requests for evidence-backed disposition, not merely rows with missing old metadata. This is necessary because migration 009 did not store separate approver and payer identities. A complete-looking old `reviewed_by` value cannot establish both roles.
+
+No historical actor or timestamp may be guessed. No SQL has been run and no database has been changed.
