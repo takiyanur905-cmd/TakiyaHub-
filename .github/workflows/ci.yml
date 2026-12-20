@@ -63,6 +63,10 @@ jobs:
           grep -q 'Profile updated successfully' src/main.tsx
           grep -q 'Create a service listing' src/main.tsx
           grep -q 'service_listings' src/main.tsx
+          grep -q 'My orders' src/main.tsx
+          grep -q 'Seller order management' src/main.tsx
+          grep -q 'seller status changes and fulfilment' src/main.tsx || grep -q 'Order status changes and fulfilment' src/main.tsx
+          grep -q 'orders-workspace-panel' src/styles.css
           grep -q "submit_seller_application" supabase/migrations/0012_seller_onboarding_workflow.sql
           grep -q "values(p_seller_id,'seller',auth.uid())" supabase/migrations/0012_seller_onboarding_workflow.sql
           grep -q "admin_list_seller_applications" supabase/migrations/0013_admin_seller_review_queue.sql
