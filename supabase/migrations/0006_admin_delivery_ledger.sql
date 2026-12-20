@@ -142,7 +142,7 @@ returns trigger language plpgsql set search_path=public
 as $$
 declare v_id uuid; v_debit numeric; v_credit numeric; v_count integer;
 begin
- v_id := coalesce(new.journal_entry_id, new.id);
+ if tg_table_name='journal_entries' then v_id := new.id; else v_id := new.journal_entry_id; end if;
  select count(*),coalesce(sum(debit_paisa),0),coalesce(sum(credit_paisa),0)
  into v_count,v_debit,v_credit from public.journal_lines where journal_entry_id=v_id;
  if v_count<2 or v_debit<=0 or v_debit<>v_credit then
