@@ -70,6 +70,7 @@ end
 $test$;
 
 -- A retry cannot create a second commission or seller earning journal.
+select set_config('test.payment_earning_id',(select id::text from public.payments where idempotency_key='test-payment-earning-001'),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $test$
@@ -77,7 +78,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payment(
-      (select id from public.payments where idempotency_key='test-payment-earning-001'),
+      current_setting('test.payment_earning_id')::uuid,
       'approved','Retry must not duplicate earning'
     );
     raise exception 'TEST FAILED: approved payment accepted a duplicate review';
@@ -118,6 +119,7 @@ values(:'bad_order_id'::uuid,'manual_review','test-payment-earning-002',9999,
 select id as bad_payment_id from public.payments
  where idempotency_key='test-payment-earning-002' \gset
 
+select set_config('test.payment_mismatch_id',(select id::text from public.payments where idempotency_key='test-payment-earning-002'),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $test$
@@ -125,7 +127,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payment(
-      (select id from public.payments where idempotency_key='test-payment-earning-002'),
+      current_setting('test.payment_mismatch_id')::uuid,
       'approved','Amount mismatch must be rejected'
     );
     raise exception 'TEST FAILED: payment amount mismatch was approved';
@@ -166,6 +168,7 @@ insert into public.payments(order_id,provider,idempotency_key,amount_paisa,statu
 values(:'excess_order_id'::uuid,'manual_review','test-payment-earning-003',10000,
        'submitted','https://proof.example/payment-earning-003');
 
+select set_config('test.payment_excess_id',(select id::text from public.payments where idempotency_key='test-payment-earning-003'),false);
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $test$
@@ -173,7 +176,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payment(
-      (select id from public.payments where idempotency_key='test-payment-earning-003'),
+      current_setting('test.payment_excess_id')::uuid,
       'approved','Excess seller earning must be rejected'
     );
     raise exception 'TEST FAILED: seller earning above order total was accepted';
