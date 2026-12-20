@@ -77,7 +77,7 @@ values
 );
 
 -- Client roles must not retain direct mutation or TRUNCATE privileges.
-do $
+do $$
 declare
   v_table text;
   v_priv text;
@@ -94,7 +94,7 @@ begin
       raise exception 'unexpected client SELECT privilege on %',v_table;
     end if;
   end loop;
-end $;
+end $$;
 
 -- Non-admin cannot approve a refund; finance admin approval is recorded through RPC.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
@@ -117,7 +117,7 @@ select public.admin_review_refund('40000000-0000-0000-0000-000000000002','approv
 -- RLS exposes refunds only to the requester/finance admins and reviews only to finance admins.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare v_refunds integer; v_reviews integer;
 begin
   select count(*) into v_refunds from public.refunds;
@@ -125,9 +125,9 @@ begin
   if v_refunds<>2 or v_reviews<>0 then
     raise exception 'requester RLS visibility mismatch: refunds %, reviews %',v_refunds,v_reviews;
   end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $
+do $$
 declare v_refunds integer; v_reviews integer;
 begin
   select count(*) into v_refunds from public.refunds;
@@ -135,7 +135,7 @@ begin
   if v_refunds<2 or v_reviews<>2 then
     raise exception 'finance-admin RLS visibility mismatch: refunds %, reviews %',v_refunds,v_reviews;
   end if;
-end $;
+end $$;
 reset role;
 
 -- A second approval decision for the same refund is rejected after the state transition.
