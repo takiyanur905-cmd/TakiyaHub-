@@ -33,7 +33,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payment(
-      (select id from public.payments where idempotency_key='net-payment-idempotency-0001'),
+       :'net_payment_id'::uuid,
       'approved','Duplicate approval attempt'
     );
     raise exception 'TEST FAILED: duplicate payment approval succeeded';
@@ -127,7 +127,7 @@ declare v_message text;
 begin
   begin
     perform public.admin_review_payout(
-      (select id from public.payouts where idempotency_key='net-payout-idempotency-0001'),
+       :'net_payout_id'::uuid,
       'paid','Duplicate payout settlement','https://proof.example/payout-001'
     );
     raise exception 'TEST FAILED: duplicate payout settlement succeeded';
