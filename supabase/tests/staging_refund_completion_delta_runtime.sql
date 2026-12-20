@@ -206,7 +206,7 @@ begin
 end $$;
 
 -- A later NET earning of 400 must offset the debit balance before any new payout.
-do $
+do $$
 declare v_seller_account uuid; v_cash uuid;
 begin
   select id into v_seller_account from public.ledger_accounts
@@ -223,6 +223,6 @@ begin
         from public.journal_lines jl where jl.account_id=v_seller_account) <> 0 then
     raise exception 'future NET earnings did not fully offset seller refund debt';
   end if;
-end $;
+end $$;
 rollback;
 select 'Staging refund delta + maker-checker integration test passed' as result;
