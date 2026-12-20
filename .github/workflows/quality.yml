@@ -38,5 +38,9 @@ jobs:
           node-version: 20
       - name: Verify reviewed migration inventory
         run: node scripts/check-migration-inventory.js
+      - name: Enforce active payout maker-checker contract
+        run: |
+          node --check scripts/check-payout-maker-checker-active.js
+          node scripts/check-payout-maker-checker-active.js
       - name: Check SQL dollar-quote delimiters
         run: node scripts/check-sql-delimiters.js
