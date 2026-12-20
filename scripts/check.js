@@ -125,9 +125,9 @@ for (const file of inspectionFiles) {
     console.error('Missing read-only Supabase inspection query:', file);
     process.exit(1);
   }
-  const source = fs.readFileSync(file,'utf8').replace(/--[^\\n]*/g,'').trim();
+  const source = fs.readFileSync(file,'utf8').replace(/--[^\r\n]*/g,'').trim();
   const statements = source.split(';').map(x=>x.trim()).filter(Boolean);
-  if (!statements.length || statements.some(statement => !/^(select|with)\\b/i.test(statement))) {
+  if (!statements.length || statements.some(statement => !/^(select|with)\b/i.test(statement))) {
     console.error('Supabase inspection queries must contain SELECT/CTE statements only:', file);
     process.exit(1);
   }
