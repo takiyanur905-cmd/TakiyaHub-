@@ -123,3 +123,10 @@ jobs:
           grep -q 'seller/statement' server/src/index.ts
           grep -q 'seller commission statement is protected' server/test/api.test.ts
           grep -q 'Commission & earnings statement' src/main.tsx
+          test -s supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'attribute_affiliate_order' supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'create_affiliate_commission_after_payment' supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'adjust_affiliate_commission_after_refund' supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'affiliate_commission_statement' supabase/migrations/0017_affiliate_order_attribution.sql
+          grep -q 'affiliate/attribute-order' server/src/index.ts
+          grep -q 'affiliate finance reconciliation requires authentication' server/test/api.test.ts
