@@ -29,6 +29,7 @@ declare
   v_comm_expense uuid;
   v_seller_payable uuid;
   v_seller_available bigint;
+  v_seller_reserved bigint;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -171,6 +172,16 @@ begin
          where account_id=v_seller_payable;
         if v_seller_available < v_reverse_delta then
           raise exception 'seller payable balance is insufficient for refund commission reversal';
+        end if;
+
+        -- Do not consume earnings already reserved by open payout requests.
+        select coalesce(sum(amount_paisa),0)::bigint
+          into v_seller_reserved
+          from public.payouts
+         where seller_id=v_comm.seller_id
+           and status in ('requested','under_review','approved','processing');
+        if v_seller_available-v_seller_reserved < v_reverse_delta then
+          raise exception 'seller payable balance is reserved for pending payouts';
         end if;
 
         insert into public.commission_adjustments(
