@@ -145,6 +145,7 @@ declare
   v_actor uuid := auth.uid();
   v_seller_payable uuid;
   v_cash_clearing uuid;
+  v_available_paisa bigint;
 begin
   if v_actor is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -204,6 +205,17 @@ begin
        and is_active and currency='BDT';
     if v_seller_payable is null or v_cash_clearing is null then
       raise exception 'seller payable or cash clearing ledger account is missing';
+    end if;
+
+    -- The seller liability row is locked above, serializing settlements for
+    -- this seller. Never allow the liability to become negative: only the
+    -- currently earned, not-yet-paid credit balance may be settled.
+    select coalesce(sum(credit_paisa - debit_paisa),0)::bigint
+      into v_available_paisa
+      from public.journal_lines
+     where account_id=v_seller_payable;
+    if v_available_paisa < v.amount_paisa then
+      raise exception 'seller payable balance is insufficient';
     end if;
 
     perform public.post_journal_entry(
