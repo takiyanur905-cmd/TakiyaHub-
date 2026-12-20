@@ -39,8 +39,11 @@ begin
    where id=p_refund_id
    for update;
 
-  if not found or v_ref.status not in ('requested','under_review') then
-    raise exception 'refund is not reviewable';
+  if not found or v_ref.status <> 'requested' then
+    raise exception 'refund is not awaiting review';
+  end if;
+  if v_ref.requested_by=auth.uid() then
+    raise exception 'requester cannot approve own refund';
   end if;
 
   insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
