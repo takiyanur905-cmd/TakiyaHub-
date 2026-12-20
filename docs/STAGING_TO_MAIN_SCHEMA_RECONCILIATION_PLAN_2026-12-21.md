@@ -89,3 +89,8 @@ The current app keeps both `PAYOUT_SETTLEMENT_ENABLED = false` and `DIGITAL_FILE
 ## CI validation result for Staging remediation draft
 
 GitHub Actions Run #484 (50663561033) passed all five jobs. The dedicated Staging-shaped PostgreSQL job applied the draft to a disposable database and passed two-admin payout and refund lifecycle checks plus a concurrent settlement race. This does not approve live application: legacy-row preflight, canonical project selection, provider integration, seller liability account provisioning, real Auth identities, and browser/Storage end-to-end verification remain outstanding.
+
+
+## CI Run #490 result (2026-12-21)
+
+GitHub Actions Run #490 (50664114164), commit 601ed6dc90889f04b24056bda954be3576a71319, completed successfully in all five jobs. The Staging-specific disposable PostgreSQL test passed two-admin payout/refund lifecycle checks and the concurrent settlement race (one payer, one journal, one paid transition). The full canonical migration schema and main payout maker-checker release gates also passed in disposable PostgreSQL. This is repository/fixture evidence only: it does not validate the live Staging schema, approve a live migration, or prove browser/Auth/provider integration. Live schema reconciliation and canonical project selection remain open.
