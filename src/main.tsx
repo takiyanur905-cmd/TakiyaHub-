@@ -83,6 +83,8 @@ function App() {
   const [adminModerationNotice,setAdminModerationNotice]=React.useState("");
   const [affiliateProgramQueue,setAffiliateProgramQueue]=React.useState<Array<{id:string;owner_id:string;merchant_name:string;program_name:string;destination_url:string;commission_bps:number;status:string;created_at:string}>>([]);
   const [affiliateProgramNotice,setAffiliateProgramNotice]=React.useState("");
+  const [paidCampaignQueue,setPaidCampaignQueue]=React.useState<Array<{campaign_type:"advertising"|"sponsored_promotion";campaign_id:string;owner_id:string;title:string;amount_paisa:number;payment_status:string;review_status:string;starts_at:string|null;ends_at:string|null;created_at:string}>>([]);
+  const [paidCampaignNotice,setPaidCampaignNotice]=React.useState("");
   const [financeSummaryBusy, setFinanceSummaryBusy] = React.useState(false);
   const [recentAuditLogs, setRecentAuditLogs] = React.useState<Array<{id:number;action:string;entity_type:string;entity_id:string|null;created_at:string}>>([]);
   const [auditLogsNotice, setAuditLogsNotice] = React.useState("");
@@ -192,6 +194,13 @@ function App() {
         if(alive){
           if(queueError) setAdminQueuesNotice("Order queue could not be loaded for this role.");
           else setAdminOrders((queue ?? []) as typeof adminOrders);
+        }
+      }
+      if (loadedRoles.some((role) => ["super_admin","content_admin","finance_admin"].includes(role))) {
+        const {data: campaigns,error:campaignError}=await supabase.rpc("admin_list_paid_campaigns",{p_review_status:"pending",p_limit:100});
+        if(alive){
+          if(campaignError) setPaidCampaignNotice("Paid campaign review queue unavailable. Apply migration 0019 and check permissions.");
+          else setPaidCampaignQueue((campaigns??[]) as typeof paidCampaignQueue);
         }
       }
       if (loadedRoles.some((role) => ["super_admin","content_admin","seller_admin"].includes(role))) {
@@ -356,6 +365,25 @@ function App() {
       setAdminDecisionReason("");
       setAffiliateProgramNotice("Affiliate program decision saved and audit logged.");
     }catch{setAffiliateProgramNotice("Affiliate program review was rejected. Check its current state and your permissions.");}
+    finally{setAdminDecisionBusy(null);}
+  };
+
+  const reviewPaidCampaign = async (campaign:typeof paidCampaignQueue[number],decision:"approved"|"rejected"|"paused") => {
+    if(!supabase||adminDecisionBusy) return;
+    if(adminDecisionReason.trim().length<5){setPaidCampaignNotice("Review reason must be at least 5 characters.");return;}
+    setAdminDecisionBusy(campaign.campaign_id);setPaidCampaignNotice("");
+    try{
+      const {error}=await supabase.rpc("admin_review_paid_campaign",{
+        p_campaign_type:campaign.campaign_type,p_campaign_id:campaign.campaign_id,
+        p_decision:decision,p_reason:adminDecisionReason.trim()
+      });
+      if(error) throw error;
+      const {data,error:queueError}=await supabase.rpc("admin_list_paid_campaigns",{p_review_status:"pending",p_limit:100});
+      if(queueError) throw queueError;
+      setPaidCampaignQueue((data??[]) as typeof paidCampaignQueue);
+      setAdminDecisionReason("");
+      setPaidCampaignNotice("Campaign decision saved. Activation still requires approved payment.");
+    }catch{setPaidCampaignNotice("Campaign review was rejected. Check payment, campaign state and permissions.");}
     finally{setAdminDecisionBusy(null);}
   };
 
@@ -709,6 +737,19 @@ function App() {
           </div>}
           {affiliateReconciliation && <div className="auth-message" role="status">Unmatched attributed clicks: {affiliateReconciliation.unmatched_converted_clicks??0}</div>}
         </>}
+      </section>}
+      {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("finance_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
+        <span className="eyebrow">ADMIN · PAID CAMPAIGN REVIEW</span>
+        <h2>Advertising & sponsored campaigns ({paidCampaignQueue.length})</h2>
+        {paidCampaignNotice && <div className="auth-message" role="status">{paidCampaignNotice}</div>}
+        <label>Decision reason<input value={adminDecisionReason} onChange={(event)=>setAdminDecisionReason(event.target.value)} minLength={5} maxLength={1000} placeholder="Explain campaign approval or rejection" /></label>
+        {paidCampaignQueue.length===0?<p>No campaigns awaiting review.</p>:paidCampaignQueue.map(campaign=><article className="seller-queue-item" key={campaign.campaign_id}>
+          <div><strong>{campaign.title}</strong><small>{campaign.campaign_type.replaceAll("_"," ")} · ৳{(campaign.amount_paisa/100).toFixed(2)} · Payment: {campaign.payment_status} · Review: {campaign.review_status}</small><small>{campaign.starts_at?new Date(campaign.starts_at).toLocaleString():"Start date not set"} – {campaign.ends_at?new Date(campaign.ends_at).toLocaleString():"No end date"}</small></div>
+          <div className="seller-queue-actions">
+            <button disabled={adminDecisionBusy!==null} onClick={()=>void reviewPaidCampaign(campaign,"approved")}>Approve</button>
+            <button disabled={adminDecisionBusy!==null} onClick={()=>void reviewPaidCampaign(campaign,"rejected")}>Reject</button>
+          </div>
+        </article>)}
       </section>}
       {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
         <span className="eyebrow">ADMIN · AFFILIATE PROGRAM REVIEW</span>
