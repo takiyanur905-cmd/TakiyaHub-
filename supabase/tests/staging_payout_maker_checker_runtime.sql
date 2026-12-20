@@ -24,7 +24,7 @@ begin
     raise exception 'TEST FAILED: approving admin settled own payout';
   exception when others then
     get stacked diagnostics v_message = message_text;
-    if v_message <> 'a different finance administrator must confirm payment' then
+    if v_message <> 'a different finance administrator must confirm an approved payout' then
       raise exception 'TEST FAILED: unexpected rejection: %',v_message;
     end if;
   end;
