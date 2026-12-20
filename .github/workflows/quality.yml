@@ -18,10 +18,13 @@ jobs:
           node --check config.js
           node --check scripts/check.js
           node --check scripts/check-storage-contract.js
+          node --check scripts/check-payout-maker-checker-draft.js
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
+      - name: Check payout maker-checker draft contract
+        run: node scripts/check-payout-maker-checker-draft.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
