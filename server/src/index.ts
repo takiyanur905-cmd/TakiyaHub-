@@ -172,6 +172,21 @@ app.get("/api/v1/customer/digital-deliveries/:deliveryId/download", auth, wrap(a
   res.json({data:{signed_url:data.signedUrl,expires_in_seconds:60}});
 }));
 
+app.get("/api/v1/seller/application", auth, wrap(async (req,res) => {
+  const { data, error } = await req.db!.from("seller_profiles")
+    .select("business_name,verification_status,verified_at,created_at,updated_at")
+    .eq("user_id",req.user!.id).maybeSingle();
+  if (error) { res.status(503).json({error:{code:"SELLER_APPLICATION_UNAVAILABLE"}}); return; }
+  res.json({data});
+}));
+app.post("/api/v1/seller/application", auth, wrap(async (req,res) => {
+  const parsed = z.object({business_name:z.string().trim().min(2).max(120)}).safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({error:{code:"INVALID_INPUT"}}); return; }
+  const {data,error} = await req.db!.rpc("submit_seller_application",{p_business_name:parsed.data.business_name});
+  if (error) { res.status(409).json({error:{code:"SELLER_APPLICATION_REJECTED"}}); return; }
+  res.json({data:{verification_status:data}});
+}));
+
 app.get("/api/v1/seller/listings", auth, wrap(async (req, res) => {
   const domains = [
     ["digital_products", "seller_id", "id,title,price_paisa,status,created_at"],
