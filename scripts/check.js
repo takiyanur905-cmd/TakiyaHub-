@@ -54,6 +54,12 @@ if (!sql[0].includes('pg_advisory_xact_lock') ||
   console.error('Seller application RPC must serialize requests and reject duplicate pending applications.');
   process.exit(1);
 }
+if (!sql[1].includes('pg_advisory_xact_lock') ||
+    !sql[1].includes("status='pending'") ||
+    !sql[1].includes('A seller application is already pending review')) {
+  console.error('The final seller application RPC replacement must preserve serialization and duplicate-pending protection.');
+  process.exit(1);
+}
 const publishedReadPolicy = sql[0].slice(
   sql[0].indexOf('create policy products_public_read'),
   sql[0].indexOf('drop policy if exists products_seller_insert')
