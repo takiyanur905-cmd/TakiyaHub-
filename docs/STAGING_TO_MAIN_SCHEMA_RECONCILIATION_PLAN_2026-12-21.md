@@ -75,3 +75,5 @@ A disposable Staging-shaped fixture and runtime test were added, and a dedicated
 Storage review found a private `digital-deliveries` bucket. Sellers can upload only under their own user-ID folder and read their own objects; no direct buyer read policy exists. Buyer delivery therefore needs a verified trusted service-role backend path and short-lived signed URLs. Keep delivery disabled; do not add a broad buyer read policy.
 
 The Staging ledger currently exposes a global `cash_clearing` asset account, but no seller-specific liability account was observed. The draft blocks paid transition until the seller liability account exists and the balanced journal can be posted. No live changes were made.
+
+A further finance-control review found the same-approver/same-completer gap in `admin_complete_refund`. The Staging draft now also records `completed_by` / `completed_at` and requires a different finance administrator for provider-confirmed refund completion. The disposable runtime test covers the refund maker-checker path as well as seller payout. This is not active or live-applied; its CI job must pass before it is considered validated.
