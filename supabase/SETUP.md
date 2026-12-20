@@ -6,7 +6,7 @@
 - `supabase/migrations/202612200002_admin_workflows.sql` adds server-side admin RPCs for seller review, product review, and user suspension/status changes.
 - `supabase/migrations/202612200003_security_hardening.sql` tightens table permissions: profile role/status, moderation decisions, ledger writes and audit logs cannot be changed directly through the client API.
 - `supabase/migrations/202612200004_order_refund_workflows.sql` adds validated unpaid order creation/cancellation and refund request/review workflows. It does not confirm payments or transfer/refund money.
-- `supabase/migrations/202612200005_commission_admin_control.sql` adds an audited admin-only function to configure the commission rate; it deliberately does not set a rate.
+- `supabase/migrations/202612200005_commission_admin_control.sql` adds an audited admin-only function to configure the commission rate; it deliberately does not set a rate.\n- `supabase/migrations/202612200006_refund_cumulative_limit.sql` prevents processed partial refunds from cumulatively exceeding the order total and defaults new requests to the remaining refundable balance.
 - These migrations are committed to GitHub but are **not automatically applied** to the Supabase project by GitHub.
 
 ## Apply migrations
