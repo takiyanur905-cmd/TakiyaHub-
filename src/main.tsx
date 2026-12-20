@@ -1025,9 +1025,10 @@ function App() {
           <button disabled={campaignBusy} onClick={()=>void createCampaignCheckout()}>{campaignBusy?"Creating…":"Create campaign & checkout"}</button>
         </>:<>
           <div className="metric"><span>Amount due for review</span><strong>৳{(campaignPayment.amount_paisa/100).toFixed(2)}</strong></div>
-          <label>Payment provider reference<input value={campaignProviderReference} onChange={(event)=>setCampaignProviderReference(event.target.value)} maxLength={200} placeholder="Transaction reference" /></label>
-          <label>HTTPS payment proof URL<input value={campaignEvidenceUri} onChange={(event)=>setCampaignEvidenceUri(event.target.value)} placeholder="https://…" /></label>
-          <button disabled={campaignBusy} onClick={()=>void submitCampaignEvidence()}>{campaignBusy?"Submitting…":"Submit payment evidence"}</button>
+          <div className="auth-message" role="status">পেমেন্ট গেটওয়ে বা অনুমোদিত পেমেন্ট নির্দেশনা এখনো সংযুক্ত হয়নি। আপাতত কোনো টাকা পাঠাবেন না; পেমেন্ট প্রমাণ জমা বন্ধ রাখা হয়েছে।</div>
+          <label>Payment provider reference<input value={campaignProviderReference} onChange={(event)=>setCampaignProviderReference(event.target.value)} maxLength={200} placeholder="পেমেন্ট মাধ্যম অনুমোদনের পর ব্যবহার করা যাবে" disabled /></label>
+          <label>HTTPS payment proof URL<input value={campaignEvidenceUri} onChange={(event)=>setCampaignEvidenceUri(event.target.value)} placeholder="পেমেন্ট মাধ্যম অনুমোদনের পর ব্যবহার করা যাবে" disabled /></label>
+          <button disabled>Payment submission unavailable</button>
         </>}
       </section>}
       {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("finance_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
