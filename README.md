@@ -18,6 +18,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Authenticated seller applications and application status display.
 - Approved sellers can submit product metadata for admin review and see their listing statuses.
 - Admin can review pending seller applications and product listings through protected RPCs.
+- Privileged admin UI and queued records are cleared when the session changes.
 - RLS is enabled in the core migration.
 
 The frontend requires the matching Supabase migration to be applied and `config.js` to contain the project's Supabase URL and public anon/publishable key. Never put a service-role key in browser code.
