@@ -29,7 +29,8 @@ const migrations = [
   'supabase/migrations/20261220000300_orders_delivery_ledger.sql',
   'supabase/migrations/20261220000400_admin_order_operations.sql',
   'supabase/migrations/20261220000500_seller_order_view.sql',
-  'supabase/migrations/20261220000600_admin_bootstrap_guard.sql'
+  'supabase/migrations/20261220000600_admin_bootstrap_guard.sql',
+  'supabase/migrations/20261220000700_storage_object_approval_guard.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -53,6 +54,10 @@ for (const required of ['get_seller_order_items','admin_advance_order','PASSWORD
 }
 if (!sql[3].includes("current_setting('app.order_status_note'") || !sql[3].includes('note text')) {
   console.error('Admin order notes are not persisted in audit events.');
+  process.exit(1);
+}
+if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.object_path') || !sql[6].includes('A real private Storage object must exist')) {
+  console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
 if (!sql[4].includes('where oi.seller_id=auth.uid()')) {
