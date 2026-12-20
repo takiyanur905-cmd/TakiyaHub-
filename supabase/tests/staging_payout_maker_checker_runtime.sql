@@ -1,12 +1,109 @@
 -- Runtime tests for the Staging-specific payout migration draft.
 \set ON_ERROR_STOP on
-
--- Apply migration with no pre-existing reviewed rows.
 \i supabase/ops/drafts/staging_payout_maker_checker_2026-12-21.sql
+
+select id as payout_id from public.payouts
+ where idempotency_key='test-payout-key-0001' \gset
 
 -- Finance Admin A approves.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-select public.admin_review_payout(
- '00000000-0000-0000-0000-000000000000','approved','Approval evidence recorded',null
-);
+select public.admin_review_payout(:'payout_id'::uuid,'approved','Approval evidence recorded',null);
+
+-- The same Admin A must not mark the payout paid.
+do $$
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payout(
+      (select id from public.payouts where idempotency_key='test-payout-key-0001'),
+      'paid','Attempt by approving admin','https://proof.example/a'
+    );
+    raise exception 'TEST FAILED: approving admin settled own payout';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'a different finance administrator must confirm payment' then
+      raise exception 'TEST FAILED: unexpected rejection: %',v_message;
+    end if;
+  end;
+end $$;
+
+-- Finance Admin B completes the externally evidenced payout.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+select public.admin_review_payout(:'payout_id'::uuid,'paid','Provider transfer verified','https://proof.example/receipt-123');
+
+-- A second settlement must fail and must not create a second journal.
+do $$
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payout(
+      (select id from public.payouts where idempotency_key='test-payout-key-0001'),
+      'paid','Duplicate settlement attempt','https://proof.example/receipt-123'
+    );
+    raise exception 'TEST FAILED: duplicate settlement succeeded';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'only approved payouts can be marked paid' then
+      raise exception 'TEST FAILED: unexpected duplicate settlement error: %',v_message;
+    end if;
+  end;
+end $$;
+
+reset role;
+
+do $$
+declare v public.payouts%rowtype; n_journals int; n_events int; n_reviews int;
+begin
+  select * into v from public.payouts where idempotency_key='test-payout-key-0001';
+  if v.status<>'paid' or v.approved_by<>'00000000-0000-0000-0000-000000000002'::uuid
+     or v.paid_by<>'00000000-0000-0000-0000-000000000003'::uuid
+     or v.approved_by=v.paid_by then
+    raise exception 'TEST FAILED: payout actor/state evidence incorrect';
+  end if;
+  select count(*) into n_journals from public.journal_entries
+   where idempotency_key='seller-payout:'||v.id::text;
+  select count(*) into n_events from public.payout_events where payout_id=v.id;
+  select count(*) into n_reviews from public.payout_reviews where payout_id=v.id;
+  if n_journals<>1 or n_events<>3 or n_reviews<>2 then
+    raise exception 'TEST FAILED: journal/events/reviews counts %, %, %',n_journals,n_events,n_reviews;
+  end if;
+end $$;
+
+-- Rejected payout requires a reason and cannot be paid.
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001','test-payout-key-0002',2500,'provider','***5678');
+select id as rejected_payout_id from public.payouts
+ where idempotency_key='test-payout-key-0002' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$
+declare v_message text;
+begin
+  begin
+    perform public.admin_review_payout(
+      (select id from public.payouts where idempotency_key='test-payout-key-0002'),
+      'rejected','bad',''
+    );
+    raise exception 'TEST FAILED: short rejection reason accepted';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> 'invalid payout decision or reason' then
+      raise exception 'TEST FAILED: unexpected rejection reason error: %',v_message;
+    end if;
+  end;
+end $$;
+select public.admin_review_payout(:'rejected_payout_id'::uuid,'rejected','Seller evidence did not meet requirements',null);
+reset role;
+
+do $$
+declare v_status text; v_reason text;
+begin
+  select status,rejection_reason into v_status,v_reason from public.payouts
+   where idempotency_key='test-payout-key-0002';
+  if v_status<>'rejected' or length(v_reason)<5 then
+    raise exception 'TEST FAILED: rejection state or reason missing';
+  end if;
+end $$;
+
+\echo 'Staging payout maker-checker runtime tests passed.'
