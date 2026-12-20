@@ -70,6 +70,9 @@ function App() {
   const [adminDecisionReason, setAdminDecisionReason] = React.useState("");
   const [adminPayoutProof, setAdminPayoutProof] = React.useState("");
   const [adminDecisionBusy, setAdminDecisionBusy] = React.useState<string|null>(null);
+  const [adminModerationTable,setAdminModerationTable]=React.useState("digital_products");
+  const [adminModerationRows,setAdminModerationRows]=React.useState<Array<{id:string;status:string;created_at:string}>>([]);
+  const [adminModerationNotice,setAdminModerationNotice]=React.useState("");
   const [financeSummaryBusy, setFinanceSummaryBusy] = React.useState(false);
   const [recentAuditLogs, setRecentAuditLogs] = React.useState<Array<{id:number;action:string;entity_type:string;entity_id:string|null;created_at:string}>>([]);
   const [auditLogsNotice, setAuditLogsNotice] = React.useState("");
@@ -164,6 +167,14 @@ function App() {
         if(alive){
           if(queueError) setAdminQueuesNotice("Order queue could not be loaded for this role.");
           else setAdminOrders((queue ?? []) as typeof adminOrders);
+        }
+      }
+      if (loadedRoles.some((role) => ["super_admin","content_admin","seller_admin"].includes(role))) {
+        const {data: moderation,error:moderationError}=await supabase.from("digital_products")
+          .select("id,status,created_at").eq("status","pending_review").order("created_at",{ascending:true}).limit(100);
+        if(alive){
+          if(moderationError) setAdminModerationNotice("Moderation queue could not be loaded.");
+          else setAdminModerationRows((moderation ?? []) as typeof adminModerationRows);
         }
       }
       if (loadedRoles.some((role) => ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"].includes(role))) {
@@ -271,6 +282,29 @@ function App() {
     } finally {
       setAdminUsersBusy(false);
     }
+  };
+
+  const loadModerationQueue = async (table=adminModerationTable) => {
+    if(!supabase) return;
+    const allowed=["digital_products","service_listings","classified_listings","physical_products","courses","business_directory_entries","job_posts","events","print_products"];
+    if(!allowed.includes(table)){setAdminModerationNotice("Unsupported listing type.");return;}
+    const {data,error}=await supabase.from(table).select("id,status,created_at").eq("status","pending_review").order("created_at",{ascending:true}).limit(100);
+    if(error){setAdminModerationNotice("Moderation queue unavailable for this listing type.");return;}
+    setAdminModerationRows((data ?? []) as typeof adminModerationRows);
+    setAdminModerationNotice("");
+  };
+
+  const moderateListing = async (listingId:string,decision:"published"|"rejected"|"suspended") => {
+    if(!supabase || adminDecisionBusy) return;
+    if(adminDecisionReason.trim().length<5){setAdminModerationNotice("মডারেশনের কারণ কমপক্ষে ৫ অক্ষরের হতে হবে।");return;}
+    setAdminDecisionBusy(listingId);setAdminModerationNotice("");
+    try{
+      const {error}=await supabase.rpc("admin_moderate_listing",{p_table:adminModerationTable,p_listing_id:listingId,p_decision:decision,p_reason:adminDecisionReason.trim()});
+      if(error) throw error;
+      await loadModerationQueue();
+      setAdminDecisionReason("");setAdminModerationNotice("Listing moderation decision saved and audit logged.");
+    }catch{setAdminModerationNotice("Moderation was rejected. Check listing status, supported decision and permissions.");}
+    finally{setAdminDecisionBusy(null);}
   };
 
   const refreshAdminQueues = async () => {
@@ -569,7 +603,19 @@ function App() {
           <div className="auth-message" role="status">Ledger exceptions: {financeSummary.unbalanced_journals ?? 0} unbalanced journals · Commission mismatches: {financeSummary.commission_mismatches ?? 0} · Pending commissions: {financeSummary.commissions?.pending_count ?? 0}</div>
         </>}
       </section>}
-      {userEmail && isAdmin && <section className="panel admin-operations-panel">
+      {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("seller_admin")) && <section className="panel admin-moderation-panel">
+        <span className="eyebrow">ADMIN · LISTING MODERATION</span><h2>Review pending listings</h2>
+        <label>Listing category<select value={adminModerationTable} onChange={(event)=>{setAdminModerationTable(event.target.value);void loadModerationQueue(event.target.value);}}>
+          {["digital_products","service_listings","classified_listings","physical_products","courses","business_directory_entries","job_posts","events","print_products"].map(table=><option key={table} value={table}>{table.replaceAll("_"," ")}</option>)}
+        </select></label>
+        {adminModerationNotice && <div className="auth-message" role="status">{adminModerationNotice}</div>}
+        <p>Pending review: {adminModerationRows.length}</p>
+        {adminModerationRows.length===0?<p>No pending listings in this category.</p>:adminModerationRows.map(item=><article className="seller-queue-item" key={item.id}>
+          <div><strong>{item.id}</strong><small>{item.status} · {new Date(item.created_at).toLocaleString()}</small></div>
+          <div className="seller-queue-actions"><button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"published")}>Publish</button><button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"rejected")}>Reject</button>{["business_directory_entries","physical_products"].includes(adminModerationTable)&&<button disabled={adminDecisionBusy!==null} onClick={()=>void moderateListing(item.id,"suspended")}>Suspend</button>}</div>
+        </article>)}
+      </section>}
+            {userEmail && isAdmin && <section className="panel admin-operations-panel">
         <span className="eyebrow">ADMIN · LIVE WORK QUEUES</span><h2>Payments, refunds, payouts & orders</h2>
         {adminQueuesNotice && <div className="auth-message" role="status">{adminQueuesNotice}</div>}
         <div className="auth-form">
