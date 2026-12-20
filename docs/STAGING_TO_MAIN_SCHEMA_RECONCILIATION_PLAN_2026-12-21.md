@@ -85,3 +85,7 @@ The deployed `digital-product-download` Edge Function was also source-reviewed. 
 The current main frontend source calls the main-schema payout RPC/table contract (`seller_payout_requests` / `admin_review_seller_payout`) and not the Staging `payouts` contract. `config.js` still has empty `supabaseUrl` and `supabaseAnonKey`. The frontend explicitly stops its real catalog when those values are absent. Therefore no honest browser/Auth smoke test can pass yet.
 
 The current app keeps both `PAYOUT_SETTLEMENT_ENABLED = false` and `DIGITAL_FILE_TRANSFER_ENABLED = false`. Keep these disabled. Do not populate config with a guessed project or key: canonical project selection is still open and the existing projects have different schema generations. Only a public anon/publishable key may ever be used in browser config; never a service-role key.
+
+## CI validation result for Staging remediation draft
+
+GitHub Actions Run #484 (50663561033) passed all five jobs. The dedicated Staging-shaped PostgreSQL job applied the draft to a disposable database and passed two-admin payout and refund lifecycle checks plus a concurrent settlement race. This does not approve live application: legacy-row preflight, canonical project selection, provider integration, seller liability account provisioning, real Auth identities, and browser/Storage end-to-end verification remain outstanding.
