@@ -10,6 +10,7 @@ create table if not exists public.payment_records (
   provider text not null check (length(trim(provider)) between 2 and 40),
   provider_reference text not null check (length(trim(provider_reference)) between 3 and 200),
   amount_minor bigint not null check (amount_minor > 0),
+  currency char(3) not null default 'BDT' check (currency='BDT'),
   status text not null default 'verified' check (status in ('verified','refunded','partially_refunded')),
   verified_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
@@ -271,7 +272,7 @@ grant execute on function public.review_product_listing(uuid,boolean,text) to au
 -- backend with the service_role JWT AFTER verifying the provider's webhook signature,
 -- order reference, amount, currency, and idempotency. Never expose service_role to clients.
 create or replace function public.record_verified_order_payment(
-  p_order_id uuid,p_provider text,p_provider_reference text,p_amount_minor bigint,p_commission_minor bigint
+  p_order_id uuid,p_provider text,p_provider_reference text,p_amount_minor bigint,p_commission_minor bigint,p_currency text
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -293,9 +294,10 @@ begin
     raise exception 'Trusted payment backend required';
   end if;
   if p_provider is null or p_provider_reference is null
-     or p_amount_minor is null or p_commission_minor is null
+     or p_amount_minor is null or p_commission_minor is null or p_currency is null
      or length(trim(coalesce(p_provider,''))) < 2
      or length(trim(coalesce(p_provider_reference,''))) < 3
+     or upper(trim(p_currency)) <> 'BDT'
      or p_amount_minor <= 0 or p_commission_minor < 0 then
     raise exception 'Invalid verified payment details';
   end if;
@@ -314,8 +316,8 @@ begin
     raise exception 'Verified amount or commission does not match order';
   end if;
 
-  insert into public.payment_records(order_id,provider,provider_reference,amount_minor,status)
-  values(p_order_id,trim(p_provider),trim(p_provider_reference),p_amount_minor,'verified')
+  insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
+  values(p_order_id,trim(p_provider),trim(p_provider_reference),p_amount_minor,'BDT','verified')
   returning id into v_payment_id;
 
   select id into v_clearing from public.ledger_accounts where code='1000' and is_active;
@@ -373,8 +375,8 @@ begin
    where id=p_order_id;
   return v_payment_id;
 end $$;
-revoke all on function public.record_verified_order_payment(uuid,text,text,bigint,bigint) from public,anon,authenticated;
-grant execute on function public.record_verified_order_payment(uuid,text,text,bigint,bigint) to service_role;
+revoke all on function public.record_verified_order_payment(uuid,text,text,bigint,bigint,text) from public,anon,authenticated;
+grant execute on function public.record_verified_order_payment(uuid,text,text,bigint,bigint,text) to service_role;
 
 -- Keep direct ledger writes unavailable to browser roles.
 revoke all on public.payment_records,public.product_files from anon;
