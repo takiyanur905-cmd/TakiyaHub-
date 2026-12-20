@@ -40,6 +40,15 @@ jobs:
           test -s supabase/migrations/0009_moderation_status_matrix.sql
           test -s supabase/migrations/0010_financial_idempotency_locking.sql
           test -s supabase/migrations/0011_auth_profile_bootstrap.sql
+          test -s supabase/migrations/0012_seller_onboarding_workflow.sql
+          test -s supabase/migrations/0013_admin_seller_review_queue.sql
+          grep -q "submit_seller_application" supabase/migrations/0012_seller_onboarding_workflow.sql
+          grep -q "values(p_seller_id,'seller',auth.uid())" supabase/migrations/0012_seller_onboarding_workflow.sql
+          grep -q "admin_list_seller_applications" supabase/migrations/0013_admin_seller_review_queue.sql
+          grep -q 'seller/application' server/src/index.ts
+          grep -q 'admin_list_seller_applications' server/src/index.ts
+          grep -q 'SELLER ONBOARDING' src/main.tsx
+          grep -q 'admin seller review queue is protected' server/test/api.test.ts
           grep -q "on_auth_user_created_takiyahub" supabase/migrations/0011_auth_profile_bootstrap.sql
           grep -q "values(new.id, 'customer')" supabase/migrations/0011_auth_profile_bootstrap.sql
           grep -q 'signUp' src/main.tsx
