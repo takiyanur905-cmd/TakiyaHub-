@@ -77,6 +77,22 @@ requireText(sql, "revoke all on function public.capture_seller_payout_event() fr
 requireText(sql, 'ledger_transaction_is_balanced', 'balanced ledger check missing');
 requireText(sql, 'revoke all on function public.admin_review_seller_payout', 'RPC PUBLIC/anon revoke missing');
 requireText(sql, 'grant execute on function public.admin_review_seller_payout', 'authenticated RPC grant missing');
+requireText(sql, "if v_actor is null or not public.is_admin() then", 'payout review RPC must reject unauthenticated/non-admin actors');
+requireText(sql, "p_action not in ('approve','reject','mark_paid')", 'payout review RPC must reject unknown actions');
+requireText(sql, "if v_request.status<>'requested' then", 'approval/rejection must be restricted to requested payout state');
+requireText(sql, "if v_request.status<>'approved' then", 'settlement must be restricted to approved payout state');
+requireText(sql, "where id=p_request_id\n  for update;", 'payout row must be locked before lifecycle transition');
+requireText(sql, "where seller_id=v_request.seller_id\n    and account_type='liability' and is_active and currency='BDT'\n  for update;", 'seller payable account must be locked during settlement');
+requireText(sql, "length(trim(p_transfer_reference))<4", 'external transfer reference minimum length check missing');
+requireText(sql, "length(trim(p_transfer_reference))>200", 'external transfer reference maximum length check missing');
+requireText(sql, "insert into public.ledger_transactions(reference_type,reference_id,memo,created_by)", 'settlement must create a uniquely referenced ledger transaction');
+requireText(sql, "insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)", 'settlement must post balanced ledger entries');
+requireText(sql, "if not public.ledger_transaction_is_balanced(v_tx) then", 'settlement must verify ledger balance before marking paid');
+requireText(sql, "new.id,new.seller_id,v_old_status,new.status::text,auth.uid()", 'audit event must record authenticated actor identity');
+requireText(sql, "using (\n    public.is_admin()\n    or exists (", 'audit event read policy must include admin and seller ownership paths');
+requireText(sql, "where r.id=payout_request_id and r.seller_id=(select auth.uid())", 'seller audit-event reads must be scoped to own payout request');
+requireText(sql, "before update or delete on public.seller_payout_events", 'audit events must reject row update and delete');
+
 requireText(sql, 'DRAFT ONLY', 'draft-only warning missing');
 requireText(sql, 'does not send money', 'no-transfer boundary missing');
 requireText(review, 'currently not enforced by migration 009', 'release matrix does not disclose current migration gap');
