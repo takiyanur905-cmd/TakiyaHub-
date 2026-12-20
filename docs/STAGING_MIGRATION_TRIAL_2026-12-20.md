@@ -135,3 +135,26 @@ This correction supersedes the earlier “no Storage policies” statement. Prod
 - Add a considered MIME allowlist and verify maximum file size at upload.
 - Run real JWT tests for admin role denial, cross-customer isolation, seller ownership and role escalation.
 - No changes to Production. PR #1 remains Draft/unmerged; Staging-only changes are not yet in the migration branch.
+
+
+## Financial workflow constraints and signed-download readiness — 2026-12-20
+
+### Additional catalog/source checks
+- Inspected the staging definitions for payout, refund, campaign checkout, seller delivery, role assignment, and commission statement RPCs. This remains source/catalog review; no JWT calls or payment actions were executed.
+- Payout table constraints enforce positive amounts, a unique idempotency key, valid statuses, and require proof URI plus paid_at when status is paid. A separate check prevents reviewed_by from matching seller_id.
+- Refund table constraints enforce positive amounts, a unique idempotency key, valid statuses, and prevent approved_by from matching requested_by.
+- Digital delivery constraints enforce download_count between zero and download_limit, a limit from 1 to 100, positive product version, and unique (order_id, product_id). Orders are restricted to BDT and enumerated lifecycle statuses.
+- admin_review_payout requires finance-admin authorization, prevents a seller from reviewing their own payout, and requires proof before marking a payout paid. This records an administrator-confirmed payment; it is not a payment-provider integration or automatic payout.
+- admin_review_refund requires finance-admin authorization and prevents the requester from approving their own refund. admin_complete_refund separately requires finance-admin authorization and provider reference/proof/reason fields before recording completion.
+- admin_set_user_role requires super_admin; its assignable-role allowlist excludes super_admin, and self-granting super_admin is explicitly rejected.
+- seller_deliver_digital_product accepts an idempotency key but does not enforce that key itself; duplicate delivery is instead blocked by the unique order/product constraint. This remains a cleanup/design item, not a demonstrated exploit.
+
+### Signed-download implementation decision
+- Staging currently has zero deployed Edge Functions and zero Auth users. Therefore a live signed-download endpoint cannot be meaningfully exercised with real customer JWTs yet.
+- Supabase's current Edge Function guidance supports validating the caller with auth.getUser(token), forwarding the caller's Authorization header for user-context RPC calls, and using a server-only secret key for Storage signing. The function must keep platform JWT verification enabled.
+- Do not deploy a placeholder or partially tested endpoint. The remaining implementation must accept only a delivery ID, validate the authenticated customer, call the existing atomic claim RPC, obtain the path only from that RPC, and create a short-lived signed URL using server-side credentials. A failure after claim must be considered so a transient signing error does not silently consume a download.
+- No Edge Function was deployed, no secrets were added, no test users/objects were created, and no production project was modified.
+
+### Gate update
+- Source/catalog review expanded for the high-impact finance and role-management paths; key table constraints were confirmed.
+- Still blocked on controlled staging Auth identities for JWT isolation and runtime Storage tests, plus a robust claim/sign failure strategy and frontend invocation integration. PR #1 remains Draft/unmerged.
