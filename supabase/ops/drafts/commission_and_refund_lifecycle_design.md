@@ -92,3 +92,11 @@ For partial refunds, allow multiple requests only while cumulative completed + a
 - It does not enable production orders, payments, refunds, digital delivery, or payouts.
 
 **Next gate:** obtain explicit owner approval for the commission rate and refund business policy; then prepare a migration draft and tests for isolated staging only. No live database action is authorized by this document.
+
+## Revision 2 — commission allocation arithmetic
+
+The source migration's former “last seller receives all remainder” rule was found to be unsafe for small final seller shares. The main migration source now uses largest-remainder allocation: floor each pro-rata share, rank fractional remainders descending with seller UUID as deterministic tie-break, and distribute residual minor units one per highest-ranked seller. A per-seller guard rejects allocations below zero or above that seller's gross.
+
+The CI checker tests exact conservation and per-seller caps over exhaustive small integer vectors and targeted edge cases. This is a model/source-contract test only; PostgreSQL parsing, transaction behavior, and runtime tests remain required.
+
+This does **not** set the commission rate. The trusted caller still supplies a commission amount, and payment posting remains blocked until an owner-approved versioned policy and trusted webhook verification are implemented.
