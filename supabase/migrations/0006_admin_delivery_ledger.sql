@@ -191,4 +191,21 @@ end $;
 revoke all on function public.admin_finance_reconciliation() from public,anon;
 grant execute on function public.admin_finance_reconciliation() to authenticated;
 
+
+-- Private object bucket: sellers upload only under their own UUID prefix;
+-- buyers can read only objects explicitly assigned to their delivery.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('digital-deliveries','digital-deliveries',false,104857600,null)
+on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit;
+drop policy if exists digital_delivery_seller_upload on storage.objects;
+create policy digital_delivery_seller_upload on storage.objects for insert to authenticated
+with check(bucket_id='digital-deliveries' and (storage.foldername(name))[1]=auth.uid()::text
+ and exists(select 1 from public.seller_profiles sp where sp.user_id=auth.uid() and sp.verification_status='approved'));
+drop policy if exists digital_delivery_participant_download on storage.objects;
+create policy digital_delivery_participant_download on storage.objects for select to authenticated
+using(bucket_id='digital-deliveries' and exists(
+ select 1 from public.digital_product_deliveries d
+ where d.storage_object_path=name and (d.customer_id=auth.uid() or d.seller_id=auth.uid())
+));
+
 commit;
