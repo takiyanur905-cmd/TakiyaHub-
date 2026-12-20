@@ -91,10 +91,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/payout_maker_checker_isolated_fixture.sql
-      - name: Apply payout maker-checker draft to disposable database
+      - name: Apply active payout maker-checker migration to disposable database
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220001000_seller_payout_maker_checker.sql
       - name: Run two-admin payout lifecycle and RLS tests
         env:
           PGPASSWORD: postgres
@@ -127,11 +127,11 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
-      - name: Apply canonical migrations 001 through 009 in order
+      - name: Apply canonical migrations 001 through 010 in order
         env:
           PGPASSWORD: postgres
         run: |
-          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql; do
+          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql; do
             echo "Applying $migration"
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
@@ -139,7 +139,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/payout_legacy_read_only_preflight.sql
-      - name: Apply maker-checker draft to full disposable schema
+      - name: Apply active maker-checker migration to full disposable schema
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql
