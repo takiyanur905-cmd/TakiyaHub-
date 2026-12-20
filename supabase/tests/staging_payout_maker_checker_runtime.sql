@@ -70,11 +70,11 @@ begin
   if n_journals<>1 or n_events<>3 or n_reviews<>2 then
     raise exception 'TEST FAILED: journal/events/reviews counts %, %, %',n_journals,n_events,n_reviews;
   end if;
-end $;
+end $$;
 
 -- Event records are immutable even for the table owner; ordinary authenticated
 -- users have no UPDATE privilege and cannot mutate their own event history.
-do $
+do $$
 declare v_id uuid; v_message text;
 begin
   select id into v_id from public.payout_events
@@ -89,9 +89,9 @@ begin
       raise exception 'TEST FAILED: unexpected event mutation error: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -103,7 +103,7 @@ begin
       raise exception 'TEST FAILED: unexpected truncate error: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
 -- Rejected payout requires a reason and cannot be paid.
 insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
@@ -159,7 +159,7 @@ select id as refund_id from public.refunds
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $
+do $$
 declare v_message text;
 begin
   begin
@@ -174,7 +174,7 @@ begin
       raise exception 'TEST FAILED: unexpected refund separation error: %',v_message;
     end if;
   end;
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 select public.admin_complete_refund(
@@ -183,7 +183,7 @@ select public.admin_complete_refund(
 );
 reset role;
 
-do $
+do $$
 declare v public.refunds%rowtype; n int;
 begin
   select * into v from public.refunds where idempotency_key='test-refund-key-0001';
@@ -196,7 +196,7 @@ begin
   select count(*) into n from public.journal_entries
    where idempotency_key='refund:'||v.id::text;
   if n<>1 then raise exception 'TEST FAILED: refund journal missing or duplicated'; end if;
-end $;
+end $$;
 
 \echo 'Staging payout and refund maker-checker runtime tests passed.'
 
