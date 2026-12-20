@@ -146,7 +146,7 @@ begin
   foreach v_routine in array array[
     'handle_new_user','is_admin','apply_as_seller','review_seller_application',
     'review_product_listing','create_order','cancel_unpaid_order',
-    'get_entitled_product_file','record_verified_order_payment',
+    'get_entitled_product_file','can_read_digital_product_file','record_verified_order_payment',
     'capture_order_status_change','admin_advance_order','get_seller_order_items','request_seller_payout','cancel_seller_payout_request',
     'admin_review_seller_payout'
   ] loop
@@ -370,6 +370,29 @@ begin
       and pg_get_functiondef(p.oid) like '%p.delivery_type=''digital_file''%'
   ) then raise exception 'Digital download entitlement is not revalidated against current payment and listing state'; end if;
 
-end $$;
+
+  if not has_function_privilege('authenticated','public.can_read_digital_product_file(text)','EXECUTE')
+     or has_function_privilege('anon','public.can_read_digital_product_file(text)','EXECUTE')
+     or not exists (
+       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+       where n.nspname='public' and p.proname='can_read_digital_product_file'
+         and p.prosecdef
+         and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting) where s.setting like 'search_path=%')
+         and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
+         and pg_get_functiondef(p.oid) like '%pr.status=''verified''%'
+         and pg_get_functiondef(p.oid) like '%seller_profile.is_active=true%'
+     ) then
+    raise exception 'Scoped Storage entitlement helper is missing, unsafe, or has incorrect grants';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname='takiyah_private_read'
+      and qual like '%can_read_digital_product_file%'
+  ) then
+    raise exception 'Private Storage buyer policy does not call the scoped entitlement helper';
+  end if;
+
+end $;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
