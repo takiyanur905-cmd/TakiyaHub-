@@ -289,6 +289,8 @@ declare
  v_order public.orders%rowtype;
  v_comm public.commissions%rowtype;
  v_reverse bigint;
+ v_target_reverse bigint;
+ v_prior_reverse bigint;
  v_entry uuid;
  v_refundable bigint;
  v_cash uuid;
@@ -339,9 +341,17 @@ begin
      select coalesce(sum(amount_paisa),0) into v_refundable
        from public.refunds
       where payment_id=v_ref.payment_id and status='completed';
-     v_reverse := least(v_comm.amount_paisa,
+     -- Compute the cumulative target, then post only the incremental delta.
+     -- Without subtracting prior adjustments, a 20% refund followed by 30%
+     -- incorrectly records 20% + 50% = 70% commission reversal.
+     v_target_reverse := least(v_comm.amount_paisa,
        floor(v_comm.amount_paisa::numeric*(v_refundable+v_ref.amount_paisa)
        / greatest(v_payment.amount_paisa,1))::bigint);
+     select coalesce(sum(amount_paisa),0)::bigint into v_prior_reverse
+       from public.commission_adjustments
+      where commission_id=v_comm.id;
+     v_reverse := greatest(v_target_reverse-v_prior_reverse,0);
+
      if v_reverse>0 then
        insert into public.commission_adjustments(commission_id,refund_id,amount_paisa,reason)
        values(v_comm.id,v_ref.id,v_reverse,trim(p_reason))
@@ -350,14 +360,14 @@ begin
           where idempotency_key='refund-commission:'||v_ref.id::text) then
          insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
          values('refund-commission:'||v_ref.id::text,'commission_refund',v_ref.id,
-                'Commission reversal for refund',auth.uid())
+                'Incremental commission reversal for refund',auth.uid())
          returning id into v_entry;
          insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
          values(v_entry,v_comm_expense,v_reverse,0),
                (v_entry,v_refund_liability,0,v_reverse);
        end if;
      end if;
-     if v_refundable+v_ref.amount_paisa>=v_payment.amount_paisa then
+     if v_target_reverse>=v_comm.amount_paisa then
        update public.commissions set status='reversed' where id=v_comm.id;
      end if;
    end if;
