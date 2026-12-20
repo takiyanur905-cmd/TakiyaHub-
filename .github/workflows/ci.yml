@@ -15,11 +15,23 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
-      - name: Build API
+      - name: Build and smoke-test API
         working-directory: server
+        env:
+          PORT: 8080
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_ANON_KEY: ci-placeholder-anon-key-not-a-secret
         run: |
           npm install
           npm run build
+          node dist/index.js &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8080/health
           npm test
   schema-static-check:
     runs-on: ubuntu-latest
