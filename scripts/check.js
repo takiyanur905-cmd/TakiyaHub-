@@ -77,7 +77,7 @@ if (!fs.existsSync('supabase/tests/release_gate_assertions.sql')) {
   process.exit(1);
 }
 const releaseGate = fs.readFileSync('supabase/tests/release_gate_assertions.sql','utf8');
-for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file']) {
+for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','storage.objects','o.name=f.object_path']) {
   if (!releaseGate.includes(required)) {
     console.error('Database release gate is missing assertion:', required);
     process.exit(1);
