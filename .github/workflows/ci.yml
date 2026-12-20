@@ -15,6 +15,11 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
+      - name: Build API
+        working-directory: server
+        run: |
+          npm install
+          npm run build
   schema-static-check:
     runs-on: ubuntu-latest
     steps:
