@@ -230,7 +230,7 @@ select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002'
 select public.admin_review_seller_payout((select payout_id from earning_to_payout_result),'mark_paid',null,'EARNING-PAYOUT-REF-01');
 reset role;
 
-do $ declare v_account uuid; v_balance bigint; v_tx uuid;
+do $$ declare v_account uuid; v_balance bigint; v_tx uuid;
 begin
  select id into v_account from public.ledger_accounts
   where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability' and is_active;
