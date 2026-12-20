@@ -278,6 +278,18 @@ begin
   if not exists (
     select 1 from pg_constraint
     where conrelid='public.seller_payout_requests'::regclass
+      and conname='seller_payout_status_actor_consistency'
+      and pg_get_constraintdef(oid) like '%reviewed_by = approved_by%'
+      and pg_get_constraintdef(oid) like '%reviewed_at = approved_at%'
+      and pg_get_constraintdef(oid) like '%reviewed_by = rejected_by%'
+      and pg_get_constraintdef(oid) like '%reviewed_at = rejected_at%'
+  ) then
+    raise exception 'Legacy reviewer fields must preserve approval/rejection attribution after settlement';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.seller_payout_requests'::regclass
       and conname='seller_payout_approval_actor_time_pair' and convalidated
   ) or not exists (
     select 1 from pg_constraint
