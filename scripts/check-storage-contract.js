@@ -36,7 +36,7 @@ for (const status of ["'paid'", "'processing'", "'completed'"]) {
   if (!readPolicy.includes(status)) failures.push('buyer read policy missing eligible order state ' + status);
   if (!entitlement.includes(status)) failures.push('download entitlement missing eligible order state ' + status);
 }
-if (!readPolicy.includes('o.customer_id=(select auth.uid())') || !readPolicy.includes('oi.product_id::text=(storage.foldername(name))[1]')) {
+if (!readPolicy.includes('o.customer_id=(select auth.uid())') || !readPolicy.includes('p.id::text=(storage.foldername(name))[1]')) {
   failures.push('buyer read policy is not tied to authenticated customer and requested product');
 }
 if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
