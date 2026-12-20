@@ -235,3 +235,16 @@ The passing disposable runtime assertions cover:
 **Scope limitation:** this is real PostgreSQL 16 execution of the draft against a purpose-built minimal fixture, not a full application of migrations 001–009 and not a complete Supabase Auth/Storage/ACL production-equivalence test. It does not test concurrent two-session settlement, legacy data, actual Supabase role ownership, or the complete Release Gate SQL. Those remain required before an active migration or live rollout.
 
 No active migration was changed, no hosted database was modified, and no money was transferred. The maker-checker draft remains **NOT READY TO APPLY** until full-schema isolated validation and evidence-backed legacy-row disposition are complete.
+
+## Revision 15 — concurrent settlement race test passed
+
+Added a separate shell-driven two-session race test to the disposable PostgreSQL 16 CI job. After Finance A approves a fresh payout, two different finance identities start settlement attempts together after a synchronized delay, each using a different transfer reference.
+
+Run #405 (commit \`ba6c097d27bdcf59448acb9341b2fb8392e8235b\`) completed:
+- Static Checks: **successful**.
+- Draft SQL apply in disposable PostgreSQL 16: **successful**.
+- Two-admin lifecycle and seller RLS checks: **successful**.
+- Concurrent settlement race: **successful** — exactly one settlement call succeeded; final state was paid; exactly one payout journal and one paid transition event sequence were recorded.
+- Active Migration Release Gate: **still blocked**, because maker-checker is not in active migration 009.
+
+The concurrency test exercises the draft's row-lock/status guard against two simultaneous sessions. It is not a full Supabase production-equivalence test and does not resolve existing hosted database legacy payout rows. The draft remains separate from active migrations and NOT READY TO APPLY.
