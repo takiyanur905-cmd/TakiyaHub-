@@ -97,6 +97,19 @@ app.post("/api/v1/customer/refunds", auth, callRpc("request_refund", z.object({
 })));
 
 // Paid advertising and sponsored-promotion checkout.
+app.post("/api/v1/customer/payments/:paymentId/submit-evidence", auth, wrap(async(req,res)=>{
+  const paymentId=id.safeParse(req.params.paymentId);
+  const body=z.object({
+    p_provider_reference:z.string().trim().min(4).max(200),
+    p_evidence_uri:z.string().url().refine(value=>value.startsWith("https://"),"HTTPS URL required")
+  }).safeParse(req.body);
+  if(!paymentId.success||!body.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {error}=await req.db!.rpc("submit_campaign_payment_evidence",{
+    p_payment_id:paymentId.data,...body.data
+  });
+  if(error){res.status(409).json({error:{code:"PAYMENT_EVIDENCE_REJECTED"}});return;}
+  res.json({data:{success:true,status:"submitted"}});
+}));
 app.post("/api/v1/customer/campaign-checkout", auth, callRpc("request_campaign_checkout", z.object({
   p_campaign_type: z.enum(["advertising","sponsored_promotion"]),
   p_campaign_id: id,
