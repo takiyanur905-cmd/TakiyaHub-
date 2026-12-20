@@ -56,3 +56,35 @@ The next engineering step is not a blind migration. It is a deliberate schema re
 ## No activation
 
 No live migrations, browser tests, payment-provider onboarding, paid services, or money movement were performed. The payout UI remains fail-closed. Overall activation is not approved.
+
+## Frontend-to-database contract inventory (source audit)
+
+A source-level audit of the current `app.js` (main branch) identified the following direct dependencies. This is a code inventory, not proof that the live projects expose compatible objects.
+
+### Tables and columns read/written by the browser
+
+- `profiles`: `id, display_name, role, is_active`.
+- `seller_applications`: `id, user_id, shop_name, legal_name, description, contact_phone, status, review_note, created_at`.
+- `products`: `id, seller_id, title, slug, summary, description, category, price_minor, currency, delivery_type, status, rejection_note, published_at, created_at`.
+- `product_files`: `product_id, object_path, original_name, mime_type, byte_size, uploaded_by`.
+- `orders`: `id, order_number, customer_id, status, total_minor, created_at`.
+- `order_items`: `order_id, product_id, product_title_snapshot`.
+- `seller_payout_requests`: `id, seller_id, amount_minor, status, seller_note, admin_note, transfer_reference, reviewed_at, paid_at, created_at`.
+- `order_status_events`: `order_id, old_status, new_status, note, changed_at`.
+- Ledger objects used by the payout settlement function: `ledger_accounts`, `ledger_entries`, and `ledger_transactions`.
+
+### RPCs called by the browser
+
+- Seller/customer: `apply_as_seller`, `create_order`, `get_seller_order_items`, `get_seller_payable_summary`, `request_seller_payout`, `cancel_seller_payout_request`, `cancel_unpaid_order`.
+- Admin: `review_seller_application`, `review_product_listing`, `admin_advance_order`, `admin_review_seller_payout`.
+- Digital delivery (currently disabled in the UI): `get_entitled_product_file`.
+
+### Auth and Storage dependencies
+
+- Supabase Auth: `getSession`, `onAuthStateChange`, `signUp`, `signInWithPassword`, `resetPasswordForEmail`, `updateUser`, and `signOut`.
+- Private Storage bucket: `takiya-product-files`; browser upload/download paths are currently blocked by fail-closed feature flags pending server-side validation and entitlement tests.
+- Browser configuration `config.js` currently contains empty `supabaseUrl` and `supabaseAnonKey`. Only a public anon/publishable key may be placed in browser configuration; never a service-role key.
+
+### Activation implication
+
+A valid compatibility sign-off must check every table, column, RPC signature/return shape, enum/status value, RLS policy, Auth redirect/email setting, and Storage bucket/policy above against the selected canonical project. Checking table names alone is insufficient. The live Staging project’s `digital_products` / `payouts` generation does not satisfy the current browser’s `products` / `seller_payout_requests` contract by name, and the profile-role and amount-unit differences remain blockers. Do not enable the UI flags or populate production browser configuration until this full contract is reconciled and tested in an isolated database.
