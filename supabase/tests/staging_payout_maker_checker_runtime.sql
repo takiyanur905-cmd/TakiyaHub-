@@ -309,7 +309,7 @@ do $test$
 declare v_comm uuid; v_total bigint; v_first bigint; v_second bigint; v_journal bigint;
 begin
   select id into v_comm from public.commissions
-   where order_id=:'refund_order_id'::uuid
+   where order_id=(select order_id from public.payments where idempotency_key='test-refund-payment-0001')
      and seller_id='00000000-0000-0000-0000-000000000001';
   select coalesce(sum(amount_paisa),0) into v_total
     from public.commission_adjustments where commission_id=v_comm;
