@@ -61,13 +61,13 @@ Run the detailed manual checklist in `supabase/tests/order_delivery_ledger_verif
 
 ## 5. Payment, refunds, and seller settlement blockers
 
-Refund accounting remains blocked until the owner policy gate is approved: `supabase/ops/refund_accounting_policy_gate.md`. This document is a decision checklist only; it does not implement refunds.
+The owner has approved proportional Seller NET reversal on partial refunds and full recovery of any resulting negative Seller Payable from future NET earnings. The draft-only SQL and disposable CI tests cover that approved rule. Provider-connected refund execution is still not implemented; eligibility, tax/shipping/discount/provider-fee allocation, entitlement after refund, provider contract/webhooks, live schema deployment, and independent review remain open.
 
 The current database payment-posting RPC is service-role-only; it is not a payment gateway integration. Before enabling customer payments:
 
 1. Select a licensed/appropriate provider for the intended market and verify onboarding, fees, settlement timing, webhook signing, refund support, and payout capabilities.
 2. Implement a server-side payment initiation and verified webhook endpoint. Verify signatures, amount, currency, order identity, event freshness, and idempotency. Keep secrets server-side.
-3. Before coding refunds, complete and approve every owner decision in `supabase/ops/refund_accounting_policy_gate.md`, especially seller recovery after payout, commission/fee allocation, and full/partial refund entitlement behavior. Do not guess or silently choose a loss allocation.
+3. Before provider-connected refunds, resolve the remaining decisions in `supabase/ops/refund_accounting_policy_gate.md`, including eligibility, taxes/shipping/discount/provider fees, entitlement and multi-seller allocation. The proportional Seller NET reversal and future-earning debt recovery rule are already owner-approved; do not reopen or reinterpret them.
 4. Implement and test refunds, partial refunds if supported, chargeback/dispute handling, duplicate/replayed webhook protection, and balanced ledger reversals.
 5. Implement provider-supported seller payout or a documented manual settlement process with destination verification, dual control, transfer proof, and reconciliation.
 6. Have the payment and accounting design independently reviewed before real funds are accepted.
