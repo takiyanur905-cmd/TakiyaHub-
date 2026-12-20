@@ -76,6 +76,7 @@ begin
     join public.products p on p.id=x.product_id
     where p.status='published'
     order by p.id
+    for share of p
   loop
     if v_item.seller_id=v_customer then raise exception 'You cannot purchase your own listing'; end if;
     if v_item.currency <> 'BDT' then raise exception 'Unsupported currency'; end if;
