@@ -157,6 +157,11 @@ values(:'refund_payment_id'::uuid,'test-refund-key-0001',1200,
 select id as refund_id from public.refunds
  where idempotency_key='test-refund-key-0001' \gset
 
+insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+values(:'refund_id'::uuid,'approved',
+       '00000000-0000-0000-0000-000000000002',
+       'Approved by finance administrator');
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $$
