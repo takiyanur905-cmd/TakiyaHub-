@@ -36,6 +36,7 @@ function App() {
       if (!alive) return;
       if (!session?.user) { setLoading(false); setNotice("Sign in to open your personal dashboard."); return; }
       setUserEmail(session.user.email ?? null);
+      setNotice("");
       const { data, error } = await supabase.rpc("current_user_roles");
       if (!alive) return;
       if (error) setNotice("Signed in. Secure role lookup is not available until the latest database migration is applied.");
