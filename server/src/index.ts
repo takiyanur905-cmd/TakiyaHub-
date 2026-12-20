@@ -121,6 +121,77 @@ app.post("/api/v1/admin/payouts/:payoutId/decision", auth, wrap(async (req, res)
   res.json({ data: { reviewed: true } });
 }));
 
+
+const requireRoles = (allowed: string[]) => wrap(async (req, res, next) => {
+  const { data, error } = await req.db!.rpc("current_user_roles");
+  if (error || !(data ?? []).some((role: string) => allowed.includes(role))) {
+    res.status(403).json({ error: { code: "FORBIDDEN" } }); return;
+  }
+  next();
+});
+const adminRoles = ["super_admin", "support_admin", "seller_admin", "content_admin", "finance_admin", "analyst"];
+const listingTable = z.enum(["digital_products","service_listings","classified_listings","physical_products","courses","business_directory_entries","job_posts","events","print_products"]);
+
+app.get("/api/v1/customer/digital-deliveries", auth, wrap(async (req, res) => {
+  const { data, error } = await req.db!.from("digital_product_deliveries")
+    .select("id,order_id,product_id,product_version,download_limit,download_count,expires_at,created_at")
+    .eq("customer_id", req.user!.id).order("created_at", { ascending: false }).limit(100);
+  if (error) { res.status(400).json({ error: { code: "QUERY_FAILED" } }); return; }
+  res.json({ data: data ?? [] });
+}));
+
+app.get("/api/v1/seller/listings", auth, wrap(async (req, res) => {
+  const [digital, services, physical] = await Promise.all([
+    req.db!.from("digital_products").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id),
+    req.db!.from("service_listings").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id),
+    req.db!.from("physical_products").select("id,title,price_paisa,status,created_at").eq("seller_id",req.user!.id)
+  ]);
+  if (digital.error || services.error || physical.error) { res.status(400).json({ error: { code: "QUERY_FAILED" } }); return; }
+  res.json({ data: { digital_products: digital.data ?? [], services: services.data ?? [], physical_products: physical.data ?? [] } });
+}));
+app.post("/api/v1/seller/digital-deliveries", auth, callRpc("seller_deliver_digital_product", z.object({
+  p_order_id: id, p_product_id: id, p_storage_object_path: z.string().trim().min(3).max(500),
+  p_idempotency_key: z.string().min(12).max(128)
+})));
+
+app.get("/api/v1/admin/users", auth, requireRoles(["super_admin","support_admin","seller_admin"]), wrap(async (req,res) => {
+  const schema=z.object({search:z.string().max(100).optional(),limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).default(0)});
+  const parsed=schema.safeParse(req.query);
+  if(!parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {data,error}=await req.db!.rpc("admin_list_users",{p_search:parsed.data.search ?? null,p_limit:parsed.data.limit,p_offset:parsed.data.offset});
+  if(error){res.status(403).json({error:{code:"ADMIN_QUERY_FAILED"}});return;}
+  res.json({data:data ?? []});
+}));
+app.post("/api/v1/admin/users/:userId/roles", auth, requireRoles(["super_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({role:z.enum(["customer","seller","support_admin","seller_admin","content_admin","finance_admin","analyst"]),grant:z.boolean()}).safeParse(req.body);
+  if(!id.safeParse(req.params.userId).success || !parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {error}=await req.db!.rpc("admin_set_user_role",{p_user_id:req.params.userId,p_role:parsed.data.role,p_grant:parsed.data.grant});
+  if(error){res.status(409).json({error:{code:"ROLE_CHANGE_REJECTED"}});return;}
+  res.json({data:{updated:true}});
+}));
+app.post("/api/v1/admin/sellers/:sellerId/verification", auth, requireRoles(["super_admin","seller_admin"]), wrap(async(req,res)=>{
+  const parsed=z.object({decision:z.enum(["approved","rejected","suspended"]),reason:z.string().trim().min(5).max(1000)}).safeParse(req.body);
+  if(!id.safeParse(req.params.sellerId).success || !parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {error}=await req.db!.rpc("admin_review_seller",{p_seller_id:req.params.sellerId,p_decision:parsed.data.decision,p_reason:parsed.data.reason});
+  if(error){res.status(409).json({error:{code:"SELLER_REVIEW_REJECTED"}});return;}
+  res.json({data:{reviewed:true}});
+}));
+app.get("/api/v1/admin/moderation/:table", auth, requireRoles(["super_admin","content_admin","seller_admin"]), wrap(async(req,res)=>{
+  const table=listingTable.safeParse(req.params.table);
+  if(!table.success){res.status(400).json({error:{code:"INVALID_LISTING_TYPE"}});return;}
+  const {data,error}=await req.db!.from(table.data).select("*").in("status",["pending_review"]).order("created_at",{ascending:true}).limit(100);
+  if(error){res.status(400).json({error:{code:"MODERATION_QUEUE_UNAVAILABLE"}});return;}
+  res.json({data:data ?? []});
+}));
+app.post("/api/v1/admin/moderation/:table/:listingId", auth, requireRoles(["super_admin","content_admin","seller_admin"]), wrap(async(req,res)=>{
+  const table=listingTable.safeParse(req.params.table);
+  const parsed=z.object({decision:z.enum(["published","rejected","suspended"]),reason:z.string().trim().min(5).max(1000)}).safeParse(req.body);
+  if(!table.success || !id.safeParse(req.params.listingId).success || !parsed.success){res.status(400).json({error:{code:"INVALID_INPUT"}});return;}
+  const {error}=await req.db!.rpc("admin_moderate_listing",{p_table:table.data,p_listing_id:req.params.listingId,p_decision:parsed.data.decision,p_reason:parsed.data.reason});
+  if(error){res.status(409).json({error:{code:"MODERATION_REJECTED"}});return;}
+  res.json({data:{moderated:true}});
+}));
+
 app.use((_req, res) => res.status(404).json({ error: { code: "NOT_FOUND" } }));
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("Unhandled API error", err instanceof Error ? err.message : "unknown");
