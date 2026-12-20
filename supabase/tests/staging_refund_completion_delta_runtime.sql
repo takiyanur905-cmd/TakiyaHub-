@@ -285,7 +285,7 @@ reset role;
 
 -- Match the live positive-amount CHECK constraint. A zero-value row must
 -- be rejected by the database before the completion RPC can ever see it.
-do $
+do $$
 begin
   begin
     insert into public.refunds(
@@ -300,7 +300,7 @@ begin
   exception when check_violation then
     null;
   end;
-end $;
+end $$;
 
 -- Reject cumulative over-refund before any ledger posting.
 insert into public.refunds(
@@ -316,7 +316,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 select public.admin_review_refund('40000000-0000-0000-0000-000000000004','approved','approved test');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 
-do $
+do $$
 declare v_message text;
 begin
   begin
