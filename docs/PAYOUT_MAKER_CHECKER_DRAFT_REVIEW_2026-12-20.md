@@ -184,3 +184,26 @@ These CI results do **not** prove PostgreSQL syntax validity or runtime behavior
 ## Revision 12 — Documentation-only CI confirmation
 
 Run #393 (commit `fae00be659e2f71c67ec0ccc6b099984a3db6dcc`) completed after the Revision 11 documentation update. Static Checks **successful**; Migration Release Gate **failed** at the expected active payout maker-checker contract. The documentation-only commit did not change SQL or application behavior. This confirms the source-check workflow remains green, but does not advance database readiness. No PostgreSQL execution or live database test occurred.
+
+## Revision 13 — CI #394 and active-to-draft transition recheck
+
+Re-fetched the exact active migration 009, the complete maker-checker draft, the payout source checker, and the database Release Gate assertions from `main`.
+
+Confirmed again that active migration 009 has the legacy reviewer fields and `paid_at`, but does not have `approved_by`, `approved_at`, `rejected_by`, `rejected_at`, `rejection_reason`, or `paid_by`. Its current `mark_paid` branch also writes the settlement actor into `reviewed_by`; the draft correctly changes that behavior so `reviewed_by/reviewed_at` remain the original approval attribution and `paid_by/paid_at` record the distinct settlement actor.
+
+Checked the draft's state transition assignments against its lifecycle constraint:
+- approve writes reviewer and approver identity/time and clears rejection metadata;
+- reject writes reviewer and rejector identity/time and a required reason;
+- mark-paid preserves approval attribution and writes a distinct payer/time plus a transfer reference;
+- requested/cancelled rows are required to have no review or settlement metadata;
+- initial INSERT and status changes are captured by the event trigger, with an INSERT-specific branch before any OLD-row access.
+
+No new source defect was confirmed in this pass. This is still a static review only; it does not establish SQL parser acceptance, RLS/ACL behavior, or transaction/concurrency correctness.
+
+GitHub Actions run #394 (commit `dd1c29c8a84236e84bdf46fcb663ce521db8053a`) completed:
+- `static-checks`: **successful** (including the payout maker-checker draft contract check);
+- `migration-release-gate`: **failed** at `Enforce active payout maker-checker contract`, before the SQL delimiter step.
+
+This failure is the expected fail-closed result while active migration 009 does not yet contain the maker-checker contract. It is not a PostgreSQL syntax failure and not evidence that the draft was applied. No SQL was executed, no database was changed, and no payout/payment was activated.
+
+**Status remains NOT READY TO APPLY.** The next blocker is not another source-text assertion: it is an isolated PostgreSQL test environment and evidence-backed legacy-row disposition. Primary and Staging remain out of bounds for applying this draft.
