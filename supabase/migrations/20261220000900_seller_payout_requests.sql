@@ -58,7 +58,7 @@ begin
   end if;
 
   select id into v_account from public.ledger_accounts
-   where seller_id=v_user and is_active and currency='BDT'
+   where seller_id=v_user and account_type='liability' and is_active and currency='BDT'
    for update;
   if v_account is null then raise exception 'No accrued seller payable is available'; end if;
 
@@ -142,7 +142,7 @@ begin
   end if;
 
   select id into v_account from public.ledger_accounts
-   where seller_id=v_request.seller_id and is_active and currency='BDT'
+   where seller_id=v_request.seller_id and account_type='liability' and is_active and currency='BDT'
    for update;
   select id into v_clearing from public.ledger_accounts
    where code='1000' and is_active and currency='BDT';
