@@ -26,6 +26,7 @@ requireText(sql, 'different finance administrator must confirm settlement', 'mak
 requireText(sql, 'create table if not exists public.seller_payout_events', 'append-only payout event table missing');
 requireText(sql, 'create trigger seller_payout_event_capture', 'status event capture trigger missing');
 requireText(sql, 'create trigger seller_payout_events_immutable', 'audit immutability trigger missing');
+requireText(sql, 'before truncate on public.seller_payout_events', 'audit truncate guard missing');
 requireText(sql, 'ledger_transaction_is_balanced', 'balanced ledger check missing');
 requireText(sql, 'revoke all on function public.admin_review_seller_payout', 'RPC PUBLIC/anon revoke missing');
 requireText(sql, 'grant execute on function public.admin_review_seller_payout', 'authenticated RPC grant missing');
