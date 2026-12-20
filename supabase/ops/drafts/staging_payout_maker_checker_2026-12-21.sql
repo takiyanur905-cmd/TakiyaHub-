@@ -197,6 +197,7 @@ begin
     select id into v_seller_payable
       from public.ledger_accounts
      where owner_user_id=v.seller_id and account_type='liability'
+       and account_code='seller-payable:'||v.seller_id::text
        and is_active and currency='BDT'
      for update;
     select id into v_cash_clearing
