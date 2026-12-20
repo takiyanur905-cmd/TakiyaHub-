@@ -1,0 +1,125 @@
+\\set ON_ERROR_STOP on
+-- Disposable PostgreSQL only. Exercises the trusted payment -> seller payable
+-- recognition path before payout tests. No live provider or database is used.
+
+insert into auth.users(id,raw_user_meta_data) values
+ ('11000000-0000-0000-0000-000000000001','{"display_name":"Earning Seller A"}'),
+ ('11000000-0000-0000-0000-000000000002','{"display_name":"Earning Seller B"}'),
+ ('21000000-0000-0000-0000-000000000001','{"display_name":"Earning Customer"}');
+
+update public.profiles set role='seller'::public.account_role
+ where id in ('11000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000002');
+
+insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
+values
+ ('71000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001','pending_payment','BDT',20001,0,20001),
+ ('71000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000001','pending_payment','BDT',5000,0,5000);
+
+insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+values
+ ('71000000-0000-0000-0000-000000000001',gen_random_uuid(),'11000000-0000-0000-0000-000000000001','Seller A item',10001,1,10001),
+ ('71000000-0000-0000-0000-000000000001',gen_random_uuid(),'11000000-0000-0000-0000-000000000002','Seller B item',10000,1,10000),
+ ('71000000-0000-0000-0000-000000000002',gen_random_uuid(),'11000000-0000-0000-0000-000000000001','Second order',5000,1,5000);
+
+-- Browser roles must not execute the trusted payment posting RPC.
+do $$ begin
+ if has_function_privilege('anon','public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','execute')
+    or has_function_privilege('authenticated','public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','execute') then
+   raise exception 'browser role can execute trusted payment posting';
+ end if;
+end $$;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+create temporary table payment_post_result as
+select public.record_verified_order_payment(
+ '71000000-0000-0000-0000-000000000001',
+ 'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
+) as payment_id;
+
+-- Exact journal conservation and seller-level allocation are checked from ledger rows.
+reset role;
+do $$ declare v_tx uuid; v_a bigint; v_b bigint; v_commission bigint; v_debit bigint;
+begin
+ select id into v_tx from public.ledger_transactions
+  where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000001';
+ if v_tx is null then raise exception 'payment journal missing'; end if;
+ select coalesce(sum(debit_minor),0) into v_debit from public.ledger_entries where transaction_id=v_tx;
+ select coalesce(sum(credit_minor),0) into v_commission
+ from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
+ where e.transaction_id=v_tx and a.code='4000';
+ select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_a
+ from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
+ where a.seller_id='11000000-0000-0000-0000-000000000001';
+ select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_b
+ from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
+ where a.seller_id='11000000-0000-0000-0000-000000000002';
+ if v_debit<>20001 or v_commission<>1001 then raise exception 'payment clearing or commission total mismatch'; end if;
+ if v_a+v_b+v_commission<>20001 then raise exception 'seller payable plus commission does not equal captured amount'; end if;
+ if v_a<>9500 or v_b<>9500 then raise exception 'largest-remainder seller allocation mismatch: %, %',v_a,v_b; end if;
+ if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
+   raise exception 'verified payment did not mark order paid';
+ end if;
+ if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>1001 then
+   raise exception 'commission snapshot missing from order';
+ end if;
+end $$;
+
+-- Exact retry returns the original payment ID and cannot duplicate the journal.
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $$ declare v_retry uuid; v_original uuid;
+begin
+ select payment_id into v_original from payment_post_result;
+ v_retry:=public.record_verified_order_payment(
+  '71000000-0000-0000-0000-000000000001',
+  'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
+ );
+ if v_retry is distinct from v_original then raise exception 'idempotent retry returned a different payment ID'; end if;
+end $$;
+
+-- Same provider reference with different amount must fail closed.
+do $$ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000001',
+   'test-provider','PAYMENT-EARNING-0001',19999,1001,'BDT'
+  );
+  raise exception 'mismatched retry unexpectedly accepted';
+ exception when others then
+  if sqlerrm='mismatched retry unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%do not match the original%' then raise; end if;
+ end;
+end $$;
+
+-- A provider reference already consumed by another order must roll back atomically.
+do $$ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-EARNING-0001',5000,250,'BDT'
+  );
+  raise exception 'duplicate provider reference unexpectedly accepted';
+ exception when others then
+  if sqlerrm='duplicate provider reference unexpectedly accepted' then raise; end if;
+  if sqlstate<>'23505' then raise; end if;
+ end;
+end $$;
+reset role;
+
+do $$ begin
+ if (select status from public.orders where id='71000000-0000-0000-0000-000000000002')<>'pending_payment' then
+   raise exception 'duplicate provider reference changed second order status';
+ end if;
+ if (select count(*) from public.payment_records where provider='test-provider' and provider_reference='PAYMENT-EARNING-0001')<>1 then
+   raise exception 'duplicate provider reference created extra payment record';
+ end if;
+ if (select count(*) from public.ledger_transactions where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000001')<>1 then
+   raise exception 'payment retry created duplicate journal';
+ end if;
+ if exists(select 1 from public.ledger_transactions where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000002') then
+   raise exception 'failed duplicate reference left a partial journal';
+ end if;
+end $$;
+
+select 'trusted payment earning-recognition runtime checks passed' as result;
