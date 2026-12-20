@@ -217,7 +217,7 @@ create or replace function public.request_seller_payout(
 language plpgsql
 security definer
 set search_path = '', 'pg_temp'
-as $
+as $payout$
 declare
   v_id uuid;
   v_existing public.payouts%rowtype;
@@ -285,7 +285,7 @@ begin
       'ledger_available_paisa',v_available,'reserved_paisa',v_reserved));
   return v_id;
 end;
-$;
+$payout$;
 revoke all on function public.request_seller_payout(bigint,text,text,text) from public,anon;
 grant execute on function public.request_seller_payout(bigint,text,text,text) to authenticated;
 
