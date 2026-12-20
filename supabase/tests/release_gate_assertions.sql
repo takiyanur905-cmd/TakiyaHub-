@@ -1,5 +1,5 @@
 -- TakiyaHub automated database Release Gate assertions.
--- Run only after migrations 001-007 on a dedicated staging Supabase project.
+-- Run only after migrations 001-008 on a dedicated staging Supabase project.
 -- This script fails loudly when required security boundaries are missing.
 -- It does not replace real JWT role tests, payment provider tests or external review.
 
@@ -169,6 +169,16 @@ begin
       and pg_get_functiondef(p.oid) like '%o.name=f.object_path%'
   ) then
     raise exception 'Digital listing approval does not verify the real private Storage object';
+  end if;
+
+  if not has_function_privilege('authenticated','public.get_seller_payable_summary()','EXECUTE')
+     or has_function_privilege('anon','public.get_seller_payable_summary()','EXECUTE')
+     or not exists (
+       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+       where n.nspname='public' and p.proname='get_seller_payable_summary' and p.prosecdef
+         and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting) where s.setting like 'search_path=%')
+     ) then
+    raise exception 'Seller payable summary RPC security boundary is incorrect';
   end if;
 
   if not exists (
