@@ -21,6 +21,12 @@ function App() {
   const [loading, setLoading] = React.useState(Boolean(supabase));
   const [notice, setNotice] = React.useState("Connect Supabase environment variables to enable account access.");
   const [section, setSection] = React.useState("Overview");
+  const [authMode, setAuthMode] = React.useState<"login" | "signup" | "forgot" | "update">("login");
+  const [authEmail, setAuthEmail] = React.useState("");
+  const [authPassword, setAuthPassword] = React.useState("");
+  const [displayName, setDisplayName] = React.useState("");
+  const [authBusy, setAuthBusy] = React.useState(false);
+  const [authNotice, setAuthNotice] = React.useState("");
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -37,9 +43,59 @@ function App() {
       setLoading(false);
     };
     void load();
-    const { data: listener } = supabase.auth.onAuthStateChange(() => { void load(); });
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setAuthMode("update");
+      void load();
+    });
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
+
+  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || authBusy) return;
+    setAuthBusy(true);
+    setAuthNotice("");
+    try {
+      if (authMode === "signup") {
+        const { error } = await supabase.auth.signUp({
+          email: authEmail.trim(),
+          password: authPassword,
+          options: { data: { display_name: displayName.trim() } }
+        });
+        if (error) throw error;
+        setAuthNotice("Account request received. Check your email if confirmation is enabled.");
+      } else if (authMode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(authEmail.trim(), {
+          redirectTo: window.location.origin
+        });
+        if (error) throw error;
+        setAuthNotice("If the address is registered, a password recovery email has been requested.");
+      } else if (authMode === "update") {
+        const { error } = await supabase.auth.updateUser({ password: authPassword });
+        if (error) throw error;
+        setAuthNotice("Password updated. You can continue using your account.");
+        setAuthMode("login");
+        setAuthPassword("");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: authEmail.trim(), password: authPassword
+        });
+        if (error) throw error;
+        setAuthNotice("Signed in successfully.");
+      }
+    } catch (error) {
+      setAuthNotice(error instanceof Error ? error.message : "Authentication request failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    setNotice(error ? "Could not sign out. Please try again." : "You have signed out.");
+    if (!error) { setUserEmail(null); setRoles([]); setAuthPassword(""); setAuthMode("login"); }
+  };
 
   const adminRoles: Role[] = ["super_admin","finance_admin","content_admin","seller_admin","support_admin","analyst"];
   const isAdmin = roles.some((r) => adminRoles.includes(r));
@@ -53,15 +109,30 @@ function App() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">T</span><span>TakiyaHub<small>LEGAL INCOME PLATFORM</small></span></div>
-      <div className="account">{userEmail ? <><small>Signed in as</small><strong>{userEmail}</strong></> : <><small>Workspace</small><strong>Preview mode</strong></>}</div>
+      <div className="account">{userEmail ? <><small>Signed in as</small><strong>{userEmail}</strong><button className="signout-button" onClick={() => void signOut()}>Sign out</button></> : <><small>Workspace</small><strong>{supabase ? "Not signed in" : "Preview mode"}</strong></>}</div>
       <nav aria-label="Main navigation">{nav.map((item) => <button className={section === item ? "nav-item active" : "nav-item"} key={item} onClick={() => setSection(item)}>{item}</button>)}</nav>
       <div className="sidebar-foot">Secure workspace · Bangladesh</div>
     </aside>
     <main className="main">
       <header className="topbar"><div><span className="eyebrow">TAKIYAHUB WORKSPACE</span><h1>{section}</h1></div><span className="status">{loading ? "Connecting…" : userEmail ? "Account connected" : "Preview"}</span></header>
       {!supabase && <div className="notice">{notice} Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in the deployment environment. Never put a service-role key in frontend variables.</div>}
-      {supabase && !userEmail && !loading && <div className="notice">{notice} Authentication UI and recovery flow are part of the next integration batch.</div>}
-      {userEmail && <div className="notice">{notice}</div>}
+      {supabase && !userEmail && !loading && <section className="auth-panel">
+        <span className="eyebrow">ACCOUNT ACCESS</span>
+        <h2>{authMode === "signup" ? "Create your account" : authMode === "forgot" ? "Recover your password" : authMode === "update" ? "Set a new password" : "Sign in to TakiyaHub"}</h2>
+        <p>Use your own account to open the customer, seller or administrator workspace.</p>
+        <form className="auth-form" onSubmit={(event) => void submitAuth(event)}>
+          {authMode === "signup" && <label>Display name<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} autoComplete="name" required /></label>}
+          {authMode !== "update" && <label>Email address<input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} autoComplete="email" required /></label>}
+          {authMode !== "forgot" && <label>{authMode === "update" ? "New password" : "Password"}<input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} minLength={8} autoComplete={authMode === "login" ? "current-password" : "new-password"} required /></label>}
+          <button className="auth-submit" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signup" ? "Create account" : authMode === "forgot" ? "Send recovery email" : authMode === "update" ? "Update password" : "Sign in"}</button>
+        </form>
+        {authNotice && <div className="auth-message" role="status">{authNotice}</div>}
+        <div className="auth-links">
+          {authMode !== "login" && <button onClick={() => { setAuthMode("login"); setAuthNotice(""); }}>Back to sign in</button>}
+          {authMode === "login" && <><button onClick={() => { setAuthMode("signup"); setAuthNotice(""); }}>Create account</button><button onClick={() => { setAuthMode("forgot"); setAuthNotice(""); }}>Forgot password?</button></>}
+        </div>
+      </section>}
+      {userEmail && notice && <div className="notice">{notice}</div>}
       <section className="welcome"><div><span className="eyebrow">ONE PLATFORM · 18 REVENUE STREAMS</span><h2>Build, manage and grow<br/>your legal income.</h2><p>One secure place for customers, sellers and administrators.</p></div><div className="welcome-stat"><strong>18</strong><span>approved income features</span></div></section>
       <section className="metric-grid">
         <article className="metric"><span>Income features</span><strong>18</strong><small>Approved platform scope</small></article>
