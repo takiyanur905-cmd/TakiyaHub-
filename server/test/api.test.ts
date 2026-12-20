@@ -72,6 +72,16 @@ describe("TakiyaHub release-gate API checks", () => {
     expect((await call("/api/v1/customer/digital-deliveries")).status).toBe(401);
   });
 
+  it("refund completion requires authentication", async () => {
+    expect((await call("/api/v1/admin/refunds/00000000-0000-0000-0000-000000000000/complete", undefined, {
+      method: "POST", body: JSON.stringify({ p_provider_reference: "ref-1234", p_proof_uri: "https://example.com/proof", p_reason: "provider confirmed" })
+    })).status).toBe(401);
+  });
+
+  it("finance reconciliation requires authentication", async () => {
+    expect((await call("/api/v1/admin/finance/reconciliation")).status).toBe(401);
+  });
+
   it("finance credentials are optional in local smoke mode but must be supplied in release CI", () => {
     if (process.env.RELEASE_GATE === "true") expect(financeToken).toBeTruthy();
   });
