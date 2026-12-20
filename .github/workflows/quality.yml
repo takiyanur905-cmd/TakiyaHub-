@@ -241,10 +241,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_seller_payable_net_earnings_2026-12-21.sql
+      - name: Apply Staging refund completion delta draft to integrated seller NET fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql
       - name: Run payment and payout NET payable lifecycle tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_net_payable_runtime.sql
+      - name: Run integrated refund debt and future NET payout tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_refund_completion_delta_runtime.sql
       - name: Run seller NET payable ledger release assertions
         env:
           PGPASSWORD: postgres
