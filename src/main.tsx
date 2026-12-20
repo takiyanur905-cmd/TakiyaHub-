@@ -109,7 +109,7 @@ function App() {
   const [campaignAmount,setCampaignAmount]=React.useState("");
   const [campaignPayment,setCampaignPayment]=React.useState<{campaign_type:"advertising"|"sponsored_promotion";campaign_id:string;payment_id:string;amount_paisa:number}|null>(null);
   const [campaignProviderReference,setCampaignProviderReference]=React.useState("");
-  const [campaignEvidenceUri,setCampaignEvidenceUri]=React.useState("");
+  const [campaignPaymentMethod,setCampaignPaymentMethod]=React.useState<"bkash"|"rocket"|"nagad">("bkash");
   const [campaignNotice,setCampaignNotice]=React.useState("");
   const [campaignBusy,setCampaignBusy]=React.useState(false);
   const [paidCampaignQueue,setPaidCampaignQueue]=React.useState<Array<{campaign_type:"advertising"|"sponsored_promotion";campaign_id:string;owner_id:string;title:string;amount_paisa:number;payment_status:string;review_status:string;starts_at:string|null;ends_at:string|null;created_at:string}>>([]);
@@ -477,21 +477,21 @@ function App() {
   };
   const submitCampaignEvidence = async () => {
     if(!supabase||!campaignPayment||campaignBusy) return;
-    if(campaignProviderReference.trim().length<4||!campaignEvidenceUri.trim().startsWith("https://")){
-      setCampaignNotice("Enter a provider reference and HTTPS payment proof URL.");return;
+    if(campaignProviderReference.trim().length<4||campaignProviderReference.trim().length>200){
+      setCampaignNotice("সঠিক Transaction ID দিন।");return;
     }
     setCampaignBusy(true);setCampaignNotice("");
     try{
-      const {error}=await supabase.rpc("submit_campaign_payment_evidence",{
+      const {error}=await supabase.rpc("submit_campaign_manual_payment",{
         p_payment_id:campaignPayment.payment_id,
-        p_provider_reference:campaignProviderReference.trim(),
-        p_evidence_uri:campaignEvidenceUri.trim()
+        p_payment_method:campaignPaymentMethod,
+        p_transaction_id:campaignProviderReference.trim()
       });
       if(error) throw error;
-      setCampaignNotice("Payment evidence submitted. Finance Admin must verify it before campaign activation.");
-      setCampaignPayment(null);setCampaignProviderReference("");setCampaignEvidenceUri("");
+      setCampaignNotice("Transaction ID জমা হয়েছে। Finance Admin টাকা পাওয়ার বিষয়টি যাচাই করে অনুমোদন দেবেন; যাচাইয়ের আগে ক্যাম্পেইন চালু হবে না।");
+      setCampaignPayment(null);setCampaignProviderReference("");setCampaignPaymentMethod("bkash");
       setCampaignTitle("");setCampaignAdvertiser("");setCampaignPlacement("");setCampaignAmount("");
-    }catch(error){setCampaignNotice(error instanceof Error?error.message:"Payment evidence was rejected.");}
+    }catch(error){setCampaignNotice(error instanceof Error?error.message:"পেমেন্ট তথ্য জমা হয়নি।");}
     finally{setCampaignBusy(false);}
   };
 
@@ -1025,10 +1025,16 @@ function App() {
           <button disabled={campaignBusy} onClick={()=>void createCampaignCheckout()}>{campaignBusy?"Creating…":"Create campaign & checkout"}</button>
         </>:<>
           <div className="metric"><span>Amount due for review</span><strong>৳{(campaignPayment.amount_paisa/100).toFixed(2)}</strong></div>
-          <div className="auth-message" role="status">পেমেন্ট গেটওয়ে বা অনুমোদিত পেমেন্ট নির্দেশনা এখনো সংযুক্ত হয়নি। আপাতত কোনো টাকা পাঠাবেন না; পেমেন্ট প্রমাণ জমা বন্ধ রাখা হয়েছে।</div>
-          <label>Payment provider reference<input value={campaignProviderReference} onChange={(event)=>setCampaignProviderReference(event.target.value)} maxLength={200} placeholder="পেমেন্ট মাধ্যম অনুমোদনের পর ব্যবহার করা যাবে" disabled /></label>
-          <label>HTTPS payment proof URL<input value={campaignEvidenceUri} onChange={(event)=>setCampaignEvidenceUri(event.target.value)} placeholder="পেমেন্ট মাধ্যম অনুমোদনের পর ব্যবহার করা যাবে" disabled /></label>
-          <button disabled>Payment submission unavailable</button>
+          <div className="auth-message" role="note">
+            <strong>Send Money নম্বর: 01819971114</strong>
+            <p>bKash, Rocket অথবা Nagad থেকে Send Money করে সঠিক পরিমাণ পাঠান। নিজের অ্যাপের Transaction ID ছাড়া অন্য কোনো তথ্য দেবেন না। টাকা পাঠানোর আগে নম্বর ও প্রাপকের নাম মিলিয়ে নিন।</p>
+          </div>
+          <label>পেমেন্ট মাধ্যম<select value={campaignPaymentMethod} onChange={(event)=>setCampaignPaymentMethod(event.target.value as typeof campaignPaymentMethod)}>
+            <option value="bkash">bKash</option><option value="rocket">Rocket</option><option value="nagad">Nagad</option>
+          </select></label>
+          <label>Transaction ID<input value={campaignProviderReference} onChange={(event)=>setCampaignProviderReference(event.target.value)} maxLength={200} placeholder="Send Money সম্পন্ন হলে Transaction ID দিন" /></label>
+          <button disabled={campaignBusy} onClick={()=>void submitCampaignEvidence()}>{campaignBusy?"জমা হচ্ছে…":"Transaction ID জমা দিন"}</button>
+          <p className="muted">Admin টাকা পাওয়ার বিষয়টি যাচাই করবেন। Transaction ID জমা দিলেই পেমেন্ট সফল বা ক্যাম্পেইন চালু হবে না। প্রযোজ্য Send Money চার্জ থাকলে পাঠানোর আগে দেখে নিন।</p>
         </>}
       </section>}
       {userEmail && (roles.includes("super_admin") || roles.includes("content_admin") || roles.includes("finance_admin")) && section === "Listings & Moderation" && <section className="panel admin-moderation-panel">
