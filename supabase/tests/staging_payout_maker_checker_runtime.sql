@@ -148,7 +148,7 @@ end $$;
 select public.admin_review_payout(:'rejected_payout_id'::uuid,'rejected','Seller evidence did not meet requirements',null);
 reset role;
 
-do $
+do $rejection_check$
 declare v_status text; v_reason text;
 begin
   select status,rejection_reason into v_status,v_reason from public.payouts
@@ -156,7 +156,7 @@ begin
   if v_status<>'rejected' or length(v_reason)<5 then
     raise exception 'TEST FAILED: rejection state or reason missing';
   end if;
-end $;
+end $rejection_check$;
 
 -- A pre-existing payout journal key must not be mistaken for this payout's
 -- newly posted Seller Payable debit. The settlement must roll back and remain
