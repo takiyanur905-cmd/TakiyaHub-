@@ -32,6 +32,12 @@ declare
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
 
+  -- Serialize applications per account; this later migration replaces the
+  -- earlier RPC, so it must retain the duplicate-pending protection itself.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(auth.uid()::text, 0)
+  );
+
   select role, is_active into v_role, v_active
   from public.profiles where id = auth.uid();
 
@@ -46,6 +52,12 @@ begin
      or length(trim(coalesce(p_description,''))) < 20
      or length(trim(coalesce(p_contact_phone,''))) < 7 then
     raise exception 'Please provide complete seller application details';
+  end if;
+  if exists (
+    select 1 from public.seller_applications
+    where user_id=auth.uid() and status='pending'
+  ) then
+    raise exception 'A seller application is already pending review';
   end if;
 
   insert into public.seller_applications(user_id,legal_name,shop_name,description,contact_phone)
