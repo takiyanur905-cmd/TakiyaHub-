@@ -4,7 +4,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 
 ## Repository implementation
 - Responsive Bengali frontend: `index.html`.
-- Supabase browser integration: `app.js`.
+- Supabase browser integration: `app.js` (source-level Auth lifecycle checks pass; live Auth email/session recovery remains unverified).
 - Public-only configuration template: `config.js`.
 - Core schema and RLS: `supabase/migrations/20261220000100_core_marketplace.sql`.
 - RPC privilege hardening: `supabase/migrations/20261220000200_security_hardening.sql`.
@@ -38,12 +38,12 @@ No payment gateway is connected. The browser cannot mark an order paid. A truste
 A seller payout-request and externally verified settlement-accounting workflow exists, but automated payout execution and payout-destination verification do not. Refund execution and refund-ledger handling are not implemented. A commercial commission rate is not selected. Do not accept customer funds until a provider and business terms are selected, signed webhook handling and refund support are implemented, settlement is verified, and the full staging tests plus independent security review pass.
 
 ## Deployment and live verification limits
-Migrations 001–009 are committed to GitHub only; they have not been applied to Supabase in this work session. No live database credentials or connection were used. Storage policies, RPCs and frontend workflows have not been tested against a live project.
+Migrations 001–010 and the Staging-specific accounting/payout drafts are repository artifacts; CI applies them only to disposable PostgreSQL fixtures. They have not been applied to a canonical live Marketplace Staging project in this work session. The available Supabase connection denied the current read-only inspection request, so current live schema/migration state could not be re-verified. Existing audit notes identify schema-generation mismatches between the repository and previously inspected Supabase projects. Storage policies, RPCs and frontend workflows have not been verified end-to-end against the currently intended deployed project.
 
 Not yet implemented or verified:
 - Secure first-admin bootstrap execution.
 - Payment provider integration and verified webhook backend.
-- Refund workflow and refund-ledger reconciliation.
+- Provider-connected refund execution, live refund-ledger reconciliation and unresolved customer eligibility/entitlement/provider-fee decisions.
 - Automated payout execution/destination verification; current payout feature only records requests and externally verified settlement.
 - Commercial commission policy/reconciliation.
 - Full automated database/security tests and deployed browser end-to-end tests.
@@ -62,6 +62,11 @@ Not yet implemented or verified:
 - Staging/production fail-closed procedure: `supabase/ops/release_runbook.md`.
 - Provider-agnostic payment/refund backend requirements: `supabase/ops/payment_refund_integration_spec.md`.
 - Mandatory owner decisions before refund accounting implementation: `supabase/ops/refund_accounting_policy_gate.md`.
+
+## Latest verified repository CI (2026-12-21)
+- Commit `598f20aa82ede698a13319f5315eb98ea7c5f723`; GitHub Actions Run 697 completed with all six jobs successful: static checks, migration release gate, isolated payout maker-checker, full-schema PostgreSQL release gate, Staging-shaped payout/refund draft integration, and Seller NET/refund/future-debt lifecycle tests.
+- This is disposable-database evidence only. It does not prove live Supabase migration compatibility, provider integration, real Auth email delivery, or deployed browser behavior.
+- PR #4 remains Draft/Open and unmerged. Do not report the Marketplace as released.
 
 ## Release Gate
 Do not call TakiyaHub 100% complete until:
