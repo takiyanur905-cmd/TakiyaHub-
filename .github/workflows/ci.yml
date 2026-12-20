@@ -149,6 +149,9 @@ jobs:
           grep -Fq 'submit_campaign_payment_evidence' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -Fq 'customer/payments/:paymentId/submit-evidence' server/src/index.ts
           grep -Fq 'manual Send Money rejects unsupported payment methods' server/test/api.test.ts
+          grep -Fq 'manual Send Money rejects short Transaction IDs' server/test/api.test.ts
+          grep -Fq 'manual Send Money rejects malformed payment identifiers' server/test/api.test.ts
+          grep -Fq 'independently verified the money was received' src/main.tsx
           grep -Fq 'admin_list_paid_campaigns' supabase/migrations/0019_paid_campaign_checkout_activation.sql
           grep -Fq 'admin/campaigns' server/src/index.ts
           grep -Fq 'admin paid campaign queue requires authentication' server/test/api.test.ts
