@@ -236,6 +236,135 @@ revoke all on function public.admin_review_payout(uuid,text,text,text)
 grant execute on function public.admin_review_payout(uuid,text,text,text)
   to authenticated;
 
+
+-- Refund completion uses the same two-person control: the finance admin who
+-- approved a refund cannot also confirm its provider execution.
+do $
+begin
+  if exists (select 1 from public.refunds where status='completed') then
+    raise exception 'Staging refund migration blocked: completed legacy refunds have no verified completion actor';
+  end if;
+end $;
+
+alter table public.refunds
+  add column if not exists completed_by uuid references auth.users(id),
+  add column if not exists completed_at timestamptz;
+
+alter table public.refunds
+  add constraint staging_refund_completion_actor_pair
+  check (
+    (status <> 'completed' and completed_by is null and completed_at is null)
+    or
+    (status = 'completed' and approved_by is not null and completed_by is not null
+     and completed_by <> approved_by and completed_at is not null)
+  ) not valid;
+alter table public.refunds validate constraint staging_refund_completion_actor_pair;
+
+create or replace function public.admin_complete_refund(
+  p_refund_id uuid,
+  p_provider_reference text,
+  p_proof_uri text,
+  p_reason text
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+ v_ref public.refunds%rowtype;
+ v_payment public.payments%rowtype;
+ v_order public.orders%rowtype;
+ v_comm public.commissions%rowtype;
+ v_reverse bigint;
+ v_entry uuid;
+ v_refundable bigint;
+ v_cash uuid;
+ v_refund_liability uuid;
+ v_comm_expense uuid;
+begin
+ if auth.uid() is null or not public.is_finance_admin() then
+   raise exception 'finance administrator required';
+ end if;
+ if length(trim(coalesce(p_provider_reference,'')))<4
+    or length(trim(coalesce(p_proof_uri,'')))<8
+    or length(trim(coalesce(p_reason,'')))<5 then
+   raise exception 'provider reference, proof and reason required';
+ end if;
+ select * into v_ref from public.refunds where id=p_refund_id for update;
+ if not found or v_ref.status not in ('approved','processing') then
+   raise exception 'refund is not ready for provider confirmation';
+ end if;
+ if v_ref.approved_by is null or v_ref.approved_by=auth.uid() then
+   raise exception 'a different finance administrator must confirm refund execution';
+ end if;
+ select * into v_payment from public.payments where id=v_ref.payment_id for update;
+ select * into v_order from public.orders where id=v_payment.order_id for update;
+ select id into v_cash from public.ledger_accounts
+  where account_code='cash_clearing' and is_active;
+ select id into v_refund_liability from public.ledger_accounts
+  where account_code='refunds_payable' and is_active;
+ select id into v_comm_expense from public.ledger_accounts
+  where account_code='seller_commission_reversal' and is_active;
+ if v_cash is null or v_refund_liability is null or v_comm_expense is null then
+   raise exception 'ledger accounts are not configured';
+ end if;
+
+ insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
+ values('refund:'||p_refund_id::text,'refund',p_refund_id,
+        'Provider-confirmed customer refund',auth.uid())
+ on conflict(idempotency_key) do nothing returning id into v_entry;
+ if v_entry is not null then
+   insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+   values(v_entry,v_refund_liability,v_ref.amount_paisa,0),
+         (v_entry,v_cash,0,v_ref.amount_paisa);
+ end if;
+
+ if v_order.seller_id is not null then
+   select * into v_comm from public.commissions
+    where order_id=v_order.id and seller_id=v_order.seller_id for update;
+   if found and v_comm.amount_paisa>0 then
+     select coalesce(sum(amount_paisa),0) into v_refundable
+       from public.refunds
+      where payment_id=v_ref.payment_id and status='completed';
+     v_reverse := least(v_comm.amount_paisa,
+       floor(v_comm.amount_paisa::numeric*(v_refundable+v_ref.amount_paisa)
+       / greatest(v_payment.amount_paisa,1))::bigint);
+     if v_reverse>0 then
+       insert into public.commission_adjustments(commission_id,refund_id,amount_paisa,reason)
+       values(v_comm.id,v_ref.id,v_reverse,trim(p_reason))
+       on conflict(commission_id,refund_id) do nothing;
+       if not exists(select 1 from public.journal_entries
+          where idempotency_key='refund-commission:'||v_ref.id::text) then
+         insert into public.journal_entries(idempotency_key,source_type,source_id,description,posted_by)
+         values('refund-commission:'||v_ref.id::text,'commission_refund',v_ref.id,
+                'Commission reversal for refund',auth.uid())
+         returning id into v_entry;
+         insert into public.journal_lines(journal_entry_id,account_id,debit_paisa,credit_paisa)
+         values(v_entry,v_comm_expense,v_reverse,0),
+               (v_entry,v_refund_liability,0,v_reverse);
+       end if;
+     end if;
+     if v_refundable+v_ref.amount_paisa>=v_payment.amount_paisa then
+       update public.commissions set status='reversed' where id=v_comm.id;
+     end if;
+   end if;
+ end if;
+
+ update public.refunds
+    set status='completed',completed_by=auth.uid(),completed_at=now()
+  where id=v_ref.id;
+ insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+ values(v_ref.id,'completed',auth.uid(),trim(p_reason))
+ on conflict(refund_id,decision) do nothing;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+ values(auth.uid(),'refund.provider_confirmed','refund',v_ref.id,
+   jsonb_build_object('provider_reference',p_provider_reference,
+                      'proof_uri',p_proof_uri,'reason',trim(p_reason)));
+end;
+$;
+revoke all on function public.admin_complete_refund(uuid,text,text,text) from public,anon;
+grant execute on function public.admin_complete_refund(uuid,text,text,text) to authenticated;
+
 commit;
 
 -- This migration records an externally completed payout only. It does not
