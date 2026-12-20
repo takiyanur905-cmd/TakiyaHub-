@@ -67,6 +67,9 @@ jobs:
           grep -q 'Seller order management' src/main.tsx
           grep -q 'seller status changes and fulfilment' src/main.tsx || grep -q 'Order status changes and fulfilment' src/main.tsx
           grep -q 'orders-workspace-panel' src/styles.css
+          grep -q 'Submit for review' src/main.tsx
+          grep -q 'pending_review' src/main.tsx
+          grep -q 'seller-submit-review' src/styles.css
           grep -q "submit_seller_application" supabase/migrations/0012_seller_onboarding_workflow.sql
           grep -q "values(p_seller_id,'seller',auth.uid())" supabase/migrations/0012_seller_onboarding_workflow.sql
           grep -q "admin_list_seller_applications" supabase/migrations/0013_admin_seller_review_queue.sql
