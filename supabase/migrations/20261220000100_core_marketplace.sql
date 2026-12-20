@@ -247,7 +247,19 @@ using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists products_public_read on public.products;
 create policy products_public_read on public.products for select to anon, authenticated
-using (status='published' or seller_id=(select auth.uid()) or public.is_admin());
+using (
+  (
+    status='published'
+    and exists (
+      select 1 from public.profiles seller_profile
+      where seller_profile.id=products.seller_id
+        and seller_profile.role='seller'
+        and seller_profile.is_active=true
+    )
+  )
+  or seller_id=(select auth.uid())
+  or public.is_admin()
+);
 drop policy if exists products_seller_insert on public.products;
 create policy products_seller_insert on public.products for insert to authenticated
 with check (seller_id=(select auth.uid()) and status in ('draft','pending_review') and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='seller' and p.is_active));
