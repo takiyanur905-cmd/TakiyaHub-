@@ -134,3 +134,17 @@ if (!bootstrap.includes('v_expected_email') || !bootstrap.includes('v_existing_a
   process.exit(1);
 }
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
+
+const migrationDir = 'supabase/migrations';
+const expectedMigrationFiles = new Set(migrations.map(file => file.split('/').pop()));
+const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
+const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
+if (unexpectedMigrationFiles.length) {
+  console.error('Release blocked: unreviewed legacy/extra SQL migrations remain in supabase/migrations:', unexpectedMigrationFiles.join(', '));
+  console.error('Do not run Supabase db push until migration history and the deployed schema have been reconciled.');
+  process.exit(1);
+}
+if (actualMigrationFiles.length !== expectedMigrationFiles.size) {
+  console.error('Release blocked: active migration inventory does not match the reviewed migration set.');
+  process.exit(1);
+}
