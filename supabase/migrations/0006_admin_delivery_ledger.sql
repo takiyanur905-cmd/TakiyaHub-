@@ -159,4 +159,36 @@ create constraint trigger journal_line_balance_guard
 after insert on public.journal_lines deferrable initially deferred
 for each row execute function public.assert_journal_entry_balanced();
 
+
+create or replace function public.admin_finance_reconciliation()
+returns jsonb language plpgsql stable security definer set search_path=public
+as $
+declare v jsonb;
+begin
+ if auth.uid() is null or not public.has_any_role(array['super_admin','finance_admin','analyst']) then
+   raise exception 'finance administrator required';
+ end if;
+ select jsonb_build_object(
+  'generated_at',now(),
+  'payments',jsonb_build_object('submitted_count',(select count(*) from public.payments where status='submitted'),
+    'approved_total_paisa',(select coalesce(sum(amount_paisa),0) from public.payments where status='approved')),
+  'refunds',jsonb_build_object('open_count',(select count(*) from public.refunds where status in ('requested','approved','processing')),
+    'completed_total_paisa',(select coalesce(sum(amount_paisa),0) from public.refunds where status='completed')),
+  'commissions',jsonb_build_object('pending_count',(select count(*) from public.commissions where status='pending'),
+    'approved_total_paisa',(select coalesce(sum(amount_paisa),0) from public.commissions where status='approved'),
+    'paid_total_paisa',(select coalesce(sum(amount_paisa),0) from public.commissions where status='paid')),
+  'payouts',jsonb_build_object('open_count',(select count(*) from public.payouts where status in ('requested','under_review','approved','processing')),
+    'paid_total_paisa',(select coalesce(sum(amount_paisa),0) from public.payouts where status='paid')),
+  'commission_mismatches',(select count(*) from public.commissions c join public.orders o on o.id=c.order_id
+    where c.seller_id<>o.seller_id or c.amount_paisa<>o.commission_paisa),
+  'unbalanced_journals',(select count(*) from (
+    select je.id from public.journal_entries je left join public.journal_lines jl on jl.journal_entry_id=je.id
+    group by je.id having count(jl.id)<2 or coalesce(sum(jl.debit_paisa),0)<>coalesce(sum(jl.credit_paisa),0)
+  ) x)
+ ) into v;
+ return v;
+end $;
+revoke all on function public.admin_finance_reconciliation() from public,anon;
+grant execute on function public.admin_finance_reconciliation() to authenticated;
+
 commit;
