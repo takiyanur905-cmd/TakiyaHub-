@@ -89,6 +89,23 @@ values
  null
 );
 
+-- A future table created by the live public-schema owner must not regain
+-- TRUNCATE/TRIGGER/REFERENCES through default privileges.
+set role supabase_admin;
+create table public.default_acl_probe(id bigint primary key);
+reset role;
+do $
+begin
+  if has_table_privilege('anon','public.default_acl_probe','TRUNCATE')
+     or has_table_privilege('authenticated','public.default_acl_probe','TRUNCATE')
+     or has_table_privilege('anon','public.default_acl_probe','TRIGGER')
+     or has_table_privilege('authenticated','public.default_acl_probe','TRIGGER')
+     or has_table_privilege('anon','public.default_acl_probe','REFERENCES')
+     or has_table_privilege('authenticated','public.default_acl_probe','REFERENCES') then
+    raise exception 'future public table inherited an RLS-bypass/client schema privilege';
+  end if;
+end $;
+
 -- Client roles must not retain direct mutation or TRUNCATE privileges.
 do $$
 declare
