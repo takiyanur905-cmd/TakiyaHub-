@@ -99,7 +99,7 @@ begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
   end if;
-  if p_decision not in ('approved','rejected')
+  if p_decision is null or p_decision not in ('approved','rejected')
      or length(trim(coalesce(p_reason,''))) < 5 then
     raise exception 'invalid review decision';
   end if;
@@ -158,14 +158,18 @@ begin
         on conflict(order_id,seller_id) do nothing;
       end if;
       v_lines := jsonb_build_array(
-        jsonb_build_object('account_id',v_cash_account,'debit_paisa',v_order.total_paisa,'credit_paisa',0),
-        jsonb_build_object('account_id',v_retained_account,'debit_paisa',0,
-                           'credit_paisa',v_order.total_paisa-v_order.commission_paisa)
+        jsonb_build_object('account_id',v_cash_account,'debit_paisa',v_order.total_paisa,'credit_paisa',0)
       );
       if v_order.commission_paisa > 0 then
         v_lines := v_lines || jsonb_build_array(
           jsonb_build_object('account_id',v_seller_account,'debit_paisa',0,
                              'credit_paisa',v_order.commission_paisa)
+        );
+      end if;
+      if v_order.total_paisa-v_order.commission_paisa > 0 then
+        v_lines := v_lines || jsonb_build_array(
+          jsonb_build_object('account_id',v_retained_account,'debit_paisa',0,
+                             'credit_paisa',v_order.total_paisa-v_order.commission_paisa)
         );
       end if;
     else
@@ -221,7 +225,7 @@ begin
   if v_actor is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
   end if;
-  if p_decision not in ('approved','rejected','paid')
+  if p_decision is null or p_decision not in ('approved','rejected','paid')
      or length(trim(coalesce(p_reason,'')))<5 then
     raise exception 'invalid payout decision';
   end if;
