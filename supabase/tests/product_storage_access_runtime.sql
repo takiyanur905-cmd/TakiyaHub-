@@ -74,7 +74,32 @@ begin
 end $seller_b_isolation$;
 reset role;
 
--- Admin approves only after both private object and metadata exist.
+-- Admin approval must fail closed if metadata survives but the real object is gone.
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $missing_product_object$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Must reject missing object'
+  );
+  raise exception 'Admin approved digital listing after its Storage object was deleted';
+ exception when others then
+  if sqlerrm='Admin approved digital listing after its Storage object was deleted' then raise; end if;
+  if sqlerrm not like '%Required private product file is missing%' then raise; end if;
+ end;
+end $missing_product_object$;
+reset role;
+
+insert into storage.objects(id,bucket_id,name) values
+ ('51000000-0000-0000-0000-000000000043','takiya-product-files',
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
