@@ -169,7 +169,8 @@ begin
                    where dag.order_item_id=oi.id)
            or exists(select 1 from public.service_delivery_events sde
                       where sde.order_item_id=oi.id
-                        and sde.event_type in ('started','completed')))::integer
+                        and sde.event_type in ('started','completed'))
+           or (oi.delivery_type_snapshot='service' and v_order.status='completed'))::integer
     into v_item_count,v_unknown_count,v_exception_count
     from public.order_items oi where oi.order_id=v_order.id;
 
@@ -275,7 +276,10 @@ begin
        or exists(select 1 from public.service_delivery_events sde
           join public.order_items oi on oi.id=sde.order_item_id
          where oi.order_id=v_order.id
-           and sde.event_type in ('started','completed')) then
+           and sde.event_type in ('started','completed'))
+       or (v_order.status='completed' and exists(
+          select 1 from public.order_items oi
+           where oi.order_id=v_order.id and oi.delivery_type_snapshot='service')) then
       raise exception 'Standard refund eligibility changed; Admin review blocked';
     end if;
   end if;
@@ -377,7 +381,10 @@ begin
        or exists(select 1 from public.service_delivery_events sde
           join public.order_items oi on oi.id=sde.order_item_id
          where oi.order_id=v_order.id
-           and sde.event_type in ('started','completed')) then
+           and sde.event_type in ('started','completed'))
+       or (v_order.status='completed' and exists(
+          select 1 from public.order_items oi
+           where oi.order_id=v_order.id and oi.delivery_type_snapshot='service')) then
       raise exception 'Standard refund eligibility changed; completion blocked for special review';
     end if;
   end if;
