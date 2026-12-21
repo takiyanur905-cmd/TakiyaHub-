@@ -40,6 +40,12 @@ if (!/update\s+public\.orders\s+set\s+status\s*=\s*'refunded'/i.test(sql)) {
   failures.push('full refund must move the order to refunded and preserve lifecycle consistency');
 }
 
+if (!/order_item_id\\s+uuid\\s+not null/i.test(sql) ||
+    !/p_order_item_id\\s+uuid/i.test(sql) ||
+    !/rr\\.order_item_id\\s*=\\s*oi\\.id/i.test(sql)) {
+  failures.push('refund requests and digital download entitlements must be scoped to a specific order item');
+}
+
 if (failures.length) {
   console.error('Refund release guard failed:');
   for (const failure of failures) console.error(' - ' + failure);
