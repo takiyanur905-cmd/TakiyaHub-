@@ -78,11 +78,10 @@ Deno.serve(async (req: Request) => {
     for (let i=0;i<related.length;i+=100) {
       const refunds = await admin.from("refund_requests").select("id")
         .in("order_id",related.slice(i,i+100)).in("status",["requested","approved"]).limit(1);
-      if (!refunds.error && refunds.data?.length) {
+      if (refunds.error?.code === "42P01") break;
+      if (refunds.error) return Response.json({ error: "Could not verify refund requests" }, { status: 503, headers: cors });
+      if (refunds.data?.length) {
         return Response.json({ error: "Open refund requests block account deletion" }, { status: 409, headers: cors });
-      }
-      if (refunds.error && refunds.error.code !== "42P01") {
-        return Response.json({ error: "Could not verify refund requests" }, { status: 503, headers: cors });
       }
     }
   } catch {
