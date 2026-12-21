@@ -165,8 +165,9 @@ jobs:
       - name: Reapply canonical product object approval guard after concurrency draft
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_site_usage_analytics.sql
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_site_usage_analytics.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
