@@ -360,7 +360,7 @@ returns boolean
 language plpgsql
 stable
 set search_path = ''
-as $
+as $$
 declare
   v_has_requests boolean := pg_catalog.to_regclass('public.refund_requests') is not null;
   v_has_items boolean := pg_catalog.to_regclass('public.refund_request_items') is not null;
@@ -375,7 +375,7 @@ begin
     where rri.order_item_id=$1 and rr.status=''completed''
   )' into v_refunded using p_order_item_id;
   return coalesce(v_refunded,false);
-end $;
+end $$;
 revoke all on function public.order_item_has_settled_refund(uuid) from public,anon,authenticated;
 grant execute on function public.order_item_has_settled_refund(uuid) to service_role;
 
@@ -404,7 +404,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_product_id uuid;
 begin
@@ -439,12 +439,12 @@ begin
       )
       and seller_profile.role='seller'
   );
-end $;
+end $$;
 
 create or replace function public.get_entitled_product_file(p_product_id uuid)
 returns table(bucket_id text,object_path text,original_name text,mime_type text,byte_size bigint)
 language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   return query
@@ -470,13 +470,14 @@ begin
       join public.payment_records pr on pr.order_id=o.id
       where o.customer_id=auth.uid()
         and o.status in ('paid','processing','completed')
-        and pr.status='verified'
+        and pr.status in ('verified','partially_refunded')
+        and not public.order_item_has_settled_refund(oi.id)
         and pr.amount_minor=o.total_minor
         and pr.currency=o.currency
         and oi.product_id=p_product_id
     );
   if not found then raise exception 'No paid entitlement or file available'; end if;
-end $;
+end $$;
 
 
 -- Two-phase finalization: the trusted Edge Function removes private files and
