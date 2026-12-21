@@ -80,14 +80,14 @@ begin
  end if;
 end $$;
 
--- Live-Main-shaped zero-commission payment case: the Main RPC requires
--- p_commission_minor = captured amount, so all funds become Seller NET.
+-- Zero-commission payment case: the order commission is zero, so pass
+-- p_commission_minor = 0 and credit the full captured amount to Seller NET.
 -- This third seller is isolated from the later refund/payout debt fixture.
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000003',
- 'test-provider','PAYMENT-ZERO-COMMISSION-0003',10000,10000,'BDT'
+ 'test-provider','PAYMENT-ZERO-COMMISSION-0003',10000,0,'BDT'
 );
 reset role;
 
