@@ -60,6 +60,13 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_request_runtime.sql
+      - name: Run concurrent item-level refund reservation race test
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: postgres
+        run: bash supabase/tests/refund_item_allocation_concurrency.sh
       - name: Run delivery evidence, access-grant and refund-reservation runtime tests
         env:
           PGPASSWORD: postgres
