@@ -226,6 +226,14 @@ async function loadAdminUsers(append=false){
  }
  $('adminUsersMoreBtn')?.classList.toggle('hidden',rows.length<ADMIN_USER_PAGE_SIZE);
 }
+async function verifyAccountLifecyclePassword(){
+ const password=$('accountLifecyclePassword')?.value||'';
+ if(!password||!user?.email){say('accountLifecycleMsg','নিরাপত্তা যাচাইয়ের জন্য আপনার বর্তমান পাসওয়ার্ড লিখুন।');return false;}
+ const {error}=await db.auth.signInWithPassword({email:user.email,password});
+ $('accountLifecyclePassword').value='';
+ if(error){say('accountLifecycleMsg','পাসওয়ার্ড যাচাই হয়নি: '+error.message);return false;}
+ return true;
+}
 async function loadAccountLifecycle(){
  const panel=$('accountLifecyclePanel');
  if(!panel||!user||!profile)return;
@@ -284,15 +292,18 @@ document.addEventListener('click',async e=>{
   const reason=$('accountLifecycleReason').value.trim();
   if(reason.length<5||reason.length>500){say('accountLifecycleMsg','সাময়িক বন্ধের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
   if(!confirm('আপনি কি অ্যাকাউন্ট সাময়িকভাবে বন্ধ করতে চান?'))return;
+  if(!await verifyAccountLifecyclePassword())return;
   const {error}=await db.rpc('deactivate_own_account',{p_reason:reason});
   if(error){say('accountLifecycleMsg','অ্যাকাউন্ট বন্ধ হয়নি: '+error.message);return;}
-  await db.auth.signOut({scope:'global'});
-  say('accountLifecycleMsg','অ্যাকাউন্ট সাময়িকভাবে বন্ধ হয়েছে। আবার চালু করতে লগইন করে পুনরায় চালুর অনুরোধ পাঠান।');
+  const {error:signOutError}=await db.auth.signOut({scope:'global'});
+  if(signOutError){await db.auth.signOut({scope:'local'});say('accountLifecycleMsg','অ্যাকাউন্ট বন্ধ হয়েছে; সব ডিভাইস থেকে সাইন-আউট নিশ্চিত হয়নি। বর্তমান ডিভাইস থেকে সাইন-আউট করা হয়েছে।');return refresh();}
+  say('accountLifecycleMsg','অ্যাকাউন্ট সাময়িকভাবে বন্ধ হয়েছে এবং সব সেশনের রিফ্রেশ টোকেন বাতিলের অনুরোধ সম্পন্ন হয়েছে।');
   return refresh();
  }
  if(b.id==='requestReactivationBtn'){
   const reason=$('accountLifecycleReason').value.trim();
   if(reason.length<5||reason.length>500){say('accountLifecycleMsg','পুনরায় চালুর কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  if(!await verifyAccountLifecyclePassword())return;
   const {error}=await db.rpc('request_account_reactivation',{p_reason:reason});
   say('accountLifecycleMsg',error?'অনুরোধ জমা হয়নি: '+error.message:'পুনরায় চালুর অনুরোধ Admin-এর কাছে জমা হয়েছে।');
   if(!error){$('accountLifecycleReason').value='';await loadAccountLifecycle();}return;
@@ -301,6 +312,7 @@ document.addEventListener('click',async e=>{
   const reason=$('accountLifecycleReason').value.trim();
   if(reason.length<5||reason.length>500){say('accountLifecycleMsg','মুছে ফেলার কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
   if(!confirm('স্থায়ী মুছে ফেলার অনুরোধ জমা দেবেন? অনুমোদনের পর ৩০ দিনের অপেক্ষার সময় থাকবে।'))return;
+  if(!await verifyAccountLifecyclePassword())return;
   const {error}=await db.rpc('request_account_deletion',{p_reason:reason});
   say('accountLifecycleMsg',error?'অনুরোধ জমা হয়নি: '+error.message:'স্থায়ী মুছে ফেলার অনুরোধ জমা হয়েছে। Admin যাচাই ও ৩০ দিনের অপেক্ষার পরই প্রক্রিয়া চলবে।');
   if(!error){$('accountLifecycleReason').value='';await loadAccountLifecycle();}return;
