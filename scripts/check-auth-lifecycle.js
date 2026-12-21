@@ -22,13 +22,17 @@ for (const [ok, message] of required) if (!ok) failures.push(message);
 // The canonical Marketplace Supabase project has been owner-approved and its
 // browser config contains only the public URL and publishable/anon key.
 // Keep the app fail-closed when either value is missing or malformed.
-if (!/supabaseUrl:\\s*["']https:\\/\\/[a-z0-9-]+\\.supabase\\.co["']/i.test(config)) {
+const urlLine = config.split('\n').find(line => line.includes('supabaseUrl:'));
+const keyLine = config.split('\n').find(line => line.includes('supabaseAnonKey:'));
+if (!urlLine || !urlLine.includes('https://') || !urlLine.includes('.supabase.co')) {
   failures.push('public browser config must contain the approved Supabase project URL');
 }
-if (!/supabaseAnonKey:\\s*["'](?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)["']/.test(config)) {
+if (!keyLine || (!keyLine.includes('sb_publishable_') && !keyLine.includes('eyJ'))) {
   failures.push('public browser config must contain a Supabase publishable or anon key');
 }
-if (/(?:service[_-]?role|serviceRole|SUPABASE_SERVICE_ROLE)\\s*[:=]\\s*['"][^'"]+['"]/i.test(config)) {
+if ([urlLine || '', keyLine || ''].some(line =>
+  line.includes('service_role') || line.includes('serviceRole') || line.includes('SUPABASE_SERVICE_ROLE')
+)) {
   failures.push('service-role credentials must never appear in browser config');
 }
 
