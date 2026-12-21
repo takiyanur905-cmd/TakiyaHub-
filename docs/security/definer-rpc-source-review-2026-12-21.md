@@ -61,3 +61,8 @@ The disposable full-schema CI suite includes adversarial customer/seller/Admin J
 ### Residual blockers — unchanged
 
 These source/runtime checks do not certify the hosted Supabase Storage HTTP API, actual signed-download expiry, uploaded file byte signatures, hosted Auth email/session delivery, real provider sandbox/webhook behaviour, or production browser deployment. The 14 RPCs have not received an independent third-party penetration test. No live schema change, user creation, provider connection, transfer, merge, or deployment is authorized by this review.
+
+### Additional concurrency review note
+
+- `review_product_listing` locks the pending product row, then reads the seller's active/role state without taking a row lock on `profiles`. A simultaneous Admin deactivation could therefore race the listing approval: the approval may observe the seller as active immediately before the deactivation commits. This is an Admin-vs-Admin concurrency edge case, not a seller privilege escalation, but the stricter pattern is to select the seller profile `FOR SHARE` (as order creation does) before publishing. Track this as a hardening follow-up and add a two-session disposable-Postgres regression before changing the already-applied migration; do not edit or replay the Live migration in place.
+- `create_order` checks the buyer's active customer profile without locking that profile row. Concurrent account deactivation could similarly race order-draft creation. Consider `FOR SHARE` on the buyer profile and a two-session test. No payment is captured by this RPC, so this is a lower-severity consistency issue, not a payment authorization bypass.
