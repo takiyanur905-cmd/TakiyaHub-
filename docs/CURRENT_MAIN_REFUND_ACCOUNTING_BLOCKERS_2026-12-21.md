@@ -23,6 +23,9 @@ The current payout RPCs are:
 - Future verified Seller NET credits the same liability and therefore offsets the negative balance before additional payout availability exists.
 - A refund reversal must lock the same seller liability account used by payout operations and must not consume amounts reserved by requested/approved payouts.
 - Multi-seller allocation uses Largest Remainder with deterministic seller UUID tie-break.
+- Each customer refund request applies to exactly one order item/product. Different products in the same order require separate requests, even when they share the same review class.
+- Digital-product refund requests must be filed no later than seven calendar days after order creation at the same Asia/Dhaka local wall-clock time. Accessed digital files may require exception review, but that review path does not extend the filing deadline.
+- A settled refund revokes digital download entitlement only for the refunded order item; other products in the same order retain their entitlement.
 
 ## Why the historical Staging refund SQL cannot be reused
 
