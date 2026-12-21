@@ -49,7 +49,6 @@ begin
 
   update public.refund_requests
      set status='cancelled',
-         admin_note=coalesce(admin_note,'Customer cancelled: '||trim(p_reason)),
          updated_at=now()
    where id=p_refund_request_id;
 
