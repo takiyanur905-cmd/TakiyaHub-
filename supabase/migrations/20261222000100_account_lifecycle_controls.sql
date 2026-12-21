@@ -359,8 +359,9 @@ create or replace function public.order_item_has_settled_refund(p_order_item_id 
 returns boolean
 language plpgsql
 stable
+security definer
 set search_path = ''
-as $$
+as $
 declare
   v_has_requests boolean := pg_catalog.to_regclass('public.refund_requests') is not null;
   v_has_items boolean := pg_catalog.to_regclass('public.refund_request_items') is not null;
