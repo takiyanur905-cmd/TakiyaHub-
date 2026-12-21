@@ -1,11 +1,13 @@
 const fs = require('node:fs');
 const edgePath = 'supabase/functions/validate-product-file/index.ts';
+const appPath = 'app.js';
 const draftPath = 'supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql';
 const runtimePath = 'supabase/tests/product_file_byte_validation_runtime.sql';
-for (const p of [edgePath,draftPath,runtimePath]) {
+for (const p of [edgePath,appPath,draftPath,runtimePath]) {
   if (!fs.existsSync(p)) throw new Error('Missing byte-validation asset: '+p);
 }
 const edge = fs.readFileSync(edgePath,'utf8');
+const app = fs.readFileSync(appPath,'utf8');
 const sql = fs.readFileSync(draftPath,'utf8');
 const contentTypeGuard = edge.split('\n').find(line => line.includes('Content-Type') && line.includes('application'));
 if (!contentTypeGuard || !contentTypeGuard.includes('/^application\\/json(?:\\s*;|$)/i.test')) {
@@ -20,6 +22,12 @@ for (const rejected of ['text/plain', 'application/jsonp', 'application/xml']) {
 }
 if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('headers.set("Access-Control-Allow-Origin", "*")')) {
   throw new Error('Wildcard CORS origin is forbidden');
+}
+if (!app.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})")) {
+  throw new Error('Digital upload must invoke trusted byte validation before it can be accepted');
+}
+if (!app.includes("const rollback=previous.data") || !app.includes("db.from('product_files').upsert(previous.data,{onConflict:'product_id'})")) {
+  throw new Error('Failed validation must restore the previous product-file metadata');
 }
 const runtime = fs.readFileSync(runtimePath,'utf8');
 const requiredEdge = [
