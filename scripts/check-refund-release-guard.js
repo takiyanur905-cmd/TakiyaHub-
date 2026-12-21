@@ -8,7 +8,7 @@ const files = fs.readdirSync(migrationsDir)
 const sql = files.map(x => fs.readFileSync(migrationsDir + '/' + x, 'utf8')).join('\n');
 const failures = [];
 
-const requiredMigration = '20261220001100_order_refund_lifecycle.sql';
+const requiredMigration = '20261221100000_order_refund_lifecycle.sql';
 if (!files.includes(requiredMigration)) failures.push('canonical refund lifecycle migration 011 is missing from the reviewed source set');
 for (const rpc of ['request_order_refund', 'cancel_order_refund_request', 'admin_review_order_refund', 'confirm_order_refund_settlement', 'record_verified_order_refund']) {
   if (!sql.includes(rpc)) failures.push('refund lifecycle migration is missing RPC: ' + rpc);
