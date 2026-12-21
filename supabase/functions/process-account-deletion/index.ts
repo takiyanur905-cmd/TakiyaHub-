@@ -1,0 +1,138 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+async function fetchAll<T>(query: any): Promise<T[]> {
+  const rows: T[] = [];
+  for (let start = 0; ; start += 1000) {
+    const { data, error } = await query.range(start, start + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: cors });
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !serviceKey) {
+    return Response.json({ error: "Deletion worker is not configured" }, { status: 503, headers: cors });
+  }
+
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) {
+    return Response.json({ error: "Authentication required" }, { status: 401, headers: cors });
+  }
+
+  const caller = createClient(url, anon, { global: { headers: { Authorization: authorization } } });
+  const { data: callerData, error: callerError } = await caller.auth.getUser();
+  if (callerError || !callerData.user) {
+    return Response.json({ error: "Invalid session" }, { status: 401, headers: cors });
+  }
+  const { data: callerProfile, error: profileError } = await caller
+    .from("profiles").select("role,is_active").eq("id", callerData.user.id).maybeSingle();
+  if (profileError || callerProfile?.role !== "admin" || callerProfile?.is_active !== true) {
+    return Response.json({ error: "Active Admin permission required" }, { status: 403, headers: cors });
+  }
+
+  let body: { requestId?: string };
+  try { body = await req.json(); } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400, headers: cors });
+  }
+  if (!body.requestId || !/^[0-9a-f-]{36}$/i.test(body.requestId)) {
+    return Response.json({ error: "A valid requestId is required" }, { status: 400, headers: cors });
+  }
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: request, error: requestError } = await admin
+    .from("account_lifecycle_requests")
+    .select("id,user_id,status,scheduled_for,request_type")
+    .eq("id", body.requestId).maybeSingle();
+  if (requestError || !request || request.request_type !== "deletion" ||
+      !["approved", "processing"].includes(request.status)) {
+    return Response.json({ error: "Approved deletion request not found" }, { status: 404, headers: cors });
+  }
+  if (request.status === "approved" &&
+      (!request.scheduled_for || new Date(request.scheduled_for).getTime() > Date.now())) {
+    return Response.json({ error: "The 30-day cooling-off period has not elapsed" }, { status: 409, headers: cors });
+  }
+
+  const { data: blockers, error: blockerError } = await admin
+    .from("account_deletion_blockers").select("blocker_type,blocker_count").eq("user_id", request.user_id);
+  if (blockerError) return Response.json({ error: "Could not verify account obligations" }, { status: 503, headers: cors });
+  if (blockers?.length) return Response.json({ error: "Unresolved account obligations block deletion", blockers }, { status: 409, headers: cors });
+
+  // Recheck open refunds for every customer/seller order associated with the user.
+  try {
+    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id));
+    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id));
+    const related = [...new Set([...customerOrders.map(x=>x.id),...sellerOrders.map(x=>x.order_id)])];
+    for (let i=0;i<related.length;i+=100) {
+      const refunds = await admin.from("refund_requests").select("id")
+        .in("order_id",related.slice(i,i+100)).in("status",["requested","approved"]).limit(1);
+      if (!refunds.error && refunds.data?.length) {
+        return Response.json({ error: "Open refund requests block account deletion" }, { status: 409, headers: cors });
+      }
+      if (refunds.error && refunds.error.code !== "42P01") {
+        return Response.json({ error: "Could not verify refund requests" }, { status: 503, headers: cors });
+      }
+    }
+  } catch {
+    return Response.json({ error: "Could not verify refund-related order history" }, { status: 503, headers: cors });
+  }
+
+  // Capture private object paths before preparing anonymization. Metadata is retained
+  // until Storage removal succeeds, so failures remain safely retryable.
+  const [docs, files] = await Promise.all([
+    fetchAll<{object_path:string}>(admin.from("seller_application_documents").select("object_path").eq("user_id",request.user_id)),
+    fetchAll<{bucket_id:string,object_path:string}>(admin.from("product_files").select("bucket_id,object_path").eq("uploaded_by",request.user_id)),
+  ]).catch(() => [null, null]);
+  if (!docs || !files) {
+    return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
+  }
+
+  const prepared = await admin.rpc("prepare_account_deletion", { p_request_id: request.id });
+  if (prepared.error || prepared.data !== request.user_id) {
+    return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
+  }
+
+  const removals = new Map<string, string[]>();
+  for (const item of docs) {
+    const list = removals.get("seller-application-documents") || [];
+    list.push(item.object_path); removals.set("seller-application-documents", list);
+  }
+  for (const item of files) {
+    const list = removals.get(item.bucket_id) || [];
+    list.push(item.object_path); removals.set(item.bucket_id, list);
+  }
+  for (const [bucket, paths] of removals) {
+    if (paths.length) {
+      const removed = await admin.storage.from(bucket).remove(paths);
+      if (removed.error) return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
+    }
+  }
+
+  const existing = await admin.auth.admin.getUserById(request.user_id);
+  if (existing.data?.user && !existing.data.user.deleted_at) {
+    const removed = await admin.auth.admin.deleteUser(request.user_id, true);
+    if (removed.error) {
+      return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
+    }
+  } else if (existing.error && existing.error.status !== 404) {
+    return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
+  }
+
+  const completed = await admin.rpc("complete_account_deletion", { p_request_id: request.id });
+  if (completed.error) {
+    return Response.json({ error: "Auth soft deletion completed; lifecycle record finalization must be retried" }, { status: 503, headers: cors });
+  }
+  return Response.json({ success: true, requestId: request.id, userId: request.user_id }, { headers: cors });
+});
