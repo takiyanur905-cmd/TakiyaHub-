@@ -206,6 +206,37 @@ do $$ begin
 end $$;
 reset role;
 
+-- An active Admin can advance a verified paid order and the audit trigger
+-- records both transitions with the authenticated actor and supplied note.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $admin_order_transition$
+begin
+  perform public.admin_advance_order(
+    '71000000-0000-0000-0000-000000000001','processing','Admin processing authorization test'
+  );
+  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'processing' then
+    raise exception 'Active Admin could not advance paid order to processing';
+  end if;
+  if not exists (
+    select 1 from public.order_status_events
+     where order_id='71000000-0000-0000-0000-000000000001'
+       and new_status='processing'
+       and actor_id='22000000-0000-0000-0000-000000000001'
+       and note='Admin processing authorization test'
+  ) then raise exception 'Admin order transition audit event missing'; end if;
+
+  perform public.admin_advance_order(
+    '71000000-0000-0000-0000-000000000001','completed','Admin completion authorization test'
+  );
+  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'completed' then
+    raise exception 'Active Admin could not advance processing order to completed';
+  end if;
+end
+$admin_order_transition$;
+reset role;
+
 
 -- A previously issued Admin JWT must lose its privileges immediately after
 -- the authoritative profile role is revoked; JWT claims alone are not authority.
@@ -307,4 +338,39 @@ begin
   end;
 end
 $seller_apply_cross_user$;
+reset role;
+
+-- Admin approval succeeds only after the applicant's matching private
+-- business-credential evidence is present; verify the role/status audit result.
+insert into storage.objects(bucket_id,name)
+select 'seller-application-documents',
+       '21000000-0000-0000-0000-000000000002/'||application_id::text||'/tin-evidence.pdf'
+  from seller_application_rpc_test;
+insert into public.seller_application_documents(
+  application_id,user_id,document_type,object_path,original_name,mime_type,byte_size
+)
+select application_id,'21000000-0000-0000-0000-000000000002','tin',
+       '21000000-0000-0000-0000-000000000002/'||application_id::text||'/tin-evidence.pdf',
+       'tin-evidence.pdf','application/pdf',1024
+  from seller_application_rpc_test;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $admin_seller_application_review$
+declare v_application uuid;
+begin
+  select application_id into v_application from seller_application_rpc_test;
+  perform public.review_seller_application(v_application,true,'Credential evidence verified');
+  if (select status from public.seller_applications where id=v_application)<>'approved' then
+    raise exception 'Admin could not approve eligible seller application';
+  end if;
+  if (select reviewer_id from public.seller_applications where id=v_application)<>'22000000-0000-0000-0000-000000000001' then
+    raise exception 'Seller application reviewer attribution missing';
+  end if;
+  if (select role from public.profiles where id='21000000-0000-0000-0000-000000000002')<>'seller' then
+    raise exception 'Approved applicant profile was not promoted to seller';
+  end if;
+end
+$admin_seller_application_review$;
 reset role;
