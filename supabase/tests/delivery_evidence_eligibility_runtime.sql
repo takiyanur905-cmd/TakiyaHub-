@@ -360,4 +360,94 @@ begin
 end $$;
 reset role;
 
+-- Exercise the real refund-request RPC at the exact Dhaka-local seven-day
+-- boundary and one microsecond beyond it. now() is transaction-stable here.
+begin;
+insert into public.orders(
+ id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor,created_at
+) values(
+ '71000000-0000-0000-0000-000000000006',
+ '21000000-0000-0000-0000-000000000001',
+ 'pending_payment','BDT',5000,0,5000,now()-interval '7 days'
+);
+insert into public.order_items(
+ order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,
+ quantity,line_total_minor,delivery_type_snapshot
+) values(
+ '71000000-0000-0000-0000-000000000006',
+ '72000000-0000-0000-0000-000000000021',
+ '11000000-0000-0000-0000-000000000001',
+ 'Exact seven-day boundary digital line',5000,1,5000,'digital_file'
+);
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into delivery_test_payments(kind,payment_id)
+select 'exact_boundary',public.record_verified_order_payment(
+ '71000000-0000-0000-0000-000000000006',
+ 'test-provider','REFUND-DHAKA-BOUNDARY-0001',5000,5000,'BDT'
+);
+reset role;
+set timezone='America/Los_Angeles';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select public.request_order_refund(
+ (select payment_id from delivery_test_payments where kind='exact_boundary'),
+ 100,'exact Dhaka seven-day deadline'
+);
+do $exact_boundary$
+begin
+ if (select review_class from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000006')<>'standard' then
+  raise exception 'Exact inclusive seven-day deadline was not accepted as standard';
+ end if;
+end $exact_boundary$;
+reset role;
+commit;
+
+begin;
+insert into public.orders(
+ id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor,created_at
+) values(
+ '71000000-0000-0000-0000-000000000007',
+ '21000000-0000-0000-0000-000000000001',
+ 'pending_payment','BDT',5000,0,5000,now()-interval '7 days'-interval '1 microsecond'
+);
+insert into public.order_items(
+ order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,
+ quantity,line_total_minor,delivery_type_snapshot
+) values(
+ '71000000-0000-0000-0000-000000000007',
+ '72000000-0000-0000-0000-000000000021',
+ '11000000-0000-0000-0000-000000000001',
+ 'Expired seven-day digital line',5000,1,5000,'digital_file'
+);
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into delivery_test_payments(kind,payment_id)
+select 'expired_boundary',public.record_verified_order_payment(
+ '71000000-0000-0000-0000-000000000007',
+ 'test-provider','REFUND-DHAKA-EXPIRED-0001',5000,5000,'BDT'
+);
+reset role;
+set timezone='UTC';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $expired_boundary$
+begin
+ begin
+  perform public.request_order_refund(
+   (select payment_id from delivery_test_payments where kind='expired_boundary'),
+   100,'one microsecond after the deadline'
+  );
+  raise exception 'Refund request one microsecond after deadline unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='Refund request one microsecond after deadline unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%Standard refund requests must be submitted within 7 days%' then raise; end if;
+ end;
+end $expired_boundary$;
+reset role;
+commit;
+
 select 'delivery evidence runtime checks passed' as result;
