@@ -122,7 +122,42 @@ begin
       <>'21000000-0000-0000-0000-000000000001' then
    raise exception 'Digital access grant customer attribution is incorrect';
  end if;
-end $$;
+end $;
+
+-- A pending refund reserves the order: a later signed-URL grant must fail closed.
+insert into public.refund_requests(
+ payment_record_id,order_id,customer_id,amount_minor,customer_reason
+)
+select pr.id,o.id,o.customer_id,100,'test refund reservation blocks digital access'
+from public.orders o
+join public.payment_records pr on pr.order_id=o.id
+where o.id=(select order_id from delivery_test_orders where kind='digital');
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $
+begin
+ begin
+   perform public.record_digital_access_grant(
+    (select oi.id from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='digital')),
+    'backend-request-after-refund-0002','file-version-sha256-00000002');
+   raise exception 'Digital access grant succeeded during refund reservation';
+ exception when others then
+   if sqlerrm='Digital access grant succeeded during refund reservation' then raise; end if;
+   if sqlerrm not like '%refund is reserved or under review%' then raise; end if;
+ end;
+end $;
+reset role;
+
+do $
+begin
+ if (select count(*) from public.digital_access_grants
+      where order_item_id=(select oi.id from public.order_items oi
+       where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))<>1 then
+   raise exception 'A second digital access grant was recorded during refund reservation';
+ end if;
+end $;
 
 -- Service fulfilment: only assigned active seller may start, then complete once.
 set role authenticated;
