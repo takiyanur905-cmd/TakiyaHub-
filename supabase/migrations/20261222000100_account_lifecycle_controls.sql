@@ -35,6 +35,7 @@ grant select,update on public.account_lifecycle_requests to service_role;
 grant select on public.orders,public.order_items,public.seller_payout_requests,
   public.products,public.seller_applications,public.ledger_accounts,public.ledger_entries,
   public.product_files to service_role;
+grant select on public.payment_records to service_role;
 grant select on public.profiles to service_role;
 grant update (is_active,display_name,phone,updated_at) on public.profiles to service_role;
 grant update (legal_name,shop_name,description,contact_phone,business_identifier_number,status,review_note,reviewed_at,updated_at)
@@ -381,6 +382,108 @@ group by user_id,blocker_type;
 revoke all on public.account_deletion_blockers from public,anon,authenticated;
 grant select on public.account_deletion_blockers to service_role;
 
+create or replace view public.account_deletion_product_files_to_remove
+with (security_invoker=true) as
+select p.seller_id,f.product_id,f.bucket_id,f.object_path
+from public.product_files f
+join public.products p on p.id=f.product_id
+where not exists (
+  select 1
+  from public.orders o
+  join public.order_items oi on oi.order_id=o.id
+  join public.payment_records pr on pr.order_id=o.id
+  where oi.product_id=f.product_id
+    and o.status in ('paid','processing','completed')
+    and pr.status='verified'
+    and pr.amount_minor=o.total_minor
+    and pr.currency=o.currency
+);
+revoke all on public.account_deletion_product_files_to_remove from public,anon,authenticated;
+grant select on public.account_deletion_product_files_to_remove to service_role;
+
+-- Paid buyers keep their download entitlement if the seller temporarily closes
+-- their account or permanently deletes it. Archived listings remain downloadable
+-- only for verified paid orders and only while a deletion request is processing/completed.
+create or replace function public.can_read_digital_product_file(p_product_folder text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+declare
+  v_product_id uuid;
+begin
+  if auth.uid() is null or p_product_folder is null then return false; end if;
+  begin
+    v_product_id := p_product_folder::uuid;
+  exception when invalid_text_representation then
+    return false;
+  end;
+  return exists(
+    select 1
+    from public.orders o
+    join public.order_items oi on oi.order_id=o.id
+    join public.payment_records pr on pr.order_id=o.id
+    join public.products p on p.id=oi.product_id
+    join public.profiles seller_profile on seller_profile.id=p.seller_id
+    where o.customer_id=auth.uid()
+      and o.status in ('paid','processing','completed')
+      and pr.status='verified'
+      and pr.amount_minor=o.total_minor
+      and pr.currency=o.currency
+      and p.id=v_product_id
+      and p.delivery_type='digital_file'
+      and (
+        p.status='published'
+        or (p.status='archived' and exists(
+          select 1 from public.account_lifecycle_requests alr
+           where alr.user_id=p.seller_id and alr.request_type='deletion'
+             and alr.status in ('processing','completed')
+        ))
+      )
+      and seller_profile.role='seller'
+  );
+end $;
+
+create or replace function public.get_entitled_product_file(p_product_id uuid)
+returns table(bucket_id text,object_path text,original_name text,mime_type text,byte_size bigint)
+language plpgsql security definer set search_path = ''
+as $
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  return query
+  select f.bucket_id,f.object_path,f.original_name,f.mime_type,f.byte_size
+  from public.product_files f
+  join public.products p on p.id=f.product_id
+  join public.profiles seller_profile on seller_profile.id=p.seller_id
+  where f.product_id=p_product_id
+    and p.delivery_type='digital_file'
+    and (
+      p.status='published'
+      or (p.status='archived' and exists(
+        select 1 from public.account_lifecycle_requests alr
+         where alr.user_id=p.seller_id and alr.request_type='deletion'
+           and alr.status in ('processing','completed')
+      ))
+    )
+    and seller_profile.role='seller'
+    and exists(
+      select 1
+      from public.orders o
+      join public.order_items oi on oi.order_id=o.id
+      join public.payment_records pr on pr.order_id=o.id
+      where o.customer_id=auth.uid()
+        and o.status in ('paid','processing','completed')
+        and pr.status='verified'
+        and pr.amount_minor=o.total_minor
+        and pr.currency=o.currency
+        and oi.product_id=p_product_id
+    );
+  if not found then raise exception 'No paid entitlement or file available'; end if;
+end $;
+
+
 -- Two-phase finalization: the trusted Edge Function removes private files and
 -- soft-deletes Auth; these RPCs prepare/anonymize and then close the audit request.
 create or replace function public.prepare_account_deletion(p_request_id uuid)
@@ -448,8 +551,10 @@ returns void language plpgsql set search_path = ''
 as $$
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
-  delete from public.product_files
-   where uploaded_by=(select user_id from public.account_lifecycle_requests where id=p_request_id);
+  delete from public.product_files f
+   using public.account_deletion_product_files_to_remove r
+   where f.product_id=r.product_id and f.object_path=r.object_path
+     and r.seller_id=(select user_id from public.account_lifecycle_requests where id=p_request_id);
   update public.account_lifecycle_requests
      set status='completed',completed_at=now()
    where id=p_request_id and request_type='deletion' and status='processing';
