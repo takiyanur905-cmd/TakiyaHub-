@@ -58,3 +58,18 @@ The five CI jobs already passing are not counted again. A package closes only wh
 - No live migration, production data write, project deletion/reset, paid service, payment, refund, or payout was performed by this plan.
 - Supabase project selection and any new authorization must be explicit. Do not ask for or store passwords, OTPs, service-role keys, or provider secrets in chat.
 - Keep `PAYOUT_SETTLEMENT_ENABLED=false` and `DIGITAL_FILE_TRANSFER_ENABLED=false` until their respective gates pass.
+
+
+## CI evidence refresh — PR head 406066d (2026-12-21)
+
+The automated repository gates listed above have since been expanded and rerun on exact PR head `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`:
+
+- [Quality workflow 50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150): all seven jobs passed, including full-schema PostgreSQL Release Gate, exact SECURITY DEFINER signature/ACL checks, Seller NET payable, payout maker-checker, Staging payout draft, browser smoke, static checks, and migration inventory.
+- [Combined refund/delivery workflow 50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467): passed, including item-level refund reservation concurrency and confirmation that refund completion remains disabled and browser-denied.
+- Branch migrations 015 and 016 were applied only to disposable CI databases. They are not approved/applied production migrations.
+
+The remaining packages below are external/live acceptance work and are **not** satisfied by green CI. Preserve the four-package checklist; do not count automated CI as evidence for hosted Auth, real Storage, provider money movement, external browser deployment, backup/restore, or independent review.
+
+## Current execution boundary
+
+No new hosted Auth identities, live Storage uploads, production migration, paid service, provider connection, payment/refund/payout, or deployment is authorized by a generic request to continue repository work. Those steps require the relevant explicit owner approval and, where needed, user-provided controlled test accounts or provider credentials through secure configuration—not chat.
