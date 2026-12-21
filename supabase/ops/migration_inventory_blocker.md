@@ -41,7 +41,7 @@ The prior inventory recorded zero Auth users, orders, payment records, ledger tr
 - A previous Performance Advisor snapshot reported foreign keys without covering indexes. Review query patterns and add only justified indexes through a forward-only reviewed change; do not modify Live during an audit.
 
 ## Staging incompatibility
-The known legacy project `gfayftyjrbpxnajxtcve` is not schema-compatible with the current Marketplace migration chain. Do not reset, rename, or repurpose it as a shortcut. A dedicated schema-compatible hosted staging project is still required. Creating a project may incur cost or require new authorization; do not create one or activate a paid resource without explicit approval and advance cost disclosure.
+The known legacy project `gfayftyjrbpxnajxtcve` is not schema-compatible with the current Marketplace migration chain. Do not reset, rename, or repurpose it as a shortcut. The `staging/auth-isolation` branch's browser config currently references `sgtxegownblxckdxlmbs`, which is distinct from both known refs above. This repository-only observation does **not** verify that the project exists, belongs to the user/TakiyaHub, is non-production, has an appropriate plan/region, contains the expected schema, or has a recoverable backup. Treat it as an unverified candidate, not an approved staging environment. A dedicated schema-compatible hosted staging project is still required until those facts are verified. Creating/selecting a project may incur cost or require authorization; do not create one or activate a paid resource without explicit approval and advance cost disclosure.
 
 ## Required next steps
 1. Obtain explicit approval and cost disclosure before creating/selecting a new hosted staging resource.
