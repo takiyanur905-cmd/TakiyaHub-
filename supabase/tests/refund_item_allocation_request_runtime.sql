@@ -65,13 +65,12 @@ begin
     if sqlerrm not like '%Duplicate order item allocations%' then raise; end if;
   end;
 
-  begin
-    perform public.request_order_refund(v_payment,1,'Legacy amount-only request');
-    raise exception 'Legacy amount-only refund API unexpectedly succeeded';
-  exception when others then
-    if sqlerrm='Legacy amount-only refund API unexpectedly succeeded' then raise; end if;
-    if sqlerrm not like '%Item-level refund allocations are required%' then raise; end if;
-  end;
+  if has_function_privilege('anon',
+       'public.request_order_refund(uuid,bigint,text)','execute')
+     or has_function_privilege('authenticated',
+       'public.request_order_refund(uuid,bigint,text)','execute') then
+    raise exception 'Legacy amount-only refund API remains executable by browser roles';
+  end if;
 end $$;
 
 select 'item-level refund request runtime checks passed' as result;
