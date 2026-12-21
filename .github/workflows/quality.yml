@@ -155,11 +155,14 @@ jobs:
           done
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081000_seller_application_live_object_guard.sql
-          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
       - name: Apply profile-state concurrency hardening draft to disposable database
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/profile_state_concurrency_hardening_2026-12-21.sql
+      - name: Reapply canonical product object approval guard after concurrency draft
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
