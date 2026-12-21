@@ -1,5 +1,5 @@
 -- Minimal Supabase-compatible platform stubs for disposable PostgreSQL CI only.
--- This bootstraps Auth and Storage catalog shapes required by migrations 001–012.
+-- This bootstraps Auth and Storage catalog shapes required by migrations 001–013.
 -- Never run against a hosted Supabase project.
 \set ON_ERROR_STOP on
 create extension if not exists pgcrypto;
@@ -17,7 +17,10 @@ returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create or replace function auth.role()
 returns text language sql stable
-as $$ select nullif(current_setting('request.jwt.claim.role',true),'') $$;
+as $ select nullif(current_setting('request.jwt.claim.role',true),'') $;
+create or replace function auth.jwt()
+returns jsonb language sql stable
+as $ select jsonb_build_object('role',nullif(current_setting('request.jwt.claim.role',true),'')) $;
 create table storage.buckets(
  id text primary key,
  name text not null,
@@ -38,4 +41,5 @@ as $$ select case when name is null or name='' then array[]::text[] else string_
 grant usage on schema auth,storage to anon,authenticated,service_role;
 grant execute on function auth.uid() to public;
 grant execute on function auth.role() to public;
+grant execute on function auth.jwt() to public;
 grant execute on function storage.foldername(text) to public;
