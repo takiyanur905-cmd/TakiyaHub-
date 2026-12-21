@@ -185,7 +185,7 @@ values
  ('72000000-0000-0000-0000-000000000005','11000000-0000-0000-0000-000000000002','Debt recovery B','debt-recovery-b','B debt recovery product summary','B debt recovery product description','test',2000,'BDT','service','published');
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
 values('71000000-0000-0000-0000-000000000003','21000000-0000-0000-0000-000000000001','pending_payment','BDT',4000,0,4000);
-insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot)
 values
  ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000001','Debt recovery A',2000,1,2000),
  ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000005','11000000-0000-0000-0000-000000000002','Debt recovery B',2000,1,2000);
@@ -333,10 +333,10 @@ values
  ('72000000-0000-0000-0000-000000000007','11000000-0000-0000-0000-000000000002','Race seller B','race-seller-b','Race seller B product summary','Race seller B product description','test',5000,'BDT','service','published');
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
 values('71000000-0000-0000-0000-000000000004','21000000-0000-0000-0000-000000000001','pending_payment','BDT',10000,0,10000);
-insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot)
 values
- ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000006','11000000-0000-0000-0000-000000000001','Race seller A',5000,1,5000),
- ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000007','11000000-0000-0000-0000-000000000002','Race seller B',5000,1,5000);
+ ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000006','11000000-0000-0000-0000-000000000001','Race seller A',5000,1,5000,'service'),
+ ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000007','11000000-0000-0000-0000-000000000002','Race seller B',5000,1,5000,'service');
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
