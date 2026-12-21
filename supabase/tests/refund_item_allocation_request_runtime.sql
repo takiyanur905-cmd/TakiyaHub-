@@ -16,10 +16,12 @@ begin
    where order_id='71000000-0000-0000-0000-000000000001';
   select id into v_item_a from public.order_items
    where order_id='71000000-0000-0000-0000-000000000001'
-   order by id limit 1;
+     and seller_id='11000000-0000-0000-0000-000000000001'
+   order by created_at,id limit 1;
   select id into v_item_b from public.order_items
    where order_id='71000000-0000-0000-0000-000000000001'
-   order by id offset 1 limit 1;
+     and seller_id='11000000-0000-0000-0000-000000000002'
+   order by created_at,id limit 1;
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
