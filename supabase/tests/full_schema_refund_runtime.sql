@@ -25,6 +25,24 @@ select public.admin_review_seller_payout((select payout_id from refund_test_ids)
 reset role;
 
 -- Buyer may request only their own refund; direct table writes stay denied.
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',false);
+insert into refund_test_ids(payout_id)
+select public.request_seller_payout(9000,'second seller payout before refund debt test');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_seller_payout((select payout_id from refund_test_ids order by payout_id desc limit 1),'approve',null,null);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.admin_review_seller_payout((select payout_id from refund_test_ids order by payout_id desc limit 1),'mark_paid',null,'PRE-REFUND-PAYOUT-0002');
+reset role;
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
@@ -186,6 +204,11 @@ begin
  select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
   from public.ledger_entries where account_id=v_account;
  if v_balance>=0 then raise exception 'refund after payout should create seller payable debt, got %',v_balance; end if;
+ select id into v_account from public.ledger_accounts
+  where seller_id='11000000-0000-0000-0000-000000000002' and account_type='liability';
+ select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
+  from public.ledger_entries where account_id=v_account;
+ if v_balance>=0 then raise exception 'second seller refund after payout should create payable debt, got %',v_balance; end if;
 end $;
 
 set role authenticated;
