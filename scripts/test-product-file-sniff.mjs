@@ -25,7 +25,7 @@ test('text formats require valid UTF-8 and reject obvious active HTML', () => {
   for (const value of ['<html><script>alert(1)</script></html>', '  <!doctype html><html>', '<iframe src=x></iframe>']) {
     assert.equal(sniff(new TextEncoder().encode(value), 'text/plain'), null);
   }
-  assert.equal(sniff(bytes(0xff,0xfe,0x00), 'text/plain'), null);
+  assert.equal(sniff(bytes(0x80,0x80,0x00), 'text/plain'), null);
   assert.equal(sniff(bytes(0x61,0x00,0x62), 'text/csv'), null);
 });
 test('declared MIME must agree with detected bytes; archive containers fail closed', () => {
