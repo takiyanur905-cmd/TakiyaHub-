@@ -122,7 +122,7 @@ begin
  select payment_id into v_original from payment_post_result;
  v_retry:=public.record_verified_order_payment(
   '71000000-0000-0000-0000-000000000001',
-  'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
+  'test-provider','PAYMENT-EARNING-0001',20001,0,'BDT'
  );
  if v_retry is distinct from v_original then raise exception 'idempotent retry returned a different payment ID'; end if;
 end $$;
@@ -132,7 +132,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000001',
-   'test-provider','PAYMENT-EARNING-0001',19999,1001,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',19999,0,'BDT'
   );
   raise exception 'mismatched retry unexpectedly accepted';
  exception when others then
@@ -146,7 +146,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-EARNING-0001',5000,250,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',5000,0,'BDT'
   );
   raise exception 'duplicate provider reference unexpectedly accepted';
  exception when others then
@@ -180,7 +180,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-CURRENCY',5000,250,'USD'
+   'test-provider','PAYMENT-WRONG-CURRENCY',5000,0,'USD'
   );
   raise exception 'wrong currency unexpectedly accepted';
  exception when others then
@@ -190,12 +190,12 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-AMOUNT',4999,250,'BDT'
+   'test-provider','PAYMENT-WRONG-AMOUNT',4999,0,'BDT'
   );
   raise exception 'wrong captured amount unexpectedly accepted';
  exception when others then
   if sqlerrm='wrong captured amount unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
+  if sqlerrm not like '%Verified amount, currency, or Seller NET does not match order%' then raise; end if;
  end;
  begin
   perform public.record_verified_order_payment(
@@ -205,9 +205,9 @@ do $$ begin
   raise exception 'commission greater than captured amount unexpectedly accepted';
  exception when others then
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
+  if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
-end $$;
+end $;
 reset role;
 
 -- Authenticated browser sessions cannot invoke the trusted posting function.
