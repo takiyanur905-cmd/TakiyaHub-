@@ -1,6 +1,6 @@
 -- DRAFT ONLY — least-privilege browser grants for the canonical TakiyaHub schema.
 -- Apply only to the reviewed TakiyaHub project after isolated CI passes.
--- This is additive hardening: no rows, business state, or RPC bodies are changed.
+-- This changes privileges only; no rows, business state, or RPC bodies are changed.
 --
 -- Browser access contract derived from app.js + RLS:
 --   anon: published product catalog only.
@@ -9,17 +9,36 @@
 --     insert/delete while application is pending; profile display_name/phone
 --     column updates only. Orders and seller applications mutate only via RPC.
 --
--- Note: this sets defaults for objects created by postgres. Supabase-managed
--- supabase_admin defaults are not alterable by postgres in this project
--- (postgres is not a member of supabase_admin); separately verify the
--- Dashboard "Automatically expose new tables" setting is disabled.
+-- Default-privilege scope: PostgreSQL applies the postgres-owner defaults below
+-- to objects created by postgres. The live project also has separate
+-- supabase_admin-owned defaults; this migration cannot change those because
+-- postgres is not a member of supabase_admin. Do not treat this migration as
+-- hardening future supabase_admin-created objects; review those separately.
 
 begin;
 
--- Remove every existing table-level grant from browser roles, then explicitly
--- grant only the operations the current frontend and RLS policies require.
--- Column-level profile UPDATE grants are re-established below.
+-- Remove table-level and column-level browser grants. Table-level REVOKE does
+-- not clear separately granted column privileges, so enumerate and revoke them.
 revoke all privileges on all tables in schema public from anon, authenticated;
+
+do $revoke_column_grants$
+declare
+  r record;
+begin
+  for r in
+    select table_schema, table_name,
+           string_agg(format('%I', column_name), ', ' order by ordinal_position) as columns_sql
+      from information_schema.columns
+     where table_schema='public'
+     group by table_schema, table_name
+  loop
+    execute format(
+      'revoke all (%s) on table %I.%I from anon, authenticated',
+      r.columns_sql, r.table_schema, r.table_name
+    );
+  end loop;
+end
+$revoke_column_grants$;
 
 grant select on table public.products to anon;
 
@@ -70,6 +89,7 @@ commit;
 do $assert$
 declare
   t text;
+  c record;
   required_select text[] := array[
     'profiles','seller_applications','products','orders','order_items',
     'ledger_accounts','ledger_transactions','ledger_entries','payment_records',
@@ -87,8 +107,20 @@ begin
     raise exception 'anon cannot read the published product catalog';
   end if;
 
+  -- No anon column-level write/reference grants may survive on any public table.
+  for c in
+    select table_name,column_name from information_schema.columns
+     where table_schema='public'
+  loop
+    if has_column_privilege('anon',format('public.%I',c.table_name),c.column_name,'INSERT')
+       or has_column_privilege('anon',format('public.%I',c.table_name),c.column_name,'UPDATE')
+       or has_column_privilege('anon',format('public.%I',c.table_name),c.column_name,'REFERENCES') then
+      raise exception 'anon retains column privilege on public.%.%', c.table_name,c.column_name;
+    end if;
+  end loop;
+
   -- Customer/seller mutations must go through guarded RPCs except explicit
-  -- product/file/document operations.
+  -- product/file/document operations. Check both table and column privileges.
   foreach t in array array['orders','order_items','seller_applications'] loop
     if has_table_privilege('anon',format('public.%I',t),'INSERT')
        or has_table_privilege('anon',format('public.%I',t),'UPDATE')
@@ -101,6 +133,17 @@ begin
       raise exception 'Unexpected direct browser mutation privilege on public.%', t;
     end if;
   end loop;
+  for c in
+    select table_name,column_name from information_schema.columns
+     where table_schema='public'
+       and table_name in ('orders','order_items','seller_applications')
+  loop
+    if has_column_privilege('authenticated',format('public.%I',c.table_name),c.column_name,'INSERT')
+       or has_column_privilege('authenticated',format('public.%I',c.table_name),c.column_name,'UPDATE')
+       or has_column_privilege('authenticated',format('public.%I',c.table_name),c.column_name,'REFERENCES') then
+      raise exception 'authenticated retains column mutation/reference privilege on public.%.%', c.table_name,c.column_name;
+    end if;
+  end loop;
 
   if has_table_privilege('authenticated','public.profiles','INSERT')
      or has_table_privilege('authenticated','public.profiles','DELETE')
@@ -111,6 +154,15 @@ begin
      or not has_column_privilege('authenticated','public.profiles','phone','UPDATE') then
     raise exception 'safe profile column update grants were not preserved';
   end if;
+  for c in
+    select column_name from information_schema.columns
+     where table_schema='public' and table_name='profiles'
+       and column_name not in ('display_name','phone')
+  loop
+    if has_column_privilege('authenticated','public.profiles',c.column_name,'UPDATE') then
+      raise exception 'authenticated can update protected profiles column %',c.column_name;
+    end if;
+  end loop;
 
   if not has_table_privilege('authenticated','public.products','INSERT')
      or not has_table_privilege('authenticated','public.products','UPDATE')
@@ -121,7 +173,7 @@ begin
     raise exception 'Required seller product/file/document operation grant is missing';
   end if;
 
-  -- Browser roles must not retain TRUNCATE/REFERENCES/TRIGGER on any public table.
+  -- Browser roles must not retain TRUNCATE/REFERENCES/TRIGGER/MAINTAIN.
   if exists (
     select 1
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -133,6 +185,8 @@ begin
         or has_table_privilege('authenticated',c.oid,'REFERENCES')
         or has_table_privilege('anon',c.oid,'TRIGGER')
         or has_table_privilege('authenticated',c.oid,'TRIGGER')
+        or has_table_privilege('anon',c.oid,'MAINTAIN')
+        or has_table_privilege('authenticated',c.oid,'MAINTAIN')
       )
   ) then
     raise exception 'Browser roles retain non-application table privileges';
