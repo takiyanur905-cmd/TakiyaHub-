@@ -156,8 +156,7 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 select public.request_order_refund(
- (select pr.id from public.payment_records pr
-   where pr.id=(select payment_id from delivery_test_payments where kind='digital')),
+ (select payment_id from delivery_test_payments where kind='digital'),
  100,'downloaded product complaint review'
 );
 reset role;
@@ -330,8 +329,7 @@ do $$
 begin
  begin
    perform public.request_order_refund(
-    (select id from public.payment_records
-      where order_id='71000000-0000-0000-0000-000000000005'),
+    (select payment_id from delivery_test_payments where kind='mixed'),
     100,'mixed cart eligibility test'
    );
    raise exception 'mixed eligible/ineligible cart refund unexpectedly succeeded';
