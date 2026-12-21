@@ -15,6 +15,9 @@ create table if not exists public.refund_requests (
   amount_minor bigint not null check (amount_minor > 0),
   status text not null default 'requested'
     check (status in ('requested','approved','rejected','completed')),
+  review_class text not null default 'standard'
+    check (review_class in ('standard','exception_review')),
+  eligibility_checked_at timestamptz not null default now(),
   customer_reason text not null check (length(trim(customer_reason)) between 5 and 500),
   review_reason text,
   completion_reason text,
@@ -31,6 +34,18 @@ create table if not exists public.refund_requests (
   check (provider_reference is null or length(trim(provider_reference)) between 4 and 200),
   check (proof_reference is null or length(trim(proof_reference)) between 8 and 500)
 );
+
+alter table public.refund_requests
+  add column if not exists review_class text not null default 'standard';
+alter table public.refund_requests
+  add column if not exists eligibility_checked_at timestamptz not null default now();
+do $ begin
+  if not exists(select 1 from pg_constraint where conname='refund_requests_review_class_check'
+    and conrelid='public.refund_requests'::regclass) then
+    alter table public.refund_requests add constraint refund_requests_review_class_check
+      check (review_class in ('standard','exception_review'));
+  end if;
+end $;
 
 create unique index if not exists refund_requests_provider_reference_uq
   on public.refund_requests(provider_reference)
@@ -106,6 +121,10 @@ declare
   v_payment public.payment_records%rowtype;
   v_order public.orders%rowtype;
   v_reserved bigint;
+  v_item_count integer;
+  v_unknown_count integer;
+  v_exception_count integer;
+  v_review_class text;
   v_refund_id uuid;
 begin
   if v_actor is null then raise exception 'Authentication required'; end if;
@@ -134,10 +153,42 @@ begin
     raise exception 'Active customer account required';
   end if;
 
-  -- Completed orders are deliberately excluded until the owner defines
-  -- post-delivery eligibility and digital/service entitlement treatment.
-  if v_order.status not in ('paid','processing') then
-    raise exception 'Refund requests are limited to paid or processing orders pending the delivery eligibility policy';
+  if v_order.status not in ('paid','processing','completed') then
+    raise exception 'Only paid, processing or completed orders can be considered for refund';
+  end if;
+
+  -- Lock order items after payment and order rows. This serializes refund requests
+  -- against service events and trusted digital-access grants.
+  perform oi.id from public.order_items oi
+   where oi.order_id=v_order.id order by oi.id for update;
+
+  select count(*)::integer,
+         count(*) filter (where oi.delivery_type_snapshot='unknown')::integer,
+         count(*) filter (where
+           exists(select 1 from public.digital_access_grants dag
+                   where dag.order_item_id=oi.id)
+           or exists(select 1 from public.service_delivery_events sde
+                      where sde.order_item_id=oi.id
+                        and sde.event_type in ('started','completed')))::integer
+    into v_item_count,v_unknown_count,v_exception_count
+    from public.order_items oi where oi.order_id=v_order.id;
+
+  if v_item_count=0 or v_unknown_count>0 then
+    raise exception 'Refund eligibility is unavailable for empty or legacy unknown-delivery orders';
+  end if;
+
+  if v_exception_count>0 and v_exception_count<v_item_count then
+    raise exception 'Mixed eligible and delivered items require item-level refund allocation; request blocked';
+  end if;
+
+  if v_exception_count=v_item_count then
+    v_review_class:='exception_review';
+  else
+    v_review_class:='standard';
+    if v_order.created_at>now()
+       or now()>v_order.created_at+interval '7 days' then
+      raise exception 'Standard refund requests must be submitted within 7 days of order creation';
+    end if;
   end if;
 
   select coalesce(sum(amount_minor),0)::bigint into v_reserved
@@ -150,14 +201,16 @@ begin
   end if;
 
   insert into public.refund_requests(
-    payment_record_id,order_id,customer_id,amount_minor,customer_reason
+    payment_record_id,order_id,customer_id,amount_minor,customer_reason,
+    review_class,eligibility_checked_at
   ) values (
-    v_payment.id,v_order.id,v_actor,p_amount_minor,trim(p_reason)
+    v_payment.id,v_order.id,v_actor,p_amount_minor,trim(p_reason),
+    v_review_class,now()
   ) returning id into v_refund_id;
 
   insert into public.refund_events(refund_request_id,actor_id,event_type,details)
   values(v_refund_id,v_actor,'requested',
-    jsonb_build_object('amount_minor',p_amount_minor,'reason',trim(p_reason)));
+    jsonb_build_object('amount_minor',p_amount_minor,'reason',trim(p_reason),'review_class',v_review_class));
 
   return v_refund_id;
 end;
@@ -218,6 +271,7 @@ as $function$
 declare
   v_actor uuid := auth.uid();
   v_payment_id uuid;
+  v_order_id uuid;
   v_refund public.refund_requests%rowtype;
   v_payment public.payment_records%rowtype;
   v_order public.orders%rowtype;
@@ -246,9 +300,11 @@ begin
   end if;
 
   -- Lock order of operations: payment row first, refund row second.
-  select payment_record_id into v_payment_id
+  select payment_record_id,order_id into v_payment_id,v_order_id
     from public.refund_requests where id=p_refund_request_id;
-  if v_payment_id is null then raise exception 'Refund request not found'; end if;
+  if v_payment_id is null or v_order_id is null then
+    raise exception 'Refund request not found';
+  end if;
 
   select * into v_payment from public.payment_records
    where id=v_payment_id for update;
@@ -256,6 +312,12 @@ begin
   if v_payment.status not in ('verified','partially_refunded') then
     raise exception 'Payment is not refundable or has already been fully refunded';
   end if;
+
+  select * into v_order from public.orders
+   where id=v_order_id for update;
+  if not found then raise exception 'Refund order is missing'; end if;
+  perform oi.id from public.order_items oi
+   where oi.order_id=v_order.id order by oi.id for update;
 
   select * into v_refund from public.refund_requests
    where id=p_refund_request_id for update;
@@ -269,10 +331,20 @@ begin
     raise exception 'A different administrator must confirm refund completion';
   end if;
 
-  select * into v_order from public.orders
-   where id=v_refund.order_id for update;
-  if not found or v_order.customer_id<>v_refund.customer_id then
+  if v_order.id<>v_refund.order_id or v_order.customer_id<>v_refund.customer_id then
     raise exception 'Refund order/customer ownership is inconsistent';
+  end if;
+  if v_refund.review_class='standard' then
+    if v_refund.eligibility_checked_at>v_order.created_at+interval '7 days'
+       or exists(select 1 from public.digital_access_grants dag
+          join public.order_items oi on oi.id=dag.order_item_id
+         where oi.order_id=v_order.id)
+       or exists(select 1 from public.service_delivery_events sde
+          join public.order_items oi on oi.id=sde.order_item_id
+         where oi.order_id=v_order.id
+           and sde.event_type in ('started','completed')) then
+      raise exception 'Standard refund eligibility changed; completion blocked for special review';
+    end if;
   end if;
   if v_payment.order_id<>v_order.id or v_payment.amount_minor<=0
      or v_payment.currency<>'BDT' then
