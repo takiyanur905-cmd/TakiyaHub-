@@ -155,9 +155,13 @@ end $assert$;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-select public.request_order_refund(
+select public.request_order_refund_items(
  (select payment_id from delivery_test_payments where kind='digital'),
- 100,'downloaded product complaint review'
+ jsonb_build_array(jsonb_build_object(
+   'order_item_id',(select item_id from delivery_test_items where kind='digital'),
+   'amount_minor',100
+ )),
+ 'downloaded product complaint review'
 );
 reset role;
 
