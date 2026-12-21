@@ -311,7 +311,7 @@ begin
       select coalesce(sum(amount_minor),0)::bigint into v_reserved_payout
         from public.seller_payout_requests
         where seller_id=v_seller_id and status in ('requested','approved');
-      if v_account_balance-v_component.delta_minor<v_reserved_payout then
+      if v_reserved_payout>0 and v_account_balance-v_component.delta_minor<v_reserved_payout then
         raise exception 'Refund would consume funds reserved for an unpaid seller payout; cancel or reject that payout first';
       end if;
     end if;
