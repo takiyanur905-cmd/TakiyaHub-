@@ -179,7 +179,7 @@ begin
   if v_actor is null or not public.is_admin() then
     raise exception 'Active administrator permission required';
   end if;
-  if p_decision not in ('approved','rejected')
+  if p_decision is null or p_decision not in ('approved','rejected')
      or length(trim(coalesce(p_reason,'')))<5
      or length(trim(coalesce(p_reason,'')))>500 then
     raise exception 'Valid refund decision and review reason are required';
@@ -444,15 +444,15 @@ end;
 $function$;
 
 revoke all on function public.request_order_refund(uuid,bigint,text)
-  from public,anon;
+  from public,anon,authenticated;
 grant execute on function public.request_order_refund(uuid,bigint,text)
   to authenticated;
 revoke all on function public.admin_review_order_refund(uuid,text,text)
-  from public,anon;
+  from public,anon,authenticated;
 grant execute on function public.admin_review_order_refund(uuid,text,text)
   to authenticated;
 revoke all on function public.admin_complete_order_refund(uuid,text,text,text)
-  from public,anon;
+  from public,anon,authenticated;
 grant execute on function public.admin_complete_order_refund(uuid,text,text,text)
   to authenticated;
 
