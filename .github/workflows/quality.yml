@@ -50,6 +50,9 @@ jobs:
         run: node scripts/check-commission-allocation.js
       - name: Check authentication lifecycle source contract
         run: node scripts/check-auth-lifecycle.js
+      - name: Check Staging Supabase project isolation
+        if: github.ref == 'refs/heads/staging/auth-isolation'
+        run: node scripts/check-staging-config-isolation.js
       - name: Check refund release boundary
         run: node scripts/check-refund-release-guard.js
       - name: Check digital transfer release boundary
