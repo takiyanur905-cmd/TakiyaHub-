@@ -17,6 +17,12 @@ if (!/const\s+REFUND_COMPLETION_ENABLED\s*=\s*false\s*;/.test(app)) {
 if (!/if\s*\(!REFUND_COMPLETION_ENABLED\)/.test(app) || !app.includes('admin_complete_order_refund')) {
   failures.push('external refund completion RPC must be guarded by the disabled release flag');
 }
+if (!app.includes('const REFUND_REQUESTS_ENABLED = false;')) failures.push('refund request/review UI must remain disabled until the Live refund schema is deployed and reviewed');
+if (!app.includes("if(!REFUND_REQUESTS_ENABLED){panel.classList.add('hidden');return;}")) failures.push('customer refund panel must be hidden before any Live refund table query');
+if (!app.includes("if(REFUND_REQUESTS_ENABLED){")) failures.push('Admin refund queue query must be behind the explicit disabled feature flag');
+if (!app.includes("if(!REFUND_REQUESTS_ENABLED){say('refundMsg'")) failures.push('customer refund submission handler must fail closed');
+if (!app.includes("if(!REFUND_REQUESTS_ENABLED){say('adminMsg'")) failures.push('Admin refund review handler must fail closed');
+
 if (/data-refund-complete\s*=/.test(html)) failures.push('HTML must not expose an enabled refund-completion action');
 if (/create\s+or\s+replace\s+function\s+public\.[a-z0-9_]*refund[a-z0-9_]*/i.test(sql)) {
   failures.push('active migration inventory unexpectedly contains a refund RPC; the lifecycle remains review-draft only');
