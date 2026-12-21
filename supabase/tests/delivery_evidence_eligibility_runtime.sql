@@ -284,7 +284,7 @@ exception when others then
  if v_message='Unknown legacy delivery type unexpectedly accepted' then raise; end if;
  if v_message not like '%delivery type is unknown%' then raise; end if;
 end $legacy_delivery$;
-
+reset role;
 
 -- Customers cannot write audit rows or mint access grants through the RPC.
 set role authenticated;
