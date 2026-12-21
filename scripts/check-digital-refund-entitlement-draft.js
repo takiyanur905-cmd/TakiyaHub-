@@ -9,12 +9,12 @@ const storage = fs.readFileSync(
   'utf8'
 );
 const failures = [];
-const normalized = entitlement.replace(/\\s+/g, ' ').toLowerCase();
-const storageNormalized = storage.replace(/\\s+/g, ' ').toLowerCase();
-const itemScopedRefundChecks = normalized.match(/rl\\.order_item_id = oi\\.id/g) || [];
-const fullRefundOnlyChecks = normalized.match(/rr\\.status = 'completed'/g) || [];
+const normalized = entitlement.replace(/\s+/g, ' ').toLowerCase();
+const storageNormalized = storage.replace(/\s+/g, ' ').toLowerCase();
+const itemScopedRefundChecks = normalized.match(/rl\.order_item_id = oi\.id/g) || [];
+const fullRefundOnlyChecks = normalized.match(/rr\.status = 'completed'/g) || [];
 
-if (!/const\\s+DIGITAL_FILE_TRANSFER_ENABLED\\s*=\\s*false\\s*;/.test(app)) {
+if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('digital transfer must remain disabled until database and browser release gates pass');
 }
 if (!normalized.includes("pr.status in ('verified','partially_refunded')")) {
