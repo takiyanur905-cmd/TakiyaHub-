@@ -71,7 +71,7 @@ update public.orders set created_at=now()-interval '7 days'
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ declare v_id uuid;
+do $$ declare v_id uuid;
 begin
  v_id:=public.request_order_refund(
   '71000000-0000-0000-0000-000000000001',
@@ -82,14 +82,14 @@ begin
  if not public.cancel_order_refund_request(v_id) then
   raise exception 'seven-day boundary request could not be cancelled';
  end if;
-end $;
+end $$;
 reset role;
 update public.orders set created_at=now()-interval '7 days'-interval '1 second'
  where id='71000000-0000-0000-0000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  begin
   perform public.request_order_refund(
    '71000000-0000-0000-0000-000000000001',
@@ -102,7 +102,7 @@ do $ begin
   if sqlerrm='refund request after seven-day deadline unexpectedly accepted' then raise; end if;
   if sqlerrm not like '%Refund request deadline has passed%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 update public.orders set created_at=now()
  where id='71000000-0000-0000-0000-000000000001';
