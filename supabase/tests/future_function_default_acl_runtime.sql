@@ -17,6 +17,26 @@ $$;
 alter default privileges for role supabase_admin in schema public
   grant execute on functions to anon, authenticated, service_role;
 
+-- Prove the unsafe defaults affect a function actually created by that role,
+-- including PostgreSQL's implicit PUBLIC EXECUTE inheritance.
+set role supabase_admin;
+create function public.__takiya_default_acl_probe_unsafe()
+returns boolean language sql security definer as $ select true $;
+reset role;
+
+do $
+declare v_oid oid;
+begin
+  select 'public.__takiya_default_acl_probe_unsafe()'::regprocedure into v_oid;
+  if not has_function_privilege('anon',v_oid,'EXECUTE')
+     or not has_function_privilege('authenticated',v_oid,'EXECUTE') then
+    raise exception 'Unsafe function probe did not inherit browser EXECUTE';
+  end if;
+end
+$;
+
+drop function public.__takiya_default_acl_probe_unsafe();
+
 do $$
 declare
   v_admin oid;
@@ -43,7 +63,27 @@ end
 $$;
 
 alter default privileges for role supabase_admin in schema public
-  revoke execute on functions from anon, authenticated, service_role;
+  revoke execute on functions from anon, authenticated, service_role, public;
+
+-- Verify the corrected defaults on a real newly-created SECURITY DEFINER function.
+set role supabase_admin;
+create function public.__takiya_default_acl_probe_safe()
+returns boolean language sql security definer as $ select true $;
+reset role;
+
+do $
+declare v_oid oid;
+begin
+  select 'public.__takiya_default_acl_probe_safe()'::regprocedure into v_oid;
+  if has_function_privilege('anon',v_oid,'EXECUTE')
+     or has_function_privilege('authenticated',v_oid,'EXECUTE')
+     or has_function_privilege('service_role',v_oid,'EXECUTE') then
+    raise exception 'Corrected function still grants EXECUTE to browser/service roles';
+  end if;
+end
+$;
+
+drop function public.__takiya_default_acl_probe_safe();
 
 do $$
 declare
