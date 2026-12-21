@@ -71,6 +71,13 @@ do $$ begin
   if public.cancel_unpaid_order((select order_id from customer_b_order)) then
    raise exception 'Customer A cancelled Customer B unpaid order';
   end if;
+  begin
+   perform * from public.get_seller_payable_summary();
+   raise exception 'customer read seller payable summary';
+  exception when others then
+   if sqlerrm='customer read seller payable summary' then raise; end if;
+   if sqlerrm not like '%Active seller account required%' then raise; end if;
+  end;
   perform public.request_seller_payout(1,'customer must not request seller payout');
   raise exception 'customer invoked seller payout request';
  exception when others then
@@ -134,6 +141,9 @@ do $$ begin
  if (select count(*) from public.get_seller_order_items())<>3 then
    raise exception 'Seller A order projection count is incorrect';
  end if;
+ if not exists(select 1 from public.get_seller_payable_summary() where currency='BDT') then
+   raise exception 'Active seller cannot read own Seller Payable summary';
+ end if;
  begin
   perform public.admin_review_seller_payout(
    '00000000-0000-0000-0000-000000000001','approve',null,null
@@ -157,7 +167,14 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000003',false);
-do $$ begin
+do $ begin
+ begin
+  perform * from public.get_seller_payable_summary();
+  raise exception 'inactive seller read Seller Payable summary';
+ exception when others then
+  if sqlerrm='inactive seller read Seller Payable summary' then raise; end if;
+  if sqlerrm not like '%Active seller account required%' then raise; end if;
+ end;
  begin
   perform public.request_seller_payout(1,'inactive seller attempt');
   raise exception 'inactive seller requested payout';
