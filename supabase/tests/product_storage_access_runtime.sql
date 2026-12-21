@@ -113,9 +113,13 @@ begin
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
   raise exception 'Entitled customer cannot resolve the purchased private product file';
  end if;
- if exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000042')) then
+ begin
+  perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000042');
   raise exception 'Customer received an unpurchased product file entitlement';
- end if;
+ exception when others then
+  if sqlerrm='Customer received an unpurchased product file entitlement' then raise; end if;
+  if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
 end $buyer_entitlement$;
 reset role;
 
