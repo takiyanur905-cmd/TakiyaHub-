@@ -3,7 +3,7 @@ set -euo pipefail
 export PGPASSWORD=postgres
 psql_cmd=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 
-"${psql_cmd[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false); select pg_sleep(0.35); select public.customer_cancel_refund_request('78000000-0000-0000-0000-000000000003','Customer requested cancellation before provider settlement')" >/tmp/refund-cancel-race.log 2>&1 &
+"${psql_cmd[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select pg_sleep(0.35); select public.admin_cancel_refund_request('78000000-0000-0000-0000-000000000003','Admin cancelled before provider processing started')" >/tmp/refund-cancel-race.log 2>&1 &
 cancel_pid=$!
 "${psql_cmd[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select pg_sleep(0.35); select public.admin_mark_refund_processing('78000000-0000-0000-0000-000000000003','Provider processing race contender')" >/tmp/refund-processing-race.log 2>&1 &
 processing_pid=$!
