@@ -47,7 +47,7 @@ before=$("${DB[@]}" -At -c "select count(*) from public.orders where customer_id
 lock_pid=$!
 sleep 0.35
 set +e
-"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$BUYER_ID',false); select public.create_order('[{\\"product_id\\":\\"$PRODUCT_ID\\",\\"quantity\\":1}]'::jsonb)" >/tmp/takiyahub-buyer-lock-b.log 2>&1
+"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$BUYER_ID',false); select public.create_order(jsonb_build_array(jsonb_build_object('product_id','$PRODUCT_ID','quantity',1)))" >/tmp/takiyahub-buyer-lock-b.log 2>&1
 order_status=$?
 set -e
 wait "$lock_pid"
