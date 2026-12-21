@@ -27,6 +27,8 @@ const required=[
  [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
  [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
  [edge.includes('account_deletion_blockers') && edge.includes('scheduled_for'),'worker must recheck blockers and cooling-off before deletion'],
+ [edge.includes('Deno.env.get("FRONTEND_URL")') && edge.includes('"Access-Control-Allow-Origin": configuredOrigin') && !edge.includes('"Access-Control-Allow-Origin": "*"'),'worker CORS must be restricted to the configured frontend origin'],
+ [edge.includes('deletion remains blocked') && edge.includes('if (refunds.error) return Response.json'),'missing or failed refund-schema checks must fail closed'],
  [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(browserConfig)),'service-role credentials must not appear in browser config']
 ];
 for(const [ok,message] of required)if(!ok)failures.push(message);
