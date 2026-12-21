@@ -20,7 +20,7 @@ This is the canonical Main-schema refund implementation for migrations 001–010
 - Refund allocation and event writes are not exposed to browser roles.
 - Refund events and financial allocations are append-only.
 - Customer cancellation is available only while the request is still unreviewed.
-- Trusted settlement RPC is service-role only; never expose service-role credentials in browser code.
+- Trusted settlement RPC checks the JWT role claim for `service_role` and is service-role only; never expose service-role credentials in browser code.
 
 ## Explicit boundaries
 - The migration does not call a bank, MFS, or payment provider. Provider integration, signature verification, merchant identity checks, webhook ingestion, retry policy and reconciliation remain backend/provider work and are not activated by this migration.
