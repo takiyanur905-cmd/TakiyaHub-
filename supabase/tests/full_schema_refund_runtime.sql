@@ -99,7 +99,7 @@ select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001'
 select public.admin_review_order_refund((select first_id from refund_test_ids),'approve',null);
 -- Approval is not settlement: both product downloads must remain available.
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  if (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000001'))<>1
     or (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000002'))<>1 then
    raise exception 'refund request/approval revoked digital access before settlement';
@@ -108,7 +108,7 @@ do $ begin
     or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000002') then
    raise exception 'Storage entitlement was revoked before refund settlement';
  end if;
-end $;
+end $$;
 reset role;
 
 -- Browser cannot call provider-confirmation RPC. A distinct admin first
@@ -143,7 +143,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  begin
   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000001');
   raise exception 'settled refunded product still has a download entitlement';
@@ -158,10 +158,10 @@ do $ begin
     or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000002') then
    raise exception 'non-refunded product lost download access after a partial refund';
  end if;
-end $;
+end $$;
 reset role;
 
-do $ declare v_alloc bigint; v_tx uuid; v_count integer;
+do $$ declare v_alloc bigint; v_tx uuid; v_count integer;
 begin
  select sum(amount_minor)::bigint into v_alloc from public.refund_allocations
   where refund_id=(select first_id from refund_test_ids);
