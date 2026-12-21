@@ -28,7 +28,7 @@ run_request() {
       '$payment_id',
       jsonb_build_array(jsonb_build_object(
         'order_item_id','$item_id',
-        'amount_minor',4000
+        'amount_minor',2000
       )),
       'Concurrent item refund reservation $label'
     );
