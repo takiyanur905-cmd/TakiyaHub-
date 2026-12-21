@@ -1,44 +1,70 @@
 # TakiyaHub release status — 2026-12-21
 
-## Current state
+## Current release state
+
 - Repository: `takiyanur905-cmd/TakiyaHub-`
 - Release PR: #4, base `main`, head `fix/seller-payable-net-earnings`.
-- PR remains Draft/Open and is not merged or deployed.
-- Canonical Supabase project: TakiyaHub (`botosranvfrifjfudbtc`). Staging (`gfayftyjrbpxnajxtcve`) is a separate legacy schema generation.
-- Migration 013 and the initial 0% commission policy are branch-only. Do not apply them to Live without the owner's separate approval.
-- No live payment, refund, payout, seller transfer, user signup, or email was initiated during this accounting correction.
+- PR remains Draft/Open; it is not merged or deployed.
+- Canonical Supabase project: TakiyaHub (`botosranvfrifjfudbtc`). Staging (`gfayftyjrbpxnajxtcve`) is a separate schema generation and is not a source for Main migrations.
+- No Live migration, RLS/grant, user creation, payment, refund, payout, provider connection, email, or paid service was initiated during this batch.
 
 ## Owner-approved accounting contract
-- Initial Marketplace commission: **0%**. Owner approved branch design and disposable tests on 2026-12-21 and explicitly required notice before any Live application.
-- Under the current order contract (BDT captured amount equals order line subtotal; no separate shipping, tax, discount, or fee components), total Seller NET equals captured gross.
-- Marketplace commission income = 0; retained clearing residual = 0.
-- Multi-seller allocation is proportional to each seller's gross sales; deterministic Largest Remainder distributes any leftover paisa.
-- Seller NET is seller payable, never Marketplace income.
-- Partial refunds reduce Seller NET proportionally using cumulative refund targets and incremental deltas. Any negative seller payable caused by a prior payout is offset by future Seller NET before another payout request.
-- Do not silently change the 0% rate or accounting basis. Any new rate/formula requires fresh owner approval.
 
-## Latest CI state
-- Latest branch head: `28c4e64a5e135f8e93df3d6707b21ee792b835c6`.
-- Latest workflow run for that head: PR run `50725758705` (#818), queued at the time this document was updated. Push run `50725753190` (#817) was also queued.
-- Previous run `50725588269` (#815) proved payout maker-checker, isolated Seller NET payable lifecycle, migration inventory, and static checks passed. The full-schema job failed in the payment-earning SQL test because two RAISE messages still contained unescaped `0%`; those messages have now been corrected in commit `28c4e64`.
-- Do not treat queued runs as passing. Recheck the latest head's complete six-job workflow before marking the database release gate green.
+- Initial Marketplace commission: **0%**.
+- Under the current order contract (BDT captured amount equals item subtotal, with no separate tax/shipping/discount/fee fields), total Seller NET equals captured gross.
+- Marketplace commission income = 0; retained residual = 0.
+- Multi-seller Seller NET is allocated proportionally by seller gross line value; leftover paisa uses deterministic Largest Remainder with seller UUID tie-break.
+- Seller NET is seller payable, never Marketplace revenue.
+- Partial refunds reverse Seller NET proportionally using cumulative targets and incremental deltas. Multi-seller cumulative refund targets also use Largest Remainder so per-seller reversals sum exactly to refund gross.
+- Seller debt created after a prior payout is offset by future Seller NET before another payout can be requested.
+- Any change to commission rate/formula requires fresh owner approval.
 
-## Completed branch-only work
-- Migration 013 prepares seller payable recognition for the approved 0% initial rate.
-- Full-schema tests cover multi-seller allocation, zero Marketplace income/residual, payment idempotency, rejection of invalid amount/currency/nonzero fee, browser-role denial, and payout consumption of accrued Seller NET.
-- Staging-specific draft tests cover refund delta/maker-checker, cumulative partial-refund logic, concurrent refund completion, and payout settlement races. Staging is not canonical and those tests do not create a Main-schema refund implementation.
-- Static security inventory documents 19 public SECURITY DEFINER functions in the canonical schema: 14 authenticated-callable, one service-role-only trusted payment RPC, three trigger-only functions, and one internal ledger helper. Static checks are not a substitute for adversarial JWT runtime tests or independent review.
+## Branch-only implementation added in this batch
+
+1. Fixed the stale zero-commission payment test assertion. CI runs #829 and #830 subsequently passed all six jobs on commit `8efccfcb`; this was before the new refund lifecycle and its tests were added.
+2. Added Main-schema refund draft `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql`:
+   - customer-owned refund request and reservation;
+   - admin approval and different-admin completion;
+   - payment-row locking and cumulative refund cap;
+   - per-seller Largest Remainder cumulative targets and incremental Seller NET adjustments;
+   - balanced refund journals, provider-reference uniqueness and audit events;
+   - seller debt recovery through future Seller NET;
+   - full refund changes order/payment state; completed-order eligibility and entitlement decisions remain blocked/open.
+3. Added disposable Main-schema refund runtime tests for multi-seller partial/full refunds, payout debt, future NET offset, maker-checker, idempotency, journal balance, cross-customer RLS and state transitions.
+4. Added a separate concurrent Main-schema refund completion fixture and race script. It verifies two concurrent, non-overlapping refund completions serialize against the same payment.
+5. Added branch-only product Storage MIME allowlist draft and PostgreSQL metadata/bucket tests. The product bucket remains private and 50 MiB; the branch draft restricts MIME types and rejects generic binary/HTML metadata.
+6. Added Main-schema adversarial JWT/RLS/RPC tests for customer ownership, profile role escalation, seller scoping, inactive seller rejection, admin-only RPCs and private payment visibility.
+7. Updated the live schema inventory and SECURITY DEFINER review with fresh read-only catalog/Advisor findings.
+
+All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabase/migrations/`. They are not applied to either Supabase project.
+
+## Fresh live inventory — read-only
+
+- 14 public Marketplace tables exist; all 14 have RLS enabled; zero public tables without RLS.
+- Live migration history includes Marketplace migrations 001–012. Migration 013 is not applied.
+- Auth users: 0; orders: 0; payment records: 0; ledger transactions: 0; ledger entries: 0; payout requests: 0.
+- Both Marketplace Storage buckets are private. Seller evidence allows PDF/JPEG/PNG with a 10 MiB limit. Product files have a 50 MiB limit but the live `allowed_mime_types` value is NULL. Both buckets currently contain zero objects.
+- Supabase Security Advisor reports 14 authenticated-callable SECURITY DEFINER functions; source/ACL review found no anon EXECUTE grant on the reviewed Marketplace RPCs. Do not revoke authenticated grants wholesale.
+- Performance Advisor reports 17 foreign keys without covering indexes; review query patterns before adding indexes.
+- The frontend repository config contains the public Supabase URL and publishable key, not a service-role key. No verified public TakiyaHub deployment URL/Render service has been established.
+- No payment/refund provider is connected. Payout settlement records an externally completed transfer; it does not send money. Frontend payout settlement and digital file transfer remain fail-closed.
+
+## CI status
+
+- The last known fully green six-job run is #830 on the pre-refund commit `8efccfcb`.
+- Subsequent runs exposed a stale assertion, a missing temporary-fixture grant, a missing policy-gate label, and an ambiguous refund adjustment aggregate. Those issues were corrected in later branch commits.
+- The current head's CI is still being re-run after the Main refund/RLS/Storage additions. Do not treat queued or in-progress jobs as passing. Check the latest Actions run and all six jobs before closing this gate.
 
 ## Remaining release blockers
-1. **Main-schema refund lifecycle:** canonical schema still needs refund records/RPC, cumulative partial-refund delta posting, balanced journals, idempotency, concurrent completion protection, and integration with seller debt/future NET. Staging draft tests do not close this.
-2. **Real Auth/JWT/RLS tests:** customer, seller, inactive account, admin, wrong-role, cross-user identifiers, role revocation/token refresh, and two-admin separation need real role-isolated sessions.
-3. **Auth lifecycle:** real signup, login, logout, password recovery, session refresh, and email delivery are unverified.
-4. **Browser acceptance:** desktop/mobile routes, direct-route refresh, seller application/evidence upload and admin review, product moderation, order lifecycle, and private digital download require real browser/API testing.
-5. **Storage security:** verify actual private object ownership, signed URL expiry, MIME allowlist, size limits, and download behavior end-to-end.
-6. **Payment/refund provider:** no provider is configured. Signed webhook verification, amount/currency validation, idempotency, settlement and refund integration must be implemented and tested only after disclosure of any cost and owner approval.
-7. **Independent security/accounting review:** required before production release.
-8. **Frontend deployment:** public Supabase URL and anon/publishable key must be configured safely; never expose service-role credentials. No verified TakiyaHub Render production service or public user URL is currently established.
-9. **Live migration decision:** migration 013 is not live-applied. Present exact migration, backup/rollback plan and impact before asking for separate explicit Live approval.
+
+1. Complete all six CI jobs on the latest head, including Main refund lifecycle, concurrent refund completion, and product Storage MIME tests.
+2. Run real Auth/JWT tests with actual customer, seller, inactive seller, admin A/B sessions. The live Auth user count is zero, so these cannot be certified against Live now.
+3. Run real Storage upload/download, cross-seller denial, MIME rejection, size limits, signed URL expiry and content-signature validation. Live product bucket MIME allowlist is currently NULL and no test objects exist.
+4. Verify desktop/mobile browser routes, refresh, signup/login/logout/password recovery, seller onboarding, product moderation and order journeys. No verified deployed frontend URL or browser test environment is established.
+5. Select and configure a payment/refund provider only after reviewing BDT methods, fees, contracts, signed webhook verification, refund APIs, payout capability and cost. No provider is connected.
+6. Complete independent security/accounting review, including SECURITY DEFINER call graph, RLS, ledger classification and refund lifecycle.
+7. Present exact migration, backup/rollback plan, expected impact and request separate approval before applying migration 013, refund SQL, Storage policy changes or any other Live changes.
 
 ## Release decision
-**NOT RELEASED — not 100% complete.** Keep PR #4 Draft/Open. No production payment/refund/payout or digital delivery may be enabled until all blockers are closed and the owner separately approves Live rollout.
+
+**NOT RELEASED — not 100% complete.** Keep PR #4 Draft/Open. Do not accept live customer funds or enable refund, payout settlement or digital file transfer until all applicable gates pass and the owner separately approves Live rollout.
