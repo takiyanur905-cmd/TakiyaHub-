@@ -127,6 +127,13 @@ The active PR branch and the recovered source branch do not have the same migrat
 
 This is a separate hard blocker from SQL-source recovery. The active PR's migration 011 cannot be treated as a directly applicable next migration on Main, and its version collides with a different migration in the recovered source branch. Do not rename/re-version it blindly: first reconcile the canonical migration lineage, dependency order, and Main-only foundation changes, then assign a unique forward-only version for the refund migration and update every CI/script/document reference together.
 
+
+## Additional source-branch search and CI evidence
+
+A branch search found `foundation/core-platform` and `fix/quarantine-legacy-migrations`. The quarantine branch contains only a partial marketplace migration set (001–009), not the missing Main legacy SQL. The foundation branch contains a separate numbered 0001–0027 schema lineage with materially different object names and workflows (for example `payments`/`payouts`/`refunds` and `*_paisa` columns versus the live Main `payment_records`/`seller_payout_requests` and `*_minor` model). It is not a safe source to relabel as the exact 2026 Main legacy migrations without a table/function-level provenance map. No missing legacy SQL source has yet been recovered.
+
+The latest PR-head CI run associated with commit `2f987012af59df0d1a919b75aae0ae3348babf5f` is run `50824088044`; all five jobs completed successfully: static checks, migration release gate, payout maker-checker PostgreSQL test, Staging payout maker-checker draft test, and full-schema PostgreSQL release gate. The full-schema job applied the active PR's own canonical migrations 001–011 to a disposable fixture and passed its refund, payout, auth-trigger, earning-recognition, and concurrency tests. This is not a replay of the 30-entry Main history and does not clear the Main compatibility blocker.
+
 ## Release-gate decision
 
 **Still blocked — do not apply migration 011 to Main yet.**
