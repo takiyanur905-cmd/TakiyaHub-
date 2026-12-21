@@ -72,8 +72,8 @@ Deno.serve(async (req: Request) => {
 
   // Recheck open refunds for every customer/seller order associated with the user.
   try {
-    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id));
-    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id));
+    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("created_at"));
+    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("order_id"));
     const related = [...new Set([...customerOrders.map(x=>x.id),...sellerOrders.map(x=>x.order_id)])];
     for (let i=0;i<related.length;i+=100) {
       const refunds = await admin.from("refund_requests").select("id")
@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
 
   // Capture private object paths before preparing anonymization. Metadata is retained
   // until Storage removal succeeds, so failures remain safely retryable.
-  const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("product_files").select("bucket_id,object_path").eq("uploaded_by",request.user_id)).catch(() => null);
+  const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("product_files").select("bucket_id,object_path").eq("uploaded_by",request.user_id).order("product_id")).catch(() => null);
   if (!files) {
     return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
   }
@@ -113,7 +113,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const existing = await admin.auth.admin.getUserById(request.user_id);
-  if (existing.data?.user && !existing.data.user.deleted_at) {
+  const authUserDeletedAt = (existing.data?.user as ({ deleted_at?: string | null } | undefined))?.deleted_at;
+  if (existing.data?.user && !authUserDeletedAt) {
     const removed = await admin.auth.admin.deleteUser(request.user_id, true);
     if (removed.error) {
       return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
