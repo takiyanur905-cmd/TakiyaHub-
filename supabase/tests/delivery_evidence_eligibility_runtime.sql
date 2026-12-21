@@ -262,4 +262,56 @@ begin
 end $$;
 reset role;
 
+-- Mixed cart: one downloaded digital item plus one undelivered service item.
+-- The current release draft must reject it rather than allocate refund value to
+-- an ineligible line until item-level refund allocation is implemented.
+insert into public.orders(
+ id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor
+) values(
+ '71000000-0000-0000-0000-000000000004',
+ '21000000-0000-0000-0000-000000000001',
+ 'pending_payment','BDT',11000,0,11000
+);
+insert into public.order_items(
+ order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,
+ quantity,line_total_minor,delivery_type_snapshot
+) values
+ ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000021',
+  '11000000-0000-0000-0000-000000000001','Mixed digital line',5000,1,5000,'digital_file'),
+ ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000022',
+  '11000000-0000-0000-0000-000000000001','Mixed service line',6000,1,6000,'service');
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_payment(
+ '71000000-0000-0000-0000-000000000004',
+ 'test-provider','DELIVERY-EVIDENCE-MIXED-0001',11000,11000,'BDT'
+);
+select public.record_digital_access_grant(
+ (select id from public.order_items
+   where order_id='71000000-0000-0000-0000-000000000004'
+     and delivery_type_snapshot='digital_file'),
+ 'backend-request-mixed-cart-0001','file-version-sha256-mixed-0001'
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $
+begin
+ begin
+   perform public.request_order_refund(
+    (select id from public.payment_records
+      where order_id='71000000-0000-0000-0000-000000000004'),
+    100,'mixed cart eligibility test'
+   );
+   raise exception 'mixed eligible/ineligible cart refund unexpectedly succeeded';
+ exception when others then
+   if sqlerrm='mixed eligible/ineligible cart refund unexpectedly succeeded' then raise; end if;
+   if sqlerrm not like '%Mixed eligible and delivered items%' then raise; end if;
+ end;
+end $;
+reset role;
+
 select 'delivery evidence runtime checks passed' as result;
