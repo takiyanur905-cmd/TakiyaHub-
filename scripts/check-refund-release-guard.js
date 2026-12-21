@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const app = fs.readFileSync('app.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const migrationsDir = 'supabase/migrations';
-const files = fs.readdirSync(migrationsDir).filter(x => /^20261220000[1-9]00_.*\.sql$/.test(x));
+const files = fs.readdirSync(migrationsDir).filter(x => /^\d{14}_.+\.sql$/.test(x));
 const sql = files.map(x => fs.readFileSync(migrationsDir + '/' + x, 'utf8')).join('\n');
 const failures = [];
 
