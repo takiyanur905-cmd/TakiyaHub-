@@ -185,7 +185,7 @@ do $$ begin
   raise exception 'wrong currency unexpectedly accepted';
  exception when others then
   if sqlerrm='wrong currency unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Invalid verified payment details%' then raise; end if;
+  if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
  begin
   perform public.record_verified_order_payment(
@@ -207,7 +207,7 @@ do $$ begin
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
   if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- Authenticated browser sessions cannot invoke the trusted posting function.
