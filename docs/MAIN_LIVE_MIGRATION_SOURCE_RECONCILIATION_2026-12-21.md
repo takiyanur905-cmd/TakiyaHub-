@@ -80,6 +80,19 @@ The following Main tables each returned zero rows at inspection time:
 
 This reduces the amount of existing business data to reconcile, but does not prove that no other dependent rows or manually-created database objects exist.
 
+
+## Newly confirmed migration-version and chain mismatch
+
+The active PR branch and the recovered source branch do not have the same migration inventory:
+
+- `finance-settlement-main-schema` contains `20261220001100_order_refund_lifecycle.sql` as its migration 011.
+- `fix/seller-payable-net-earnings` contains a different file with the same version, `20261220001100_profiles_self_update_column_grants.sql`, followed by `20261220001200_seller_application_legal_documents.sql`.
+- Main's live history records the latter logical changes under different versions: `20261220230351_profiles_self_update_column_grants` and `20261220233145_seller_application_legal_documents`.
+- Main also contains earlier foundation/legacy migrations absent from the active PR's canonical migration fixture, including `20261220115754` through `20261220122927` and `20261220224745_remove_legacy_game_demo_wallet_tables`.
+- Main's latest recorded migration is `20261221080926`, while the PR refund migration is version `20261220001100`; therefore the PR's migration timestamp is older than already-applied Main history.
+
+This is a separate hard blocker from SQL-source recovery. The active PR's migration 011 cannot be treated as a directly applicable next migration on Main, and its version collides with a different migration in the recovered source branch. Do not rename/re-version it blindly: first reconcile the canonical migration lineage, dependency order, and Main-only foundation changes, then assign a unique forward-only version for the refund migration and update every CI/script/document reference together.
+
 ## Release-gate decision
 
 **Still blocked — do not apply migration 011 to Main yet.**
