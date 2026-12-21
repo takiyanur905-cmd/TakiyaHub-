@@ -369,11 +369,21 @@ begin
   if p_order_item_id is null then return true; end if;
   if not v_has_requests and not v_has_items then return false; end if;
   if v_has_requests is distinct from v_has_items then return true; end if;
-  execute 'select exists(
-    select 1 from public.refund_request_items rri
-    join public.refund_requests rr on rr.id=rri.refund_request_id
-    where rri.order_item_id=$1 and rr.status=''completed''
-  )' into v_refunded using p_order_item_id;
+  execute 'select
+    exists(
+      select 1 from public.refund_request_items rri
+      join public.refund_requests rr on rr.id=rri.refund_request_id
+      where rri.order_item_id=$1 and rr.status=''completed''
+    )
+    or exists(
+      select 1 from public.order_items oi
+      join public.refund_requests rr on rr.order_id=oi.order_id
+      where oi.id=$1 and rr.status=''completed''
+        and not exists(
+          select 1 from public.refund_request_items rri
+          where rri.refund_request_id=rr.id
+        )
+    )' into v_refunded using p_order_item_id;
   return coalesce(v_refunded,false);
 end $$;
 revoke all on function public.order_item_has_settled_refund(uuid) from public,anon,authenticated;
