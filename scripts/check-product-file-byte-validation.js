@@ -35,7 +35,9 @@ const requiredEdge = [
   'req.headers.get("Origin") !== allowedOrigin', 'Content-Type must be application/json',
   'Request body too large',
   'auth.getUser()', 'SUPABASE_SERVICE_ROLE_KEY', 'admin.storage.from(file.bucket_id).download',
-  'blob.size !== Number(file.byte_size)', 'crypto.subtle.digest("SHA-256", bytes)',
+  'blob.size !== Number(file.byte_size)', 'admin.schema("storage").from("objects")',
+  'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
+  'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
   'ZIP-based office/EPUB containers require archive-entry inspection; fail closed',
 ];
@@ -54,6 +56,8 @@ for (const x of [
   'Seller changed a submitted Storage object during review',
   'Authenticated user forged trusted content validation',
   'Trusted byte validation passed',
+  'Stale Storage object version accepted',
+  'Same-path Storage replacement retained stale validation',
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
 console.log('Trusted product-file byte-validation source contract passed.');
