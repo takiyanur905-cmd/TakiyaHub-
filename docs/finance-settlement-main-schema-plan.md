@@ -52,4 +52,4 @@ Do not use the older Staging-shaped payout/refund SQL drafts as production migra
 
 ## Safety boundary
 
-This branch is isolated from `main`. No production or staging Supabase schema has been changed, no migration has been applied, and no PR has been merged or deployed. The next implementation must use a new forward-only migration built against the canonical Main Schema and disposable PostgreSQL fixtures before any live rollout is considered.
+This branch is isolated from `main`. No production or staging Supabase schema has been changed, no migration has been applied, and no PR has been merged or deployed. The refund implementation now uses forward-only migration `20261221100000_order_refund_lifecycle.sql`, built against the captured Main marketplace catalog and a disposable compatibility fixture. CI run `50829780788` passed all five jobs before the final version-only rebase; the re-versioned branch is undergoing a fresh CI run. No live rollout is authorized.
