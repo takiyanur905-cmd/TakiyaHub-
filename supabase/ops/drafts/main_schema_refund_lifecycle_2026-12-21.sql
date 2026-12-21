@@ -39,13 +39,13 @@ alter table public.refund_requests
   add column if not exists review_class text not null default 'standard';
 alter table public.refund_requests
   add column if not exists eligibility_checked_at timestamptz not null default now();
-do $ begin
+do $$ begin
   if not exists(select 1 from pg_constraint where conname='refund_requests_review_class_check'
     and conrelid='public.refund_requests'::regclass) then
     alter table public.refund_requests add constraint refund_requests_review_class_check
       check (review_class in ('standard','exception_review'));
   end if;
-end $;
+end $$;
 
 create unique index if not exists refund_requests_provider_reference_uq
   on public.refund_requests(provider_reference)
