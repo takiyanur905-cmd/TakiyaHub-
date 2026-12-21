@@ -8,6 +8,7 @@ DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 refund_id="$("${DB[@]}" -At -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false); select public.request_order_refund('71000000-0000-0000-0000-000000000002',5000,'Concurrent refund settlement race test')" | tail -n1)"
 if [[ -z "$refund_id" ]]; then echo "Failed to create refund race fixture" >&2; exit 1; fi
 "${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select public.admin_review_order_refund('$refund_id','approve',null)"
+"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select public.confirm_order_refund_settlement('$refund_id')"
 
 # Two trusted backend settlement workers race with separate finance actor evidence.
 "${DB[@]}" -c "set role service_role; select set_config('request.jwt.claim.role','service_role',false); select pg_sleep(0.5); select public.record_verified_order_refund('$refund_id','test-provider','REFUND-RACE-B-0001','22000000-0000-0000-0000-000000000002')" >/tmp/refund-race-b.log 2>&1 &
