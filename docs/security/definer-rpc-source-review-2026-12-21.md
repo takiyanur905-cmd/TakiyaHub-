@@ -39,3 +39,25 @@ All 14 functions have an explicit ACL granting EXECUTE to `authenticated` and th
 ## Release decision
 
 This is a source-and-grant review only, not an independent penetration test or runtime authorization certification. Do not revoke authenticated EXECUTE grants wholesale: the frontend relies on these RPCs and each function has a specific authorization boundary. Do not apply any live changes based on this document alone.
+
+## Follow-up source review — 2026-12-21
+
+A second pass traced the callable functions into their table policies, triggers, and downstream helpers. This was a source review against the branch head, not a live catalog re-query.
+
+### Call-chain findings
+
+- **Identity and Admin boundary:** `is_admin()` reads the current `profiles` row for `auth.uid()` and requires both `role='admin'` and `is_active=true`. Admin RPCs call this helper rather than trusting a client-supplied role claim. The stale-Admin-JWT regression now verifies immediate loss of Admin access after the authoritative profile role changes.
+- **Order creation:** `create_order` accepts only an active customer, parses a bounded JSON item array, rejects duplicate IDs and invalid quantities, locks product/seller rows for share, and derives price, seller, currency and totals from published database rows. It does not accept client totals or seller IDs. `cancel_unpaid_order` is scoped to the caller's own pending-payment order.
+- **Seller projections and balances:** `get_seller_order_items` and `get_seller_payable_summary` check the current active seller profile and filter by `auth.uid()`. The order projection omits buyer contact details and other sellers' lines. Payout requests lock the seller payable account before calculating outstanding reservations; a unique open-request index provides a second concurrency guard.
+- **Payout administration:** `admin_review_seller_payout` locks the request, requires an active Admin, enforces distinct approver/payer identities, validates the external reference, checks the seller liability balance, and writes the journal and status transition in one transaction. The payout event trigger is SECURITY DEFINER only for append capture; event mutation is rejected and client insert/update/delete grants are absent.
+- **Digital file entitlement:** `can_read_digital_product_file` safely rejects null/malformed product-folder identifiers and requires the caller's own verified paid order, eligible order status, published digital product, and active seller. The Storage read policy separately scopes the object to the private product bucket and product UUID folder. `get_entitled_product_file` returns only file metadata for the caller's own qualifying order; it does not expose payment records.
+- **Seller evidence and listing approval:** product listing approval checks active seller status and, for digital files, joins file metadata to the actual private Storage object. Seller application approval now additionally verifies the exact private evidence object exists; a metadata-only row is insufficient.
+- **Function hardening:** the branch's ACL regression checks the exact authenticated SECURITY DEFINER RPC inventory, function ownership mode, empty search_path, and PUBLIC/anon/authenticated EXECUTE expectations. No broad authenticated EXECUTE revocation is recommended because these are intentional application RPCs with per-function guards.
+
+### Runtime evidence already present in the branch
+
+The disposable full-schema CI suite includes adversarial customer/seller/Admin JWT tests, cross-customer order isolation, seller-only order projection, inactive-seller denial, stale-Admin-JWT revocation, product Storage seller-folder isolation, paid-buyer entitlement, unentitled-buyer denial, payout maker-checker, payout event immutability, and duplicate transfer-reference rollback. The latest full Quality workflow passed 7/7 and the combined Refund/Delivery workflow passed on commit `1d748c1ec7125cc8211abbb969d12d9f24086a08`.
+
+### Residual blockers — unchanged
+
+These source/runtime checks do not certify the hosted Supabase Storage HTTP API, actual signed-download expiry, uploaded file byte signatures, hosted Auth email/session delivery, real provider sandbox/webhook behaviour, or production browser deployment. The 14 RPCs have not received an independent third-party penetration test. No live schema change, user creation, provider connection, transfer, merge, or deployment is authorized by this review.
