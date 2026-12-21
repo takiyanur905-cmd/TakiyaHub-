@@ -296,8 +296,8 @@ document.addEventListener('click',async e=>{
   const {error}=await db.rpc('deactivate_own_account',{p_reason:reason});
   if(error){say('accountLifecycleMsg','অ্যাকাউন্ট বন্ধ হয়নি: '+error.message);return;}
   const {error:signOutError}=await db.auth.signOut({scope:'global'});
-  if(signOutError){await db.auth.signOut({scope:'local'});say('accountLifecycleMsg','অ্যাকাউন্ট বন্ধ হয়েছে; সব ডিভাইস থেকে সাইন-আউট নিশ্চিত হয়নি। বর্তমান ডিভাইস থেকে সাইন-আউট করা হয়েছে।');return refresh();}
-  say('accountLifecycleMsg','অ্যাকাউন্ট সাময়িকভাবে বন্ধ হয়েছে এবং সব সেশনের রিফ্রেশ টোকেন বাতিলের অনুরোধ সম্পন্ন হয়েছে।');
+  if(signOutError){await db.auth.signOut({scope:'local'});say('authMsg','অ্যাকাউন্ট বন্ধ হয়েছে; সব ডিভাইস থেকে সাইন-আউট নিশ্চিত হয়নি। বর্তমান ডিভাইস থেকে সাইন-আউট করা হয়েছে।');return refresh();}
+  say('authMsg','অ্যাকাউন্ট সাময়িকভাবে বন্ধ হয়েছে এবং সব সেশনের রিফ্রেশ টোকেন বাতিলের অনুরোধ সম্পন্ন হয়েছে।');
   return refresh();
  }
  if(b.id==='requestReactivationBtn'){
