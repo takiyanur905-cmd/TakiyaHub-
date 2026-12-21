@@ -83,3 +83,23 @@ PR #10 contains adversarial disposable-database tests for cross-customer order c
 - No Live DDL/DML, migration, feature-flag change, payment/refund/payout, provider action, deployment, or money movement was performed.
 - Do not merge or apply this note as a migration.
 - Do not enable refunds until the accounting classification and current-Main refund lifecycle are implemented and independently reviewed.
+
+
+### Current Live chart-of-accounts snapshot (read-only, 2026-12-22)
+
+A fresh read-only query inspected the current Marketplace `ledger_accounts` joined to `ledger_entries`. It found six platform-level active BDT accounts; every account had zero debit and zero credit entries at inspection time:
+
+| Code | Account | Type | Current observed activity |
+|---|---|---|---:|
+| 1000 | Payment Clearing | Asset | 0 |
+| 2000 | Seller Payable (platform-level control account) | Liability | 0 |
+| 2100 | Customer Refund Payable | Liability | 0 |
+| 2200 | Marketplace Retained Amount - Pending Classification | Liability | 0 |
+| 4000 | Marketplace Commission Revenue | Income | 0 |
+| 5000 | Payment Processing Expense | Expense | 0 |
+
+The same read-only inspection confirmed that the current payment-recognition RPC credits account code `2200` only for the residual `captured amount - total Seller NET`. The currently approved 0% commission path requires total Seller NET to equal the captured amount, so that residual is zero under the present policy. The RPC explicitly describes 2200 as a retained liability pending fee/tax/shipping classification, not Marketplace income.
+
+**Accounting boundary:** Account 2100 is already a customer-refund *liability* account, but that fact alone does not identify the correct debit-side classification for recognizing a refund. Account 4000 is commission income and 5000 is payment-processing expense; neither should be repurposed as refund debit without the owner/accountant's explicit accounting decision. The chart snapshot therefore confirms the existing unresolved question; it does not resolve it. No account was created, renamed, reclassified, or posted to.
+
+The catalog and ledger-entry totals were read only. The six accounts were platform-level (`seller_id IS NULL`) in this snapshot; Seller Payable balances remain seller-specific liability accounts created by verified payment recognition when real seller earnings are posted.
