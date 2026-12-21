@@ -9,7 +9,7 @@ insert into public.products(
  'Test description','test',1000,'BDT','digital_file','pending_review'
 );
 insert into storage.objects(id,bucket_id,name,metadata) values (
- '51000000-0000-0000-0000-000000000043','takiya-product-files',
+ '51000000-0000-0000-0000-000000000044','takiya-product-files',
  '72000000-0000-0000-0000-000000000043/content.pdf',
  '{"mimetype":"application/pdf","size":1024}'::jsonb
 );
