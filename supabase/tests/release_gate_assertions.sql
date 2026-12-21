@@ -591,6 +591,6 @@ begin
     raise exception 'A public materialized view is directly readable by browser roles';
   end if;
 
-end $;
+end $$;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
