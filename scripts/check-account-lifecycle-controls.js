@@ -3,6 +3,7 @@ const app = fs.readFileSync('app.js','utf8');
 const html = fs.readFileSync('index.html','utf8');
 const sql = fs.readFileSync('supabase/migrations/20261222000100_account_lifecycle_controls.sql','utf8');
 const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
+const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const failures=[];
 const required=[
  [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
@@ -18,7 +19,7 @@ const required=[
  [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
  [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
  [edge.includes('account_deletion_blockers') && edge.includes('scheduled_for'),'worker must recheck blockers and cooling-off before deletion'],
- [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(fs.readFileSync('config.js','utf8').replace(/\/\/[^\n]*/g,''))),'service-role credentials must not appear in browser config']
+ [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(browserConfig)),'service-role credentials must not appear in browser config']
 ];
 for(const [ok,message] of required)if(!ok)failures.push(message);
 if(failures.length){console.error('Account lifecycle contract failed:\\n- '+failures.join('\\n- '));process.exit(1);}
