@@ -74,7 +74,7 @@ do $$ begin
    where n.nspname='public' and p.proname='record_verified_order_refund'
    and p.prosecdef and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting)
      where s.setting='search_path=""')
-   and pg_get_functiondef(p.oid) like '%auth.role() is distinct from ''service_role''%'
+   and pg_get_functiondef(p.oid) like '%auth.jwt()->>''role''%'
    and pg_get_functiondef(p.oid) like '%A different finance administrator must confirm refund settlement%') then
   raise exception 'Refund settlement trusted backend or maker-checker guard is missing';
  end if;
