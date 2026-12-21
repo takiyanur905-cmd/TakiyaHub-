@@ -164,6 +164,22 @@ end $$;
 revoke all on function public.request_order_refund(uuid,bigint,text) from public,anon;
 grant execute on function public.request_order_refund(uuid,bigint,text) to authenticated;
 
+create or replace function public.cancel_order_refund_request(p_refund_id uuid)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $
+declare v_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  update public.refund_requests
+    set status='cancelled',updated_at=now()
+    where id=p_refund_id and buyer_id=auth.uid() and status='requested';
+  get diagnostics v_count=row_count;
+  return v_count=1;
+end $;
+revoke all on function public.cancel_order_refund_request(uuid) from public,anon;
+grant execute on function public.cancel_order_refund_request(uuid) to authenticated;
+
 create or replace function public.admin_review_order_refund(
   p_refund_id uuid,p_decision text,p_reason text default null
 ) returns void
