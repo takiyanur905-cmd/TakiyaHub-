@@ -12,6 +12,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check account deletion Edge Function
+        run: deno check supabase/functions/process-account-deletion/index.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
