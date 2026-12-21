@@ -93,7 +93,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','32000000-0000-0000-0000-000000000001',false);
-do $$
+do $
 begin
   if (select count(*) from public.seller_application_documents) <> 2 then
     raise exception 'Admin cannot see the full seller evidence review queue';
@@ -101,7 +101,53 @@ begin
   if (select count(*) from storage.objects where bucket_id='seller-application-documents') <> 2 then
     raise exception 'Admin cannot inspect all private seller evidence objects';
   end if;
-end $$;
+end $;
 reset role;
 
-\echo 'Migration 012 seller evidence owner/admin RLS runtime tests passed.'
+-- Seller A deletes the uploaded object while the application is still pending.
+-- The metadata row intentionally remains; approval must fail closed.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','31000000-0000-0000-0000-000000000001',false);
+delete from storage.objects
+ where bucket_id='seller-application-documents'
+   and name='31000000-0000-0000-0000-000000000001/41000000-0000-0000-0000-000000000001/trade-license.pdf';
+reset role;
+
+-- Admin cannot approve Seller A with a stale metadata row and missing object.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','32000000-0000-0000-0000-000000000001',false);
+do $
+declare v_blocked boolean := false;
+begin
+  begin
+    perform public.review_seller_application(
+      '41000000-0000-0000-0000-000000000001',true,'Evidence reviewed'
+    );
+  exception when others then
+    if sqlerrm <> 'Required business credential file is missing from private Storage' then
+      raise;
+    end if;
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'Admin approved seller application after its Storage object was deleted';
+  end if;
+  if (select status from public.seller_applications
+       where id='41000000-0000-0000-0000-000000000001') <> 'pending' then
+    raise exception 'Seller A application changed despite missing credential object';
+  end if;
+
+  -- Seller B still has the exact object, so the valid approval path remains usable.
+  perform public.review_seller_application(
+    '41000000-0000-0000-0000-000000000002',true,'Evidence verified'
+  );
+  if (select role from public.profiles
+       where id='31000000-0000-0000-0000-000000000002') <> 'seller' then
+    raise exception 'Valid seller application was not promoted';
+  end if;
+end $;
+reset role;
+
+\echo 'Seller evidence owner/admin RLS and live-object approval guard tests passed.'
