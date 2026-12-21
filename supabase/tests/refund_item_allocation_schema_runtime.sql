@@ -20,9 +20,29 @@ begin
   ) or not exists (
     select 1 from information_schema.columns
     where table_schema='public' and table_name='refund_request_items'
+      and column_name='delivery_type_snapshot' and is_nullable='NO'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='refund_request_items'
+      and column_name='eligibility_class' and is_nullable='NO'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='refund_request_items'
       and column_name='amount_minor' and is_nullable='NO'
   ) then
-    raise exception 'required immutable item/seller/amount allocation fields are missing';
+    raise exception 'required immutable item/seller/delivery/eligibility/amount allocation fields are missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.refund_request_items'::regclass
+      and conname='refund_request_items_delivery_type_check'
+  ) or not exists (
+    select 1 from pg_constraint
+    where conrelid='public.refund_request_items'::regclass
+      and conname='refund_request_items_eligibility_class_check'
+  ) then
+    raise exception 'delivery-type or eligibility-class snapshot constraints are missing';
   end if;
 
   if not exists (
