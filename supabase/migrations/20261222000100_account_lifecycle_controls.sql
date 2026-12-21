@@ -382,7 +382,7 @@ grant select on public.account_deletion_blockers to service_role;
 create or replace function public.prepare_account_deletion(p_request_id uuid)
 returns uuid language plpgsql set search_path = ''
 as $$
-declare v_user uuid; v_status text; v_due timestamptz;
+declare v_user uuid; v_status text; v_due timestamptz; v_has_refunds boolean := false;
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
   select user_id,status,scheduled_for into v_user,v_status,v_due
@@ -394,11 +394,25 @@ begin
   if v_status='approved' and (v_due is null or v_due>now()) then
     raise exception 'Account deletion cooling-off period has not elapsed';
   end if;
+  perform pg_catalog.set_config('app.account_status_reason','Approved account deletion',true);
+  update public.profiles set is_active=false,updated_at=now() where id=v_user;
+  if not found then raise exception 'Account profile not found'; end if;
   if exists(select 1 from public.account_deletion_blockers where user_id=v_user) then
     raise exception 'Account has unresolved marketplace, financial, or seller obligations';
   end if;
-  perform pg_catalog.set_config('app.account_status_reason','Approved account deletion',true);
-  update public.profiles set is_active=false,display_name='Deleted account',phone=null,updated_at=now()
+  if pg_catalog.to_regclass('public.refund_requests') is not null then
+    execute 'select exists(
+      select 1 from public.refund_requests r
+       where r.status in (''requested'',''approved'')
+         and r.order_id in (
+           select o.id from public.orders o where o.customer_id=$1
+           union
+           select oi.order_id from public.order_items oi where oi.seller_id=$1
+         )
+    )' into v_has_refunds using v_user;
+    if v_has_refunds then raise exception 'Open refund requests block account deletion'; end if;
+  end if;
+  update public.profiles set display_name='Deleted account',phone=null,updated_at=now()
    where id=v_user;
   update public.seller_applications
      set legal_name='Deleted account',
