@@ -459,6 +459,7 @@ begin
       and pg_get_functiondef(p.oid) like '%p.status=''published''%'
       and pg_get_functiondef(p.oid) like '%p.status=''archived''%'
       and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
+       and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
       and pg_get_functiondef(p.oid) like '%buyer_profile.is_active=true%'
       and pg_get_functiondef(p.oid) like '%pr.amount_minor=o.total_minor%'
       and pg_get_functiondef(p.oid) like '%pr.currency=o.currency%'
@@ -479,7 +480,6 @@ begin
          and pg_get_functiondef(p.oid) like '%p.status=''published''%'
          and pg_get_functiondef(p.oid) like '%p.status=''archived''%'
          and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
-         and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
          and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
        and pg_get_functiondef(p.oid) like '%buyer_profile.is_active=true%'
      ) then
