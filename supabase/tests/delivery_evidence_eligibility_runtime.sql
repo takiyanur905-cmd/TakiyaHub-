@@ -233,19 +233,20 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-do $$
+do $legacy_delivery$
+declare
+ v_message text;
 begin
- begin
-   perform public.seller_record_service_event(
-    (select id from public.order_items
-      where order_id='71000000-0000-0000-0000-000000000001' limit 1),
-    'started','Legacy unknown delivery must fail');
-   raise exception 'Unknown legacy delivery type unexpectedly accepted';
- exception when others then
-   if sqlerrm='Unknown legacy delivery type unexpectedly accepted' then raise; end if;
-   if sqlerrm not like '%delivery type is unknown%' then raise; end if;
- end;
-end $$;
+ perform public.seller_record_service_event(
+  (select id from public.order_items
+    where order_id='71000000-0000-0000-0000-000000000001' limit 1),
+  'started','Legacy unknown delivery must fail');
+ raise exception 'Unknown legacy delivery type unexpectedly accepted';
+exception when others then
+ get stacked diagnostics v_message = message_text;
+ if v_message='Unknown legacy delivery type unexpectedly accepted' then raise; end if;
+ if v_message not like '%delivery type is unknown%' then raise; end if;
+end $legacy_delivery$;
 reset role;
 
 -- Customers cannot write audit rows or mint access grants through the RPC.
