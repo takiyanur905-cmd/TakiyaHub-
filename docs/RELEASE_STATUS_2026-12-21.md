@@ -59,7 +59,10 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 - Latest branch head is `0e86605fdff1249fadb11a21e0b28b1daafa9ebd`.
 - CI run #908 completed successfully on that exact head: all seven jobs passed, including Playwright browser smoke, full-schema PostgreSQL release gate, payout maker-checker, Seller NET payable, Staging payout, migration gate and static checks.
 - The prior CI #905 passed six jobs but Browser Smoke failed because the test selected a hidden mobile navigation link. The selector was corrected to target the visible header primary account link; CI #908 then passed.
-- The browser smoke uses a mocked Supabase client and local static server. It is useful frontend regression coverage, not real hosted Auth, email, Storage API or deployed-domain testing.
+- The browser smoke uses a mocked Supabase client and local static server. It now exercises signup, login and password-reset initiation on desktop and mobile, including checking the recovery redirect points back to the app origin. It remains frontend regression coverage, not real hosted Auth/email/session recovery, Storage API or deployed-domain testing.
+- Fresh read-only Live inventory: Marketplace migrations 001–012 are applied; 14 Marketplace public tables all have RLS enabled; both Storage buckets are private. Seller evidence bucket is limited to PDF/JPEG/PNG at 10 MiB. Product-file bucket is private at 50 MiB but its Live `allowed_mime_types` remains NULL; digital-file upload/download stays disabled in the frontend.
+- Fresh read-only function ACL check: 14 authenticated-callable `SECURITY DEFINER` functions are reported by Supabase Security Advisor; none of the reviewed public functions grants EXECUTE to `anon`, all inspected functions have an empty fixed `search_path`, and internal trigger/payment-ledger functions are not callable by `authenticated`. The authenticated-callable RPCs still require external independent review and adversarial JWT tests; do not blanket-revoke them because the app intentionally calls protected RPCs.
+- Supabase Advisor warning `authenticated_security_definer_function_executable` is therefore a review item, not proof of an exploit by itself. Each callable function must retain explicit identity, role, ownership and state checks; external reviewer must confirm.
 
 ## Remaining release blockers
 
