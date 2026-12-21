@@ -32,10 +32,13 @@ jobs:
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
+          node --check scripts/check-product-file-byte-validation.js
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
+      - name: Check trusted product-file byte-validation contract
+        run: node scripts/check-product-file-byte-validation.js
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
@@ -232,6 +235,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_access_runtime.sql
+      - name: Apply trusted product-file byte-validation draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql
+      - name: Run trusted product-file byte-validation runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_byte_validation_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
