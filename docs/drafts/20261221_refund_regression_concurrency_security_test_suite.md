@@ -283,3 +283,20 @@ A read-only inspection of the current primary-project function definitions was c
 - Record lock waits and transaction outcomes. Safe transaction aborts are acceptable; incorrect payable, duplicate journal, or payment mismatch is not.
 
 **Source-level conclusion:** the inspected functions share compatible order/account serialization points; no direct payout-request-row/account-row lock cycle was identified in these bodies. This does not prove absence of deadlocks involving triggers, constraints, other RPCs, or runtime query plans. All C-07–C-09 tests remain NOT RUN.
+
+### Refund provider failure recovery — new lifecycle gate
+
+**Gap found:** the schema permits `failed` refunds and the customer-request accounting excludes failed requests from the reserved refundable amount, but the reviewed admin RPC drafts had no controlled transition from `processing` to `failed`. An external provider failure could therefore leave a request stuck in `processing`, continuing to reserve that order-item amount and blocking a legitimate retry request.
+
+**Draft remediation:** added `supabase/drafts/20261221_refund_failure_recovery_rpc.sql` with `admin_mark_refund_failed(uuid,text)`. It is admin-only, requires a meaningful failure reason, accepts only `processing`, refuses any request carrying completion/provider settlement evidence, writes an append-only event, and deliberately creates no ledger entry or payment status change. Once failed, the existing request calculation no longer reserves its line amounts; a new customer request can be submitted with a fresh idempotency key.
+
+**New test gates (not run):**
+- **RF-01:** only active admins can mark a processing refund failed.
+- **RF-02:** requested/approved/completed/failed/cancelled states cannot be changed through this RPC.
+- **RF-03:** failure reason length and required-field validation.
+- **RF-04:** failed request no longer consumes per-item refundable reservation; a new request can use the released amount.
+- **RF-05:** no journal or payment status change on provider failure.
+- **RF-06:** failure vs completion race locks the same refund row; exactly one transition succeeds and no failed refund receives a completion journal.
+- **RF-07:** completed provider reference/proof remains immutable and cannot be marked failed.
+
+The new SQL remains a GitHub Draft only. It has not been applied or runtime-tested. Provider retry policy, external reconciliation, and any real refund transfer remain manual and separately controlled.
