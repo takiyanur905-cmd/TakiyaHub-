@@ -5,6 +5,7 @@ insert into auth.users(id,raw_user_meta_data) values
  ('81000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Customer"}'),
  ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Admin"}')
 on conflict(id) do nothing;
+select set_config('request.jwt.claim.role','service_role',true);
 update public.profiles set role='admin',is_active=true
  where id='82000000-0000-0000-0000-000000000001';
 
