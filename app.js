@@ -238,13 +238,14 @@ async function loadAccountLifecycle(){
  const panel=$('accountLifecyclePanel');
  if(!panel||!user||!profile)return;
  panel.classList.remove('hidden');
+  $('deactivateAccountBtn').classList.toggle('hidden',!profile.is_active);
   $('requestReactivationBtn').classList.toggle('hidden',profile.is_active);
  const {data,error}=await db.from('account_lifecycle_requests')
   .select('id,request_type,status,reason,admin_note,scheduled_for,requested_at')
   .eq('user_id',user.id).order('requested_at',{ascending:false}).limit(10);
  $('myAccountLifecycleRequests').innerHTML=error
   ?'<p>অ্যাকাউন্ট অনুরোধের অবস্থা পড়া যায়নি: '+esc(error.message)+'</p>'
-  :((data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালু',deletion:'স্থায়ী মুছে ফেলা',admin_status_change:'Admin অবস্থা পরিবর্তন'})[x.request_type]||x.request_type)+'</b><p>অবস্থা: '+esc(x.status)+'</p>'+(x.scheduled_for?'<p>নির্ধারিত সময়: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD'))+'</p>':'')+(x.admin_note?'<p>Admin নোট: '+esc(x.admin_note)+'</p>':'')+(x.request_type==='deletion'&&['requested','approved'].includes(x.status)?'<button class="btn" data-cancel-account-deletion="'+x.id+'">মুছে ফেলার অনুরোধ বাতিল</button>':'')+'</article>').join(''):'কোনো অ্যাকাউন্ট অনুরোধ নেই।');
+  :((data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({self_deactivation:'সাময়িক বন্ধ',reactivation:'পুনরায় চালু',deletion:'স্থায়ী মুছে ফেলা',admin_status_change:'Admin অবস্থা পরিবর্তন'})[x.request_type]||x.request_type)+'</b><p>অবস্থা: '+esc(x.status)+'</p>'+(x.scheduled_for?'<p>নির্ধারিত সময়: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD'))+'</p>':'')+(x.admin_note?'<p>Admin নোট: '+esc(x.admin_note)+'</p>':'')+(x.request_type==='deletion'&&['requested','approved'].includes(x.status)?'<button class="btn" data-cancel-account-deletion="'+x.id+'">মুছে ফেলার অনুরোধ বাতিল</button>':'')+'</article>').join(''):'কোনো অ্যাকাউন্ট অনুরোধ নেই।');
 }
 async function loadAdminLifecycleRequests(){
  const host=$('adminLifecycleRequests');if(!host)return;
@@ -252,7 +253,7 @@ async function loadAdminLifecycleRequests(){
   .select('id,user_id,request_type,status,reason,admin_note,scheduled_for,requested_at')
   .order('requested_at',{ascending:false}).limit(100);
  if(error){host.textContent='অ্যাকাউন্ট অনুরোধ লোড হয়নি: '+error.message;return;}
- host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&x.status==='approved'?'<button class="btn" data-process-account-deletion="'+x.id+'">নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান</button>':(x.status==='processing'?'<p class="small">মুছে ফেলার কাজ চলমান; ব্যর্থ হলে একই অনুরোধ পুনরায় চালানো যাবে।</p>':'')))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
+ host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({self_deactivation:'সাময়িক বন্ধের ইতিহাস',reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&x.status==='approved'?'<button class="btn" data-process-account-deletion="'+x.id+'">নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান</button>':(x.status==='processing'?'<p class="small">মুছে ফেলার কাজ চলমান; ব্যর্থ হলে একই অনুরোধ পুনরায় চালানো যাবে।</p>':'')))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
@@ -287,6 +288,18 @@ async function loadQueues(){
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='deactivateAccountBtn'){
+  const reason=$('accountLifecycleReason').value.trim();
+  if(reason.length<5||reason.length>500){say('accountLifecycleMsg','সাময়িক বন্ধের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  if(!confirm('আপনি কি অ্যাকাউন্ট সাময়িকভাবে বন্ধ করতে চান? সব ডিভাইস থেকে সাইন-আউটের চেষ্টা করা হবে।'))return;
+  if(!await verifyAccountLifecyclePassword())return;
+  const {error}=await db.rpc('deactivate_own_account',{p_reason:reason});
+  if(error){say('accountLifecycleMsg','অ্যাকাউন্ট বন্ধ হয়নি: '+error.message);return;}
+  const {error:signOutError}=await db.auth.signOut({scope:'global'});
+  if(signOutError){await db.auth.signOut({scope:'local'});say('authMsg','অ্যাকাউন্ট বন্ধ হয়েছে; সব ডিভাইস থেকে সাইন-আউট নিশ্চিত হয়নি। বর্তমান ডিভাইস থেকে সাইন-আউট করা হয়েছে।');return refresh();}
+  say('authMsg','অ্যাকাউন্ট সাময়িকভাবে বন্ধ হয়েছে এবং সব সেশনের রিফ্রেশ টোকেন বাতিলের অনুরোধ সম্পন্ন হয়েছে।');
+  return refresh();
+ }
  if(b.id==='requestReactivationBtn'){
   const reason=$('accountLifecycleReason').value.trim();
   if(reason.length<5||reason.length>500){say('accountLifecycleMsg','পুনরায় চালুর কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
