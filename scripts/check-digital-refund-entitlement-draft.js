@@ -11,27 +11,45 @@ const storage = fs.readFileSync(
 const failures = [];
 const normalized = entitlement.replace(/\s+/g, ' ').toLowerCase();
 const storageNormalized = storage.replace(/\s+/g, ' ').toLowerCase();
-const itemScopedRefundChecks = normalized.match(/rl\.order_item_id = oi\.id/g) || [];
-const fullRefundOnlyChecks = normalized.match(/rr\.status = 'completed'/g) || [];
 
+function functionBody(name) {
+  const start = normalized.indexOf('create or replace function public.' + name + '(');
+  if (start < 0) return '';
+  const end = normalized.indexOf('$function$;', start);
+  return end < 0 ? '' : normalized.slice(start, end);
+}
+const storageHelper = functionBody('can_read_digital_product_file');
+const downloadRpc = functionBody('get_entitled_product_file');
+
+for (const [name, body] of [
+  ['can_read_digital_product_file', storageHelper],
+  ['get_entitled_product_file', downloadRpc]
+]) {
+  if (!body) {
+    failures.push(name + ' definition is missing or incomplete');
+    continue;
+  }
+  if (!body.includes("pr.status in ('verified','partially_refunded')")) {
+    failures.push(name + ' must retain access while payment is partially refunded');
+  }
+  if (!body.includes('rl.order_item_id = oi.id') ||
+      !body.includes("rr.status = 'completed'") ||
+      !body.includes('having sum(rl.gross_refund_minor) >= oi.line_total_minor')) {
+    failures.push(name + ' must revoke only the specific order item after its completed full-line refund');
+  }
+  if (!body.includes("o.status in ('paid','processing','completed')") ||
+      !body.includes("p.delivery_type = 'digital_file'") ||
+      !body.includes("p.status = 'published'") ||
+      !body.includes('seller_profile.is_active = true')) {
+    failures.push(name + ' must revalidate paid order, digital listing, publication and active seller state');
+  }
+}
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('digital transfer must remain disabled until database and browser release gates pass');
 }
-if (!normalized.includes("pr.status in ('verified','partially_refunded')")) {
-  failures.push('entitlement must recognize verified and partially_refunded payments');
-}
-if (itemScopedRefundChecks.length < 2 || fullRefundOnlyChecks.length < 2 ||
-    !normalized.includes('having sum(rl.gross_refund_minor) >= oi.line_total_minor')) {
-  failures.push('both Storage helper and download RPC must revoke only the specifically fully-refunded order item');
-}
-if (!normalized.includes("o.status in ('paid','processing','completed')") ||
-    !normalized.includes("p.delivery_type = 'digital_file'") ||
-    !normalized.includes("p.status = 'published'") ||
-    !normalized.includes("seller_profile.is_active = true")) {
-  failures.push('entitlement must revalidate paid order, digital listing, publication and active seller state');
-}
-if (!normalized.includes("f.object_path like p_product_id::text || '/deliverables/%'")) {
-  failures.push('download metadata must be limited to the dedicated deliverables folder');
+if (!downloadRpc.includes('oi.product_id = p_product_id') ||
+    !downloadRpc.includes("f.object_path like p_product_id::text || '/deliverables/%'")) {
+  failures.push('download RPC must return only deliverables for the purchased product');
 }
 if (!storageNormalized.includes("(storage.foldername(name))[2] = 'deliverables'") ||
     !storageNormalized.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
