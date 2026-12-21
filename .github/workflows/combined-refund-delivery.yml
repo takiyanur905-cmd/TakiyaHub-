@@ -48,10 +48,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_schema_2026-12-21.sql
+      - name: Apply item-level refund request RPC draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql
       - name: Seed verified-payment fixtures on disposable schema
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run item-level refund allocation request runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_request_runtime.sql
       - name: Run delivery evidence, access-grant and refund-reservation runtime tests
         env:
           PGPASSWORD: postgres
