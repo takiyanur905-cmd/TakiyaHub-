@@ -6,22 +6,22 @@
 
 do $rpc_acl$
 declare
-  expected_names text[] := array[
-    'admin_advance_order',
-    'admin_review_seller_payout',
-    'apply_as_seller',
-    'can_read_digital_product_file',
-    'cancel_seller_payout_request',
-    'cancel_unpaid_order',
-    'create_order',
-    'get_entitled_product_file',
-    'get_seller_order_items',
-    'get_seller_payable_summary',
-    'is_admin',
-    'request_seller_payout',
-    'review_product_listing',
-    'review_seller_application',
-    'seller_record_service_event'
+  expected_signatures regprocedure[] := array[
+    to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
+    to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
+    to_regprocedure('public.can_read_digital_product_file(text)'),
+    to_regprocedure('public.cancel_seller_payout_request(uuid)'),
+    to_regprocedure('public.cancel_unpaid_order(uuid)'),
+    to_regprocedure('public.create_order(jsonb)'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
+    to_regprocedure('public.get_seller_order_items()'),
+    to_regprocedure('public.get_seller_payable_summary()'),
+    to_regprocedure('public.is_admin()'),
+    to_regprocedure('public.request_seller_payout(bigint,text)'),
+    to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
+    to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   actual_count integer;
   bad record;
@@ -30,12 +30,12 @@ begin
     from pg_proc p
     join pg_namespace n on n.oid=p.pronamespace
    where n.nspname='public'
-     and p.proname = any(expected_names)
+     and p.oid = any(expected_signatures)
      and p.prosecdef;
 
-  if actual_count <> cardinality(expected_names) then
+  if actual_count <> cardinality(expected_signatures) then
     raise exception 'Expected % SECURITY DEFINER RPCs, found %',
-      cardinality(expected_names), actual_count;
+      cardinality(expected_signatures), actual_count;
   end if;
 
   for bad in
@@ -48,7 +48,7 @@ begin
       from pg_proc p
       join pg_namespace n on n.oid=p.pronamespace
      where n.nspname='public'
-       and p.proname = any(expected_names)
+       and p.oid = any(expected_signatures)
        and (
          not p.prosecdef
          or p.proconfig is null
@@ -69,13 +69,22 @@ $rpc_acl$;
 -- function from silently inheriting PUBLIC, anon, or authenticated access.
 do $all_definer_acl$
 declare
-  expected_browser_names text[] := array[
-    'admin_advance_order','admin_review_seller_payout','apply_as_seller',
-    'can_read_digital_product_file','cancel_seller_payout_request',
-    'cancel_unpaid_order','create_order','get_entitled_product_file',
-    'get_seller_order_items','get_seller_payable_summary','is_admin',
-    'request_seller_payout','review_product_listing','review_seller_application',
-    'seller_record_service_event'
+  expected_signatures regprocedure[] := array[
+    to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
+    to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
+    to_regprocedure('public.can_read_digital_product_file(text)'),
+    to_regprocedure('public.cancel_seller_payout_request(uuid)'),
+    to_regprocedure('public.cancel_unpaid_order(uuid)'),
+    to_regprocedure('public.create_order(jsonb)'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
+    to_regprocedure('public.get_seller_order_items()'),
+    to_regprocedure('public.get_seller_payable_summary()'),
+    to_regprocedure('public.is_admin()'),
+    to_regprocedure('public.request_seller_payout(bigint,text)'),
+    to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
+    to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   bad record;
 begin
@@ -102,7 +111,7 @@ begin
          )
          or has_function_privilege('anon',p.oid,'EXECUTE')
          or (has_function_privilege('authenticated',p.oid,'EXECUTE')
-             and not (p.proname=any(expected_browser_names)))
+             and not (p.oid=any(expected_signatures)))
          or (p.proname=any(array['record_verified_order_payment','record_digital_access_grant'])
              and not has_function_privilege('service_role',p.oid,'EXECUTE'))
          or (p.proname<>all(array['record_verified_order_payment','record_digital_access_grant'])
