@@ -165,13 +165,63 @@ select public.request_order_refund_items(
 );
 reset role;
 
-do $$
+do $
 begin
  if (select review_class from public.refund_requests
       where order_id=(select order_id from delivery_test_orders where kind='digital'))<>'exception_review' then
    raise exception 'Downloaded digital item was not classified for special complaint review';
  end if;
-end $$;
+end $;
+
+-- The seven-day digital-product filing deadline also applies to accessed files
+-- routed to exception review. Test both customer request and Admin revalidation.
+begin;
+update public.orders
+   set created_at=now()-interval '7 days'-interval '1 microsecond'
+ where id=(select order_id from delivery_test_orders where kind='digital');
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $expired_accessed_digital_request$
+begin
+ begin
+  perform public.request_order_refund_items(
+   (select payment_id from delivery_test_payments where kind='digital'),
+   jsonb_build_array(jsonb_build_object(
+    'order_item_id',(select item_id from delivery_test_items where kind='digital'),
+    'amount_minor',100
+   )),
+   'accessed digital item after deadline'
+  );
+  raise exception 'Accessed digital item refund request after seven-day deadline unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='Accessed digital item refund request after seven-day deadline unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%Digital product refund requests must be submitted within 7 days%' then raise; end if;
+ end;
+end
+$expired_accessed_digital_request$;
+update public.refund_requests
+   set eligibility_checked_at=now()
+ where order_id=(select order_id from delivery_test_orders where kind='digital');
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $expired_accessed_digital_admin_review$
+begin
+ begin
+  perform public.admin_review_order_refund(
+   (select id from public.refund_requests
+     where order_id=(select order_id from delivery_test_orders where kind='digital')
+     order by created_at limit 1),
+   'approved','Review deadline regression test'
+  );
+  raise exception 'Admin approved accessed digital refund filed after deadline';
+ exception when others then
+  if sqlerrm='Admin approved accessed digital refund filed after deadline' then raise; end if;
+  if sqlerrm not like '%Digital product refund request was filed after the seven-day deadline%' then raise; end if;
+ end;
+end
+$expired_accessed_digital_admin_review$;
+reset role;
+rollback;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
