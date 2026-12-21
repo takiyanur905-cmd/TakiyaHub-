@@ -1,8 +1,8 @@
 -- MAIN-SCHEMA REFUND LIFECYCLE — REVIEW DRAFT ONLY.
--- Target: canonical Marketplace schema after migrations 001–013.
+-- Target: canonical Marketplace schema after migrations 001–014.
 -- Do not apply to Live. This file is intentionally under ops/drafts, not migrations.
 -- Preconditions: migration 013 Seller NET accounting is applied in the target test schema;
--- current owner-approved 0%% policy requires total Seller NET == captured BDT gross.
+-- current owner-approved 0% policy requires total Seller NET == captured BDT gross.
 -- No provider API is called: completion records an externally executed refund only.
 
 begin;
