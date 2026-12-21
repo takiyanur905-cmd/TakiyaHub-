@@ -35,6 +35,10 @@ requireText('revoke all on function public.admin_complete_order_refund(uuid,text
 if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) {
   failures.push('Refund completion must not have an EXECUTE grant');
 }
+if (!requestSql.includes("rr.status in ('requested','approved','completed')") ||
+    !requestSql.includes('v_payment.amount_minor-v_reserved_payment')) {
+  failures.push('Item-level refund requests must reserve the remaining captured payment balance across all active item requests');
+}
 if (!requestSql.includes('grant execute on function public.request_order_refund_items(uuid,jsonb,text)')) failures.push('Authenticated customer item-level refund request RPC must remain available');
 if (!requestSql.includes('revoke all on function public.request_order_refund(uuid,bigint,text)')) failures.push('Legacy amount-only refund request API must be revoked');
 if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\\)/i.test(requestSql)) {
