@@ -248,6 +248,12 @@ end $$;
 reset role;
 
 -- Legacy order items default to unknown and must not be accepted as service evidence.
+-- Make this disposable legacy fixture paid so the RPC reaches the delivery-type guard.
+update public.orders set status='paid'
+ where id='71000000-0000-0000-0000-000000000001';
+do $ begin
+ if not found then raise exception 'Legacy delivery fixture order is missing'; end if;
+end $;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
