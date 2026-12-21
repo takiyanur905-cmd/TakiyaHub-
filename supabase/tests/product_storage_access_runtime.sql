@@ -148,6 +148,52 @@ begin
 end $buyer_entitlement$;
 reset role;
 
+-- Disabled buyers must immediately lose both the Storage policy predicate
+-- and the direct entitlement RPC, even when a verified historical purchase exists.
+update public.profiles
+   set is_active=false
+ where id='21000000-0000-0000-0000-000000000001';
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $inactive_buyer_entitlement$
+begin
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041') then
+  raise exception 'Disabled buyer retained Storage entitlement predicate';
+ end if;
+ if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>0 then
+  raise exception 'Disabled buyer can still read private product Storage object';
+ end if;
+ begin
+  perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041');
+  raise exception 'Disabled buyer resolved a historical digital file entitlement';
+ exception when others then
+  if sqlerrm='Disabled buyer resolved a historical digital file entitlement' then raise; end if;
+  if sqlerrm not like '%Active customer account required%' then raise; end if;
+ end;
+end $inactive_buyer_entitlement$;
+reset role;
+
+update public.profiles
+   set is_active=true
+ where id='21000000-0000-0000-0000-000000000001';
+
+-- Reactivating the same buyer restores the already-paid entitlement.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $reactivated_buyer_entitlement$
+begin
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041') then
+  raise exception 'Reactivated buyer lost historical paid entitlement';
+ end if;
+ if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
+  raise exception 'Reactivated buyer cannot read their entitled private file';
+ end if;
+end $reactivated_buyer_entitlement$;
+reset role;
+
 -- A different customer has no access to either seller's private object.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
