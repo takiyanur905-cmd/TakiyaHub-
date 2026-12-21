@@ -78,6 +78,9 @@ alter table public.refund_request_items
   alter column delivery_type_snapshot set not null,
   alter column eligibility_class set not null;
 
+create unique index if not exists refund_request_items_one_item_per_request_idx
+  on public.refund_request_items(refund_request_id);
+
 create index if not exists refund_request_items_item_idx
   on public.refund_request_items(order_item_id, refund_request_id);
 create index if not exists refund_request_items_seller_idx
