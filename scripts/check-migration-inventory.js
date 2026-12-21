@@ -15,7 +15,8 @@ const expected = new Set([
   '20261220001100_profiles_self_update_column_grants.sql',
   '20261220001200_seller_application_legal_documents.sql',
   '20261221080816_seller_net_payable_accounting.sql',
-  '20261221080926_product_storage_mime_allowlist.sql'
+  '20261221080926_product_storage_mime_allowlist.sql',
+  '20261221081000_seller_application_live_object_guard.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
