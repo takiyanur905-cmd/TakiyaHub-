@@ -5,30 +5,36 @@ begin;
 
 do $test$
 declare
+  v_request_id uuid;
   v_blocked boolean := false;
 begin
+  insert into public.seller_payout_requests(seller_id, amount_minor, currency, status)
+  select id, 1, 'BDT', 'requested'
+    from public.profiles
+   where role='seller' and is_active=true
+   limit 1
+  returning id into v_request_id;
+
+  if v_request_id is null then
+    raise exception 'Test fixture missing: expected an active seller profile';
+  end if;
+
   begin
     update public.seller_payout_requests
        set status='paid'
-     where false;
-    -- The no-row UPDATE proves nothing; exercise the trigger with a temporary
-    -- row using the schema's existing seeded seller fixture instead.
-    insert into public.seller_payout_requests(seller_id,amount_minor,status)
-    select id,1,'paid'
-      from public.profiles
-     where role='seller' and is_active=true
-     limit 1;
+     where id=v_request_id;
   exception when sqlstate '55000' then
     if sqlerrm <> 'Payout settlement is disabled until the release gate is approved' then
       raise;
     end if;
     v_blocked := true;
   end;
+
   if not v_blocked then
-    raise exception 'Fail-closed payout settlement guard did not block paid insert';
+    raise exception 'Fail-closed payout settlement guard did not block paid transition';
   end if;
 end
 $test$;
 
 rollback;
-select 'Payout settlement fail-closed trigger regression passed' as result;
+select 'Payout settlement fail-closed transition regression passed' as result;
