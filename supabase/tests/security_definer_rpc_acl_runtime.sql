@@ -63,4 +63,54 @@ begin
 end
 $rpc_acl$;
 
+-- Also inventory EVERY public SECURITY DEFINER function, not only the
+-- expected browser RPC names. This prevents a newly added helper/trigger
+-- function from silently inheriting PUBLIC, anon, or authenticated access.
+do $all_definer_acl$
+declare
+  expected_browser_names text[] := array[
+    'admin_advance_order','admin_review_seller_payout','apply_as_seller',
+    'can_read_digital_product_file','cancel_seller_payout_request',
+    'cancel_unpaid_order','create_order','get_entitled_product_file',
+    'get_seller_order_items','get_seller_payable_summary','is_admin',
+    'request_seller_payout','review_product_listing','review_seller_application'
+  ];
+  bad record;
+begin
+  for bad in
+    select p.oid::regprocedure as signature,
+           p.proname,
+           p.proconfig,
+           exists (
+             select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+              where a.grantee=0 and a.privilege_type='EXECUTE'
+           ) as public_exec,
+           has_function_privilege('anon',p.oid,'EXECUTE') as anon_exec,
+           has_function_privilege('authenticated',p.oid,'EXECUTE') as auth_exec,
+           has_function_privilege('service_role',p.oid,'EXECUTE') as service_exec
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public' and p.prosecdef
+       and (
+         p.proconfig is null
+         or not ('search_path=""' = any(p.proconfig))
+         or exists (
+           select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+            where a.grantee=0 and a.privilege_type='EXECUTE'
+         )
+         or has_function_privilege('anon',p.oid,'EXECUTE')
+         or (has_function_privilege('authenticated',p.oid,'EXECUTE')
+             and not (p.proname=any(expected_browser_names)))
+         or (p.proname='record_verified_order_payment'
+             and not has_function_privilege('service_role',p.oid,'EXECUTE'))
+         or (p.proname<>'record_verified_order_payment'
+             and has_function_privilege('service_role',p.oid,'EXECUTE'))
+       )
+  loop
+    raise exception 'Unexpected public SECURITY DEFINER exposure: %, PUBLIC=%, anon=%, authenticated=%, service_role=%, settings=%',
+      bad.signature,bad.public_exec,bad.anon_exec,bad.auth_exec,bad.service_exec,bad.proconfig;
+  end loop;
+end
+$all_definer_acl$;
+
 select 'SECURITY DEFINER RPC ACL and search_path regression checks passed' as result;
