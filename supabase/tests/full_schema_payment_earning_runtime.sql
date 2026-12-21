@@ -68,9 +68,9 @@ begin
  select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_b
  from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
  where a.seller_id='11000000-0000-0000-0000-000000000002';
- if v_debit<>20001 or v_commission<>0 or v_retained<>0 then raise exception '0% commission must create zero Marketplace income and zero retained residual'; end if;
+ if v_debit<>20001 or v_commission<>0 or v_retained<>0 then raise exception 'Zero commission must create zero Marketplace income and zero retained residual'; end if;
  if v_a+v_b+v_commission+v_retained<>20001 then raise exception 'Seller NET plus zero income/residual does not equal captured amount'; end if;
- if v_a<>10001 or v_b<>10000 then raise exception '0% Seller NET must equal each seller gross line total: %, %',v_a,v_b; end if;
+ if v_a<>10001 or v_b<>10000 then raise exception 'Zero-rate Seller NET must equal each seller gross line total: %, %',v_a,v_b; end if;
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'verified payment did not mark order paid';
  end if;
