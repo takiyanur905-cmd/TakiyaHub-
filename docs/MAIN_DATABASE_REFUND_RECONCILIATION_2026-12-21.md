@@ -1,0 +1,49 @@
+# Main Database Reconciliation — Refund Migration 011
+
+**Status:** Read-only comparison completed; no live database changes made.
+**Target:** TakiyaHub Main project only. Staging is not a source for this migration.
+
+## Verified live migration history
+
+The Main project currently has these marketplace migrations after the branch's baseline migration 010:
+
+- `20261221080816_seller_net_payable_accounting`
+- `20261221080926_product_storage_mime_allowlist`
+
+The live history also contains earlier Takiya-specific foundation, wallet, referral, profile and cleanup migrations before marketplace migration 001. Therefore the branch CI sequence (001–011 on an empty disposable PostgreSQL database) is not by itself proof that 011 is safe against the live Main database.
+
+## Live schema facts observed read-only
+
+- `orders.status` includes the terminal `refunded` value.
+- `payment_records.status` is text; live default is `verified`.
+- Live payment records contain `id, order_id, provider, provider_reference, amount_minor, currency, status, verified_at, created_at`.
+- Seller payable accounts use `ledger_accounts.seller_id`; ledger entries use integer minor-unit debit/credit columns.
+- Live `seller_payout_requests` already contains maker-checker columns: `approved_by/at`, `rejected_by/at`, `rejection_reason`, and `paid_by`.
+- Live `seller_payout_events` exists with immutable audit actor and transfer fields.
+- The expected payment and payout RPCs exist as SECURITY DEFINER functions with empty search_path.
+
+## Compatibility questions that must be resolved before applying 011
+
+1. **Payment journal shape after seller-net accounting:** migration 011 derives refund component allocations from the original payment journal. Compare the exact live `record_verified_order_payment` function body and journal entry account mapping with the 011 allocator. Confirm it can distinguish seller payable components and commission revenue for every supported order shape, including multi-seller and rounding.
+2. **Payout maker-checker interaction:** confirm live payout request statuses, reserved-balance semantics, and payout journal posting are compatible with the refund lock and open-payout reservation checks. In particular, a refund must not debit funds reserved for an approved/requested payout.
+3. **Payment status transitions:** confirm the live payment status constraints, triggers and entitlement policies allow the migration's `partially_refunded` and `refunded` transitions, and verify whether partial refunds revoke digital access. Current branch docs explicitly say the existing entitlement predicate fails closed when status changes away from `verified`; this is a product-policy consequence requiring explicit acceptance, not an assumed provider behavior.
+4. **Order status semantics:** verify no live trigger or function rejects setting an order to `refunded` while preserving the existing order audit history.
+5. **Historical data:** inspect whether live Main contains any paid orders, payment records, ledger entries, payout requests or legacy statuses. Existing table row counts showed some ledger account seed rows; do not infer that all transaction tables are empty. Constraints must validate real rows without fabricating historical actors.
+6. **Function and policy collisions:** inspect all existing refund-named objects, RLS policies, grants and triggers before applying the migration. Migration history alone does not prove no manually-created object exists.
+
+## Required next engineering step
+
+Build a disposable integration fixture from the **current Main migration chain**, including the two post-010 migrations, and run migration 011 plus the full refund runtime suite against that exact schema. Reconcile any incompatibilities in a new forward-only migration or a reviewed revision to 011. Keep all work on the existing feature branch.
+
+The disposable test must cover:
+- single-seller and multi-seller payment journals;
+- Largest Remainder allocation and cumulative partial-refund deltas;
+- payout-before-refund and open-payout reservation;
+- negative seller payable after prior payout and future debt recovery;
+- same-provider-reference idempotency and competing settlement workers;
+- RLS, authenticated approver/confirmer separation, service-role-only settlement;
+- payment and order status transitions and digital entitlement consequences.
+
+## Release boundary
+
+Do **not** apply migration 011 to live Main, merge the branch, deploy the frontend, or initiate provider transfers as part of this reconciliation. Those remain separate, explicitly approved release actions. No payment provider is selected or integrated.
