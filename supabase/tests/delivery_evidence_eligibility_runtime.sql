@@ -200,9 +200,12 @@ begin
  end;
 end
 $expired_accessed_digital_request$;
+reset role;
 update public.refund_requests
    set eligibility_checked_at=now()
  where order_id=(select order_id from delivery_test_orders where kind='digital');
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 do $expired_accessed_digital_admin_review$
 begin
