@@ -22,41 +22,56 @@ begin
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
+  -- Mark only seller A's service as started. That item must be exception-review;
+  -- seller B's untouched service remains standard-eligible.
   perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
+  perform public.seller_record_service_event(v_item_a,'started','Refund eligibility test start',null);
+
   perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
-  v_payload:=jsonb_build_array(
-    jsonb_build_object('order_item_id',v_item_a,'amount_minor',2500),
-    jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)
-  );
-  v_refund:=public.request_order_refund_items(v_payment,v_payload,'Item-level partial refund test');
-  select sum(amount_minor)::bigint into v_total
-    from public.refund_request_items where refund_request_id=v_refund;
-  if v_total<>5000 or
-     (select amount_minor from public.refund_requests where id=v_refund)<>5000 then
-    raise exception 'Item allocation sum does not equal refund request amount';
+  begin
+    perform public.request_order_refund_items(v_payment,
+      jsonb_build_array(
+        jsonb_build_object('order_item_id',v_item_a,'amount_minor',100),
+        jsonb_build_object('order_item_id',v_item_b,'amount_minor',100)
+      ),'Mixed eligibility must be rejected');
+    raise exception 'Mixed standard and exception allocation unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%cannot be mixed%' then raise; end if;
+  end;
+
+  -- Separate requests preserve the per-item eligibility class.
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)),
+    'Standard item partial refund test');
+  if (select review_class from public.refund_requests where id=v_refund)<>'standard'
+     or (select count(*) from public.refund_request_items
+         where refund_request_id=v_refund and eligibility_class='standard'
+           and delivery_type_snapshot='service')<>1 then
+    raise exception 'Standard item eligibility snapshot was not persisted';
   end if;
-  if (select count(*) from public.refund_request_items where refund_request_id=v_refund)<>2 then
-    raise exception 'Expected two item allocation rows';
+
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',2500)),
+    'Exception item partial refund test');
+  if (select review_class from public.refund_requests where id=v_refund)<>'exception_review'
+     or (select count(*) from public.refund_request_items
+         where refund_request_id=v_refund and eligibility_class='exception_review'
+           and delivery_type_snapshot='service')<>1 then
+    raise exception 'Exception item eligibility snapshot was not persisted';
   end if;
-  if (select count(distinct seller_id) from public.refund_request_items
-       where refund_request_id=v_refund)<>2
-     or (select count(*) from (
-       select seller_id,sum(amount_minor) as seller_refund_minor
-       from public.refund_request_items
-       where refund_request_id=v_refund
-       group by seller_id
-     ) seller_allocations where seller_refund_minor<>2500)<>0 then
-    raise exception 'Item allocations do not aggregate to the exact per-seller refund gross';
-  end if;
+
   if exists(select 1 from public.refund_request_items rri
     join public.order_items oi on oi.id=rri.order_item_id
-    where rri.refund_request_id=v_refund and rri.seller_id<>oi.seller_id) then
-    raise exception 'Seller snapshot does not match immutable order item seller';
+    where rri.seller_id<>oi.seller_id
+       or rri.delivery_type_snapshot<>oi.delivery_type_snapshot) then
+    raise exception 'Refund allocation snapshots do not match immutable order item data';
   end if;
   select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
     into v_seller_count,v_total
     from public.calculate_refund_item_seller_net_deltas(v_refund);
-  if v_seller_count<>2 or v_total<>5000
+  if v_seller_count<>1 or v_total<>2500
      or (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund)
          where seller_net_reversal_minor<>2500)<>0 then
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
