@@ -204,6 +204,53 @@ end $$;
 revoke all on function public.admin_review_order_refund(uuid,text,text) from public,anon;
 grant execute on function public.admin_review_order_refund(uuid,text,text) to authenticated;
 
+-- Maker-checker evidence must come from a real authenticated admin session.
+-- A service-role caller cannot invent the confirmer UUID in a request parameter.
+create table if not exists public.refund_settlement_confirmations (
+  refund_id uuid primary key references public.refund_requests(id) on delete restrict,
+  confirmer_id uuid not null references public.profiles(id) on delete restrict,
+  confirmed_at timestamptz not null default now()
+);
+alter table public.refund_settlement_confirmations enable row level security;
+revoke all on public.refund_settlement_confirmations from public,anon,authenticated;
+create trigger refund_settlement_confirmations_immutable
+  before update or delete on public.refund_settlement_confirmations
+  for each row execute function public.reject_refund_history_mutation();
+create trigger refund_settlement_confirmations_no_truncate
+  before truncate on public.refund_settlement_confirmations
+  for each statement execute function public.reject_refund_history_mutation();
+
+create or replace function public.confirm_order_refund_settlement(p_refund_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $
+declare
+  v_actor uuid := auth.uid();
+  v_refund public.refund_requests%rowtype;
+  v_existing uuid;
+begin
+  if v_actor is null or not public.is_admin() then
+    raise exception 'Active admin permission required';
+  end if;
+  select * into v_refund from public.refund_requests where id=p_refund_id for update;
+  if not found or v_refund.status<>'approved' then
+    raise exception 'Only an approved refund can be settlement-confirmed';
+  end if;
+  if v_actor=v_refund.buyer_id or v_actor=v_refund.approved_by then
+    raise exception 'A different finance administrator must confirm settlement';
+  end if;
+  select confirmer_id into v_existing
+    from public.refund_settlement_confirmations where refund_id=p_refund_id;
+  if found then
+    if v_existing=v_actor then return; end if;
+    raise exception 'Refund settlement already confirmed by another administrator';
+  end if;
+  insert into public.refund_settlement_confirmations(refund_id,confirmer_id)
+    values(p_refund_id,v_actor);
+end $;
+revoke all on function public.confirm_order_refund_settlement(uuid) from public,anon;
+grant execute on function public.confirm_order_refund_settlement(uuid) to authenticated;
+
 -- Called only by a trusted backend AFTER the provider confirms the exact refund.
 -- A distinct active finance admin must be recorded as the settlement confirmer.
 create or replace function public.record_verified_order_refund(
@@ -227,14 +274,21 @@ declare
   v_seller_id uuid;
   v_provider text:=trim(coalesce(p_provider,''));
   v_ref text:=trim(coalesce(p_provider_refund_reference,''));
-  v_actor uuid:=p_settled_by;
+  v_actor uuid;
+  v_confirmed_actor uuid;
   v_component record;
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted refund backend required'; end if;
   if length(v_provider)<2 or length(v_provider)>40 or length(v_ref)<4 or length(v_ref)>200 then
     raise exception 'Verified provider and refund reference are required';
   end if;
-  if v_actor is null or not exists(
+  select confirmer_id into v_confirmed_actor
+    from public.refund_settlement_confirmations where refund_id=p_refund_id for update;
+  if not found or v_confirmed_actor is null or v_confirmed_actor is distinct from p_settled_by then
+    raise exception 'Authenticated finance-admin settlement confirmation is required';
+  end if;
+  v_actor:=v_confirmed_actor;
+  if not exists(
     select 1 from public.profiles p where p.id=v_actor and p.role='admin' and p.is_active=true
   ) then raise exception 'Active settlement administrator evidence is required'; end if;
 
