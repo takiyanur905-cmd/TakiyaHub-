@@ -73,3 +73,24 @@ confirmation, service-role-only settlement, refund idempotency, cumulative
 Largest Remainder allocation, balanced journals, and refund-after-payout debt.
 The corresponding GitHub Actions run must pass before this change is considered
 verified.
+
+## Read-only live Main-project comparison
+
+A read-only Supabase project inspection on 2026-12-21 found 14
+`authenticated_security_definer_function_executable` lint warnings. The
+affected routines are all denied to `anon`; the sampled routines set an empty
+search_path. Several are intentionally authenticated RPCs (for example,
+customer order creation/cancellation, seller-owned payout requests, seller
+order/payable reads, and admin operations with in-function active-admin
+checks). The linter warning alone does not establish an authorization bypass.
+The live project should retain these only where the authenticated API is
+intentional and the function body enforces the relevant owner/admin predicate.
+
+The live Main project's migration history includes later migrations for
+Seller NET accounting and other changes after migration 010, while migration
+011 refund lifecycle is not yet applied there. The branch's disposable CI
+currently validates the repository's eleven-file canonical migration set; it
+does not establish compatibility with every later live Main migration.
+Therefore migration 011 must not be applied to live Main until a schema
+reconciliation/rebase and disposable integration test against the current live
+migration chain have passed. No live schema was changed during this inspection.
