@@ -17,7 +17,13 @@ returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create or replace function auth.role()
 returns text language sql stable
-as $$ select nullif(current_setting('request.jwt.claim.role',true),'') $$;
+as $ select nullif(current_setting('request.jwt.claim.role',true),'') $;
+create or replace function auth.jwt()
+returns jsonb language sql stable
+as $ select jsonb_build_object(
+  'role',auth.role(),
+  'sub',auth.uid()
+) $;
 create table storage.buckets(
  id text primary key,
  name text not null,
@@ -38,4 +44,5 @@ as $$ select case when name is null or name='' then array[]::text[] else string_
 grant usage on schema auth,storage to anon,authenticated,service_role;
 grant execute on function auth.uid() to public;
 grant execute on function auth.role() to public;
+grant execute on function auth.jwt() to public;
 grant execute on function storage.foldername(text) to public;
