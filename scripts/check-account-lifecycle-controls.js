@@ -10,6 +10,8 @@ const required=[
  [sql.includes('deactivate_own_account') && sql.includes('old.is_active is distinct from true'),'self-deactivation must be supported while direct self-reactivation is blocked'],
  [sql.includes("now()+interval '30 days'"),'deletion approval must enforce a 30-day cooling-off period'],
  [sql.includes('account_deletion_blockers') && sql.includes('nonzero_seller_payable_balance'),'deletion must be blocked by unresolved marketplace liabilities'],
+ [sql.includes('account_deletion_product_files_to_remove') && sql.includes("p.status='archived'") && sql.includes("alr.status in ('processing','completed')"),'deletion must preserve files and paid buyer downloads for archived seller products'],
+ [edge.includes('account_deletion_product_files_to_remove'),'worker must delete only files without existing paid/completed orders'],
  [sql.includes('The last active Admin account cannot be deactivated'),'the final active Admin must be protected'],
  [!sql.includes('grant update (is_active) on public.profiles to authenticated'),'authenticated clients must not receive direct is_active column update privileges'],
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
