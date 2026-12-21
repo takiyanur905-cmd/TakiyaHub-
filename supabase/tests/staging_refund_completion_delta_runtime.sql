@@ -280,15 +280,30 @@ begin
 end
 $test$;
 
--- Future NET earnings credit the same seller liability and first offset the debt.
-select public.post_journal_entry(
- 'fixture-future-net-offset','seller_earning',null,
- 'Disposable fixture: future seller NET offsets refund debt',
- jsonb_build_array(
-   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller_commission_reversal'),'debit_paisa',500,'credit_paisa',0),
-   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller-payable:00000000-0000-0000-0000-000000000001'),'debit_paisa',0,'credit_paisa',500)
- )
+-- Future approved seller NET is recognized through the actual payment-review
+-- RPC and credits the same liability, first offsetting the refund debt.
+insert into public.orders(
+ order_number,customer_id,seller_id,status,currency,
+ subtotal_paisa,commission_paisa,total_paisa
+) values(
+ 'FIX-REFUND-FUTURE-NET-001',
+ '00000000-0000-0000-0000-000000000004',
+ '00000000-0000-0000-0000-000000000001',
+ 'awaiting_payment','BDT',5000,500,5000
 );
+insert into public.payments(
+ order_id,provider,idempotency_key,amount_paisa,status,evidence_uri
+)
+select id,'manual_review','refund-future-net-001',5000,'submitted',
+       'https://proof.example/refund-future-net'
+from public.orders where order_number='FIX-REFUND-FUTURE-NET-001';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.admin_review_payment(
+ (select id from public.payments where idempotency_key='refund-future-net-001'),
+ 'approved','Future seller NET payment verified'
+);
+reset role;
 do $test$
 declare v_balance bigint;
 begin
