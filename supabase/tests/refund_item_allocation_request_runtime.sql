@@ -37,6 +37,16 @@ begin
   if (select count(*) from public.refund_request_items where refund_request_id=v_refund)<>2 then
     raise exception 'Expected two item allocation rows';
   end if;
+  if (select count(distinct seller_id) from public.refund_request_items
+       where refund_request_id=v_refund)<>2
+     or (select count(*) from (
+       select seller_id,sum(amount_minor) as seller_refund_minor
+       from public.refund_request_items
+       where refund_request_id=v_refund
+       group by seller_id
+     ) seller_allocations where seller_refund_minor<>2500)<>0 then
+    raise exception 'Item allocations do not aggregate to the exact per-seller refund gross';
+  end if;
   if exists(select 1 from public.refund_request_items rri
     join public.order_items oi on oi.id=rri.order_item_id
     where rri.refund_request_id=v_refund and rri.seller_id<>oi.seller_id) then
