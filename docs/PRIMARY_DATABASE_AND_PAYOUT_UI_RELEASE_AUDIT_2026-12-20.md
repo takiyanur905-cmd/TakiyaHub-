@@ -1,3 +1,5 @@
+> **Superseded for current-state decisions:** See [CURRENT_LIVE_RELEASE_STATUS_2026-12-21.md](CURRENT_LIVE_RELEASE_STATUS_2026-12-21.md). This document records an earlier snapshot and predates the current primary Marketplace migration state. Do not use its former primary-schema or migration-status statements as current facts.
+
 # TakiyaHub release audit — primary DB and payout UI contract — 2026-12-20
 
 ## Read-only checks completed
