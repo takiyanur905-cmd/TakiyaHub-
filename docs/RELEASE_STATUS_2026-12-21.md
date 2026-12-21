@@ -35,6 +35,9 @@
 5. Added branch-only product Storage MIME allowlist draft and PostgreSQL metadata/bucket tests. The product bucket remains private and 50 MiB; the branch draft restricts MIME types and rejects generic binary/HTML metadata.
 6. Added Main-schema adversarial JWT/RLS/RPC tests for customer ownership, profile role escalation, seller scoping, inactive seller rejection, admin-only RPCs and private payment visibility.
 7. Updated the live schema inventory and SECURITY DEFINER review with fresh read-only catalog/Advisor findings.
+8. Added Playwright desktop/mobile browser smoke coverage. It stubs Supabase Auth and verifies app boot, catalog state, account navigation, signup invocation and horizontal overflow; it does not claim real hosted Auth/email or deployed-domain verification.
+9. Added an independent security/accounting review pack with required scope, evidence and reviewer sign-off; this is prepared for an external reviewer and is not itself an independent review.
+10. Corrected stale README/payment integration documentation to match the approved 0% commission/Seller NET policy and added public Bangladesh gateway fee/onboarding screening.
 
 All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabase/migrations/`. They are not applied to either Supabase project.
 
@@ -51,21 +54,21 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 ## CI status
 
-- CI run **#881 completed successfully with all six jobs green** on code commit `e9bf8c0b`.
-- Its Full-schema PostgreSQL job passed the complete sequence: canonical migrations 001–013 in disposable PostgreSQL, full database release assertions, seller-evidence RLS, payout lifecycle/RLS, verified payment earning, adversarial Main-schema RLS/RPC, Main-schema refund lifecycle and seller-debt recovery, fractional concurrent refund completion, product Storage MIME allowlist, cumulative partial-refund regression, and concurrent payout settlement.
-- The fractional concurrent refund test used 3333/6667-paisa requests and confirmed exact 5000-paisa reversal for each seller, detecting per-seller rounding drift.
-- All six jobs on #881 passed: static checks, migration release gate, Seller NET test, payout maker-checker test, Staging payout/refund test, and full-schema PostgreSQL release gate.
-- The current branch head contains the payment-state revalidation plus release-status documentation updates. The six-job run #881 validates the preceding code; run #886 validates the final refund guard. Do not treat queued/in-progress jobs as passed until they finish.
+- CI #886 completed successfully with all six then-existing jobs green on code commit `89044f2e`, including Main-schema refund lifecycle, seller-debt recovery, fractional concurrent multi-seller refund, RLS/RPC and Storage MIME metadata tests.
+- A seventh `browser-smoke` job was added using Playwright on desktop and mobile viewports. The first run failed before test execution because GitHub's `ubuntu-latest` runner had moved to Ubuntu 26.04, unsupported by the pinned Playwright version. The workflow was corrected to `ubuntu-24.04`.
+- Latest branch head is `756372a3`. CI runs #903/#904 for that head are queued; do not treat them as passed until all seven jobs finish.
+- The browser smoke uses a mocked Supabase client and local static server. It is useful frontend regression coverage, not real hosted Auth, email, Storage API or deployed-domain testing.
 
 ## Remaining release blockers
 
-1. Complete all six CI jobs on the latest head, including Main refund lifecycle, concurrent refund completion, and product Storage MIME tests.
-2. Run real Auth/JWT tests with actual customer, seller, inactive seller, admin A/B sessions. The live Auth user count is zero, so these cannot be certified against Live now.
-3. Run real Storage upload/download, cross-seller denial, MIME rejection, size limits, signed URL expiry and content-signature validation. Live product bucket MIME allowlist is currently NULL and no test objects exist.
-4. Verify desktop/mobile browser routes, refresh, signup/login/logout/password recovery, seller onboarding, product moderation and order journeys. No verified deployed frontend URL or browser test environment is established.
-5. Select and configure a payment/refund provider only after reviewing BDT methods, fees, contracts, signed webhook verification, refund APIs, payout capability and cost. No provider is connected.
-6. Complete independent security/accounting review, including SECURITY DEFINER call graph, RLS, ledger classification and refund lifecycle.
-7. Present exact migration, backup/rollback plan, expected impact and request separate approval before applying migration 013, refund SQL, Storage policy changes or any other Live changes.
+1. Complete all seven CI jobs on the latest head, including the new Playwright browser-smoke job. The first Playwright run failed at browser installation due an unsupported Ubuntu 26.04 runner; the workflow now pins Ubuntu 24.04 and must be re-run.
+2. Run real hosted Auth/JWT and email-confirmation/password-recovery journeys with authorized customer, seller, inactive seller and admin A/B test identities. Live Auth user count is zero; do not create users without separate owner approval.
+3. Run real hosted Storage upload/download, cross-seller denial, MIME/content-signature rejection, size limits and signed URL expiry. Live product bucket MIME allowlist is currently NULL and no test objects exist; the branch draft must be reviewed and separately approved before Live changes.
+4. Verify deployed desktop/mobile routes, direct refresh, signup/login/logout/recovery, seller onboarding, product moderation and order journeys. The new local Playwright test does not replace this; no verified public deployment URL is established.
+5. Obtain written provider confirmation for marketplace/submerchant model, digital goods, per-seller settlement, refund API/webhooks and exact fees. SSLCOMMERZ public terms restrict resale/subcontracting; aamarPay and shurjoPay require further marketplace-specific confirmation. No provider is selected or connected.
+6. Obtain an external independent security and accounting reviewer to complete `docs/INDEPENDENT_SECURITY_REVIEW_PACK_2026-12-21.md`. The pack is prepared, but independent review has not been performed.
+7. Resolve completed-order refund eligibility and digital entitlement after refund with owner policy.
+8. Present exact migration, backup/rollback plan, expected impact and request separate approval before applying migration 013, Refund SQL, Storage policy changes, provider setup, Auth user creation or any other Live changes.
 
 ## Release decision
 
