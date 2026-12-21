@@ -30,7 +30,9 @@ begin
   end if;
 
   if has_function_privilege('anon','public.request_order_refund(uuid,bigint,text)','execute')
-     or not has_function_privilege('authenticated','public.request_order_refund(uuid,bigint,text)','execute')
+     or has_function_privilege('authenticated','public.request_order_refund(uuid,bigint,text)','execute')
+     or has_function_privilege('anon','public.request_order_refund_items(uuid,jsonb,text)','execute')
+     or not has_function_privilege('authenticated','public.request_order_refund_items(uuid,jsonb,text)','execute')
      or has_function_privilege('anon','public.admin_review_order_refund(uuid,text,text)','execute')
      or not has_function_privilege('authenticated','public.admin_review_order_refund(uuid,text,text)','execute')
      or has_function_privilege('anon','public.admin_complete_order_refund(uuid,text,text,text)','execute')
