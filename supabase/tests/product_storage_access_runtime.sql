@@ -28,9 +28,10 @@ grant select,insert,update,delete on storage.objects to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
-insert into storage.objects(id,bucket_id,name) values
+insert into storage.objects(id,bucket_id,name,metadata) values
  ('51000000-0000-0000-0000-000000000041','takiya-product-files',
-  '72000000-0000-0000-0000-000000000041/storage-a.pdf');
+  '72000000-0000-0000-0000-000000000041/storage-a.pdf',
+  '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
  product_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
@@ -56,9 +57,10 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000005',false);
-insert into storage.objects(id,bucket_id,name) values
+insert into storage.objects(id,bucket_id,name,metadata) values
  ('51000000-0000-0000-0000-000000000042','takiya-product-files',
-  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf',
+  '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
  product_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
@@ -96,10 +98,125 @@ begin
 end $missing_product_object$;
 reset role;
 
-insert into storage.objects(id,bucket_id,name) values
+insert into storage.objects(id,bucket_id,name,metadata) values
  ('51000000-0000-0000-0000-000000000043','takiya-product-files',
-  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf',
+  '{"mimetype":"application/pdf","size":1024}'::jsonb);
 
+-- Change catalog metadata as the disposable database owner, then verify that
+-- the authenticated Admin approval RPC rejects each mismatch.
+update storage.objects
+   set metadata='{"mimetype":"application/pdf","size":2048}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_size_mismatch$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject mismatched size'
+  );
+  raise exception 'Admin approved a product whose stored size mismatched product_files';
+ exception when others then
+  if sqlerrm='Admin approved a product whose stored size mismatched product_files' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_size_mismatch$;
+reset role;
+
+update storage.objects
+   set metadata='{"mimetype":"application/octet-stream","size":1024}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_mime_mismatch$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject mismatched MIME'
+  );
+  raise exception 'Admin approved a product whose stored MIME mismatched product_files';
+ exception when others then
+  if sqlerrm='Admin approved a product whose stored MIME mismatched product_files' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_mime_mismatch$;
+reset role;
+
+-- Malformed size metadata must also fail closed instead of casting or approving.
+update storage.objects
+   set metadata='{"mimetype":"application/pdf","size":"1024 bytes"}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_malformed_size$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject malformed size'
+  );
+  raise exception 'Admin approved a product with malformed Storage size metadata';
+ exception when others then
+  if sqlerrm='Admin approved a product with malformed Storage size metadata' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_malformed_size$;
+reset role;
+
+-- Missing size metadata must fail closed independently of MIME validation.
+update storage.objects
+   set metadata='{"mimetype":"application/pdf"}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_missing_size$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject missing size'
+  );
+  raise exception 'Admin approved a product with missing Storage size metadata';
+ exception when others then
+  if sqlerrm='Admin approved a product with missing Storage size metadata' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_missing_size$;
+reset role;
+
+-- Missing MIME metadata must fail closed as well.
+update storage.objects
+   set metadata='{"size":1024}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_missing_mime$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject missing MIME'
+  );
+  raise exception 'Admin approved a product with missing Storage MIME metadata';
+ exception when others then
+  if sqlerrm='Admin approved a product with missing Storage MIME metadata' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_missing_mime$;
+reset role;
+
+update storage.objects
+   set metadata='{"mimetype":"application/pdf","size":1024}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);

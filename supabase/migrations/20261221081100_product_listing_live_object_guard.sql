@@ -60,8 +60,18 @@ begin
          where o.bucket_id='takiya-product-files'
            and o.name=v_file.object_path
            and (storage.foldername(o.name))[1]=p_product_id::text
+           -- Storage's persisted object metadata must agree with the listing row.
+           -- MIME is still not proof of file contents; byte-signature inspection
+           -- remains a separate trusted-server release requirement.
+           and coalesce(o.metadata ->> 'mimetype','')=v_file.mime_type
+           and case
+                 when coalesce(o.metadata ->> 'size','') <> ''
+                  and (o.metadata ->> 'size') !~ '[^0-9]'
+                 then (o.metadata ->> 'size')::bigint=v_file.byte_size
+                 else false
+               end
        ) then
-      raise exception 'Required private product file is missing or does not match its listing';
+      raise exception 'Required private product file is missing or metadata does not match its listing';
     end if;
   end if;
 

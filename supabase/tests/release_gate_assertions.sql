@@ -246,7 +246,7 @@ begin
       and pg_get_functiondef(p.oid) like '%storage.objects%'
       and pg_get_functiondef(p.oid) like '%o.name=v_file.object_path%'
       and pg_get_functiondef(p.oid) like '%v_file.uploaded_by <> v_seller_id%'
-      and pg_get_functiondef(p.oid) like '%Required private product file is missing or does not match its listing%'
+      and pg_get_functiondef(p.oid) like '%Required private product file is missing or metadata does not match its listing%'
   ) then
     raise exception 'Digital listing approval does not verify the real private Storage object';
   end if;
