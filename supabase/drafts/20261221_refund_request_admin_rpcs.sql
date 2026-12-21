@@ -77,19 +77,9 @@ begin
     raise exception 'Only BDT refunds are supported';
   end if;
 
-  select * into v_payment
-    from public.payment_records
-   where order_id=p_order_id
-   order by verified_at desc
-   limit 1
-   for update;
-  if not found or v_payment.status not in ('verified','partially_refunded') then
-    raise exception 'A verified refundable payment is required';
-  end if;
-  if v_payment.currency <> 'BDT' or v_payment.amount_minor <> v_order.total_minor then
-    raise exception 'Payment does not reconcile with the original order';
-  end if;
-
+  -- Resolve an existing idempotency key before checking current payment
+  -- status. A retry after successful completion must return the original ID,
+  -- even though the payment is now partially_refunded or refunded.
   select * into v_existing
     from public.refund_requests
    where customer_id=v_actor and customer_idempotency_key=trim(p_idempotency_key)
@@ -99,6 +89,9 @@ begin
       into v_existing_total,v_existing_line_count
       from public.refund_request_lines
      where refund_request_id=v_existing.id;
+
+    -- Compare the complete (order_item_id, amount) set in both directions.
+    -- This rejects duplicated input lines and missing/substituted order items.
     if v_existing.order_id <> p_order_id
        or v_existing.reason <> trim(p_reason)
        or v_existing_line_count <> jsonb_array_length(p_lines)
@@ -108,16 +101,36 @@ begin
        )
        or exists (
          select 1
-           from jsonb_array_elements(p_lines) x(value)
-           left join public.refund_request_lines rl
-             on rl.refund_request_id=v_existing.id
-            and rl.order_item_id=(x.value->>'order_item_id')::uuid
-          where rl.id is null
-             or rl.gross_refund_minor <> (x.value->>'gross_refund_minor')::bigint
+           from (
+             select (x.value->>'order_item_id')::uuid as order_item_id,
+                    (x.value->>'gross_refund_minor')::bigint as gross_refund_minor
+               from jsonb_array_elements(p_lines) x(value)
+           ) supplied
+           full join (
+             select rl.order_item_id, rl.gross_refund_minor
+               from public.refund_request_lines rl
+              where rl.refund_request_id=v_existing.id
+           ) stored using (order_item_id)
+          where supplied.order_item_id is null
+             or stored.order_item_id is null
+             or supplied.gross_refund_minor <> stored.gross_refund_minor
        ) then
       raise exception 'Idempotency key was already used for a different refund request';
     end if;
     return v_existing.id;
+  end if;
+
+  select * into v_payment
+    from public.payment_records
+   where order_id=p_order_id
+     and status in ('verified','partially_refunded')
+     and currency='BDT'
+     and amount_minor=v_order.total_minor
+   order by verified_at desc nulls last, id
+   limit 1
+   for update;
+  if not found then
+    raise exception 'A verified refundable payment is required';
   end if;
 
   -- Reject malformed lines and duplicate order_item_id values before inserting.
