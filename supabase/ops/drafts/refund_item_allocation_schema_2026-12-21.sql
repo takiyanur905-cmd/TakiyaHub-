@@ -53,13 +53,9 @@ alter table public.refund_request_items
 update public.refund_request_items rri
 set delivery_type_snapshot=oi.delivery_type_snapshot,
     eligibility_class=rr.review_class
-from public.order_items oi
-join public.refund_requests rr on rr.id=(
-  select rri2.refund_request_id
-  from public.refund_request_items rri2
-  where rri2.id=refund_request_items.id
-)
+from public.order_items oi, public.refund_requests rr
 where oi.id=rri.order_item_id
+  and rr.id=rri.refund_request_id
   and (rri.delivery_type_snapshot is null or rri.eligibility_class is null);
 
 do $
