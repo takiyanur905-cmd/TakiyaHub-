@@ -54,6 +54,17 @@ begin
     raise exception 'duplicate item allocation per refund request is not prevented';
   end if;
 
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname='public'
+      and tablename='refund_request_items'
+      and indexname='refund_request_items_one_item_per_request_idx'
+      and indexdef ilike 'CREATE UNIQUE INDEX%'
+      and indexdef ilike '%(refund_request_id)%'
+  ) then
+    raise exception 'one-product-per-refund-request database invariant is missing';
+  end if;
+
   select relrowsecurity into v_rls
   from pg_class where oid='public.refund_request_items'::regclass;
   if v_rls is distinct from true then
