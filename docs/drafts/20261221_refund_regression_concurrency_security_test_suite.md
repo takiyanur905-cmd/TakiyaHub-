@@ -239,3 +239,14 @@ Release gate:
 - Metadata insert/update outside `<product_uuid>/deliverables/`: rejected by RLS/CHECK.
 - Entitlement RPC returns only metadata inside the deliverables folder.
 - Verify the frontend uploader writes to the deliverables path.
+
+### Digital product lifecycle guard — additional required cases
+- Seller uploads only to `<product_uuid>/deliverables/<file>`; uploads to the product root, preview, drafts, or another folder are denied by Storage INSERT policy.
+- Upload is denied for another seller's product, inactive seller, published listing, or non-digital product.
+- Admin approval of a digital listing without a product_files metadata row is rejected.
+- Admin approval with metadata but no matching real Storage object is rejected.
+- Admin approval with metadata uploaded by someone other than the product's seller is rejected.
+- Admin approval succeeds only when the matching private object is in the dedicated deliverables folder and the seller remains active.
+- Non-digital product review behavior remains unchanged.
+- Verify the replacement review RPC retains the exact existing signature, SECURITY DEFINER, empty search_path, owner, and authenticated EXECUTE grant.
+- Verify the new Storage INSERT policy does not grant UPDATE/DELETE/SELECT access.
