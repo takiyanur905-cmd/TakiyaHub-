@@ -26,7 +26,7 @@ async function refresh(){
  profile=null;
  $('accountActivity').classList.add('hidden');
  if(user){const r=await db.from('profiles').select('display_name,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়'); $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();}}
- await loadCatalog();if(profile?.role==='admin'&&profile.is_active)await loadQueues();
+ await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadSiteUsageStats();}
 }
 async function loadAccountActivity(){
  $('accountActivity').classList.remove('hidden');
@@ -120,6 +120,25 @@ async function placeOrder(productId){
  const {data,error}=await db.rpc('create_order',{p_items:[{product_id:productId,quantity:1}]});
  say('catalogMsg',error?'অর্ডার তৈরি হয়নি: '+error.message:'অপরিশোধিত অর্ডার তৈরি হয়েছে। পেমেন্ট এখনো চালু হয়নি; অর্ডার নিশ্চিত নয়।');
  if(!error){await loadAccountActivity();location.hash='#account';}
+}
+function getUsageVisitorId(){
+ const key='takiyaHubUsageVisitorId';
+ try{let id=localStorage.getItem(key);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id||'')){id=crypto.randomUUID();localStorage.setItem(key,id);}return id;}
+ catch(_){return crypto.randomUUID();}
+}
+async function recordSiteVisit(){
+ try{const {error}=await db.rpc('record_site_visit',{p_visitor_id:getUsageVisitorId()});if(error)console.warn('Site usage counter is not ready:',error.message);}
+ catch(error){console.warn('Site usage counter is not ready:',error);}
+}
+async function loadSiteUsageStats(){
+ const ids=['usageTotalVisits','usageUniqueVisitors','usageTodayVisits','usageTodayVisitors','usageWeekVisits','usageWeekVisitors'];
+ const {data,error}=await db.rpc('get_site_usage_stats');
+ if(error){say('siteUsageMsg','পরিসংখ্যান লোড হয়নি: '+error.message);return;}
+ const row=Array.isArray(data)?data[0]:data;
+ if(!row){say('siteUsageMsg','এখনো কোনো ব্যবহার পরিসংখ্যান পাওয়া যায়নি।');return;}
+ const keys=['total_visits','unique_visitors','visits_today','unique_visitors_today','visits_last_7_days','unique_visitors_last_7_days'];
+ ids.forEach((id,index)=>{const el=$(id);if(el)el.textContent=new Intl.NumberFormat('bn-BD').format(Number(row[keys[index]]||0));});
+ say('siteUsageMsg','সর্বশেষ হালনাগাদ: '+new Date().toLocaleString('bn-BD'));
 }
 async function loadCatalog(){
  const host=$('catalog');const {data,error}=await db.from('products').select('id,title,summary,category,price_minor,currency,delivery_type').eq('status','published').order('published_at',{ascending:false}).limit(60);
@@ -263,6 +282,7 @@ document.addEventListener('click',async e=>{
  }
  if(b.dataset.cancelPayout){const {data,error}=await db.rpc('cancel_seller_payout_request',{p_request_id:b.dataset.cancelPayout});say('authMsg',error?'অনুরোধ বাতিল হয়নি: '+error.message:(data?'পেআউট অনুরোধ বাতিল হয়েছে।':'অনুরোধটি আর বাতিলযোগ্য নয়।'));return loadAccountActivity();}
  if(b.dataset.payout){const id=b.dataset.payout,action=b.dataset.action;if(action==='mark_paid'&&!PAYOUT_SETTLEMENT_ENABLED){say('adminMsg','দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও Release Gate যাচাই না হওয়া পর্যন্ত পেআউট settlement বন্ধ আছে।');return;}const {error}=await db.rpc('admin_review_seller_payout',{p_request_id:id,p_action:action,p_admin_note:$('payout-note-'+id)?.value.trim()||null,p_transfer_reference:$('transfer-ref-'+id)?.value.trim()||null});say('adminMsg',error?'পেআউট আপডেট হয়নি: '+error.message:(action==='mark_paid'?'বাহ্যিক ট্রান্সফার রেফারেন্সসহ পেআউট হিসাব পোস্ট হয়েছে।':'পেআউট অনুরোধ আপডেট হয়েছে।'));return loadQueues();}
+ if(b.id==='refreshSiteUsageBtn')return loadSiteUsageStats();
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
@@ -278,6 +298,7 @@ async function start(){
  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$('configNotice').classList.remove('hidden');$('configNotice').textContent='সংযোগ সেটআপ বাকি: config.js-এ সঠিক Supabase Project URL ও public anon/publishable key দিতে হবে। Service-role key কখনো এখানে দেবেন না।';$('catalog').innerHTML='<div class="tile">Supabase সংযোগ কনফিগার না হওয়া পর্যন্ত বাস্তব ক্যাটালগ বন্ধ।</div>';return;}
  if(!window.supabase?.createClient){$('configNotice').classList.remove('hidden');$('configNotice').textContent='Supabase client library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';return;}
  db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+ void recordSiteVisit();
  db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}setTimeout(refresh,0);});await refresh();
 }
 start().catch(e=>{say('authMsg','অ্যাপ চালু হয়নি: '+e.message);});
