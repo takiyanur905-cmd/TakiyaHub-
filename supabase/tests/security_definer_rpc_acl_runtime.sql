@@ -1,0 +1,66 @@
+\\set ON_ERROR_STOP on
+-- Regression gate for the 14 authenticated-callable SECURITY DEFINER RPCs.
+-- Disposable PostgreSQL only. Verifies intended API exposure and hardened
+-- function settings; role-specific authorization behavior is tested separately
+-- by main_schema_core_rls_rpc_runtime.sql.
+
+do $rpc_acl$
+declare
+  expected_names text[] := array[
+    'admin_advance_order',
+    'admin_review_seller_payout',
+    'apply_as_seller',
+    'can_read_digital_product_file',
+    'cancel_seller_payout_request',
+    'cancel_unpaid_order',
+    'create_order',
+    'get_entitled_product_file',
+    'get_seller_order_items',
+    'get_seller_payable_summary',
+    'is_admin',
+    'request_seller_payout',
+    'review_product_listing',
+    'review_seller_application'
+  ];
+  actual_count integer;
+  bad record;
+begin
+  select count(*) into actual_count
+    from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public'
+     and p.proname = any(expected_names)
+     and p.prosecdef;
+
+  if actual_count <> cardinality(expected_names) then
+    raise exception 'Expected % SECURITY DEFINER RPCs, found %',
+      cardinality(expected_names), actual_count;
+  end if;
+
+  for bad in
+    select p.oid::regprocedure as signature,
+           p.prosecdef,
+           p.proconfig,
+           has_function_privilege('public',p.oid,'EXECUTE') as public_exec,
+           has_function_privilege('anon',p.oid,'EXECUTE') as anon_exec,
+           has_function_privilege('authenticated',p.oid,'EXECUTE') as auth_exec
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public'
+       and p.proname = any(expected_names)
+       and (
+         not p.prosecdef
+         or p.proconfig is null
+         or not ('search_path=""' = any(p.proconfig))
+         or has_function_privilege('public',p.oid,'EXECUTE')
+         or has_function_privilege('anon',p.oid,'EXECUTE')
+         or not has_function_privilege('authenticated',p.oid,'EXECUTE')
+       )
+  loop
+    raise exception 'SECURITY DEFINER RPC ACL/config regression: %, definer=%, settings=%, PUBLIC=%, anon=%, authenticated=%',
+      bad.signature,bad.prosecdef,bad.proconfig,bad.public_exec,bad.anon_exec,bad.auth_exec;
+  end loop;
+end
+$rpc_acl$;
+
+select 'SECURITY DEFINER RPC ACL and search_path regression checks passed' as result;
