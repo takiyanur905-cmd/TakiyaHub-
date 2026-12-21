@@ -70,3 +70,35 @@ select public.admin_mark_refund_processing(
 reset role;
 
 select 'concurrent refund completion fixture ready' as result;
+
+
+-- Third approved refund isolates the cancellation-vs-processing state race.
+insert into public.refund_requests(
+ id,order_id,payment_record_id,customer_id,currency,amount_minor,status,reason,
+ customer_idempotency_key,reviewed_by,reviewed_at
+)
+select '78000000-0000-0000-0000-000000000003'::uuid,
+       '77000000-0000-0000-0000-000000000001'::uuid,pr.id,
+       '21000000-0000-0000-0000-000000000001','BDT',1000,'approved',
+       'Concurrent cancellation versus processing test','concurrent-refund-key-03',
+       '22000000-0000-0000-0000-000000000001',now()
+from public.payment_records pr
+where pr.order_id='77000000-0000-0000-0000-000000000001'
+  and pr.status='verified'
+limit 1;
+
+insert into public.refund_request_lines(
+ refund_request_id,order_item_id,seller_id,gross_refund_minor
+) values (
+ '78000000-0000-0000-0000-000000000003',
+ '77500000-0000-0000-0000-000000000001',
+ '11000000-0000-0000-0000-000000000002',1000
+);
+
+insert into public.refund_events(
+ refund_request_id,actor_id,event_type,from_status,to_status,note
+) values (
+ '78000000-0000-0000-0000-000000000003',
+ '22000000-0000-0000-0000-000000000001',
+ 'approved','requested','approved','Approved cancellation race fixture'
+);
