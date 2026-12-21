@@ -228,6 +228,10 @@ as $function$
 declare
   v_refund public.refund_requests%rowtype;
   v_actor uuid := auth.uid();
+  v_payment_id uuid;
+  v_order_id uuid;
+  v_payment public.payment_records%rowtype;
+  v_order public.orders%rowtype;
 begin
   if v_actor is null or not public.is_admin() then
     raise exception 'Active administrator permission required';
@@ -238,10 +242,42 @@ begin
     raise exception 'Valid refund decision and review reason are required';
   end if;
 
+  select payment_record_id,order_id into v_payment_id,v_order_id
+    from public.refund_requests where id=p_refund_request_id;
+  if v_payment_id is null or v_order_id is null then
+    raise exception 'Refund request not found';
+  end if;
+  select * into v_payment from public.payment_records
+   where id=v_payment_id for update;
+  if not found or v_payment.status not in ('verified','partially_refunded') then
+    raise exception 'Refund payment is no longer eligible for review';
+  end if;
+  select * into v_order from public.orders where id=v_order_id for update;
+  if not found then raise exception 'Refund order is missing'; end if;
+  perform oi.id from public.order_items oi
+   where oi.order_id=v_order.id order by oi.id for update;
+
   select * into v_refund from public.refund_requests
    where id=p_refund_request_id for update;
   if not found or v_refund.status<>'requested' then
     raise exception 'Refund request is not awaiting review';
+  end if;
+  if v_refund.payment_record_id<>v_payment.id
+     or v_refund.order_id<>v_order.id
+     or v_refund.customer_id<>v_order.customer_id then
+    raise exception 'Refund payment/order/customer linkage is inconsistent';
+  end if;
+  if v_refund.review_class='standard' then
+    if v_refund.eligibility_checked_at>v_order.created_at+interval '7 days'
+       or exists(select 1 from public.digital_access_grants dag
+          join public.order_items oi on oi.id=dag.order_item_id
+         where oi.order_id=v_order.id)
+       or exists(select 1 from public.service_delivery_events sde
+          join public.order_items oi on oi.id=sde.order_item_id
+         where oi.order_id=v_order.id
+           and sde.event_type in ('started','completed')) then
+      raise exception 'Standard refund eligibility changed; Admin review blocked';
+    end if;
   end if;
 
   update public.refund_requests
@@ -254,10 +290,9 @@ begin
 
   insert into public.refund_events(refund_request_id,actor_id,event_type,details)
   values(v_refund.id,v_actor,p_decision,
-    jsonb_build_object('reason',trim(p_reason)));
+    jsonb_build_object('reason',trim(p_reason),'review_class',v_refund.review_class));
 end;
 $function$;
-
 create or replace function public.admin_complete_order_refund(
   p_refund_request_id uuid,
   p_provider_reference text,
