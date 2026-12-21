@@ -211,7 +211,7 @@ async function loadAdminUsers(append=false){
  if(error){
   if(!append)host.innerHTML='<p>ব্যবহারকারীর তালিকা লোড হয়নি: '+esc(error.message)+'</p>';
   say('adminMsg','ব্যবহারকারীর তালিকা পড়তে ব্যর্থ। Admin অনুমতি ও RLS পরীক্ষা করুন।');
-  $('adminUsersMore')?.classList.add('hidden');
+  $('adminUsersMoreBtn')?.classList.add('hidden');
   return;
  }
  if(!append){host.replaceChildren();adminUsersOffset=0;}
@@ -223,7 +223,7 @@ async function loadAdminUsers(append=false){
   host.insertAdjacentHTML('beforeend',rows.map(x=>'<article class="tile"><b>'+esc(x.display_name||'নাম দেওয়া হয়নি')+'</b><p>ভূমিকা: '+esc(x.role)+' · অবস্থা: '+(x.is_active?'সক্রিয়':'নিষ্ক্রিয়')+'</p><p class="small">অ্যাকাউন্ট তৈরি: '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p><p class="small">User ID: '+esc(x.id)+'</p></article>').join(''));
   adminUsersOffset+=rows.length;
  }
- $('adminUsersMore')?.classList.toggle('hidden',rows.length<ADMIN_USER_PAGE_SIZE);
+ $('adminUsersMoreBtn')?.classList.toggle('hidden',rows.length<ADMIN_USER_PAGE_SIZE);
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
