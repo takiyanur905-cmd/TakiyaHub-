@@ -216,17 +216,17 @@ select public.admin_mark_refund_processing('76000000-0000-0000-0000-000000000001
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
  if not public.can_read_digital_product_file('73000000-0000-0000-0000-000000000001') then
    raise exception 'processing refund must not revoke digital access';
  end if;
-end $;
+end $$;
 reset role;
 -- The approving administrator cannot settle the same refund.
 set role authenticated;
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
  begin
   perform public.admin_complete_refund_request('76000000-0000-0000-0000-000000000001','SAME-ADMIN-REF-001','Must be blocked by maker-checker');
@@ -234,7 +234,7 @@ begin
  exception when others then
   if sqlerrm not like '%A different administrator must complete refund settlement%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
