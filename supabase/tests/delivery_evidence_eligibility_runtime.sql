@@ -125,13 +125,23 @@ begin
 end $;
 
 -- A pending refund reserves the order: a later signed-URL grant must fail closed.
-insert into public.refund_requests(
- payment_record_id,order_id,customer_id,amount_minor,customer_reason
-)
-select pr.id,o.id,o.customer_id,100,'test refund reservation blocks digital access'
-from public.orders o
-join public.payment_records pr on pr.order_id=o.id
-where o.id=(select order_id from delivery_test_orders where kind='digital');
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select public.request_order_refund(
+ (select pr.id from public.payment_records pr
+   where pr.order_id=(select order_id from delivery_test_orders where kind='digital')),
+ 100,'downloaded product complaint review'
+);
+reset role;
+
+do $
+begin
+ if (select review_class from public.refund_requests
+      where order_id=(select order_id from delivery_test_orders where kind='digital'))<>'exception_review' then
+   raise exception 'Downloaded digital item was not classified for special complaint review';
+ end if;
+end $;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
