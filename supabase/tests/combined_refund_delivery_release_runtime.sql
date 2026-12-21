@@ -51,7 +51,7 @@ begin
     raise exception 'Refund review RPC does not independently verify payment/order linkage';
   end if;
 
-  select pg_get_functiondef('public.request_order_refund(uuid,bigint,text)'::regprocedure)
+  select pg_get_functiondef('public.request_order_refund_items(uuid,jsonb,text)'::regprocedure)
     into v_definition;
   if position('Asia/Dhaka' in v_definition)=0
      or position('interval ''7 days''' in v_definition)=0 then
