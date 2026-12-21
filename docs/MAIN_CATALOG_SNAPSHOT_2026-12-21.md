@@ -73,10 +73,10 @@ All selected functions below have an empty `search_path` setting. The SECURITY D
 
 ## What this snapshot does not prove
 
-- It does not recreate the missing first 16 historical SQL files.
-- It does not contain auth.users data, private file bytes, production data, Supabase internal schemas, role ownership, all grants, every function body, or every extension object.
-- It is not a deployable baseline fixture yet. A disposable compatibility fixture still needs a reviewed dependency closure for roles, auth/storage stubs, functions, grants, triggers, policies, and table definitions.
-- It cannot establish that the active branch's migrations 001–011 exactly reproduce Main's 30-migration history.
+- It does not recreate the missing first 16 historical SQL files or the unrecovered legacy game-wallet cleanup migration.
+- It does not contain auth.users data, private file bytes, production data, hosted Supabase internal schemas, exact role ownership, all grants, every function body, or every extension object.
+- An initial disposable Main marketplace compatibility fixture is now assembled under `supabase/tests/fixtures/main_catalog_compatibility/`. It applies canonical migrations 001–010 plus four recovered Main-specific SQL sources, then asserts the captured 14-table/22-policy/RLS, profile grants, seller legal documents, Seller NET payment RPC, payout audit, and Storage contracts. CI run `50829780788` passed all five jobs, including the full refund, payout, download-entitlement, and concurrency suites on this fixture. It remains a marketplace compatibility fixture, not an exact replay of Main's full historical chain or a full hosted-Supabase export.
+- It cannot establish that the active branch's migrations 001–010 plus fixture-only compatibility sources exactly reproduce Main's 30-migration history.
 
 ## Current release boundary
 
