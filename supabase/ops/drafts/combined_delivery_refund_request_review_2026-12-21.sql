@@ -536,7 +536,8 @@ begin
   else
     v_review_class:='standard';
     if v_order.created_at>now()
-       or now()>v_order.created_at+interval '168 hours' then
+       or (now() at time zone 'Asia/Dhaka')>
+         ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days') then
       raise exception 'Standard refund requests must be submitted within 7 days of order creation';
     end if;
   end if;
@@ -621,7 +622,8 @@ begin
     raise exception 'Refund payment/order/customer linkage is inconsistent';
   end if;
   if v_refund.review_class='standard' then
-    if v_refund.eligibility_checked_at>v_order.created_at+interval '168 hours'
+    if (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
+       ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
        or exists(select 1 from public.digital_access_grants dag
           join public.order_items oi on oi.id=dag.order_item_id
          where oi.order_id=v_order.id)
@@ -727,7 +729,8 @@ begin
     raise exception 'Refund order/customer ownership is inconsistent';
   end if;
   if v_refund.review_class='standard' then
-    if v_refund.eligibility_checked_at>v_order.created_at+interval '168 hours'
+    if (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
+       ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
        or exists(select 1 from public.digital_access_grants dag
           join public.order_items oi on oi.id=dag.order_item_id
          where oi.order_id=v_order.id)
