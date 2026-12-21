@@ -43,6 +43,12 @@ do $$ begin
    and pg_get_functiondef(p.oid) like '%p_settled_by%') then
   raise exception 'Trusted settlement must require a persisted authenticated confirmer';
  end if;
+ if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname='record_verified_order_refund'
+   and pg_get_functiondef(p.oid) like '%e.credit_minor>0%'
+   and pg_get_functiondef(p.oid) not like '%a.seller_id is not null or a.code=%') then
+  raise exception 'Refund allocator must reverse every positive original payment credit component';
+ end if;
  if has_function_privilege('anon','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
     or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
     or not has_function_privilege('service_role','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE') then
