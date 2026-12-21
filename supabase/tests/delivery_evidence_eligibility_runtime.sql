@@ -41,8 +41,10 @@ insert into public.products(
 on conflict(id) do nothing;
 
 create temporary table delivery_test_orders(kind text primary key,order_id uuid not null);
+create temporary table delivery_test_items(kind text primary key,item_id uuid not null);
 grant select,insert on delivery_test_orders to authenticated;
-grant select on delivery_test_orders to service_role;
+grant select,insert on delivery_test_items to authenticated;
+grant select on delivery_test_orders,delivery_test_items to service_role;
 
 -- Customer checkout snapshots the delivery type read from the published product.
 set role authenticated;
@@ -52,6 +54,12 @@ insert into delivery_test_orders(kind,order_id)
 values('digital',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1}]'::jsonb));
 insert into delivery_test_orders(kind,order_id)
 values('service',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000022","quantity":1}]'::jsonb));
+insert into delivery_test_items(kind,item_id)
+select 'digital',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='digital');
+insert into delivery_test_items(kind,item_id)
+select 'service',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='service');
 reset role;
 
 do $$
@@ -104,8 +112,7 @@ select public.record_verified_order_payment(
 -- The access-grant RPC must accept only the trusted backend role and persist the
 -- immutable event before the application returns a signed URL.
 select public.record_digital_access_grant(
- (select oi.id from public.order_items oi
-   where oi.order_id=(select order_id from delivery_test_orders where kind='digital')),
+ (select item_id from delivery_test_items where kind='digital'),
  'backend-request-delivery-0001','file-version-sha256-00000001'
 );
 reset role;
@@ -150,8 +157,7 @@ do $
 begin
  begin
    perform public.record_digital_access_grant(
-    (select oi.id from public.order_items oi
-      where oi.order_id=(select order_id from delivery_test_orders where kind='digital')),
+    (select item_id from delivery_test_items where kind='digital'),
     'backend-request-after-refund-0002','file-version-sha256-00000002');
    raise exception 'Digital access grant succeeded during refund reservation';
  exception when others then
@@ -175,16 +181,14 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 select public.seller_record_service_event(
- (select oi.id from public.order_items oi
-   where oi.order_id=(select order_id from delivery_test_orders where kind='service')),
+ (select item_id from delivery_test_items where kind='service'),
  'started','Seller began service delivery'
 );
 do $$
 begin
  begin
    perform public.seller_record_service_event(
-    (select oi.id from public.order_items oi
-      where oi.order_id=(select order_id from delivery_test_orders where kind='service')),
+    (select item_id from delivery_test_items where kind='service'),
     'started','Duplicate service start attempt');
    raise exception 'Duplicate service start unexpectedly succeeded';
  exception when others then
