@@ -77,7 +77,7 @@ begin
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
    'application/pdf',1024,repeat('a',64),
-   :'storage_updated_at'::timestamptz
+   now()
   );
   raise exception 'Authenticated user forged trusted content validation';
  exception when others then
