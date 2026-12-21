@@ -125,7 +125,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-EARNING-0001',5000,250,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',5000,5000,'BDT'
   );
   raise exception 'duplicate provider reference unexpectedly accepted';
  exception when others then
@@ -159,7 +159,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-CURRENCY',5000,250,'USD'
+   'test-provider','PAYMENT-WRONG-CURRENCY',5000,5000,'USD'
   );
   raise exception 'wrong currency unexpectedly accepted';
  exception when others then
@@ -169,7 +169,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-AMOUNT',4999,250,'BDT'
+   'test-provider','PAYMENT-WRONG-AMOUNT',4999,4999,'BDT'
   );
   raise exception 'wrong captured amount unexpectedly accepted';
  exception when others then
@@ -179,14 +179,14 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-EXCESS-COMMISSION',5000,5001,'BDT'
+   'test-provider','PAYMENT-EXCESS-SELLER-NET',5000,5001,'BDT'
   );
   raise exception 'commission greater than captured amount unexpectedly accepted';
  exception when others then
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
+  if sqlerrm not like '%Initial 0% commission policy requires total Seller NET to equal captured amount%' then raise; end if;
  end;
-end $$;
+end $;
 reset role;
 
 -- Authenticated browser sessions cannot invoke the trusted posting function.
