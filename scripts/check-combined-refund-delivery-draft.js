@@ -33,6 +33,18 @@ requireText('select rri.seller_id,sum(rri.amount_minor)::bigint', 'Item-level Se
 requireText('group by rri.seller_id', 'Item-level Seller NET reversal must preserve separate seller balances');
 requireText('oi.delivery_type_snapshot<>rri.delivery_type_snapshot', 'Admin review must revalidate immutable delivery-type snapshots');
 requireText('rri.eligibility_class<>v_refund.review_class', 'Admin review must revalidate each allocation eligibility class');
+const sellerNetHelperStart = sql.indexOf('create or replace function public.calculate_refund_item_seller_net_deltas');
+const sellerNetHelperEnd = sql.indexOf('revoke all on function public.calculate_refund_item_seller_net_deltas', sellerNetHelperStart);
+const sellerNetHelper = sellerNetHelperStart >= 0 && sellerNetHelperEnd > sellerNetHelperStart
+  ? sql.slice(sellerNetHelperStart, sellerNetHelperEnd)
+  : '';
+for (const guard of [
+  'oi.delivery_type_snapshot is distinct from rri.delivery_type_snapshot',
+  "rri.delivery_type_snapshot='unknown'",
+  'rri.eligibility_class is distinct from v_refund.review_class',
+]) {
+  if (!sellerNetHelper.includes(guard)) failures.push('Internal Seller NET helper must fail closed on allocation snapshot mismatch: ' + guard);
+}
 requireText("raise exception 'Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released'", 'Refund completion must hard-fail closed');
 requireText('revoke all on function public.admin_complete_order_refund(uuid,text,text,text)', 'Refund completion EXECUTE must be revoked');
 if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) {
