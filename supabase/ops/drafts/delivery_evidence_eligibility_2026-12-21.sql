@@ -29,7 +29,8 @@ declare
 begin
   if v_customer is null then raise exception 'Authentication required'; end if;
   select role,is_active into v_role,v_active
-    from public.profiles where id=v_customer;
+    from public.profiles where id=v_customer
+    for share;
   if not found or v_active is distinct from true or v_role <> 'customer' then
     raise exception 'Active customer account required';
   end if;
