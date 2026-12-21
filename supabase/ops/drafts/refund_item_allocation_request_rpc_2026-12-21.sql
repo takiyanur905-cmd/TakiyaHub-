@@ -135,6 +135,22 @@ begin
   v_review_class:=case when v_exception_count=v_item_count
     then 'exception_review' else 'standard' end;
 
+  -- The approved seven-day digital-product deadline applies even when an
+  -- accessed file is routed to exception review. Exception review changes
+  -- the decision path, not the customer's filing deadline.
+  if exists (
+    select 1
+      from public.order_items oi
+      join jsonb_to_recordset(p_allocations)
+        as x(order_item_id uuid,amount_minor bigint)
+        on x.order_item_id=oi.id
+     where oi.order_id=v_order.id
+       and oi.delivery_type_snapshot='digital_file'
+  ) and (now() at time zone 'Asia/Dhaka')>
+        ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days') then
+    raise exception 'Digital product refund requests must be submitted within 7 days';
+  end if;
+
   if v_review_class='standard' then
     if v_order.created_at>now()
        or (now() at time zone 'Asia/Dhaka')>
