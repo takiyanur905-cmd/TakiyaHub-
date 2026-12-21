@@ -273,7 +273,7 @@ declare
   v_file public.product_files%rowtype;
   v_id uuid;
 begin
-  if current_user <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role',true),'') <> 'service_role' then
     raise exception 'Trusted backend role required';
   end if;
   if length(trim(coalesce(p_backend_request_id,''))) not between 8 and 200
