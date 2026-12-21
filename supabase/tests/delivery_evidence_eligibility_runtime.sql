@@ -29,6 +29,12 @@ begin
   end if;
 end $$;
 
+insert into auth.users(id,raw_user_meta_data)
+values('11000000-0000-0000-0000-000000000002','{"display_name":"Seller B"}')
+on conflict(id) do nothing;
+update public.profiles set role='seller'::public.account_role,is_active=true
+ where id='11000000-0000-0000-0000-000000000002';
+
 insert into public.products(
  id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
 ) values
@@ -206,6 +212,41 @@ select public.seller_record_service_event(
  (select item_id from delivery_test_items where kind='service'),
  'started','Seller began service delivery'
 );
+
+-- A different active seller and the buyer cannot record fulfilment for Seller A's item.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',false);
+do $wrong_seller$
+begin
+ begin
+  perform public.seller_record_service_event(
+   (select item_id from delivery_test_items where kind='service'),
+   'completed','Wrong seller must be denied');
+  raise exception 'Different seller recorded another seller service event';
+ exception when others then
+  if sqlerrm='Different seller recorded another seller service event' then raise; end if;
+  if sqlerrm not like '%Only the assigned active seller or an admin%' then raise; end if;
+ end;
+end $wrong_seller$;
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $buyer$
+begin
+ begin
+  perform public.seller_record_service_event(
+   (select item_id from delivery_test_items where kind='service'),
+   'completed','Buyer must be denied');
+  raise exception 'Buyer recorded seller service event';
+ exception when others then
+  if sqlerrm='Buyer recorded seller service event' then raise; end if;
+  if sqlerrm not like '%Only the assigned active seller or an admin%' then raise; end if;
+ end;
+end $buyer$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 do $service_duplicate$
 declare
  v_message text;
