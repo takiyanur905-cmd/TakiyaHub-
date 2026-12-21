@@ -46,11 +46,13 @@ begin
   end if;
 end $$;
 
--- Even an administrator cannot bypass the unconditional completion lock.
-set role authenticated;
+-- ACLs above intentionally deny every application role, including authenticated
+-- admins. Invoke as the migration/test owner while preserving an authenticated
+-- admin JWT claim to exercise the function's unconditional internal hard-disable.
+reset role;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $$
+do $
 begin
   begin
     perform public.admin_complete_order_refund(
@@ -63,7 +65,6 @@ begin
       raise;
     end if;
   end;
-end $$;
-reset role;
+end $;
 
 select 'combined delivery/refund fail-closed runtime checks passed' as result;
