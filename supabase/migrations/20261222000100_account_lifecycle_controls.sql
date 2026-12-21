@@ -343,7 +343,7 @@ begin
   ) values (
     p_user_id,'admin_status_change','requested',trim(p_reason),p_active,auth.uid(),now()
   );
-end $;
+end $$;
 revoke all on function public.admin_set_account_status(uuid,boolean,text) from public,anon;
 grant execute on function public.admin_set_account_status(uuid,boolean,text) to authenticated;
 
