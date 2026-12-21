@@ -106,6 +106,8 @@ declare
   v_payment_journal uuid;
   v_payment_seller_account uuid;
   v_seller_payable uuid;
+  v_seller_available bigint;
+  v_seller_reserved bigint;
   v_expected_retained bigint;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
@@ -316,10 +318,30 @@ begin
       v_reverse_delta := greatest(v_target_reverse-v_prior_adjustments,0);
 
       if v_reverse_delta>0 then
-        -- Debit the seller's payable liability. If prior payouts already
-        -- exhausted the balance, this creates a debit balance (seller debt).
-        -- Future NET payable credits offset this balance before new payouts.
+        -- Serialize refund reversal with payout settlement on the same
+        -- seller payable row. A completed payout may already have reduced the
+        -- liability below zero; future NET credits will offset that debt.
+        -- Pending payout reservations, however, must remain protected.
         v_seller_payable := public.ensure_seller_payable_account(v_order.seller_id);
+        perform 1 from public.ledger_accounts
+         where id=v_seller_payable
+         for update;
+
+        select coalesce(sum(credit_paisa-debit_paisa),0)::bigint
+          into v_seller_available
+          from public.journal_lines
+         where account_id=v_seller_payable;
+
+        select coalesce(sum(amount_paisa),0)::bigint
+          into v_seller_reserved
+          from public.payouts
+         where seller_id=v_order.seller_id
+           and status in ('requested','under_review','approved','processing');
+
+        if v_seller_reserved>0
+           and v_seller_available-v_seller_reserved < v_reverse_delta then
+          raise exception 'seller payable balance is reserved for pending payouts';
+        end if;
 
         insert into public.commission_adjustments(
           commission_id,refund_id,amount_paisa,reason
