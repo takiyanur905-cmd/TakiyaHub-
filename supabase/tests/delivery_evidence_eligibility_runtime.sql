@@ -570,7 +570,7 @@ begin
   raise exception 'Refund request one microsecond after deadline unexpectedly succeeded';
  exception when others then
   if sqlerrm='Refund request one microsecond after deadline unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%Standard refund requests must be submitted within 7 days%' then raise; end if;
+  if sqlerrm not like '%Digital product refund requests must be submitted within 7 days%' then raise; end if;
  end;
 end $expired_boundary$;
 reset role;
