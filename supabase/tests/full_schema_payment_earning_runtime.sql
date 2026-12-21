@@ -197,7 +197,7 @@ do $ begin
   raise exception 'commission greater than captured amount unexpectedly accepted';
  exception when others then
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Initial 0% commission policy requires total Seller NET to equal captured amount%' then raise; end if;
+  if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
 end $;
 reset role;
