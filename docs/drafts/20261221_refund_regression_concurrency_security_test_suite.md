@@ -51,7 +51,9 @@ Do not enable customer-facing partial refunds until all of these are resolved an
 | RQ-15 | Cumulative requested + approved + processing + completed exceeds line total | Rejected |
 | RQ-16 | Same idempotency key and identical payload | Same refund request ID returned; no duplicate lines/event |
 | RQ-17 | Same key reused with changed order/reason/lines/amount | Rejected |
-| RQ-18 | Rejected, failed, or cancelled request is retried with a new key | Reservation is released; new request may proceed within remaining refundable amount |\n| RQ-19 | Retry the exact same key/payload after the original refund completed and payment status became refunded | Original request ID is returned; no new request/lines/event are written |\n| RQ-20 | Reuse an existing key but duplicate one item and omit another while preserving the same total | Rejected as a different payload |
+| RQ-18 | Rejected, failed, or cancelled request is retried with a new key | Reservation is released; new request may proceed within remaining refundable amount |
+| RQ-19 | Retry the exact same key/payload after the original refund completed and payment status became refunded | Original request ID is returned; no new request/lines/event are written |
+| RQ-20 | Reuse an existing key but duplicate one item and omit another while preserving the same total | Rejected as a different payload |
 
 **Additional edge checks:** malformed JSON types, numeric overflow, invalid UUID text, whitespace-only reason/key, and duplicate JSON keys. Assert every failure rolls back the entire transaction.
 
