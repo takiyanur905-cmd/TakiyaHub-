@@ -253,6 +253,9 @@ begin
   select * into v_payment from public.payment_records
    where id=v_payment_id for update;
   if not found then raise exception 'Original payment record is missing'; end if;
+  if v_payment.status not in ('verified','partially_refunded') then
+    raise exception 'Payment is not refundable or has already been fully refunded';
+  end if;
 
   select * into v_refund from public.refund_requests
    where id=p_refund_request_id for update;
