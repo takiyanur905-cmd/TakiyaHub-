@@ -50,7 +50,53 @@ begin
   if position('v_payment.order_id<>v_order.id' in v_definition)=0 then
     raise exception 'Refund review RPC does not independently verify payment/order linkage';
   end if;
+
+  select pg_get_functiondef('public.request_order_refund(uuid,bigint,text)'::regprocedure)
+    into v_definition;
+  if position('Asia/Dhaka' in v_definition)=0
+     or position('interval ''7 days''' in v_definition)=0 then
+    raise exception 'Refund request does not use the explicit Dhaka-local seven-day deadline';
+  end if;
+
+  select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
+    into v_definition;
+  if position('Asia/Dhaka' in v_definition)=0
+     or position('interval ''7 days''' in v_definition)=0 then
+    raise exception 'Refund review does not recheck the Dhaka-local seven-day deadline';
+  end if;
+
+  select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
+    into v_definition;
+  if position('Asia/Dhaka' in v_definition)=0
+     or position('interval ''7 days''' in v_definition)=0 then
+    raise exception 'Refund completion does not recheck the Dhaka-local seven-day deadline';
+  end if;
 end $$;
+
+
+-- Explicit timezone contract: same local wall-clock time seven calendar days
+-- after order creation in Asia/Dhaka; the exact deadline is inclusive.
+do $dhaka_deadline$
+declare
+  v_created timestamptz := '2026-12-20 23:30:00+06'::timestamptz;
+  v_deadline timestamp without time zone;
+begin
+  set timezone='UTC';
+  v_deadline := (v_created at time zone 'Asia/Dhaka') + interval '7 days';
+  if v_deadline <> timestamp '2026-12-27 23:30:00' then
+    raise exception 'Dhaka-local seven-day deadline was calculated incorrectly';
+  end if;
+  if timestamp '2026-12-27 23:30:00' > v_deadline then
+    raise exception 'Exact seven-day deadline must remain inclusive';
+  end if;
+  if timestamp '2026-12-27 23:30:00.000001' <= v_deadline then
+    raise exception 'Time immediately after the deadline must be expired';
+  end if;
+  set timezone='America/Los_Angeles';
+  if ((v_created at time zone 'Asia/Dhaka') + interval '7 days') <> v_deadline then
+    raise exception 'Deadline calculation changed with database session timezone';
+  end if;
+end $dhaka_deadline$;
 
 -- ACLs above intentionally deny every application role, including authenticated
 -- admins. Invoke as the migration/test owner while preserving an authenticated
