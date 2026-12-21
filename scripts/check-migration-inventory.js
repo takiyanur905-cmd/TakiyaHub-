@@ -12,7 +12,7 @@ const expected = new Set([
   '20261220000800_seller_payable_summary.sql',
   '20261220000900_seller_payout_requests.sql',
   '20261220001000_seller_payout_maker_checker.sql',
-  '20261220001100_order_refund_lifecycle.sql'
+  '20261221100000_order_refund_lifecycle.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
