@@ -5,12 +5,13 @@
 insert into auth.users(id,raw_user_meta_data) values
  ('11000000-0000-0000-0000-000000000001','{"display_name":"Earning Seller A"}'),
  ('11000000-0000-0000-0000-000000000002','{"display_name":"Earning Seller B"}'),
+ ('11000000-0000-0000-0000-000000000003','{"display_name":"Zero Commission Seller C"}'),
  ('21000000-0000-0000-0000-000000000001','{"display_name":"Earning Customer"}'),
  ('22000000-0000-0000-0000-000000000001','{"display_name":"Finance Admin A"}'),
  ('22000000-0000-0000-0000-000000000002','{"display_name":"Finance Admin B"}');
 
 update public.profiles set role='seller'::public.account_role
- where id in ('11000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000002');
+ where id in ('11000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000003');
 update public.profiles set role='admin'::public.account_role
  where id in ('22000000-0000-0000-0000-000000000001','22000000-0000-0000-0000-000000000002');
 
@@ -18,18 +19,21 @@ insert into public.products(id,seller_id,title,slug,summary,description,category
 values
  ('72000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','Seller A item','earning-seller-a','A test product summary','A test product description','test',10001,'BDT','service','published'),
  ('72000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002','Seller B item','earning-seller-b','B test product summary','B test product description','test',10000,'BDT','service','published'),
- ('72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order','earning-second-order','Second test product summary','Second test product description','test',5000,'BDT','service','published');
+ ('72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order','earning-second-order','Second test product summary','Second test product description','test',5000,'BDT','service','published'),
+ ('72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000003','Zero commission fixture','zero-commission-fixture','Zero commission payment fixture','Isolated test product','test',10000,'BDT','service','published');
 
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
 values
  ('71000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001','pending_payment','BDT',20001,0,20001),
- ('71000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000001','pending_payment','BDT',5000,0,5000);
+ ('71000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000001','pending_payment','BDT',5000,0,5000),
+ ('71000000-0000-0000-0000-000000000003','21000000-0000-0000-0000-000000000001','pending_payment','BDT',10000,0,10000);
 
 insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
 values
  ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','Seller A item',10001,1,10001),
  ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002','Seller B item',10000,1,10000),
- ('71000000-0000-0000-0000-000000000002','72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order',5000,1,5000);
+ ('71000000-0000-0000-0000-000000000002','72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order',5000,1,5000),
+ ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000003','Zero commission fixture',10000,1,10000);
 
 -- Browser roles must not execute the trusted payment posting RPC.
 do $$ begin
@@ -75,6 +79,40 @@ begin
    raise exception 'commission snapshot missing from order';
  end if;
 end $$;
+
+-- Live-Main-shaped zero-commission payment case: the Main RPC requires
+-- p_commission_minor = captured amount, so all funds become Seller NET.
+-- This third seller is isolated from the later refund/payout debt fixture.
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_payment(
+ '71000000-0000-0000-0000-000000000003',
+ 'test-provider','PAYMENT-ZERO-COMMISSION-0003',10000,10000,'BDT'
+);
+reset role;
+
+do $ declare v_seller_account uuid; v_retained uuid; v_seller_balance bigint; v_retained_credit bigint; v_tx uuid;
+begin
+ select id into v_seller_account from public.ledger_accounts
+  where seller_id='11000000-0000-0000-0000-000000000003' and account_type='liability' and currency='BDT';
+ select id into v_retained from public.ledger_accounts where code='2200' and currency='BDT';
+ select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_seller_balance
+  from public.ledger_entries where account_id=v_seller_account;
+ select coalesce(sum(credit_minor),0)::bigint into v_retained_credit
+  from public.ledger_entries where account_id=v_retained
+   and transaction_id=(select id from public.ledger_transactions
+    where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000003');
+ select id into v_tx from public.ledger_transactions
+  where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000003';
+ if v_seller_balance<>10000 then raise exception 'zero-commission Seller NET must equal captured amount, got %',v_seller_balance; end if;
+ if v_retained_credit<>0 then raise exception 'zero-commission payment unexpectedly credited retained liability 2200: %',v_retained_credit; end if;
+ if v_tx is null or not public.ledger_transaction_is_balanced(v_tx) then
+  raise exception 'zero-commission payment journal missing or unbalanced';
+ end if;
+ if (select status from public.orders where id='71000000-0000-0000-0000-000000000003')<>'paid' then
+  raise exception 'zero-commission payment did not mark order paid';
+ end if;
+end $;
 
 -- Exact retry returns the original payment ID and cannot duplicate the journal.
 set role service_role;
