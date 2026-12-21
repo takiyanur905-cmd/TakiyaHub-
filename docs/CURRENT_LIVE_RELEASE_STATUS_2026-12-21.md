@@ -40,7 +40,7 @@ This is the current source of truth for the primary Supabase project. It superse
 
 - Draft PR: [#4 — Seller NET payable ledger posting and reconciliation gate](https://github.com/takiyanur905-cmd/TakiyaHub-/pull/4)
 - Working branch: `fix/seller-payable-net-earnings`
-- Latest full CI run: [#1074](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50755092235) — all seven jobs passed:
+- Latest previously completed full CI run: [#1075](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50755328760) — all seven jobs passed on the application-code head before the new fail-closed UI guard. The later documentation-only run [#1081](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50755336287) passed; the new guard changes require their own full CI result.
   - static checks and release-boundary checks;
   - migration inventory/release gate;
   - full-schema disposable PostgreSQL release gate;
@@ -49,7 +49,7 @@ This is the current source of truth for the primary Supabase project. It superse
   - Seller NET payable, refund debt recovery and payout PostgreSQL tests;
   - desktop/mobile Playwright smoke.
 - The mixed-cart refund eligibility test fixture was corrected to save the mixed-cart payment ID before requesting a refund.
-- Customer refund request UI and Admin review/decision queue are present on the Draft branch. The browser smoke checks their presence at desktop and mobile viewports.
+- Customer refund request UI and Admin review/decision queue code exist on the branch, but a new fail-closed feature flag now hides both and prevents all refund-table queries/RPC actions until the Live refund schema and release review are complete. CI is being rerun for this guard change.
 - Refund lifecycle SQL remains under `supabase/ops/drafts/`; it is not an active migration and has not been applied to Live.
 - `REFUND_COMPLETION_ENABLED` remains false. The UI does not send refunds; completion requires provider reference/proof and a different Admin from the approver.
 - Payout settlement and digital-file transfer remain fail-closed.
@@ -58,7 +58,7 @@ This is the current source of truth for the primary Supabase project. It superse
 
 1. Apply and validate migration 013 plus the refund lifecycle only after explicit Live-change approval and a reviewed forward-only plan. The current live project has not been migrated for Seller NET/refunds.
 2. The product Storage bucket still lacks a live MIME allowlist. The reviewed allowlist change is draft-only.
-3. `config.js` remains disconnected; no verified public frontend deployment URL is established.
+3. The public Supabase browser config is connected and its publishable key is active; however, no verified public frontend deployment URL or confirmed Render auto-deploy behavior is established.
 4. Real hosted Auth/email/JWT, real customer/seller/Admin browser sessions, and live Storage upload/download tests remain outstanding.
 5. No payment/refund/payout provider is selected or connected; no external provider sandbox test has been completed.
 6. An independent external security/accounting review remains outstanding. The prepared review pack is not itself an independent review.
