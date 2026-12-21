@@ -4,7 +4,10 @@ const html = fs.readFileSync('index.html', 'utf8');
 const failures = [];
 
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
-  failures.push('digital file transfer must remain explicitly disabled');
+  failures.push('buyer digital file transfer must remain explicitly disabled');
+}
+if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*true\s*;/.test(app)) {
+  failures.push('draft seller upload must use a separate explicit enablement flag');
 }
 function functionBody(name, nextName) {
   const start = app.indexOf('async function ' + name + '(');
@@ -13,20 +16,24 @@ function functionBody(name, nextName) {
 }
 const upload = functionBody('uploadProductFile', 'downloadProductFile');
 const download = functionBody('downloadProductFile', 'placeOrder');
-if (!upload.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
-    upload.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > upload.indexOf('db.storage.from')) {
-  failures.push('upload handler must fail closed before reading or uploading a file');
+if (!upload.includes('if(!DIGITAL_FILE_UPLOAD_ENABLED)') ||
+    upload.indexOf('if(!DIGITAL_FILE_UPLOAD_ENABLED)') > upload.indexOf('db.storage.from')) {
+  failures.push('seller upload handler must check its dedicated upload flag before Storage access');
+}
+if (!upload.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})") ||
+    upload.indexOf("db.functions.invoke('validate-product-file'") > upload.indexOf("update({status:'pending_review',rejection_note:null})")) {
+  failures.push('seller upload must pass trusted byte validation before review submission');
 }
 if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
     download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.rpc('get_entitled_product_file'")) {
   failures.push('download handler must fail closed before entitlement or signed-URL requests');
 }
-if (!/option\s+value=["']digital_file["'][^>]*disabled/i.test(html)) {
-  failures.push('digital-file product type must remain unavailable in the seller form');
+if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('id="productFile"')) {
+  failures.push('seller form must provide a draft-only digital product upload field');
 }
-if (!(html + app).includes('ডিজিটাল ফাইল আপলোড বর্তমানে বন্ধ') ||
+if (!(html + app).includes('ডিজিটাল পণ্য প্রথমে Draft হবে') ||
     !(html + app).includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) {
-  failures.push('buyer and seller UI must explain that digital transfer is disabled');
+  failures.push('UI must explain draft validation and disabled buyer downloads');
 }
 if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
 
@@ -35,4 +42,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Digital transfer release guard passed: upload/download fail closed before Storage or entitlement operations.');
+console.log('Digital transfer release guard passed: seller uploads require trusted byte validation; buyer downloads remain disabled.');

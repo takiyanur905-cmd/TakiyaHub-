@@ -52,6 +52,20 @@ Use SQL verification assets under `supabase/tests/` and read-only diagnostics un
 ## 5. Private Storage
 In staging, use synthetic files to verify private buckets, authorized upload/download, cross-seller denial, server-side content-signature validation, MIME/size limits, missing-object rejection, signed URL expiry/revocation, and entitlement revocation. MIME metadata and RLS do not validate file bytes. Keep digital transfer disabled until runtime tests pass.
 
+### Trusted digital-file byte validation (draft implementation)
+The proposed `validate-product-file` Edge Function downloads the private Storage object on the trusted server, checks the actual bytes against the recorded MIME/size, computes SHA-256, and records version-bound evidence. The database publication trigger requires matching evidence. This is content-type/signature validation, **not malware scanning** or a virus-free guarantee. ZIP-based Office/EPUB containers remain rejected until safe archive-entry inspection exists. Buyer downloads remain disabled.
+
+Before any approved non-production deployment:
+1. Confirm the exact staging project ref and the exact deployed frontend origin. Do not use the canonical primary project as a test target without separate approval.
+2. Configure Edge Function secrets in the approved staging project only: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `ALLOWED_ORIGIN`. Set `ALLOWED_ORIGIN` to the exact HTTPS frontend origin (scheme + host + optional port), with no path and no wildcard. Never paste secret values into GitHub, browser config, chat, or logs.
+3. Deploy only `supabase/functions/validate-product-file/` after explicit deployment approval. Do not enable buyer download or change `DIGITAL_FILE_TRANSFER_ENABLED`.
+4. With authorized synthetic seller accounts, verify valid PDF/image/audio/video/text uploads, invalid signatures, MIME mismatch, size mismatch, missing object, inactive/non-owner seller, wrong Origin, malformed request, and object replacement during validation. Verify the database evidence binds to the current Storage `updated_at` and that publication fails after any object-version change.
+   The repository CI also runs isolated Node unit tests for the byte-signature detector (`node --test scripts/test-product-file-sniff.mjs`). These tests cover supported signatures, MIME spoofing, invalid UTF-8, obvious active HTML, empty content, and ZIP-container rejection; they do not replace hosted Storage/Edge Function integration tests.
+5. Verify failed uploads restore prior metadata or leave the listing unpublished; inspect cleanup failures. Confirm Admin review is reachable only after successful validation.
+6. Record the deployed function version, project ref, origin, test evidence, and rollback procedure without recording secrets or user file contents.
+
+Until hosted tests pass on an approved staging project, this Edge Function and its SQL remain draft-only; do not apply the draft SQL to Live. A green disposable PostgreSQL CI run does not prove hosted Storage/Edge Function behavior.
+
 ## 6. Payments, refunds, and payouts
 No provider is selected or connected. Do not register, pay, or connect one without written owner approval after advance cost and contract review.
 Before accepting funds, obtain written confirmation of Bangladesh marketplace eligibility, digital-goods acceptance, BDT methods/fees, settlement timing, sub-merchant/split settlement, refunds, disputes, and payout terms. Implement server-side checkout and raw-body webhook signature verification; validate merchant, order, amount, BDT currency, event freshness, provider reference, and idempotency. Browser redirects are never proof of payment.
@@ -77,6 +91,13 @@ Create a full off-site database backup using an approved method and restore it i
 - [ ] Separate explicit approval obtained for every production migration, deployment, and activation.
 
 Until every applicable item has evidence, status is **NOT RELEASED**. Do not advertise payment readiness or accept real customer funds.
+
+### Fresh connected-project observation (read-only, 2026-12-22)
+- The canonical TakiyaHub project is currently `ACTIVE_HEALTHY` in `eu-west-1`.
+- No Supabase development branches and no deployed Edge Functions were listed at inspection time. Therefore the proposed `validate-product-file` function is not hosted yet, and there is no dedicated hosted staging branch.
+- The 14 listed public application tables had RLS enabled. This is a point-in-time table inventory, not proof that every policy or hosted user journey is correct.
+- Supabase security lint reported 14 public `SECURITY DEFINER` functions executable by `authenticated`. Their bodies include role/ownership checks in the inspected definitions, but the warning remains a required independent authorization review; do not suppress it or revoke RPC access indiscriminately.
+- The current Live schema does not yet contain the proposed `product_file_content_validations` evidence table or deployed byte-validation function. The existing Live listing-review function checks for a Storage object but does not itself inspect actual file bytes. Keep digital publication/transfer blocked until the reviewed draft gate is separately approved and applied in a suitable staging environment.
 
 ## 10. Canonical primary state (read-only inventory 2026-12-21)
 The canonical primary project is `botosranvfrifjfudbtc`; migrations 001–014 are applied and must not be replayed. Branch migrations 015–016 and the refund lifecycle draft are not applied to Live. The legacy project `gfayftyjrbpxnajxtcve` is incompatible as staging. See `supabase/ops/migration_inventory_blocker.md` for the point-in-time inventory. The primary project is on a Free plan; a full off-site backup/restore is not established. No production DDL or activation is authorized by this runbook.
