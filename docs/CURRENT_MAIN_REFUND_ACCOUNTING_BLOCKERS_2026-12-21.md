@@ -51,6 +51,8 @@ Read-only inspection of the current Live project's `pg_proc`, function definitio
 - The payment-recognition RPC `record_verified_order_payment(...)` is service-role-only and checks the JWT role claim.
 - Trigger-only functions and `ledger_transaction_is_balanced(uuid)` are not executable by authenticated or anon roles.
 
+A separate catalog query found only two non-SECURITY-DEFINER public functions with authenticated execute privilege: `guard_profile_update()` and `set_updated_at()`. Both are trigger-returning functions, not callable RPCs; `guard_profile_update()` is attached to the profiles table trigger, while `set_updated_at()` currently has no attached trigger. Both also have an empty `search_path`. The trigger-only classification was confirmed through `pg_trigger`.
+
 The 14 authenticated-callable functions reviewed were: `admin_advance_order`, `admin_review_seller_payout`, `apply_as_seller`, `can_read_digital_product_file`, `cancel_seller_payout_request`, `cancel_unpaid_order`, `create_order`, `get_entitled_product_file`, `get_seller_order_items`, `get_seller_payable_summary`, `is_admin`, `request_seller_payout`, `review_product_listing`, and `review_seller_application`.
 
 ### Findings and draft remediations
