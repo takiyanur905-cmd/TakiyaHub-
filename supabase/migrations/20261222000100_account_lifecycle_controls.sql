@@ -516,6 +516,10 @@ begin
   if v_status='approved' and (v_due is null or v_due>now()) then
     raise exception 'Account deletion cooling-off period has not elapsed';
   end if;
+  if pg_catalog.to_regclass('public.refund_requests') is null
+     or pg_catalog.to_regclass('public.refund_request_items') is null then
+    raise exception 'Refund schema is unavailable; account deletion is blocked';
+  end if;
   perform pg_catalog.set_config('app.account_status_reason','Approved account deletion',true);
   update public.profiles set is_active=false,updated_at=now() where id=v_user;
   if not found then raise exception 'Account profile not found'; end if;
