@@ -107,7 +107,7 @@ The canonical primary project is `botosranvfrifjfudbtc`. Its live migration hist
 
 Current branch artifacts and order:
 1. `supabase/migrations/20261221080816_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. Applied to primary Live as history version `20261221080816` and verified.
-2. `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql` — refund request/review/completion ledger lifecycle draft. It targets the schema after migration 013 but depends on delivery-evidence tables/columns not yet deployed; do not apply until dependencies are reviewed and present. Refund completion must remain non-executable until provider controls are released.
+2. `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql` — original refund request/review/completion ledger lifecycle draft. A combined dependency-ordered draft is available at `supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql`; it creates delivery-evidence objects first and hard-disables refund completion. Disposable PostgreSQL review and independent security review are still required; do not apply to Live.
 3. `supabase/migrations/20261221080926_product_storage_mime_allowlist.sql` — private product bucket MIME metadata and product-file row constraint. Applied to Live and verified; bucket remains private.
 4. `supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql` — order-item delivery snapshot and evidence design. It remains a draft and needs a separate policy/security review before any activation. Digital delivery stays disabled.
 
