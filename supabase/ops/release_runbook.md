@@ -91,5 +91,12 @@ Create a full off-site database backup using an approved method and restore it i
 
 Until every applicable item has evidence, status is **NOT RELEASED**. Do not advertise payment readiness or accept real customer funds.
 
+### Fresh connected-project observation (read-only, 2026-12-22)
+- The canonical TakiyaHub project is currently `ACTIVE_HEALTHY` in `eu-west-1`.
+- No Supabase development branches and no deployed Edge Functions were listed at inspection time. Therefore the proposed `validate-product-file` function is not hosted yet, and there is no dedicated hosted staging branch.
+- The 14 listed public application tables had RLS enabled. This is a point-in-time table inventory, not proof that every policy or hosted user journey is correct.
+- Supabase security lint reported 14 public `SECURITY DEFINER` functions executable by `authenticated`. Their bodies include role/ownership checks in the inspected definitions, but the warning remains a required independent authorization review; do not suppress it or revoke RPC access indiscriminately.
+- The current Live schema does not yet contain the proposed `product_file_content_validations` evidence table or deployed byte-validation function. The existing Live listing-review function checks for a Storage object but does not itself inspect actual file bytes. Keep digital publication/transfer blocked until the reviewed draft gate is separately approved and applied in a suitable staging environment.
+
 ## 10. Canonical primary state (read-only inventory 2026-12-21)
 The canonical primary project is `botosranvfrifjfudbtc`; migrations 001–014 are applied and must not be replayed. Branch migrations 015–016 and the refund lifecycle draft are not applied to Live. The legacy project `gfayftyjrbpxnajxtcve` is incompatible as staging. See `supabase/ops/migration_inventory_blocker.md` for the point-in-time inventory. The primary project is on a Free plan; a full off-site backup/restore is not established. No production DDL or activation is authorized by this runbook.
