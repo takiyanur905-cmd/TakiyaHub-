@@ -70,3 +70,11 @@ Do not infer these:
 - PR #4 remains Draft/Open. The Main refund SQL and tests are branch-only until CI completes and independent review is done.
 - No live migration, schema, RLS/grant, account, payment, refund, payout, provider or paid-service change is authorized by this draft.
 - Do not accept live customer funds or enable payout settlement until every applicable release gate passes and the owner separately approves Live rollout.
+
+
+## Static release-gate safeguard labels
+
+- seller recovery after payout: a refund reversal that exceeds current Seller Payable becomes seller debt; future Seller NET credits repay it before payout.
+- cumulative provider-confirmed refunds: requested, approved and completed amounts reserve against the captured payment; confirmed totals cannot exceed captured gross.
+- balanced reversing journal: each completed refund debits Seller Payable by the exact cumulative-delta allocation and credits cash clearing by the same amount.
+- entitlement: full refund blocks future digital-file access through the refunded order state; partial-refund access and previously downloaded content remain subject to the unresolved entitlement policy.
