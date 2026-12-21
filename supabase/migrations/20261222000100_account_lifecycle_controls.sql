@@ -372,12 +372,6 @@ from (
   select r.seller_id,'open_payout_requests'::text
     from public.seller_payout_requests r where r.status in ('requested','approved')
   union all
-  select s.user_id,'pending_seller_application'::text
-    from public.seller_applications s where s.status='pending'
-  union all
-  select p.seller_id,'active_listings'::text
-    from public.products p where p.status in ('pending_review','published')
-  union all
   select la.seller_id,'nonzero_seller_payable_balance'::text
     from public.ledger_accounts la join public.ledger_entries le on le.account_id=la.id
    where la.seller_id is not null and la.account_type='liability' and la.currency='BDT'
@@ -407,6 +401,24 @@ begin
   perform pg_catalog.set_config('app.account_status_reason','Approved account deletion',true);
   update public.profiles set is_active=false,updated_at=now() where id=v_user;
   if not found then raise exception 'Account profile not found'; end if;
+  -- Archive listings and close any pending seller application inside this transaction.
+  -- If a financial/order blocker exists, the exception rolls these changes back.
+  update public.products
+     set status='archived',title='Archived listing',summary='Listing content removed after account deletion.',
+         description='Seller account deleted; original listing content removed.',category='archived',
+         slug='deleted-'||id::text,published_at=null,updated_at=now()
+   where seller_id=v_user;
+  update public.seller_applications
+     set legal_name='Deleted account',
+         shop_name='Closed shop',
+         description='Account data removed after approved deletion request.',
+         contact_phone='REDACTED',
+         business_identifier_number=null,
+         status=case when status='pending' then 'rejected' else status end,
+         review_note=coalesce(review_note,'')||' Closed and anonymized after approved account deletion.',
+         reviewed_at=case when status='pending' then now() else reviewed_at end,
+         updated_at=now()
+   where user_id=v_user;
   if exists(select 1 from public.account_deletion_blockers where user_id=v_user) then
     raise exception 'Account has unresolved marketplace, financial, or seller obligations';
   end if;
@@ -424,19 +436,6 @@ begin
   end if;
   update public.profiles set display_name='Deleted account',phone=null,updated_at=now()
    where id=v_user;
-  update public.seller_applications
-     set legal_name='Deleted account',
-         shop_name='Closed shop',
-         description='Account data removed after approved deletion request.',
-         contact_phone='REDACTED',
-         business_identifier_number=null,
-         updated_at=now()
-   where user_id=v_user;
-  update public.products
-     set status='archived',title='Archived listing',summary='Listing content removed after account deletion.',
-         description='Seller account deleted; original listing content removed.',category='archived',
-         slug='deleted-'||id::text,published_at=null,updated_at=now()
-   where seller_id=v_user;
   update public.account_lifecycle_requests set status='processing'
    where id=p_request_id;
   return v_user;
