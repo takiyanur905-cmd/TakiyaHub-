@@ -30,7 +30,7 @@ adjustments="$("${DB[@]}" -At -c "select coalesce(sum(a.amount_minor),0) from pu
 journals="$("${DB[@]}" -At -c "select count(*) from public.ledger_transactions where reference_type='order_refund' and reference_id in ('$refund_a','$refund_b')")"
 unbalanced="$("${DB[@]}" -At -c "select count(*) from public.ledger_transactions t where t.reference_type='order_refund' and t.reference_id in ('$refund_a','$refund_b') and not public.ledger_transaction_is_balanced(t.id)")"
 status="$("${DB[@]}" -At -c "select status from public.payment_records where order_id='71000000-0000-0000-0000-000000000004'")"
-if [[ "$completed" != "2" || "$total" != "10000" || "$adjustments" != "10000" || "$journals" != "2" || "$unbalanced" != "0" || "$status" != "partially_refunded" ]]; then
+if [[ "$completed" != "2" || "$total" != "10000" || "$adjustments" != "10000" || "$journals" != "2" || "$unbalanced" != "0" || "$status" != "refunded" ]]; then
   echo "Main refund race invariant failed: completed=$completed total=$total adjustments=$adjustments journals=$journals unbalanced=$unbalanced payment_status=$status" >&2
   exit 1
 fi
