@@ -94,11 +94,11 @@ set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='digital'),
- 'test-provider','DELIVERY-EVIDENCE-DIGITAL-0001',5000,0,'BDT'
+ 'test-provider','DELIVERY-EVIDENCE-DIGITAL-0001',5000,5000,'BDT'
 );
 select public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='service'),
- 'test-provider','DELIVERY-EVIDENCE-SERVICE-0001',6000,0,'BDT'
+ 'test-provider','DELIVERY-EVIDENCE-SERVICE-0001',6000,6000,'BDT'
 );
 -- The access-grant RPC must accept only the trusted backend role and persist the
 -- immutable event before the application returns a signed URL.
@@ -153,13 +153,20 @@ select public.seller_record_service_event(
 );
 reset role;
 
-do $$
+do $
 begin
  if (select count(*) from public.service_delivery_events e
       join public.order_items oi on oi.id=e.order_item_id
      where oi.order_id=(select order_id from delivery_test_orders where kind='service'))<>2 then
    raise exception 'Service start/completion audit events are missing';
  end if;
+end $;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
+do $
+begin
  begin
    update public.service_delivery_events set note='tampered'
     where order_item_id=(select oi.id from public.order_items oi
@@ -169,7 +176,8 @@ begin
    if sqlerrm='Service audit event mutation unexpectedly succeeded' then raise; end if;
    if sqlerrm not like '%permission denied%' then raise; end if;
  end;
-end $$;
+end $;
+reset role;
 
 -- Legacy order items default to unknown and must not be accepted as service evidence.
 set role authenticated;
