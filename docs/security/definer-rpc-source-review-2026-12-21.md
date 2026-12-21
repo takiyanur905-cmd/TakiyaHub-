@@ -66,3 +66,16 @@ These source/runtime checks do not certify the hosted Supabase Storage HTTP API,
 
 - `review_product_listing` locks the pending product row, then reads the seller's active/role state without taking a row lock on `profiles`. A simultaneous Admin deactivation could therefore race the listing approval: the approval may observe the seller as active immediately before the deactivation commits. This is an Admin-vs-Admin concurrency edge case, not a seller privilege escalation, but the stricter pattern is to select the seller profile `FOR SHARE` (as order creation does) before publishing. Track this as a hardening follow-up and add a two-session disposable-Postgres regression before changing the already-applied migration; do not edit or replay the Live migration in place.
 - `create_order` checks the buyer's active customer profile without locking that profile row. Concurrent account deactivation could similarly race order-draft creation. Consider `FOR SHARE` on the buyer profile and a two-session test. No payment is captured by this RPC, so this is a lower-severity consistency issue, not a payment authorization bypass.
+
+
+### Profile-state concurrency hardening draft — 2026-12-21
+
+A disposable-only follow-up draft now replaces `create_order` and `review_product_listing` without editing or replaying applied migrations:
+
+- `create_order` selects the caller's current profile `FOR SHARE` before checking active customer status. A concurrent Admin deactivation must wait for the order-creation transaction, or the order request waits and observes the committed inactive state; it cannot pass a stale active-state read.
+- `review_product_listing` selects the seller's current profile `FOR SHARE` before publishing. A concurrent Admin deactivation and listing approval are serialized on the same profile row; approval rejects if deactivation commits first.
+- The draft preserves product/seller row locks, database-derived price and seller data, digital-file private Storage object existence checks, rejection-note validation, and existing authenticated-only RPC grants.
+- `scripts/test-profile-state-concurrency.sh` adds two independent PostgreSQL sessions for both races and asserts that rejected operations leave no published listing or new order.
+- The Quality full-schema job applies this draft only to disposable PostgreSQL and runs the concurrency harness after the adversarial JWT/RLS tests. No Live DDL has been applied.
+
+Latest implementation head at the time of this note: `2ea445493d3f3a693076bfd5d0af4304b2644683`. CI runs `50773082331` (Quality) and `50773082277` (Combined Refund/Delivery) were queued; no pass is claimed until those exact-head runs complete.
