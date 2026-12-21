@@ -11,7 +11,7 @@ const required=[
  [sql.includes("now()+interval '30 days'"),'deletion approval must enforce a 30-day cooling-off period'],
  [sql.includes('account_deletion_blockers') && sql.includes('nonzero_seller_payable_balance'),'deletion must be blocked by unresolved marketplace liabilities'],
  [sql.includes('The last active Admin account cannot be deactivated'),'the final active Admin must be protected'],
- [!(/grant update \\(is_active\\) on public\\.profiles to authenticated/i.test(sql)),'authenticated clients must not receive direct is_active column update privileges'],
+ [!sql.includes('grant update (is_active) on public.profiles to authenticated'),'authenticated clients must not receive direct is_active column update privileges'],
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
  [sql.includes('process_account_lifecycle_request') && sql.includes('revoke all on function public.process_account_lifecycle_request() from public,anon,authenticated'),'status changes must be handled by a trigger-only function with no client EXECUTE and no profile column grant'],
  [!(/security definer/i.test(sql.slice(sql.indexOf('create or replace function public.deactivate_own_account'),sql.indexOf('-- The trusted deletion worker')))),'user-facing lifecycle RPCs must remain invoker-security'],
