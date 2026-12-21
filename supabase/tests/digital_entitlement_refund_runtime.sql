@@ -122,11 +122,10 @@ end $;
 reset role;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $
-declare v_id uuid;
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $$
 begin
- v_id := public.request_order_refund(
+ perform public.request_order_refund(
   '74000000-0000-0000-0000-000000000001',
   jsonb_build_array(jsonb_build_object(
    'order_item_id','75000000-0000-0000-0000-000000000001',
@@ -135,13 +134,7 @@ begin
   'Admin cancellation lifecycle test',
   'digital-refund-request-02'
  );
- perform public.admin_review_refund_request(v_id,'approve','Reviewed and approved');
- perform public.admin_cancel_refund_request(v_id,'Confirmed provider settlement has not started');
- if (select status from public.refund_requests where id=v_id) <> 'cancelled' then
-  raise exception 'admin cancellation did not release approved request';
- end if;
-
- v_id := public.request_order_refund(
+ perform public.request_order_refund(
   '74000000-0000-0000-0000-000000000001',
   jsonb_build_array(jsonb_build_object(
    'order_item_id','75000000-0000-0000-0000-000000000001',
@@ -150,6 +143,26 @@ begin
   'Provider failure lifecycle test',
   'digital-refund-request-03'
  );
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $$
+declare v_id uuid;
+begin
+ select id into v_id from public.refund_requests
+  where customer_id='21000000-0000-0000-0000-000000000001'
+    and customer_idempotency_key='digital-refund-request-02';
+ perform public.admin_review_refund_request(v_id,'approve','Reviewed and approved');
+ perform public.admin_cancel_refund_request(v_id,'Confirmed provider settlement has not started');
+ if (select status from public.refund_requests where id=v_id) <> 'cancelled' then
+  raise exception 'admin cancellation did not release approved request';
+ end if;
+
+ select id into v_id from public.refund_requests
+  where customer_id='21000000-0000-0000-0000-000000000001'
+    and customer_idempotency_key='digital-refund-request-03';
  perform public.admin_review_refund_request(v_id,'approve','Approved for provider processing');
  perform public.admin_mark_refund_processing(v_id,'Provider attempt started in test');
  perform public.admin_mark_refund_failed(v_id,'Provider declined test settlement');
@@ -163,7 +176,7 @@ begin
  if exists(select 1 from public.ledger_transactions where reference_type='customer_refund') then
   raise exception 'failed/cancelled refund unexpectedly posted a ledger journal';
  end if;
-end $;
+end $$;
 reset role;
 
 -- Refund 1: partial amount against A's first line. Approved/processing states
