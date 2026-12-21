@@ -32,6 +32,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - The primary project's migration history contains Marketplace migrations 001–014. **Do not replay migrations 001–014.**
 - Branch migrations 015–016 are not applied to primary Live.
 - The older project `gfayftyjrbpxnajxtcve` is a legacy schema generation and is not a compatible staging target.
+- The `staging/auth-isolation` branch config currently points to `sgtxegownblxckdxlmbs`; this is only a distinct candidate project ref. Its existence, ownership, plan/region, schema compatibility, and backup status have **not** been verified. Do not treat the config or source-level isolation check as proof of a ready hosted staging environment.
 - The primary project's schema inventory and limitations are documented in `supabase/ops/migration_inventory_blocker.md`. This is a read-only inventory, not proof of hosted Auth, Storage, or browser journeys.
 
 ## CI and pull request status (2026-12-21)
