@@ -231,3 +231,63 @@ reset role;
 rollback;
 
 select 'Main-schema adversarial JWT/RLS/RPC runtime checks passed' as result;
+
+
+-- Seller application RPC: public customers may apply, but cannot approve
+-- applications or submit a second pending application for the same account.
+create temporary table seller_application_rpc_test(application_id uuid);
+grant select,insert on seller_application_rpc_test to authenticated;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000002',false);
+insert into seller_application_rpc_test
+select public.apply_as_seller(
+  'Customer B Legal Name','Customer B Shop',
+  'A sufficiently detailed description for seller application testing.',
+  '+8801700000002','tin','TIN-TEST-0002'
+);
+do $seller_apply_owner$
+declare v_application uuid;
+begin
+  select application_id into v_application from seller_application_rpc_test;
+  if v_application is null then raise exception 'Seller application RPC did not return an application'; end if;
+  if (select count(*) from public.seller_applications where id=v_application)<>1 then
+    raise exception 'Applicant cannot read own seller application';
+  end if;
+  begin
+    perform public.apply_as_seller(
+      'Customer B Legal Name','Customer B Shop',
+      'A second pending application should be rejected.',
+      '+8801700000002','tin','TIN-TEST-0002'
+    );
+    raise exception 'Duplicate pending seller application was accepted';
+  exception when others then
+    if sqlerrm='Duplicate pending seller application was accepted' then raise; end if;
+    if sqlerrm not like '%already pending%' then raise; end if;
+  end;
+end
+$seller_apply_owner$;
+reset role;
+
+-- Another customer cannot read or review Customer B's application.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $seller_apply_cross_user$
+declare v_application uuid;
+begin
+  select application_id into v_application from seller_application_rpc_test;
+  if exists(select 1 from public.seller_applications where id=v_application) then
+    raise exception 'Customer A can read Customer B seller application';
+  end if;
+  begin
+    perform public.review_seller_application(v_application,false,'Unauthorized review attempt');
+    raise exception 'Customer reviewed another account seller application';
+  exception when others then
+    if sqlerrm='Customer reviewed another account seller application' then raise; end if;
+    if sqlerrm not like '%Admin permission required%' then raise; end if;
+  end;
+end
+$seller_apply_cross_user$;
+reset role;
