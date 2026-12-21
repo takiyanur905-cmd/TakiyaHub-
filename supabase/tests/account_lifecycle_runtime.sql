@@ -244,7 +244,27 @@ do $$ begin
   if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003')) then
     raise exception 'A non-refunded item lost download file entitlement';
   end if;
-end $$;
+end $;
+
+reset role;
+select set_config('request.jwt.claim.role','service_role',true);
+update public.profiles set is_active=false,updated_at=now()
+ where id='81000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
+do $ begin
+  if public.can_read_digital_product_file('84000000-0000-0000-0000-000000000003') then
+    raise exception 'Inactive customer retained storage access';
+  end if;
+  begin
+    perform * from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003');
+    raise exception 'Inactive customer retained download entitlement';
+  exception when others then
+    if sqlerrm='Inactive customer retained download entitlement' then raise; end if;
+    if sqlerrm not like '%Active customer account required%' then raise; end if;
+  end;
+end $;
 
 reset role;
 
