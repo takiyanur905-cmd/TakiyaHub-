@@ -32,31 +32,60 @@ function sniff(bytes: Uint8Array, declared: string): string | null {
   return null;
 }
 
+function response(req: Request, body: string, status: number, allowedOrigin: string | null) {
+  const headers = new Headers({ "Content-Type": "text/plain; charset=utf-8", "Vary": "Origin" });
+  if (allowedOrigin && req.headers.get("Origin") === allowedOrigin) {
+    headers.set("Access-Control-Allow-Origin", allowedOrigin);
+    headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info");
+    headers.set("Access-Control-Max-Age", "600");
+  }
+  return new Response(body, { status, headers });
+}
+
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  const configuredOrigin = Deno.env.get("ALLOWED_ORIGIN");
+  let allowedOrigin: string | null = null;
+  try {
+    if (configuredOrigin) {
+      const parsed = new URL(configuredOrigin);
+      if (parsed.origin === configuredOrigin && (parsed.protocol === "https:" || parsed.hostname === "localhost")) {
+        allowedOrigin = configuredOrigin;
+      }
+    }
+  } catch { /* Invalid or absent allowlist fails closed below. */ }
+  if (!allowedOrigin) return response(req, "Server origin allowlist unavailable", 503, null);
+  if (req.headers.get("Origin") !== allowedOrigin) return response(req, "Origin not allowed", 403, null);
+  if (req.method === "OPTIONS") return response(req, "", 204, allowedOrigin);
+  if (req.method !== "POST") return response(req, "Method not allowed", 405, allowedOrigin);
+  if (!/^application\\/json(?:\\s*;|$)/i.test(req.headers.get("Content-Type") || "")) {
+    return response(req, "Content-Type must be application/json", 415, allowedOrigin);
+  }
+  const declaredLength = Number(req.headers.get("Content-Length") || "0");
+  if (declaredLength > 1024) return response(req, "Request body too large", 413, allowedOrigin);
   const authorization = req.headers.get("Authorization");
-  if (!authorization) return new Response("Authentication required", { status: 401 });
+  if (!authorization) return response(req, "Authentication required", 401, allowedOrigin);
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anon || !service) return new Response("Server configuration unavailable", { status: 503 });
+  if (!url || !anon || !service) return response(req, "Server configuration unavailable", 503, allowedOrigin);
 
   const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } } });
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await userClient.auth.getUser();
-  if (authError || !authData.user) return new Response("Invalid session", { status: 401 });
+  if (authError || !authData.user) return response(req, "Invalid session", 401, allowedOrigin);
 
   let body: { product_id?: string };
-  try { body = await req.json(); } catch { return new Response("Invalid JSON", { status: 400 }); }
+  try { body = await req.json(); } catch { return response(req, "Invalid JSON", 400, allowedOrigin); }
   if (!body.product_id || !/^[0-9a-f-]{36}$/i.test(body.product_id)) {
-    return new Response("Invalid product_id", { status: 400 });
+    return response(req, "Invalid product_id", 400, allowedOrigin);
   }
 
   const { data: file, error: fileError } = await admin.from("product_files")
     .select("product_id,bucket_id,object_path,mime_type,byte_size,uploaded_by")
     .eq("product_id", body.product_id).maybeSingle();
-  if (fileError || !file) return new Response("Product file not found", { status: 404 });
-  if (file.uploaded_by !== authData.user.id) return new Response("Forbidden", { status: 403 });
+  if (fileError || !file) return response(req, "Product file not found", 404, allowedOrigin);
+  if (file.uploaded_by !== authData.user.id) return response(req, "Forbidden", 403, allowedOrigin);
 
   const { data: product } = await admin.from("products")
     .select("seller_id,delivery_type,status").eq("id", body.product_id).maybeSingle();
@@ -65,18 +94,18 @@ Deno.serve(async (req) => {
   if (!product || product.seller_id !== authData.user.id || product.delivery_type !== "digital_file" ||
       !["draft","pending_review","rejected"].includes(product.status) ||
       seller?.role !== "seller" || seller?.is_active !== true) {
-    return new Response("Active owner of an editable digital listing required", { status: 403 });
+    return response(req, "Active owner of an editable digital listing required", 403, allowedOrigin);
   }
 
   const { data: blob, error: downloadError } = await admin.storage.from(file.bucket_id).download(file.object_path);
-  if (downloadError || !blob) return new Response("Private object unavailable", { status: 404 });
+  if (downloadError || !blob) return response(req, "Private object unavailable", 404, allowedOrigin);
   if (blob.size < 1 || blob.size > MAX_BYTES || blob.size !== Number(file.byte_size)) {
-    return new Response("Stored file size mismatch or limit exceeded", { status: 422 });
+    return response(req, "Stored file size mismatch or limit exceeded", 422, allowedOrigin);
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const detected = sniff(bytes, file.mime_type);
   if (!detected || !ALLOWED.has(detected) || detected !== file.mime_type) {
-    return new Response("File content does not match a supported safe format", { status: 422 });
+    return response(req, "File content does not match a supported safe format", 422, allowedOrigin);
   }
 
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -88,6 +117,6 @@ Deno.serve(async (req) => {
     p_byte_size: bytes.byteLength,
     p_sha256_hex: hash,
   });
-  if (recordError) return new Response("Validation evidence could not be stored", { status: 409 });
-  return Response.json({ validated: true, detected_mime_type: detected, byte_size: bytes.byteLength, sha256: hash });
+  if (recordError) return response(req, "Validation evidence could not be stored", 409, allowedOrigin);
+  return new Response(JSON.stringify({ validated: true, detected_mime_type: detected, byte_size: bytes.byteLength, sha256: hash }), { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowedOrigin, "Vary": "Origin" } });
 });
