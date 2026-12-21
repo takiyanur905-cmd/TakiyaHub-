@@ -62,8 +62,12 @@ begin
 end
 $$;
 
+-- PostgreSQL's built-in PUBLIC EXECUTE default is global, so revoke it
+-- globally; per-schema REVOKE cannot cancel a global default grant.
+alter default privileges for role supabase_admin
+  revoke execute on functions from public;
 alter default privileges for role supabase_admin in schema public
-  revoke execute on functions from anon, authenticated, service_role, public;
+  revoke execute on functions from anon, authenticated, service_role;
 
 -- Verify the corrected defaults on a real newly-created SECURITY DEFINER function.
 set role supabase_admin;
