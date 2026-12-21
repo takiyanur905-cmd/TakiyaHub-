@@ -138,7 +138,8 @@ begin
 end $$;
 
 -- Confirm the successful trusted access grant did not alter payment eligibility.
-set role service_role;
+-- Run this fixture assertion as the migration/test owner: service_role intentionally
+-- has no direct table SELECT grant on payment_records.
 do $assert$
 begin
  if not exists (
@@ -149,7 +150,6 @@ begin
    raise exception 'Digital fixture payment lost refundable status after successful access grant';
  end if;
 end $assert$;
-reset role;
 
 -- A pending refund reserves the order: a later signed-URL grant must fail closed.
 set role authenticated;
