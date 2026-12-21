@@ -1,4 +1,4 @@
-# Main Database Reconciliation — Refund Migration 011
+# Main Database Reconciliation — Forward-only Refund Migration 20261221100000
 
 **Status:** Read-only comparison completed; no live database changes made.
 **Target:** TakiyaHub Main project only. Staging is not a source for this migration.
@@ -24,10 +24,10 @@ The live history also contains earlier Takiya-specific foundation, wallet, refer
 
 ## Compatibility questions that must be resolved before applying 011
 
-1. **Payment journal shape after seller-net accounting — concrete difference found:** the live `record_verified_order_payment` body currently credits seller-specific liability accounts and the retained-liability account `2200`; it does not credit a commission-revenue account `4000`. The current live function also enforces `p_commission_minor = p_amount_minor` as its zero-commission policy and allocates that full Seller NET among sellers. Migration 011 originally selected seller payable credits plus any `4000` credits, which could omit a positive retained-liability `2200` credit if a future or alternate payment path produced one. The allocator has now been corrected to reverse **every positive credit component** in the original payment journal. Under the currently observed live zero-commission rule (`p_commission_minor = p_amount_minor`), the retained-liability residual is zero; the broader allocator also handles any nonzero retained-liability component without changing the seller's liability allocation rules. The branch runtime fixture's `4000` commission component remains useful as a separate allocation case, but is not a substitute for the live Main zero-commission policy.
+1. **Payment journal shape after seller-net accounting — concrete difference found:** the live `record_verified_order_payment` body currently credits seller-specific liability accounts and the retained-liability account `2200`; it does not credit a commission-revenue account `4000`. The current live function also enforces `p_commission_minor = p_amount_minor` as its zero-commission policy and allocates that full Seller NET among sellers. The initial refund draft selected seller payable credits plus any `4000` credits, which could omit a positive retained-liability `2200` credit if a future or alternate payment path produced one. The allocator has now been corrected to reverse **every positive credit component** in the original payment journal. Under the currently observed live zero-commission rule (`p_commission_minor = p_amount_minor`), the retained-liability residual is zero; the broader allocator also handles any nonzero retained-liability component without changing the seller's liability allocation rules. The branch runtime fixture's `4000` commission component remains useful as a separate allocation case, but is not a substitute for the live Main zero-commission policy.
 2. **Payout maker-checker interaction:** confirm live payout request statuses, reserved-balance semantics, and payout journal posting are compatible with the refund lock and open-payout reservation checks. In particular, a refund must not debit funds reserved for an approved/requested payout.
 3. **Payment status and entitlement — verified:** Main's payment status constraint accepts `verified`, `partially_refunded`, and `refunded`. Main's current entitlement RPC and Storage helper still require `verified`; the feature migration updates both to permit `partially_refunded` while revoking only the settled-refunded order item, matching the user's confirmed product policy.
-4. **Order status semantics — verified:** `orders.status` accepts `refunded`, and the live `capture_order_status_change` trigger writes an `order_status_events` row whenever status changes. Migration 011 now moves the order to `refunded` only after cumulative refunds equal the captured payment, and sets an audit note containing the provider refund reference. The runtime test asserts both the terminal status and its audit event.
+4. **Order status semantics — verified:** `orders.status` accepts `refunded`, and the live `capture_order_status_change` trigger writes an `order_status_events` row whenever status changes. The forward-only refund migration moves the order to `refunded` only after cumulative refunds equal the captured payment, and sets an audit note containing the provider refund reference. The runtime test asserts both the terminal status and its audit event.
 5. **Historical data:** inspect whether live Main contains any paid orders, payment records, ledger entries, payout requests or legacy statuses. Existing table row counts showed some ledger account seed rows; do not infer that all transaction tables are empty. Constraints must validate real rows without fabricating historical actors.
 6. **Function and policy collisions:** inspect all existing refund-named objects, RLS policies, grants and triggers before applying the migration. Migration history alone does not prove no manually-created object exists.
 
@@ -50,7 +50,7 @@ The first runtime attempt after the allocator/order-state changes exposed a test
 
 ## Release boundary
 
-Do **not** apply migration 011 to live Main, merge the branch, deploy the frontend, or initiate provider transfers as part of this reconciliation. Those remain separate, explicitly approved release actions. No payment provider is selected or integrated.
+Do **not** apply migration `20261221100000` to live Main, merge the branch, deploy the frontend, or initiate provider transfers as part of this reconciliation. Those remain separate, explicitly approved release actions. No payment provider is selected or integrated.
 
 ## Second read-only catalog pass — 2026-12-21
 
@@ -58,7 +58,7 @@ The current Main database was inspected again through catalog-only SELECTs. No r
 
 ### Confirmed constraints and indexes
 
-- `payment_records.status` has a check constraint allowing exactly `verified`, `partially_refunded`, and `refunded`. This confirms migration 011's payment status values are accepted by the live schema.
+- `payment_records.status` has a check constraint allowing exactly `verified`, `partially_refunded`, and `refunded`. This confirms the proposed refund migration's payment status values are accepted by the live schema.
 - `payment_records` enforces one currently verified payment per order and unique `(provider, provider_reference)`.
 - `ledger_accounts` has a unique partial index on non-null `seller_id`, matching the one-seller-payable-account design.
 - `seller_payout_requests` allows `requested`, `approved`, `rejected`, `paid`, and `cancelled`; a partial unique index permits only one `requested` or `approved` payout per seller.
