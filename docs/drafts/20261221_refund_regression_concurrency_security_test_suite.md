@@ -300,3 +300,27 @@ A read-only inspection of the current primary-project function definitions was c
 - **RF-07:** completed provider reference/proof remains immutable and cannot be marked failed.
 
 The new SQL remains a GitHub Draft only. It has not been applied or runtime-tested. Provider retry policy, external reconciliation, and any real refund transfer remain manual and separately controlled.
+
+### Controlled refund cancellation — lifecycle gap and remediation
+
+**Gap found:** the refund schema allowed `cancelled`, and the request RPC released reservations for cancelled rows, but no reviewed RPC performed a legal transition into that state. The reservation-release rule therefore had no supported user/admin workflow.
+
+**Draft remediation:** added `supabase/drafts/20261221_refund_cancellation_rpcs.sql`:
+- Customer may cancel only their own `requested` refund.
+- Admin may cancel only an `approved` refund, before provider processing starts.
+- Both paths require a reason, lock the refund row, and append an audit event.
+- `processing` cannot be cancelled through these RPCs; it must be reconciled with the provider and marked completed or failed.
+- Cancellation creates no ledger entry and does not alter payment status.
+
+**New test gates (not run):**
+- **RC-01:** customer ownership, active profile and role enforcement.
+- **RC-02:** customer cancellation allowed only from `requested`.
+- **RC-03:** admin cancellation allowed only from `approved`.
+- **RC-04:** cancellation vs approval/processing race has exactly one legal outcome under the refund row lock.
+- **RC-05:** cancelled rows release their line-level refund reservation; fresh idempotency key can submit a valid replacement request.
+- **RC-06:** no payment/ledger mutation on cancellation; immutable event includes actor and reason.
+- **RC-07:** no provider settlement is initiated after cancellation commits.
+
+**Operational boundary:** an admin must not cancel an approved refund after the provider has actually initiated settlement. The RPC cannot independently query an external provider; operators must confirm the refund has not been sent before using admin cancellation. Once status is `processing`, provider reconciliation is mandatory.
+
+The SQL remains a Draft only; no migration or runtime test was run.
