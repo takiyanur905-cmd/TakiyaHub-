@@ -21,7 +21,7 @@ select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001'
 select public.request_order_refund('${ORDER_ID}'::uuid,'${item_id}'::uuid,5000::bigint,'Concurrent refund settlement race test');
 SQL
 )"
-if [[ -z "$refund_id" ]]; then echo "Failed to create refund race fixture" >&2; exit 1; fi
+if [[ ! "$refund_id" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then echo "Refund RPC did not return exactly one UUID (got: $refund_id)" >&2; exit 1; fi
 "${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select public.admin_review_order_refund('${refund_id}','approve',null)"
 "${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select public.confirm_order_refund_settlement('${refund_id}')"
 
