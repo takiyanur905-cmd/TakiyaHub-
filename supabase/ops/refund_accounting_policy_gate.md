@@ -1,6 +1,6 @@
 # TakiyaHub refund accounting and release policy gate
 
-Status: **SELLER NET ALLOCATION AND FUTURE-EARNING DEBT RECOVERY APPROVED. Main-schema refund lifecycle is now a branch-only draft with disposable PostgreSQL runtime coverage; provider, eligibility and entitlement decisions remain open.**
+Status: **SELLER NET ALLOCATION, FUTURE-EARNING DEBT RECOVERY, AND CUSTOMER REFUND ELIGIBILITY POLICY APPROVED. Main-schema refund lifecycle is a branch-only draft with disposable PostgreSQL runtime coverage. Provider integration and technical download/delivery evidence remain release blockers.**
 
 This is a policy and implementation record. It does not authorize live migrations, provider calls, money movement, or acceptance of customer funds.
 
@@ -39,15 +39,17 @@ The draft is applied only to disposable PostgreSQL in CI after canonical migrati
 - Provider refund references are unique; completion is status-guarded and journal reference is unique.
 - Every refund journal debits per-seller Seller Payable and credits BDT cash clearing for the same amount.
 - Negative Seller Payable remains a debt; subsequent sale credits offset it before payout becomes available.
-- The draft limits requests to orders in `paid` or `processing` status. Completed-order refund eligibility is deliberately blocked until the owner defines the post-delivery policy.
+- Owner-approved eligibility: (a) digital products may be requested within 7 calendar days of the order date only if no download has occurred; (b) services may be requested while not yet delivered; (c) after a digital download or completed service, requests are not automatically eligible and require a documented complaint and special Admin review. This is an eligibility policy, not an automatic refund promise.
+- Current SQL draft still accepts only `paid` or `processing` orders and does not yet enforce the 7-day window or a durable download-event check. Keep refund execution fail-closed until order-item delivery type, download evidence, service-delivery state, and special-review workflow are represented and tested. Do not infer that a missing download log proves no download occurred.
 - Full refund changes order status to `refunded`; partial refund leaves order status unchanged. The effect on previously downloaded digital content and partial-refund entitlements still needs explicit owner/business approval.
 - No provider is connected. The completion RPC records an externally completed refund; it does not send money or call a provider.
 
-## Remaining owner/business decisions
+## Remaining technical/provider decisions
 
-Do not infer these:
-- Refund eligibility window, customer evidence, exceptions, and whether completed/delivered services may be refunded.
-- Treatment of digital downloads after partial/full refund, including content already downloaded.
+The owner has approved the eligibility policy below; do not reinterpret it. Remaining work is to implement and verify durable evidence and workflow controls. Do not infer missing download or delivery evidence.
+- Technical evidence and implementation of the approved 7-day/not-downloaded and not-yet-delivered eligibility checks.
+- Complaint intake and special Admin review workflow for already-downloaded digital products or completed services.
+- Treatment of previously downloaded content after partial/full refund; no retroactive deletion of a customer's local copy can be guaranteed.
 - Provider fees, chargebacks, provider reversals, taxes, shipping, discounts and any non-Seller components if introduced later.
 - Provider choice, contract, supported refund API/webhooks, settlement timing and all BDT costs.
 - Seller dispute, notice, debt write-off and persistent negative-balance process.
