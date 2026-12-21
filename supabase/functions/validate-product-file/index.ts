@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
   if (req.headers.get("Origin") !== allowedOrigin) return response(req, "Origin not allowed", 403, null);
   if (req.method === "OPTIONS") return response(req, "", 204, allowedOrigin);
   if (req.method !== "POST") return response(req, "Method not allowed", 405, allowedOrigin);
-  if (!/^application\\/json(?:\\s*;|$)/i.test(req.headers.get("Content-Type") || "")) {
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type") || "")) {
     return response(req, "Content-Type must be application/json", 415, allowedOrigin);
   }
   const declaredLength = Number(req.headers.get("Content-Length") || "0");
