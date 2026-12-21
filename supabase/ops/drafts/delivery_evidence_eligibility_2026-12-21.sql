@@ -205,6 +205,11 @@ begin
   ) then
     raise exception 'Only the assigned active seller or an admin can record fulfilment';
   end if;
+  if exists(select 1 from public.refund_requests rr
+    where rr.order_id=v_order.id
+      and rr.status in ('requested','approved','completed')) then
+    raise exception 'Service fulfilment is blocked while a refund is reserved or under review';
+  end if;
 
   select exists(select 1 from public.service_delivery_events
     where order_item_id=v_item.id and event_type='started'),
