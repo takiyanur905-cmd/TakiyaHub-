@@ -42,7 +42,7 @@ This was a static SQL/catalog review, not a live role-impersonation or penetrati
 - ordinary authenticated users attempting admin RPCs;
 - same-admin payout approval and settlement attempts;
 - concurrent payout requests and ledger balance reservation;
-- item-level refund entitlement after Migration 011.
+- item-level refund entitlement after forward-only migration `20261221100000`.
 
 ## Release-gate note
 
