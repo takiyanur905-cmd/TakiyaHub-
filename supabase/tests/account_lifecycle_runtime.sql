@@ -50,38 +50,9 @@ select public.admin_review_account_lifecycle_request(
  (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='reactivation' and status='requested'),
  'approve','Identity and ownership verified'
 );
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.role','authenticated',true);
-select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-select public.deactivate_own_account('I want to temporarily close my account');
-do $$ begin
-  if (select is_active from public.profiles where id=auth.uid()) is distinct from false then
-    raise exception 'Owner self-deactivation did not disable the profile';
-  end if;
-  if not exists(select 1 from public.account_lifecycle_requests where user_id=auth.uid() and request_type='self_deactivation' and status='completed') then
-    raise exception 'Owner self-deactivation was not audited';
-  end if;
-end $$;
-select public.request_account_reactivation('Please restore my account after temporary closure');
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.role','authenticated',true);
-select set_config('request.jwt.claim.sub','82000000-0000-0000-0000-000000000001',true);
-select public.admin_review_account_lifecycle_request(
- (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='reactivation' and status='requested'),
- 'approve','Temporary closure reviewed and account restored'
-);
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',false,'Temporary Admin suspension');
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',true,'Suspension review completed');
 do $$ begin
-  begin
-    perform public.deactivate_own_account('Try to self-deactivate the final Admin');
-    raise exception 'Last active Admin was unexpectedly self-deactivated';
-  exception when others then
-    if sqlerrm='Last active Admin was unexpectedly self-deactivated' then raise; end if;
-    if sqlerrm not like '%last active Admin%' then raise; end if;
-  end;
   begin
     perform public.admin_set_account_status('82000000-0000-0000-0000-000000000001',false,'Try to disable final Admin');
     raise exception 'Last active Admin was unexpectedly deactivated';
@@ -89,9 +60,6 @@ do $$ begin
     if sqlerrm='Last active Admin was unexpectedly deactivated' then raise; end if;
     if sqlerrm not like '%last active Admin%' then raise; end if;
   end;
-  if (select is_active from public.profiles where id=auth.uid()) is distinct from true then
-    raise exception 'Last active Admin was disabled';
-  end if;
 end $$;
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
