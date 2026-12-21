@@ -231,7 +231,6 @@ async function loadAccountLifecycle(){
  if(!panel||!user||!profile)return;
  panel.classList.remove('hidden');
  $('deactivateAccountBtn').classList.toggle('hidden',!profile.is_active);
- $('requestAccountDeletionBtn').classList.toggle('hidden',!profile.is_active);
  $('requestReactivationBtn').classList.toggle('hidden',profile.is_active);
  const {data,error}=await db.from('account_lifecycle_requests')
   .select('id,request_type,status,reason,admin_note,scheduled_for,requested_at')
