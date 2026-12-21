@@ -33,12 +33,12 @@ insert into public.refund_requests(
 select x.refund_id,'77000000-0000-0000-0000-000000000001',pr.id,
        '21000000-0000-0000-0000-000000000001','BDT',6000,'approved',
        'Concurrent cumulative refund cap test',x.idempotency_key,
-       '22000000-0000-0000-0000-000000000001',now()
+       x.approver_id,now()
 from public.payment_records pr
 cross join (values
- ('78000000-0000-0000-0000-000000000001'::uuid,'concurrent-refund-key-01'),
- ('78000000-0000-0000-0000-000000000002'::uuid,'concurrent-refund-key-02')
-) as x(refund_id,idempotency_key)
+ ('78000000-0000-0000-0000-000000000001'::uuid,'concurrent-refund-key-01','22000000-0000-0000-0000-000000000001'::uuid),
+ ('78000000-0000-0000-0000-000000000002'::uuid,'concurrent-refund-key-02','22000000-0000-0000-0000-000000000002'::uuid)
+ ) as x(refund_id,idempotency_key,approver_id)
 where pr.order_id='77000000-0000-0000-0000-000000000001'
   and pr.status='verified';
 
@@ -55,7 +55,7 @@ insert into public.refund_events(
 ) values
  ('78000000-0000-0000-0000-000000000001','22000000-0000-0000-0000-000000000001',
   'approved','requested','approved','Approved concurrent completion fixture'),
- ('78000000-0000-0000-0000-000000000002','22000000-0000-0000-0000-000000000001',
+ ('78000000-0000-0000-0000-000000000002','22000000-0000-0000-0000-000000000002',
   'approved','requested','approved','Approved concurrent completion fixture');
 
 set role authenticated;
