@@ -122,7 +122,7 @@ begin
  select payment_id into v_original from payment_post_result;
  v_retry:=public.record_verified_order_payment(
   '71000000-0000-0000-0000-000000000001',
-  'test-provider','PAYMENT-EARNING-0001',20001,0,'BDT'
+  'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
  );
  if v_retry is distinct from v_original then raise exception 'idempotent retry returned a different payment ID'; end if;
 end $$;
