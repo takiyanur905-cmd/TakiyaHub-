@@ -44,21 +44,14 @@ create table if not exists public.refund_request_items (
 );
 
 -- Upgrade-safe for a disposable schema where an earlier version of this
--- review draft may already have been applied. Never infer an unknown snapshot.
+-- review draft may already have been applied. Never infer missing historical
+-- eligibility from a parent request: ambiguous rows fail closed.
 alter table public.refund_request_items
   add column if not exists delivery_type_snapshot text;
 alter table public.refund_request_items
   add column if not exists eligibility_class text;
 
-update public.refund_request_items rri
-set delivery_type_snapshot=oi.delivery_type_snapshot,
-    eligibility_class=rr.review_class
-from public.order_items oi, public.refund_requests rr
-where oi.id=rri.order_item_id
-  and rr.id=rri.refund_request_id
-  and (rri.delivery_type_snapshot is null or rri.eligibility_class is null);
-
-do $
+do $$
 begin
   if exists(select 1 from public.refund_request_items
     where delivery_type_snapshot not in ('digital_file','service')
@@ -66,7 +59,21 @@ begin
        or delivery_type_snapshot is null or eligibility_class is null) then
     raise exception 'Existing refund allocations lack trustworthy delivery/eligibility snapshots';
   end if;
-end $;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_request_items_delivery_type_check'
+      and conrelid='public.refund_request_items'::regclass) then
+    alter table public.refund_request_items
+      add constraint refund_request_items_delivery_type_check
+      check (delivery_type_snapshot in ('digital_file','service'));
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_request_items_eligibility_class_check'
+      and conrelid='public.refund_request_items'::regclass) then
+    alter table public.refund_request_items
+      add constraint refund_request_items_eligibility_class_check
+      check (eligibility_class in ('standard','exception_review'));
+  end if;
+end $$;
 alter table public.refund_request_items
   alter column delivery_type_snapshot set not null,
   alter column eligibility_class set not null;
