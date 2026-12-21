@@ -223,7 +223,7 @@ create trigger refund_settlement_confirmations_no_truncate
 create or replace function public.confirm_order_refund_settlement(p_refund_id uuid)
 returns void
 language plpgsql security definer set search_path = ''
-as $
+as $$
 declare
   v_actor uuid := auth.uid();
   v_refund public.refund_requests%rowtype;
@@ -247,7 +247,7 @@ begin
   end if;
   insert into public.refund_settlement_confirmations(refund_id,confirmer_id)
     values(p_refund_id,v_actor);
-end $;
+end $$;
 revoke all on function public.confirm_order_refund_settlement(uuid) from public,anon;
 grant execute on function public.confirm_order_refund_settlement(uuid) to authenticated;
 
