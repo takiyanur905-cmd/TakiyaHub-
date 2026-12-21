@@ -137,9 +137,11 @@ declare
   v_active_admins bigint;
 begin
   if new.is_active is distinct from old.is_active then
-    v_reason := nullif(trim(current_setting('app.account_status_reason',true)),'');
-    if length(coalesce(v_reason,''))<5 then
-      raise exception 'An audited account-status reason is required';
+    if current_user not in ('postgres','supabase_admin') and auth.role() is distinct from 'service_role' then
+      v_reason := nullif(trim(current_setting('app.account_status_reason',true)),'');
+      if length(coalesce(v_reason,''))<5 then
+        raise exception 'An audited account-status reason is required';
+      end if;
     end if;
     if old.role='admin' and old.is_active=true and new.is_active=false then
       perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('takiya-admin-account-status',0));
