@@ -206,6 +206,9 @@ declare
   v_total_settled bigint;
   v_cumulative bigint;
   v_delta_total bigint;
+  v_account_balance bigint;
+  v_reserved_payout bigint;
+  v_seller_id uuid;
   v_provider text:=trim(coalesce(p_provider,''));
   v_ref text:=trim(coalesce(p_provider_refund_reference,''));
   v_actor uuid:=p_settled_by;
@@ -229,7 +232,7 @@ begin
     raise exception 'Refund already settled with a different provider reference';
   end if;
   if v_refund.status<>'approved' then raise exception 'Only approved refunds can be settled'; end if;
-  if v_refund.approved_by is null or v_refund.approved_by=v_actor then
+  if v_refund.approved_by is null or v_refund.approved_by=v_actor or v_refund.buyer_id=v_actor then
     raise exception 'A different finance administrator must confirm refund settlement';
   end if;
   if exists(select 1 from public.refund_requests where provider_refund_reference=v_ref and id<>p_refund_id) then
@@ -284,6 +287,17 @@ begin
     where target.target_minor>coalesce(prior.prior_minor,0)
     order by target.account_id
   loop
+    select seller_id into v_seller_id from public.ledger_accounts where id=v_component.account_id;
+    if v_seller_id is not null then
+      select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_account_balance
+        from public.ledger_entries where account_id=v_component.account_id;
+      select coalesce(sum(amount_minor),0)::bigint into v_reserved_payout
+        from public.seller_payout_requests
+        where seller_id=v_seller_id and status in ('requested','approved');
+      if v_account_balance-v_component.delta_minor<v_reserved_payout then
+        raise exception 'Refund would consume funds reserved for an unpaid seller payout; cancel or reject that payout first';
+      end if;
+    end if;
     insert into public.refund_allocations(refund_id,account_id,amount_minor)
       values(p_refund_id,v_component.account_id,v_component.delta_minor);
   end loop;
