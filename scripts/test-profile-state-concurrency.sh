@@ -34,7 +34,7 @@ start_deactivation_lock() {
    fi
    local active
    active=$("${DB[@]}" -At -c "select count(*) from pg_stat_activity
-     where application_name='$app_name' and state='active' and query like '%pg_sleep(4)%'")
+     where application_name='$app_name' and state='active' and wait_event='PgSleep' and query like '%pg_sleep(4)%'")
    if [[ "$active" == "1" ]]; then return 0; fi
    sleep 0.1
  done
