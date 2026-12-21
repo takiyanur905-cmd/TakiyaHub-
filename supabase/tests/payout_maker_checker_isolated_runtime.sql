@@ -49,6 +49,36 @@ do $$ begin
  if (select count(*) from public.ledger_transactions where reference_id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'expected one payout journal'; end if;
  if (select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000001' and new_status='paid')<>1 then raise exception 'paid event duplicated'; end if;
 end $$;
+-- A second seller cannot cancel Seller A's payout request; its owner can.
+insert into public.seller_payout_requests(id,seller_id,amount_minor)
+values ('60000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001',3000);
+set role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000001',false);
+do $ begin
+ if public.cancel_seller_payout_request('60000000-0000-0000-0000-000000000003') then
+  raise exception 'Seller B cancelled Seller A payout request';
+ end if;
+end $;
+reset role;
+do $ begin
+ if (select status from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000003')<>'requested' then
+  raise exception 'Cross-seller cancellation changed payout request status';
+ end if;
+end $;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+do $ begin
+ if not public.cancel_seller_payout_request('60000000-0000-0000-0000-000000000003') then
+  raise exception 'Seller A could not cancel own requested payout';
+ end if;
+end $;
+reset role;
+do $ begin
+ if (select status from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000003')<>'cancelled' then
+  raise exception 'Own payout cancellation was not persisted';
+ end if;
+end $;
+
 insert into public.seller_payout_requests(id,seller_id,amount_minor)
 values ('60000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001',5000);
 set role authenticated;
