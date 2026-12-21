@@ -250,3 +250,16 @@ Release gate:
 - Non-digital product review behavior remains unchanged.
 - Verify the replacement review RPC retains the exact existing signature, SECURITY DEFINER, empty search_path, owner, and authenticated EXECUTE grant.
 - Verify the new Storage INSERT policy does not grant UPDATE/DELETE/SELECT access.
+
+### Digital upload byte-validation and malware gate — release-blocking
+- Declared MIME, extension, and actual detected signature must agree; spoofed and double-extension files are rejected.
+- Format parser rejects truncated, malformed, encrypted/unsupported, polyglot, and resource-exhausting files.
+- Archive bombs, nested executables, macros, and unsupported archives remain blocked unless isolated inspection is proven.
+- Scanner clean verdict is required before promotion from quarantine to deliverables.
+- Malware, scanner outage, timeout, unknown verdict, or malformed scanner response fails closed; object remains unavailable to customers.
+- Client cannot set validation/scan status, canonical metadata, or final deliverables path.
+- Validation failure deletes quarantine objects and creates no downloadable metadata.
+- Upload intent checks active seller, product ownership, editable status, allowed size and allow-list on the server.
+- Signed URL issuance rechecks current customer entitlement and clean validation status; direct Storage access is tested separately.
+- Verify per-seller quotas, concurrent upload isolation, rate limits, parser limits, audit metadata, and orphan cleanup.
+- No paid malware-scanning provider may be connected until setup/monthly/per-file costs and privacy terms are disclosed and explicitly approved.
