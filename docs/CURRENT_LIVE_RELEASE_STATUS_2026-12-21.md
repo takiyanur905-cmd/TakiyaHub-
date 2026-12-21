@@ -40,7 +40,7 @@ The refund SQL remains a review draft. It references delivery-evidence objects t
 
 Applying the draft as-is would fail. The completion RPC also must remain non-executable until real provider execution, evidence verification and accounting reconciliation are independently released. Customer and Admin refund UI remains fail-closed by `REFUND_REQUESTS_ENABLED=false`; refund completion remains disabled.
 
-The delivery-evidence draft is a separate schema change and has not been applied. No refund request, refund completion, payout settlement, or money movement has occurred.
+The combined delivery/refund draft is not a canonical migration and has not been applied. CI now includes `scripts/check-combined-refund-delivery-draft.js`; fresh CI evidence for the latest head is still pending. No refund request, refund completion, payout settlement, or money movement has occurred.
 
 ## Security Advisor
 
