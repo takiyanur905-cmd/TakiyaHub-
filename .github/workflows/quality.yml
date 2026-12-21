@@ -1,9 +1,12 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - draft/fix-seller-application-contract-20261221
   pull_request:
     branches: [main]
+  workflow_dispatch:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
