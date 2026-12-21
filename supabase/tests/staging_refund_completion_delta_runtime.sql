@@ -214,8 +214,96 @@ begin
   end if;
 end $$;
 
+-- After the seller has actually received the remaining 600-paisa payable,
+-- a later refund may create negative Seller Payable. Pending payouts remain
+-- protected above; completed payouts are not treated as reservations.
+insert into public.payouts(seller_id,idempotency_key,amount_paisa,method,destination_masked)
+values('00000000-0000-0000-0000-000000000001',
+       'test-refund-after-paid-payout',600,'provider','***6000');
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.admin_review_payout(
+ (select id from public.payouts where idempotency_key='test-refund-after-paid-payout'),
+ 'approved','Approve remaining earned seller payable',null
+);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select public.admin_review_payout(
+ (select id from public.payouts where idempotency_key='test-refund-after-paid-payout'),
+ 'paid','Confirm previously earned seller payout','https://proof.example/paid-600'
+);
+reset role;
+
+-- Seed the approved customer refund liability for the third partial refund.
+select public.post_journal_entry(
+ 'fixture-refund-liability-third','refund_approval',null,
+ 'Disposable fixture: third approved customer refund liability',
+ jsonb_build_array(
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='cash_clearing'),'debit_paisa',2000,'credit_paisa',0),
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='refunds_payable'),'debit_paisa',0,'credit_paisa',2000)
+ )
+);
+insert into public.refunds(
+ id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by,approved_by
+) values (
+ '40000000-0000-0000-0000-000000000003',
+ '20000000-0000-0000-0000-000000000001',
+ 'refund-third-after-payout',2000,'refund after seller payout','approved',
+ '00000000-0000-0000-0000-000000000001',
+ '00000000-0000-0000-0000-000000000002'
+);
+insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+values(
+ '40000000-0000-0000-0000-000000000003','approved',
+ '00000000-0000-0000-0000-000000000002','third partial refund approved'
+);
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select public.admin_complete_refund(
+ '40000000-0000-0000-0000-000000000003',
+ 'provider-ref-003','https://proof.example/refund-3',
+ 'Provider confirmed refund after seller payout'
+);
+reset role;
+
+do $test$
+declare v_balance bigint;
+begin
+ select coalesce(sum(credit_paisa-debit_paisa),0)::bigint into v_balance
+ from public.journal_lines
+ where account_id=(select id from public.ledger_accounts
+   where account_code='seller-payable:00000000-0000-0000-0000-000000000001');
+ if v_balance<>-200 then
+   raise exception 'TEST FAILED: refund after paid payout should create -200 paisa Seller Payable debt, got %',v_balance;
+ end if;
+end
+$test$;
+
+-- Future NET earnings credit the same seller liability and first offset the debt.
+select public.post_journal_entry(
+ 'fixture-future-net-offset','seller_earning',null,
+ 'Disposable fixture: future seller NET offsets refund debt',
+ jsonb_build_array(
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller_commission_reversal'),'debit_paisa',500,'credit_paisa',0),
+   jsonb_build_object('account_id',(select id from public.ledger_accounts where account_code='seller-payable:00000000-0000-0000-0000-000000000001'),'debit_paisa',0,'credit_paisa',500)
+ )
+);
+do $test$
+declare v_balance bigint;
+begin
+ select coalesce(sum(credit_paisa-debit_paisa),0)::bigint into v_balance
+ from public.journal_lines
+ where account_id=(select id from public.ledger_accounts
+   where account_code='seller-payable:00000000-0000-0000-0000-000000000001');
+ if v_balance<>300 then
+   raise exception 'TEST FAILED: future 500-paisa NET should offset -200 debt and leave 300, got %',v_balance;
+ end if;
+end
+$test$;
+
 -- A completed refund cannot be posted again; no second journal or adjustment.
-do $$
+do $
 declare
   before_count integer;
   after_count integer;
