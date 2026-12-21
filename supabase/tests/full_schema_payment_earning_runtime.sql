@@ -102,7 +102,7 @@ do $$ begin
   raise exception 'mismatched retry unexpectedly accepted';
  exception when others then
   if sqlerrm='mismatched retry unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Initial zero-commission policy requires total Seller NET to equal captured amount%' then raise; end if;
+  if sqlerrm not like '%Payment retry details do not match the original verified record%' then raise; end if;
  end;
 end $$;
 
