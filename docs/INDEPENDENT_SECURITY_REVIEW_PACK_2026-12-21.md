@@ -34,17 +34,17 @@ This pack is intended for a qualified reviewer who is not the implementer. It is
 
 ## Artifacts to inspect
 
-- `supabase/migrations/20261220000100_core_marketplace.sql` through `20261221000100_seller_net_payable_accounting.sql`
-- `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql`
-- `supabase/ops/drafts/product_storage_mime_allowlist_2026-12-21.sql`
-- `supabase/tests/main_schema_core_rls_rpc_runtime.sql`
-- `supabase/tests/main_schema_refund_lifecycle_runtime.sql`
-- `supabase/tests/product_storage_mime_allowlist_runtime.sql`
-- `supabase/tests/full_schema_ci_bootstrap.sql`
-- `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`
-- `supabase/ops/payment_refund_integration_spec.md`
-- `supabase/ops/refund_accounting_policy_gate.md`
-- CI workflow `.github/workflows/quality.yml`
+- Canonical migration chain `supabase/migrations/20261220000100_core_marketplace.sql` through migration 016 `20261221081100_product_listing_live_object_guard.sql` (inspect each file; 015 and 016 are branch-only and are not applied to primary Live).
+- `supabase/tests/security_definer_rpc_acl_runtime.sql` — exact `regprocedure` allowlists for 15 authenticated browser RPCs and two service-role-only backend RPCs, plus PUBLIC/anon/authenticated/service_role exposure checks and fixed `search_path` checks.
+- `supabase/tests/main_schema_core_rls_rpc_runtime.sql` — hostile user metadata, cross-account RLS, profile role escalation, inactive-account and stale-admin-token authorization regressions.
+- `supabase/tests/main_schema_refund_lifecycle_runtime.sql` and `supabase/tests/refund_item_allocation_contract.sql` — disposable refund/accounting contracts; refund completion remains disabled.
+- `supabase/tests/product_storage_mime_allowlist_runtime.sql` and `supabase/tests/product_storage_access_runtime.sql` — MIME metadata, private bucket and buyer/seller isolation checks using disposable Storage catalog stubs (not real HTTP/file-byte validation).
+- `supabase/tests/seller_application_evidence_rls_runtime.sql` and `supabase/tests/release_gate_assertions.sql` — evidence ownership and release assertions.
+- `supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql` and `supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql` — review drafts only; do not apply to Live.
+- `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`, `docs/ADMIN_RPC_SECURITY_REVIEW_2026-12-21.md`, and `docs/STAGING_SECURITY_DEFINER_RPC_AUTHORIZATION_MATRIX_2026-12-21.md`.
+- `docs/CURRENT_LIVE_RELEASE_STATUS_2026-12-21.md` and `supabase/ops/release_runbook.md` — environment/migration status and safe execution boundaries.
+- `supabase/ops/payment_refund_integration_spec.md` and `supabase/ops/refund_accounting_policy_gate.md`.
+- CI workflows `.github/workflows/quality.yml` and `.github/workflows/combined-refund-delivery.yml`.
 
 ## Required evidence and sign-off
 
@@ -72,3 +72,10 @@ Findings/report URL: ____________________
 ## Release rule
 
 Until an independent reviewer completes and signs this pack, the Independent Security/Accounting Release Gate remains **BLOCKED**. The implementer must not mark their own work as independently reviewed.
+
+
+## Latest branch evidence and review limitations (2026-12-21)
+
+The latest fully green application-code regression baseline before the current documentation-only refresh is commit `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`: Quality run [50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150) passed all seven jobs and Combined run [50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467) passed. The documentation refresh commit `d09fe8d9d814a54a9d5f1be11685a8ade273520e` also passed Quality [50789607070](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607070) and Combined [50789607182](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607182). Newer documentation-only commits are subject to their own CI; do not treat earlier results as validation of a later commit SHA.
+
+Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses mocked Supabase Auth and local serving. These checks do not substitute for real hosted JWT/session, Auth email, Storage HTTP/file-byte signature, deployed-domain browser, provider sandbox, backup/restore, or independent reviewer evidence. No reviewer has signed this pack. No live test users, provider, real Storage objects, or production migrations 015–016 have been created/applied by this work.
