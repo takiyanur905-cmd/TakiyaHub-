@@ -105,8 +105,24 @@ for each row execute function public.guard_account_lifecycle_request();
 -- An owner may close an account, but cannot directly reactivate it or change roles.
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql set search_path = ''
-as $$
+as $
+declare
+  v_reason text;
+  v_active_admins bigint;
 begin
+  if new.is_active is distinct from old.is_active then
+    v_reason := nullif(trim(current_setting('app.account_status_reason',true)),'');
+    if length(coalesce(v_reason,''))<5 then
+      raise exception 'An audited account-status reason is required';
+    end if;
+    if old.role='admin' and old.is_active=true and new.is_active=false then
+      perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('takiya-admin-account-status',0));
+      select count(*) into v_active_admins from public.profiles where role='admin' and is_active=true;
+      if v_active_admins<=1 then
+        raise exception 'The last active Admin account cannot be deactivated';
+      end if;
+    end if;
+  end if;
   if auth.role() is distinct from 'service_role' then
     if new.role is distinct from old.role and not public.is_admin() then
       raise exception 'Role changes are admin controlled';
@@ -120,7 +136,7 @@ begin
     end if;
   end if;
   return new;
-end $$;
+end $;
 grant update (is_active) on public.profiles to authenticated;
 
 create or replace function public.deactivate_own_account(p_reason text)
@@ -132,6 +148,7 @@ begin
   if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
     raise exception 'A reason between 5 and 500 characters is required';
   end if;
+  perform pg_catalog.set_config('app.account_status_reason',trim(p_reason),true);
   update public.profiles set is_active=false,updated_at=now()
    where id=v_user and is_active=true;
   if not found then raise exception 'Only an active account can be deactivated'; end if;
@@ -218,6 +235,7 @@ begin
   end if;
 
   if v_request.request_type='reactivation' then
+    perform pg_catalog.set_config('app.account_status_reason',trim(p_reason),true);
     update public.profiles set is_active=true,updated_at=now() where id=v_request.user_id;
     if not found then raise exception 'Account profile not found'; end if;
     update public.account_lifecycle_requests
@@ -253,6 +271,7 @@ begin
     select count(*) into v_admin_count from public.profiles where role='admin' and is_active=true;
     if v_admin_count<=1 then raise exception 'The last active Admin account cannot be deactivated'; end if;
   end if;
+  perform pg_catalog.set_config('app.account_status_reason',trim(p_reason),true);
   update public.profiles set is_active=p_active,updated_at=now() where id=p_user_id;
   insert into public.account_lifecycle_requests(
     user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at,completed_at
@@ -313,6 +332,7 @@ begin
   if exists(select 1 from public.account_deletion_blockers where user_id=v_user) then
     raise exception 'Account has unresolved marketplace, financial, or seller obligations';
   end if;
+  perform pg_catalog.set_config('app.account_status_reason','Approved account deletion',true);
   update public.profiles set is_active=false,display_name='Deleted account',phone=null,updated_at=now()
    where id=v_user;
   update public.seller_applications
