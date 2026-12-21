@@ -1,3 +1,11 @@
+> **Superseded for current release decisions:** See [CURRENT_LIVE_RELEASE_STATUS_2026-12-21.md](CURRENT_LIVE_RELEASE_STATUS_2026-12-21.md) and [REMAINING_RELEASE_ACCEPTANCE_TEST_PLAN_2026-12-21.md](REMAINING_RELEASE_ACCEPTANCE_TEST_PLAN_2026-12-21.md). This historical snapshot predates the latest live migration inventory, exact RPC-signature hardening, and branch CI results. Do not use its earlier migration, PR draft-state, or CI statements as current facts.
+
+## Later branch CI evidence
+
+On commit `d09fe8d9d814a54a9d5f1be11685a8ade273520e`, Quality run [50789607070](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607070) passed all seven jobs and Combined Runtime run [50789607182](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607182) passed. This validates the branch through the documentation refresh on that commit; it does not establish hosted Auth, real Storage, provider, backup/restore, external browser, or independent review acceptance.
+
+---
+
 # TakiyaHub release status — 2026-12-21
 
 ## Current release state
