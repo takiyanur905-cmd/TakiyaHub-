@@ -28,11 +28,11 @@ window.supabase = { createClient: () => {
   return {
     auth: {
       async getSession(){return {data:{session:null},error:null}},
-      onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},
+      onAuthStateChange(callback){window.__takiyaAuthCallback=callback;return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
       async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);return {data:{user:null,session:null},error:null}},
       async resetPasswordForEmail(email,options){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email,options?.redirectTo]);return {data:{},error:null}},
-      async updateUser(){return {data:{},error:null}},
+      async updateUser(args){window.__takiyaAuthCalls.push(['updateUser',args.password]);return {data:{},error:null}},
       async signOut(){window.__takiyaAuthCalls.push(['signOut']);return {error:null}}
     },
     from(){return query()},
@@ -72,6 +72,13 @@ async function main() {
       if (!lifecycleCalls.some(call => call[0] === 'signInWithPassword' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' login button did not call Auth signInWithPassword');
       const resetCall = lifecycleCalls.find(call => call[0] === 'resetPasswordForEmail');
       if (!resetCall || resetCall[1] !== 'browser-smoke@example.invalid' || !resetCall[2]?.startsWith('http://127.0.0.1:4173/')) failures.push(viewport.name + ' password reset did not request an app-origin recovery redirect');
+      await page.evaluate(() => window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } }));
+      await page.locator('#recoveryPanel').waitFor({state:'visible'});
+      await page.locator('#newPassword').fill('NewSmokePassword123!');
+      await page.locator('#saveNewPasswordBtn').click();
+      await page.getByText('পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।').waitFor();
+      const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
+      if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       if (dimensions.scroll > dimensions.width + 1) failures.push(viewport.name + ' horizontal overflow: ' + JSON.stringify(dimensions));
       await page.close();
