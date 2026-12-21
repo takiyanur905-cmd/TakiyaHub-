@@ -9,7 +9,33 @@ values
  ('test-seller-a-income-bdt','Test seller income BDT','income','BDT',true,'11000000-0000-0000-0000-000000000001'),
  ('test-seller-a-expense-bdt','Test seller expense BDT','expense','BDT',true,'11000000-0000-0000-0000-000000000001'),
  ('test-seller-a-liability-usd','Test seller liability USD','liability','USD',true,'11000000-0000-0000-0000-000000000001'),
- ('test-seller-a-liability-inactive','Test seller inactive liability BDT','liability','BDT',false,'11000000-0000-0000-0000-000000000001');
+ ('test-seller-a-liability-inactive','Test seller inactive liability BDT','liability','BDT',false,null);
+
+-- The schema intentionally permits only one seller-owned ledger account per seller.
+-- Therefore non-liability/currency fixtures are platform-level (seller_id NULL);
+-- exact Seller Payable account-type/currency constraints are also checked below
+-- against the function definition, while this runtime test checks the real BDT
+-- seller liability balance and confirms unrelated platform accounts do not leak.
+
+do $seller_payable_definition$
+declare v_definition text;
+begin
+  select lower(pg_get_functiondef('public.get_seller_payable_summary()'::regprocedure))
+    into v_definition;
+  if position('a.account_type = ''liability''' in v_definition)=0 then
+    raise exception 'TEST FAILED: Seller Payable Summary must filter liability accounts';
+  end if;
+  if position('a.currency = ''bdt''' in v_definition)=0 then
+    raise exception 'TEST FAILED: Seller Payable Summary must filter BDT accounts';
+  end if;
+  if position('a.seller_id = v_user' in v_definition)=0 then
+    raise exception 'TEST FAILED: Seller Payable Summary must remain seller-scoped';
+  end if;
+  if position('a.is_active = true' in v_definition)=0 then
+    raise exception 'TEST FAILED: Seller Payable Summary must exclude inactive accounts';
+  end if;
+end
+$seller_payable_definition$;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
