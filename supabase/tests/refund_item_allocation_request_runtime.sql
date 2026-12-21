@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable PostgreSQL runtime coverage for item-level refund request RPC.
 -- Fixture order/payment is created by full_schema_payment_earning_runtime.sql.
 do $$
