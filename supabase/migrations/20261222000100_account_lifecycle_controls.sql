@@ -35,7 +35,6 @@ grant select,update on public.account_lifecycle_requests to service_role;
 grant select on public.orders,public.order_items,public.seller_payout_requests,
   public.products,public.seller_applications,public.ledger_accounts,public.ledger_entries,
   public.product_files to service_role;
-grant select on public.payment_records to service_role;
 grant select on public.profiles to service_role;
 grant update (is_active,display_name,phone,updated_at) on public.profiles to service_role;
 grant update (legal_name,shop_name,description,contact_phone,business_identifier_number,status,review_note,reviewed_at,updated_at)
@@ -365,12 +364,8 @@ where not exists (
   select 1
   from public.orders o
   join public.order_items oi on oi.order_id=o.id
-  join public.payment_records pr on pr.order_id=o.id
   where oi.product_id=f.product_id
     and o.status in ('paid','processing','completed')
-    and pr.status='verified'
-    and pr.amount_minor=o.total_minor
-    and pr.currency=o.currency
 );
 revoke all on public.account_deletion_product_files_to_remove from public,anon,authenticated;
 grant select on public.account_deletion_product_files_to_remove to service_role;
