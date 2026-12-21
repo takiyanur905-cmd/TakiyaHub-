@@ -2,6 +2,27 @@
 -- Full-schema Main refund runtime. Run only after payment earning-recognition fixture.
 -- Uses the paid multi-seller order 7100...001 from full_schema_payment_earning_runtime.sql.
 
+-- Exercise real product-file entitlement, not only static function text.
+-- The two digital products share one paid order; a settled refund must revoke
+-- only the refunded order item, while a requested/approved refund keeps access.
+update public.products
+   set delivery_type='digital_file'
+ where id in (
+   '72000000-0000-0000-0000-000000000001',
+   '72000000-0000-0000-0000-000000000002'
+ );
+insert into public.product_files(
+  product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+) values
+ ('72000000-0000-0000-0000-000000000001',
+  '72000000-0000-0000-0000-000000000001/refund-entitlement-a.pdf',
+  'entitlement-a.pdf','application/pdf',128,
+  '11000000-0000-0000-0000-000000000001'),
+ ('72000000-0000-0000-0000-000000000002',
+  '72000000-0000-0000-0000-000000000002/refund-entitlement-b.pdf',
+  'entitlement-b.pdf','application/pdf',128,
+  '11000000-0000-0000-0000-000000000002');
+
 create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,fourth_id uuid,payout_a uuid,payout_b uuid);
 insert into refund_test_ids default values;
 grant select,insert,update on refund_test_ids to authenticated,service_role;
@@ -76,6 +97,18 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 select public.admin_review_order_refund((select first_id from refund_test_ids),'approve',null);
+-- Approval is not settlement: both product downloads must remain available.
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $ begin
+ if (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000001'))<>1
+    or (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000002'))<>1 then
+   raise exception 'refund request/approval revoked digital access before settlement';
+ end if;
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000001')
+    or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000002') then
+   raise exception 'Storage entitlement was revoked before refund settlement';
+ end if;
+end $;
 reset role;
 
 -- Browser cannot call provider-confirmation RPC. A distinct admin first
@@ -106,7 +139,29 @@ select public.record_verified_order_refund(
 );
 reset role;
 
-do $$ declare v_alloc bigint; v_tx uuid; v_count integer;
+-- After provider-confirmed settlement, only the refunded order item loses access.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $ begin
+ begin
+  perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000001');
+  raise exception 'settled refunded product still has a download entitlement';
+ exception when others then
+  if sqlerrm='settled refunded product still has a download entitlement' then raise; end if;
+  if sqlerrm not like '%No current product-level paid entitlement%' then raise; end if;
+ end;
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000001') then
+   raise exception 'Storage helper still grants the settled refunded product';
+ end if;
+ if (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000002'))<>1
+    or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000002') then
+   raise exception 'non-refunded product lost download access after a partial refund';
+ end if;
+end $;
+reset role;
+
+do $ declare v_alloc bigint; v_tx uuid; v_count integer;
 begin
  select sum(amount_minor)::bigint into v_alloc from public.refund_allocations
   where refund_id=(select first_id from refund_test_ids);
