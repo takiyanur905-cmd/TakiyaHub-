@@ -14,15 +14,16 @@ This runbook is deliberately fail-closed. A green GitHub static check is not a p
 
 1. Confirm the intended GitHub repository and `main` commit.
 2. Confirm the GitHub Actions quality workflow completed successfully for that exact commit.
-3. Read the job steps. Current CI checks JavaScript syntax, DOM references, public config hygiene, migration-file presence/quoting, and selected source-code invariants. It does not execute PostgreSQL migrations or browser workflows.
+3. Read the job steps and verify the exact commit SHA. Current branch CI includes static checks, disposable PostgreSQL execution of canonical migrations 001–016, Seller NET/refund/payout/RLS/concurrency/SECURITY DEFINER release assertions, and local desktop/mobile browser smoke with mocked Supabase Auth. It does not prove hosted Auth/email/JWT, real Storage API behavior, a deployed-domain browser journey, provider money movement, backup restore, or independent external review.
 4. Record the commit SHA and CI run URL in the release evidence log.
 
 ## 2. Supabase staging preparation
 
-1. Create or select a dedicated staging project; confirm region and project identity.
-2. Take a database backup/export before applying migrations.
-3. In the Supabase SQL Editor, confirm the active database role is a trusted owner role expected by the bootstrap guard (`postgres` or `supabase_admin`).
-4. Apply, in filename order, all migrations:
+1. Use only a dedicated, schema-compatible Marketplace staging project. The currently known legacy Staging project (`gfayftyjrbpxnajxtcve`) is a different schema generation and is not a valid target for this Main migration chain. Do not reset, rename, or repurpose it as a shortcut. The canonical primary project (`botosranvfrifjfudbtc`) already has migrations 001–014; do not replay those migrations on primary Live. Branch migrations 015–016 remain unapplied to Live.
+2. Create or select the dedicated staging project; confirm region and project identity.
+3. Take a database backup/export before applying migrations.
+4. In the Supabase SQL Editor, confirm the active database role is a trusted owner role expected by the bootstrap guard (`postgres` or `supabase_admin`).
+5. Apply the complete canonical Main migration chain, in filename order, to that dedicated empty/recoverable staging project only:
    - `20261220000100_core_marketplace.sql`
    - `20261220000200_security_hardening.sql`
    - `20261220000300_orders_delivery_ledger.sql`
@@ -33,8 +34,14 @@ This runbook is deliberately fail-closed. A green GitHub static check is not a p
    - `20261220000800_seller_payable_summary.sql`
    - `20261220000900_seller_payout_requests.sql`
    - `20261220001000_seller_payout_maker_checker.sql`
-5. Stop on the first SQL error. Do not skip a migration or continue against a partially migrated database.
-6. Run `supabase/tests/release_gate_assertions.sql`. Save the complete output. A successful static check is not a substitute for this database execution.
+   - `20261220001100_profiles_self_update_column_grants.sql`
+   - `20261220001200_seller_application_legal_documents.sql`
+   - `20261221080816_seller_net_payable_accounting.sql` (013)
+   - `20261221080926_product_storage_mime_allowlist.sql` (014)
+   - `20261221081000_seller_application_live_object_guard.sql` (015)
+   - `20261221081100_product_listing_live_object_guard.sql` (016)
+6. Stop on the first SQL error. Do not skip a migration or continue against a partially migrated database. Do not apply branch migrations 015–016 to primary Live without a separate reviewed change plan and explicit approval.
+7. Run the full-schema PostgreSQL Release Gate and the relevant SQL runtime suites from the exact branch commit. Save complete outputs. A static check alone is not a substitute for database execution.
 
 ## 3. First administrator and configuration
 
@@ -72,7 +79,7 @@ The current database payment-posting RPC is service-role-only; it is not a payme
 5. Implement provider-supported seller payout or a documented manual settlement process with destination verification, dual control, transfer proof, and reconciliation.
 6. Have the payment and accounting design independently reviewed before real funds are accepted.
 
-Migration 009 records seller payout requests; Migration 010 adds separate approval/payer attribution, rejection evidence and immutable payout lifecycle events and an accounting settlement only after an administrator independently verifies an external transfer. It does not send money or store verified payout destinations.
+Migrations 009 and 010 record seller payout requests and add separate approval/payer attribution, rejection evidence, immutable payout lifecycle events, and accounting settlement only after an administrator independently verifies an external transfer. Migration 013 corrects Seller NET payment posting; migration 014 adds the product Storage MIME metadata allowlist. Branch migrations 015 and 016 add real private Storage-object checks to seller-application and digital-listing approval. Migration 010 does not send money or store verified payout destinations.
 
 ## 6. External browser smoke tests
 
@@ -86,7 +93,7 @@ After staging configuration and deployment, test the actual deployed site in a c
 
 Production may be considered only after all are true:
 
-- [ ] All ten migrations applied successfully to staging and then production with backup/rollback plan.
+- [ ] All sixteen canonical migrations applied successfully to a dedicated schema-compatible staging project, with backup/rollback evidence. Production migration is a separate approval and execution gate; do not treat staging success as permission to apply migrations to Live.
 - [ ] Database Release Gate assertions pass on the deployed database.
 - [ ] Customer, seller, admin, and cross-account authorization tests pass.
 - [ ] Auth email and password recovery pass end-to-end.
@@ -103,7 +110,7 @@ Until every applicable box has evidence, status remains **NOT RELEASED**. Do not
 
 ## 8. Canonical primary-project catch-up (read-only inventory 2026-12-21)
 
-The canonical primary project is `botosranvfrifjfudbtc`. Its live migration history already contains Marketplace migrations 001–012. **Do not re-run migrations 001–012** and do not reset, drop, or recreate the project. The separate legacy Staging project (`gfayftyjrbpxnajxtcve`) is not schema-compatible with this Main-schema release and must not be treated as the staging target.
+The canonical primary project is `botosranvfrifjfudbtc`. Its live migration history contains Marketplace migrations 001–014, including Seller NET accounting (013) and product Storage MIME metadata (014). **Do not re-run migrations 001–014** and do not reset, drop, or recreate the project. Branch migrations 015 and 016 have passed disposable CI but are not applied to Live. The separate legacy Staging project (`gfayftyjrbpxnajxtcve`) is not schema-compatible with this Main-schema release and must not be treated as the staging target.
 
 Current branch artifacts and order:
 1. `supabase/migrations/20261221080816_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. Applied to primary Live as history version `20261221080816` and verified.
