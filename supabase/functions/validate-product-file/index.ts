@@ -32,6 +32,34 @@ function sniff(bytes: Uint8Array, declared: string): string | null {
   return null;
 }
 
+async function readBodyBounded(req: Request, maxBytes: number): Promise<string> {
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Request body too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 function response(req: Request, body: string, status: number, allowedOrigin: string | null) {
   const headers = new Headers({ "Content-Type": "text/plain; charset=utf-8", "Vary": "Origin" });
   if (allowedOrigin && req.headers.get("Origin") === allowedOrigin) {
@@ -77,16 +105,18 @@ Deno.serve(async (req) => {
 
   let body: { product_id?: string };
   try {
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 1024) {
-      return response(req, "Request body too large", 413, allowedOrigin);
-    }
+    const rawBody = await readBodyBounded(req, 1024);
     const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return response(req, "Invalid request body", 400, allowedOrigin);
     }
     body = parsed as { product_id?: string };
-  } catch { return response(req, "Invalid JSON", 400, allowedOrigin); }
+  } catch (error) {
+    if (error instanceof Error && error.message === "Request body too large") {
+      return response(req, "Request body too large", 413, allowedOrigin);
+    }
+    return response(req, "Invalid JSON", 400, allowedOrigin);
+  }
   if (typeof body.product_id !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.product_id)) {
     return response(req, "Invalid product_id", 400, allowedOrigin);
