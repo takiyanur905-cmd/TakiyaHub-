@@ -467,7 +467,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $storage$
 declare
   v_product_id uuid;
 begin
@@ -500,7 +500,7 @@ begin
         where rr.order_item_id=oi.id and rr.status='settled'
       )
   );
-end $;
+end $storage$;
 revoke all on function public.can_read_digital_product_file(text) from public,anon;
 grant execute on function public.can_read_digital_product_file(text) to authenticated;
 
