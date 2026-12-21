@@ -54,5 +54,46 @@ begin
 end
 $test$;
 
+
+-- The guard is deliberately a release lock: even the authenticated,
+-- maker/checker SECURITY DEFINER RPC must not settle while release is closed.
+-- Seller B has a verified payable balance from the preceding full-schema
+-- payment runtime; Admin A approved this request and Admin B attempts settlement.
+insert into public.seller_payout_requests(
+  id,seller_id,amount_minor,status,approved_by,approved_at,reviewed_by,reviewed_at
+) values (
+  '63000000-0000-0000-0000-000000000001',
+  '11000000-0000-0000-0000-000000000002',
+  1000,'approved',
+  '22000000-0000-0000-0000-000000000001',now(),
+  '22000000-0000-0000-0000-000000000001',now()
+);
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+
+do $rpc_guard$
+declare v_rpc_blocked boolean := false;
+begin
+  begin
+    perform public.admin_review_seller_payout(
+      '63000000-0000-0000-0000-000000000001',
+      'mark_paid',null,'FAIL-CLOSED-RPC-TEST-01'
+    );
+  exception when sqlstate '55000' then
+    if sqlerrm <> 'Payout settlement is disabled until the release gate is approved' then
+      raise;
+    end if;
+    v_rpc_blocked := true;
+  end;
+
+  if not v_rpc_blocked then
+    raise exception 'Fail-closed payout guard did not block SECURITY DEFINER settlement RPC';
+  end if;
+end
+$rpc_guard$;
+reset role;
+
 rollback;
-select 'Payout settlement fail-closed INSERT and UPDATE regressions passed' as result;
+select 'Payout settlement fail-closed direct and SECURITY DEFINER RPC regressions passed' as result;
