@@ -117,7 +117,11 @@ Deno.serve(async (req: Request) => {
   if (existing.data?.user && !authUserDeletedAt) {
     const removed = await admin.auth.admin.deleteUser(request.user_id, true);
     if (removed.error) {
-      return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
+      const message = removed.error.message.toLowerCase();
+      const alreadyAbsent = removed.error.status === 404 || message.includes("user not found") || message.includes("already deleted");
+      if (!alreadyAbsent) {
+        return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
+      }
     }
   } else if (existing.error && existing.error.status !== 404) {
     return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
