@@ -48,7 +48,7 @@ Disallow browser updates to payment/order financial state. Define allowed order 
 
 ## 5. Refund and partial-refund requirements
 
-Provider-connected refund execution is not implemented. The owner has approved proportional Seller NET reversal and full recovery of any resulting seller debt from future Seller NET earnings; the draft SQL and disposable CI tests cover those rules. The remaining eligibility, tax/shipping/discount/provider-fee, entitlement, multi-seller and provider-contract decisions in `refund_accounting_policy_gate.md` must be resolved before a provider-connected flow is enabled. After approval, add a trusted backend flow that:
+Provider-connected refund execution is not implemented. The owner has approved initial 0% Marketplace commission, proportional Seller NET reversal, deterministic multi-seller Largest Remainder allocation, and full recovery of resulting seller debt from future Seller NET earnings; the Main-schema draft SQL and disposable CI tests cover those rules. Completed-order refund eligibility, digital entitlement after refund, provider fees, and provider contract details remain open and must be approved before a provider-connected flow is enabled. After approval, add a trusted backend flow that:
 
 - Allows refund initiation only for an eligible verified payment and only under an approved admin/customer-support policy.
 - Uses a server-side refund request with a unique idempotency key; never sends a refund directly from browser code.
@@ -56,7 +56,7 @@ Provider-connected refund execution is not implemented. The owner has approved p
 - Enforces cumulative refunds cannot exceed the captured amount; partial refunds must be supported only if the provider supports them.
 - Stores immutable refund attempts/events with unique provider refund/event references, amount, BDT currency, status, reason, actor, and timestamps.
 - Posts a balanced reversal journal only after provider-confirmed refund. Reverses the correct payment-clearing, commission and seller-payable allocations; do not mutate or delete original ledger entries.
-- Defines how seller payable is recovered when a seller's prior earnings have already been paid out; do not silently create a negative balance without an approved receivable/hold policy.
+- Applies the approved Seller Payable debit-balance debt and offsets future Seller NET credits before any further payout request; any write-off or debt forgiveness remains separately controlled.
 - Handles duplicate, delayed, out-of-order and failed refund webhooks idempotently.
 - Reconciles provider dashboard totals, payment records, refund records, orders and ledger entries daily.
 
@@ -64,11 +64,11 @@ Never mark a payment refunded merely because a refund was requested. Requested, 
 
 ## 6. Commission and multi-seller accounting
 
-- Approve a written commission policy before implementation: rate, rounding, tax treatment, seller share, refund treatment, promotional discounts, chargebacks and fee allocation.
-- Store a versioned commission calculation snapshot on each order/payment so historical orders are not recalculated using a later rate.
-- Compute amounts in integer minor units; document rounding and ensure seller payable + platform commission + any explicitly recorded fees reconcile exactly to the captured amount.
-- For multi-seller orders, allocate each line's seller payable independently and reconcile the sum to the order total.
-- Do not allow the frontend to submit commission values.
+- The initial owner-approved Marketplace commission is **0%**. Under the current order contract, captured BDT gross equals total Seller NET; Marketplace income and retained residual are zero.
+- Seller NET is a seller liability, not Marketplace revenue. The field historically named `commission_minor` is semantically Seller NET in branch migration 013 and must not be reinterpreted in Live without a reviewed forward migration.
+- For multi-seller orders, allocate Seller NET proportionally to each seller's gross line value and distribute leftover paisa with deterministic Largest Remainder and seller UUID tie-break.
+- Compute amounts in integer minor units; reconcile all seller liabilities to captured gross exactly. Do not add shipping, tax, discounts or fees unless separately modeled and owner-approved.
+- Do not allow the frontend to submit commission or Seller NET values. Any future commission rate/formula change requires fresh owner approval.
 
 ## 7. Payout and settlement requirements
 
@@ -98,7 +98,7 @@ Use provider sandbox and synthetic accounts only:
 
 ## 9. Refund accounting policy gate
 
-See `refund_accounting_policy_gate.md` for the required owner decisions, non-negotiable invariants and implementation sequence. This is a design gate only; it does not create refund functionality.
+See `refund_accounting_policy_gate.md` for owner-approved Seller NET reversal/debt rules and remaining eligibility/entitlement decisions. The Main-schema refund lifecycle draft and disposable runtime tests now exist on branch `fix/seller-payable-net-earnings`; they are not Live migrations and do not connect to a provider.
 
 ## 10. Launch blockers
 
