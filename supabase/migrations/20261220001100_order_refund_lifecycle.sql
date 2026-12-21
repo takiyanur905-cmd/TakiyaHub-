@@ -278,7 +278,7 @@ declare
   v_confirmed_actor uuid;
   v_component record;
 begin
-  if coalesce(auth.jwt()->>'role','') is distinct from 'service_role' then raise exception 'Trusted refund backend required'; end if;
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted refund backend required'; end if;
   if length(v_provider)<2 or length(v_provider)>40 or length(v_ref)<4 or length(v_ref)>200 then
     raise exception 'Verified provider and refund reference are required';
   end if;
