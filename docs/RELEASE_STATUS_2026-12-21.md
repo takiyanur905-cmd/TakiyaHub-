@@ -65,7 +65,7 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 ## Remaining release blockers
 
-1. Complete CI run #923 on the latest branch commit. It includes all seven jobs and the corrected password-recovery browser assertion; do not treat it as passed until every job completes successfully.
+1. CI run #926 passed all seven jobs on the PR code head (`8fd7b4c7f0f0e861c5f3520b4ec5deb3156bb7e5`). The subsequent commit only refreshed this release-status document; no application-code change was made in that commit. CI green is not a substitute for the live/external gates below.
 2. Run real hosted Auth/JWT and email-confirmation/password-recovery journeys with authorized customer, seller, inactive seller and admin A/B test identities. Live Auth user count is zero; do not create users without separate owner approval.
 3. Run real hosted Storage upload/download, cross-seller denial, MIME/content-signature rejection, size limits and signed URL expiry. Live product bucket MIME allowlist is currently NULL and no test objects exist; the branch draft must be reviewed and separately approved before Live changes.
 4. Verify deployed desktop/mobile routes, direct refresh, signup/login/logout/recovery, seller onboarding, product moderation and order journeys. The new local Playwright test does not replace this; no verified public deployment URL is established.
