@@ -19,8 +19,8 @@ const required = [
 ];
 for (const [ok, message] of required) if (!ok) failures.push(message);
 
-// The canonical Marketplace Supabase project has been owner-approved and its
-// browser config contains only the public URL and publishable/anon key.
+// Browser configuration must contain only a public project URL and
+// publishable/anon key. Staging project identity is checked separately.
 // Keep the app fail-closed when either value is missing or malformed.
 const urlLine = config.split('\n').find(line => line.includes('supabaseUrl:'));
 const keyLine = config.split('\n').find(line => line.includes('supabaseAnonKey:'));
