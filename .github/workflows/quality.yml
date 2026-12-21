@@ -27,6 +27,7 @@ jobs:
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-main-refund-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
+          node --check scripts/browser-smoke.js
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
@@ -305,3 +306,17 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_net_payable_release_gate.sql
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install pinned Playwright
+        run: npm install --no-save --package-lock=false playwright@1.57.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser smoke tests
+        run: node scripts/browser-smoke.js
