@@ -2,7 +2,7 @@
 -- Full-schema Main refund runtime. Run only after payment earning-recognition fixture.
 -- Uses the paid multi-seller order 7100...001 from full_schema_payment_earning_runtime.sql.
 
-create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,payout_id uuid);
+create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,payout_a uuid,payout_b uuid);
 grant select,insert,update on refund_test_ids to authenticated,service_role;
 
 -- Simulate a seller withdrawing most accrued earnings before a later refund.
@@ -10,18 +10,18 @@ grant select,insert,update on refund_test_ids to authenticated,service_role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-insert into refund_test_ids(payout_id)
+insert into refund_test_ids(payout_a)
 select public.request_seller_payout(9000,'withdraw before refund debt recovery test');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-select public.admin_review_seller_payout((select payout_id from refund_test_ids),'approve',null,null);
+select public.admin_review_seller_payout((select payout_a from refund_test_ids),'approve',null,null);
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
-select public.admin_review_seller_payout((select payout_id from refund_test_ids),'mark_paid',null,'PRE-REFUND-PAYOUT-0001');
+select public.admin_review_seller_payout((select payout_a from refund_test_ids),'mark_paid',null,'PRE-REFUND-PAYOUT-0001');
 reset role;
 
 -- Buyer may request only their own refund; direct table writes stay denied.
@@ -29,18 +29,18 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',false);
-insert into refund_test_ids(payout_id)
+insert into refund_test_ids(payout_b)
 select public.request_seller_payout(9000,'second seller payout before refund debt test');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-select public.admin_review_seller_payout((select payout_id from refund_test_ids order by payout_id desc limit 1),'approve',null,null);
+select public.admin_review_seller_payout((select payout_b from refund_test_ids),'approve',null,null);
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
-select public.admin_review_seller_payout((select payout_id from refund_test_ids order by payout_id desc limit 1),'mark_paid',null,'PRE-REFUND-PAYOUT-0002');
+select public.admin_review_seller_payout((select payout_b from refund_test_ids),'mark_paid',null,'PRE-REFUND-PAYOUT-0002');
 reset role;
 
 set role authenticated;
