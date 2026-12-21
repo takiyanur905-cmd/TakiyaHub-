@@ -56,7 +56,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 create temporary table payout_race_fixture(payout_id uuid);
 grant select,insert on payout_race_fixture to authenticated;
-insert into payout_race_fixture select public.request_seller_payout(1000,'Refund/payout lock race');
+insert into payout_race_fixture select public.request_seller_payout(7000,'Refund/payout lock race; exact pre-refund Seller Payable balance');
 reset role;
 
 set role authenticated;
