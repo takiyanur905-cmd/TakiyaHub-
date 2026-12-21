@@ -33,6 +33,9 @@ if (!/refund_settlement_confirmations/i.test(sql) ||
     !/confirm_order_refund_settlement/i.test(sql)) {
   failures.push('independent authenticated settlement confirmer is not enforced');
 }
+if (!/e\.credit_minor\s*>\s*0/.test(sql) || /a\.seller_id\s+is\s+not\s+null\s+or\s+a\.code\s*=\s*'4000'/i.test(sql)) {
+  failures.push('refund allocator must include every positive original payment credit component');
+}
 
 if (failures.length) {
   console.error('Refund release guard failed:');
