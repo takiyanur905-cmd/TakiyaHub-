@@ -1,6 +1,6 @@
 # TakiyaHub refund security review
 
-**Status:** Draft code review completed; full Draft CI passed on commit e2602a26 (static checks, migration gate, full-schema PostgreSQL Refund/Payout tests, payout maker-checker PostgreSQL tests, and Staging payout/refund-delta tests). This is not an external penetration test or production approval.
+**Status:** Draft code review completed; latest Draft CI passed on commit 1e2dbeaff3d84257dbccd06f708e9c096b56d1f2 (workflow run 50752433343, all checks successful). The full code-level PostgreSQL Refund/Payout release suite previously passed on e2602a26; commits after that were documentation-only. This is not an external penetration test or production approval.
 
 ## Controls reviewed
 
@@ -26,8 +26,7 @@ The Draft CI workflow passed canonical migrations, refund schema/RPC compilation
 
 ## Remaining launch blockers
 
-1. Complete the latest CI run after the maker-checker changes.
-2. Apply the reviewed additive schema/RPC drafts only to an explicitly approved staging target; no live database changes have been made.
-3. Run browser tests using isolated customer and two active admin accounts, including login, request, cancellation, approval, provider processing, two-admin completion, history and permissions.
-4. Perform independent human review / penetration testing before real payment or refund activation.
-5. Keep payment, payout settlement, digital file transfer, and refund UI feature flags disabled until their respective release gates and live provider setup are approved.
+1. Apply the reviewed additive schema/RPC drafts only to an explicitly approved isolated staging target; no live database changes have been made.
+2. Run browser tests using isolated customer and two active admin accounts, including registration/login/password recovery, request, cancellation, approval, provider processing, two-admin completion, history, accounting visibility and permissions.
+3. Perform independent human review / penetration testing before real payment or refund activation.
+4. Keep payment, payout settlement, digital file transfer, and refund UI feature flags disabled until their respective release gates and live provider setup are approved.
