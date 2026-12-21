@@ -5,10 +5,10 @@
 
 insert into public.ledger_accounts(code,name,account_type,currency,is_active,seller_id)
 values
- ('test-seller-a-asset-bdt','Test seller asset BDT','asset','BDT',true,'11000000-0000-0000-0000-000000000001'),
- ('test-seller-a-income-bdt','Test seller income BDT','income','BDT',true,'11000000-0000-0000-0000-000000000001'),
- ('test-seller-a-expense-bdt','Test seller expense BDT','expense','BDT',true,'11000000-0000-0000-0000-000000000001'),
- ('test-seller-a-liability-usd','Test seller liability USD','liability','USD',true,'11000000-0000-0000-0000-000000000001'),
+ ('test-seller-a-asset-bdt','Test seller asset BDT','asset','BDT',true,null),
+ ('test-seller-a-income-bdt','Test seller income BDT','income','BDT',true,null),
+ ('test-seller-a-expense-bdt','Test seller expense BDT','expense','BDT',true,null),
+ ('test-seller-a-liability-usd','Test seller liability USD','liability','USD',true,null),
  ('test-seller-a-liability-inactive','Test seller inactive liability BDT','liability','BDT',false,null);
 
 -- The schema intentionally permits only one seller-owned ledger account per seller.
