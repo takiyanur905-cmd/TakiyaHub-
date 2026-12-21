@@ -44,6 +44,12 @@ begin
   if position('Refund completion is disabled until a verified provider execution workflow is independently released' in v_definition)=0 then
     raise exception 'Refund completion RPC is missing the unconditional hard-disable';
   end if;
+
+  select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
+    into v_definition;
+  if position('v_payment.order_id<>v_order.id' in v_definition)=0 then
+    raise exception 'Refund review RPC does not independently verify payment/order linkage';
+  end if;
 end $$;
 
 -- ACLs above intentionally deny every application role, including authenticated
