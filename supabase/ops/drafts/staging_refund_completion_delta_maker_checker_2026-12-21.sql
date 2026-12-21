@@ -154,7 +154,10 @@ begin
 
       if v_reverse_delta>0 then
         -- Reduce the same seller liability that payout settlement consumes.
-        -- Serialize against concurrent payouts and reject unsupported clawbacks.
+        -- Serialize against concurrent payouts. A completed payout may
+        -- already have reduced this liability below zero; the approved policy
+        -- permits that debt and recovers it from future seller NET credits.
+        -- Only amounts reserved by still-pending payouts must remain protected.
         select id into v_seller_payable
           from public.ledger_accounts
          where owner_user_id=v_comm.seller_id
@@ -171,17 +174,14 @@ begin
           into v_seller_available
           from public.journal_lines
          where account_id=v_seller_payable;
-        if v_seller_available < v_reverse_delta then
-          raise exception 'seller payable balance is insufficient for refund commission reversal';
-        end if;
-
         -- Do not consume earnings already reserved by open payout requests.
         select coalesce(sum(amount_paisa),0)::bigint
           into v_seller_reserved
           from public.payouts
          where seller_id=v_comm.seller_id
            and status in ('requested','under_review','approved','processing');
-        if v_seller_available-v_seller_reserved < v_reverse_delta then
+        if v_seller_reserved > 0
+           and v_seller_available-v_seller_reserved < v_reverse_delta then
           raise exception 'seller payable balance is reserved for pending payouts';
         end if;
 
