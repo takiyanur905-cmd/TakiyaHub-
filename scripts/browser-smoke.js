@@ -1,0 +1,81 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const root = path.resolve(__dirname, '..');
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const server = http.createServer((req, res) => {
+  const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  const file = path.resolve(root, '.' + pathname);
+  if (!file.startsWith(root + path.sep) && file !== root) { res.writeHead(403).end(); return; }
+  fs.readFile(file, (err, body) => {
+    if (err) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(body);
+  });
+});
+
+const supabaseStub = `
+window.__takiyaAuthCalls = [];
+window.supabase = { createClient: () => {
+  const query = () => {
+    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+    return q;
+  };
+  return {
+    auth: {
+      async getSession(){return {data:{session:null},error:null}},
+      onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},
+      async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
+      async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);return {data:{user:null,session:null},error:null}},
+      async resetPasswordForEmail(email){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email]);return {data:{},error:null}},
+      async updateUser(){return {data:{},error:null}},
+      async signOut(){window.__takiyaAuthCalls.push(['signOut']);return {error:null}}
+    },
+    from(){return query()},
+    rpc:async()=>({data:null,error:null}),
+    storage:{from(){return {upload:async()=>({data:null,error:null}),createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async()=>({data:[],error:null})}}}
+  };
+}};
+`;
+
+async function main() {
+  await new Promise(resolve => server.listen(4173, '127.0.0.1', resolve));
+  const browser = await chromium.launch({ headless: true });
+  const failures = [];
+  try {
+    for (const viewport of [{name:'desktop',width:1365,height:900},{name:'mobile',width:390,height:844}]) {
+      const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      page.on('pageerror', error => failures.push(viewport.name + ' uncaught page error: ' + error.message));
+      page.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' console error: ' + msg.text()); });
+      await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'networkidle' });
+      await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
+      await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
+      await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
+      await page.locator('a[href="#account"]').first().click();
+      await page.locator('#authPanel').waitFor({state:'visible'});
+      await page.locator('#authEmail').fill('browser-smoke@example.invalid');
+      await page.locator('#authPassword').fill('SmokeTestPassword123!');
+      await page.locator('#signupBtn').click();
+      await page.getByText('অনুরোধ সম্পন্ন। ইমেইল কনফার্মেশন লাগতে পারে।').waitFor();
+      const calls = await page.evaluate(() => window.__takiyaAuthCalls);
+      if (!calls.some(call => call[0] === 'signUp' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' signup button did not call Auth signUp');
+      const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+      if (dimensions.scroll > dimensions.width + 1) failures.push(viewport.name + ' horizontal overflow: ' + JSON.stringify(dimensions));
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+  if (failures.length) {
+    console.error('Browser smoke checks failed:\n' + failures.map(x => ' - ' + x).join('\n'));
+    process.exit(1);
+  }
+  console.log('Browser smoke checks passed at desktop and mobile viewports. Supabase Auth is mocked; this is not a live Auth/email or provider test.');
+}
+main().catch(error => { console.error(error); process.exit(1); });
