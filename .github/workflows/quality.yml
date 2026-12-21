@@ -170,6 +170,12 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/drafts/20261221_refund_failure_recovery_rpc.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/drafts/20261221_refund_cancellation_rpcs.sql
+      - name: Apply line-aware digital entitlement and private Storage boundary drafts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/drafts/20261221_line_aware_digital_entitlement_refunds.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/drafts/20261221_digital_deliverables_storage_boundary.sql
       - name: Run full database Release Gate assertions
         env:
           PGPASSWORD: postgres
@@ -182,6 +188,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run line-aware digital refund entitlement PostgreSQL integration tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/digital_entitlement_refund_runtime.sql
       - name: Run refund-after-withdrawal future-earning debt recovery integration
         env:
           PGPASSWORD: postgres
