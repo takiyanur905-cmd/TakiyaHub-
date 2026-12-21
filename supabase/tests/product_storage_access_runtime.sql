@@ -50,6 +50,37 @@ begin
   if sqlstate not in ('42501','P0001') then raise; end if;
  end;
 end $cross_owner_upload$;
+-- A seller cannot approve their own product listing.
+do $seller_listing_review_denied$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000041',true,'Seller self-approval attempt'
+  );
+  raise exception 'Seller approved own product listing';
+ exception when others then
+  if sqlerrm='Seller approved own product listing' then raise; end if;
+  if sqlerrm not like '%Admin permission required%' then raise; end if;
+ end;
+end $seller_listing_review_denied$;
+reset role;
+
+-- An ordinary customer also cannot review a product listing.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000004',false);
+do $customer_listing_review_denied$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000041',true,'Customer review attempt'
+  );
+  raise exception 'Customer approved a product listing';
+ exception when others then
+  if sqlerrm='Customer approved a product listing' then raise; end if;
+  if sqlerrm not like '%Admin permission required%' then raise; end if;
+ end;
+end $customer_listing_review_denied$;
 reset role;
 
 -- Seller B uploads their own object and cannot inspect Seller A's object.
@@ -137,6 +168,15 @@ begin
  end if;
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
   raise exception 'Entitled customer cannot resolve the purchased private product file';
+ end if;
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041') then
+  raise exception 'Entitled customer cannot pass the Storage folder authorization RPC';
+ end if;
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000042') then
+  raise exception 'Entitled customer can pass Storage authorization for an unpurchased product';
+ end if;
+ if public.can_read_digital_product_file('not-a-uuid') then
+  raise exception 'Malformed product folder unexpectedly passed Storage authorization';
  end if;
  begin
   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000042');
