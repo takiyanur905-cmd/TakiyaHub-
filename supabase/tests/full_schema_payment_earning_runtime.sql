@@ -106,6 +106,20 @@ do $$ begin
  end;
 end $$;
 
+-- At the approved initial 0% rate, Seller NET must equal the full captured amount.
+do $ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000001',
+   'test-provider','PAYMENT-EARNING-0001',20001,20000,'BDT'
+  );
+  raise exception 'non-zero commission unexpectedly accepted under initial 0% policy';
+ exception when others then
+  if sqlerrm='non-zero commission unexpectedly accepted under initial 0% policy' then raise; end if;
+  if sqlerrm not like '%do not match the original%' then raise; end if;
+ end;
+end $;
+
 -- A provider reference already consumed by another order must roll back atomically.
 do $$ begin
  begin
