@@ -49,8 +49,8 @@ begin
   if length(trim(coalesce(p_reason,''))) not between 5 and 500
      or p_allocations is null
      or jsonb_typeof(p_allocations) is distinct from 'array'
-     or jsonb_array_length(p_allocations)<>1 then
-    raise exception 'A valid reason and exactly one order-item allocation are required';
+     or jsonb_array_length(p_allocations)<1 then
+    raise exception 'A valid reason and at least one order-item allocation are required';
   end if;
 
   if exists (
@@ -65,6 +65,9 @@ begin
      <> (select count(distinct order_item_id) from jsonb_to_recordset(p_allocations)
         as x(order_item_id uuid,amount_minor bigint)) then
     raise exception 'Duplicate order item allocations are not allowed';
+  end if;
+  if jsonb_array_length(p_allocations)<>1 then
+    raise exception 'Each refund request must target exactly one order item';
   end if;
 
   select * into v_payment from public.payment_records
