@@ -14,6 +14,7 @@ as $$
 declare
   v_delivery text;
   v_seller_id uuid;
+  v_seller_active boolean;
   v_file public.product_files%rowtype;
 begin
   if not public.is_admin() then
@@ -21,6 +22,9 @@ begin
   end if;
   if p_note is not null and length(trim(p_note)) > 500 then
     raise exception 'Review note must be 500 characters or fewer';
+  end if;
+  if not p_approve and length(trim(coalesce(p_note,''))) < 5 then
+    raise exception 'A rejection reason of at least 5 characters is required';
   end if;
 
   select delivery_type,seller_id
@@ -30,6 +34,13 @@ begin
   for update;
   if not found then
     raise exception 'Pending listing not found';
+  end if;
+
+  -- Serialize moderation with authoritative seller deactivation.
+  select (role='seller' and is_active=true) into v_seller_active
+  from public.profiles where id=v_seller_id for share;
+  if p_approve and v_seller_active is distinct from true then
+    raise exception 'Only an active approved seller can publish a listing';
   end if;
 
   if p_approve and v_delivery='digital_file' then
