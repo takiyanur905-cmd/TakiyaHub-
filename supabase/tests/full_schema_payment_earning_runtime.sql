@@ -91,7 +91,7 @@ select public.record_verified_order_payment(
 );
 reset role;
 
-do $ declare v_seller_account uuid; v_retained uuid; v_seller_balance bigint; v_retained_credit bigint; v_tx uuid;
+do $$ declare v_seller_account uuid; v_retained uuid; v_seller_balance bigint; v_retained_credit bigint; v_tx uuid;
 begin
  select id into v_seller_account from public.ledger_accounts
   where seller_id='11000000-0000-0000-0000-000000000003' and account_type='liability' and currency='BDT';
@@ -112,7 +112,7 @@ begin
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000003')<>'paid' then
   raise exception 'zero-commission payment did not mark order paid';
  end if;
-end $;
+end $$;
 
 -- Exact retry returns the original payment ID and cannot duplicate the journal.
 set role service_role;
