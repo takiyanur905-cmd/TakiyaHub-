@@ -30,6 +30,9 @@ if (sql.includes("current_setting('request.jwt.claim.role'")) failures.push('Avo
 requireText('delivery_type_snapshot=\'unknown\'', 'Unknown historic delivery must remain ineligible');
 requireText("values(v_customer,'pending_payment','BDT',v_subtotal::bigint,0,v_subtotal::bigint)", 'Checkout must preserve the approved zero-commission contract');
 requireText('select rri.seller_id,sum(rri.amount_minor)::bigint', 'Item-level Seller NET reversal must aggregate allocated amounts by seller');
+requireText('group by rri.seller_id', 'Item-level Seller NET reversal must preserve separate seller balances');
+requireText('oi.delivery_type_snapshot<>rri.delivery_type_snapshot', 'Admin review must revalidate immutable delivery-type snapshots');
+requireText('rri.eligibility_class<>v_refund.review_class', 'Admin review must revalidate each allocation eligibility class');
 requireText("raise exception 'Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released'", 'Refund completion must hard-fail closed');
 requireText('revoke all on function public.admin_complete_order_refund(uuid,text,text,text)', 'Refund completion EXECUTE must be revoked');
 if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) {
