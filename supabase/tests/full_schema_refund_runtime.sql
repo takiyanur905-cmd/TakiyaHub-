@@ -188,7 +188,7 @@ select public.record_verified_order_refund(
 );
 reset role;
 
-do $ declare v_sum bigint; v_balance bigint; v_account uuid;
+do $$ declare v_sum bigint; v_balance bigint; v_account uuid;
 begin
  select sum(ra.amount_minor)::bigint into v_sum from public.refund_allocations ra
  join public.refund_requests rr on rr.id=ra.refund_id
@@ -207,12 +207,12 @@ begin
  select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
   from public.ledger_entries where account_id=v_account;
  if v_balance>=0 then raise exception 'second seller refund after payout should create payable debt, got %',v_balance; end if;
-end $;
+end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  begin
   perform public.request_order_refund(
    '71000000-0000-0000-0000-000000000001',1,'Must fail after full refund'
@@ -224,7 +224,7 @@ do $ begin
    if sqlerrm not like '%verified BDT payment%' then raise; end if;
   end if;
  end;
-end $;
+end $$;
 reset role;
 
 select 'Main-schema refund lifecycle runtime checks passed' as result;
