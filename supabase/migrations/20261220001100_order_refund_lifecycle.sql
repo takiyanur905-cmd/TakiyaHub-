@@ -176,7 +176,7 @@ begin
   return v_id;
 end $$;
 revoke all on function public.request_order_refund(uuid,uuid,bigint,text) from public,anon;
-grant execute on function public.request_order_refund(uuid,bigint,text) to authenticated;
+grant execute on function public.request_order_refund(uuid,uuid,bigint,text) to authenticated;
 
 create or replace function public.cancel_order_refund_request(p_refund_id uuid)
 returns boolean
