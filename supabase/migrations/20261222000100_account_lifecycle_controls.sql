@@ -376,7 +376,7 @@ group by user_id,blocker_type;
 revoke all on public.account_deletion_blockers from public,anon,authenticated;
 grant select on public.account_deletion_blockers to service_role;
 
-create or replace function public.order_item_has_settled_refund(p_order_item_id uuid)
+create or replace function public.order_item_download_entitlement_allowed(p_order_item_id uuid)
 returns boolean
 language plpgsql
 stable
@@ -408,8 +408,8 @@ begin
     )' into v_refunded using p_order_item_id;
   return coalesce(v_refunded,false);
 end $$;
-revoke all on function public.order_item_has_settled_refund(uuid) from public,anon,authenticated;
-grant execute on function public.order_item_has_settled_refund(uuid) to service_role;
+revoke all on function public.order_item_download_entitlement_allowed(uuid) from public,anon,authenticated;
+grant execute on function public.order_item_download_entitlement_allowed(uuid) to service_role;
 
 create or replace view public.account_deletion_product_files_to_remove
 with (security_invoker=true) as
@@ -422,7 +422,7 @@ where not exists (
   join public.order_items oi on oi.order_id=o.id
   where oi.product_id=f.product_id
     and o.status in ('paid','processing','completed')
-    and not public.order_item_has_settled_refund(oi.id)
+    and not public.order_item_download_entitlement_allowed(oi.id)
 );
 revoke all on public.account_deletion_product_files_to_remove from public,anon,authenticated;
 grant select on public.account_deletion_product_files_to_remove to service_role;
@@ -460,7 +460,7 @@ begin
     where o.customer_id=auth.uid()
       and o.status in ('paid','processing','completed')
       and pr.status in ('verified','partially_refunded')
-      and not public.order_item_has_settled_refund(oi.id)
+      and not public.order_item_download_entitlement_allowed(oi.id)
       and pr.amount_minor=o.total_minor
       and pr.currency=o.currency
       and p.id=v_product_id
@@ -511,7 +511,7 @@ begin
       where o.customer_id=auth.uid()
         and o.status in ('paid','processing','completed')
         and pr.status in ('verified','partially_refunded')
-        and not public.order_item_has_settled_refund(oi.id)
+        and not public.order_item_download_entitlement_allowed(oi.id)
         and pr.amount_minor=o.total_minor
         and pr.currency=o.currency
         and oi.product_id=p_product_id
