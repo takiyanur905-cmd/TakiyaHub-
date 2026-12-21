@@ -43,19 +43,12 @@ create policy account_lifecycle_owner_insert
   on public.account_lifecycle_requests for insert to authenticated
   with check (
     user_id=(select auth.uid())
-    and request_type in ('reactivation','deletion','self_deactivation')
+    and request_type in ('reactivation','deletion')
+    and status='requested'
     and reviewed_by is null and reviewed_at is null
     and scheduled_for is null and target_active is null
-    and (
-      (request_type='self_deactivation' and status='completed' and completed_at is not null)
-      or (request_type in ('reactivation','deletion') and status='requested' and completed_at is null)
-    )
+    and completed_at is null
   );
-
-drop policy if exists account_lifecycle_admin_insert on public.account_lifecycle_requests;
-create policy account_lifecycle_admin_insert
-  on public.account_lifecycle_requests for insert to authenticated
-  with check (public.is_admin() and request_type='admin_status_change' and status='completed');
 
 drop policy if exists account_lifecycle_admin_update on public.account_lifecycle_requests;
 create policy account_lifecycle_admin_update
@@ -137,6 +130,40 @@ begin
   end if;
   return new;
 end $;
+create or replace function public.record_profile_status_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_reason text := nullif(trim(current_setting('app.account_status_reason',true)),'');
+  v_self boolean := auth.uid()=new.id and new.is_active=false;
+begin
+  if new.is_active is distinct from old.is_active then
+    if length(coalesce(v_reason,''))<5 then
+      raise exception 'Account status audit reason is required';
+    end if;
+    insert into public.account_lifecycle_requests(
+      user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at,completed_at
+    ) values (
+      new.id,
+      case when v_self then 'self_deactivation' else 'admin_status_change' end,
+      'completed',v_reason,new.is_active,
+      case when v_self then null else auth.uid() end,
+      case when v_self then null else now() end,
+      now()
+    );
+  end if;
+  return new;
+end $;
+revoke all on function public.record_profile_status_event() from public,anon,authenticated;
+drop trigger if exists record_profile_status_event_takiyahub on public.profiles;
+create trigger record_profile_status_event_takiyahub
+after update of is_active on public.profiles
+for each row when (old.is_active is distinct from new.is_active)
+execute function public.record_profile_status_event();
+
 grant update (is_active) on public.profiles to authenticated;
 
 create or replace function public.deactivate_own_account(p_reason text)
@@ -152,8 +179,6 @@ begin
   update public.profiles set is_active=false,updated_at=now()
    where id=v_user and is_active=true;
   if not found then raise exception 'Only an active account can be deactivated'; end if;
-  insert into public.account_lifecycle_requests(user_id,request_type,status,reason,completed_at)
-  values(v_user,'self_deactivation','completed',trim(p_reason),now());
 end $$;
 revoke all on function public.deactivate_own_account(text) from public,anon;
 grant execute on function public.deactivate_own_account(text) to authenticated;
@@ -273,11 +298,6 @@ begin
   end if;
   perform pg_catalog.set_config('app.account_status_reason',trim(p_reason),true);
   update public.profiles set is_active=p_active,updated_at=now() where id=p_user_id;
-  insert into public.account_lifecycle_requests(
-    user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at,completed_at
-  ) values (
-    p_user_id,'admin_status_change','completed',trim(p_reason),p_active,auth.uid(),now(),now()
-  );
 end $$;
 revoke all on function public.admin_set_account_status(uuid,boolean,text) from public,anon;
 grant execute on function public.admin_set_account_status(uuid,boolean,text) to authenticated;
