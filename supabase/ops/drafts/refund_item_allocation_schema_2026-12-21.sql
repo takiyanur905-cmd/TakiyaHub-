@@ -4,7 +4,7 @@
 -- Admin approval/completion, provider execution, or money movement.
 --
 -- Contract:
--- * Every refund request records one or more positive allocations to immutable
+-- * Every refund request records exactly one positive allocation to one immutable
 --   order_items. Seller ownership is copied from order_items, never caller input.
 -- * The request RPC must lock payment -> order -> ALL order_items in UUID order
 --   before validating/inserting allocations.
