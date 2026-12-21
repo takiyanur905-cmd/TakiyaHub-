@@ -91,3 +91,39 @@ The existing full-schema refund runtime scenario uses a commission/revenue credi
 ### Verification boundary
 
 The new zero-commission fixture has been committed to the feature branch and requires its newly triggered CI run. It has not yet been reported as passing. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
+
+## User policy confirmation and product-level entitlement runtime coverage — 2026-12-21
+
+The user has explicitly confirmed the intended refund/download rule:
+
+- Each refund request is for one specific order item.
+- A request or approval alone does not revoke downloads.
+- Only a settled refund revokes download access for that refunded order item.
+- Other non-refunded products in the same order retain access after a partial refund.
+- Separate products require separate refund requests; multiple partial requests for one item remain capped by that item's line total and the payment's remaining captured balance.
+
+This supersedes the earlier “product policy unresolved” wording above.
+
+### New runtime coverage committed
+
+Commit `931307237c725b83e0cb75b80e08f49149b0aaa3` adds real SQL runtime assertions to `supabase/tests/full_schema_refund_runtime.sql`:
+
+1. Converts the two test products in the paid multi-item order to digital-file products and adds valid test file metadata.
+2. Verifies both products remain downloadable after the first refund is requested and approved but before settlement.
+3. After provider-confirmed settlement, verifies the refunded item is denied by both `get_entitled_product_file` and `can_read_digital_product_file`.
+4. Verifies the non-refunded item in the same partially-refunded order remains downloadable through both metadata RPC and Storage helper.
+
+This closes a test-coverage gap: prior release assertions checked function source text but the runtime suite did not exercise the product-level download outcome.
+
+### Verification state
+
+- The test file was read back from the feature branch after the commit; the new pre-settlement and retained-item assertions are present.
+- PR #5 remains Open, Draft, and Unmerged at the commit above.
+- GitHub Actions run `50825954899` was queued for this exact commit when checked. It has not yet passed; do not treat queued as verified.
+- A fresh read-only Main migration ledger contains exactly 30 entries, latest `20261221080926_product_storage_mime_allowlist`.
+- A fresh Main catalog read confirms all 14 public tables have RLS enabled. The live `get_entitled_product_file` still requires payment status `verified`; if the proposed refund migration were applied without the branch's revised entitlement function, partial refunds would deny all downloads in the order. The branch migration explicitly permits `partially_refunded` and excludes only settled refunded order items.
+- No Main SQL/DDL, migration ledger, data, merge, deployment, or provider transfer was changed.
+
+### Remaining release blocker
+
+The exact first 16 Main historical migration SQL sources remain unavailable. The current connected tool surface exposes no backup/export retrieval operation. A catalog-derived disposable schema fixture may be used only with clear provenance and review; it must not be represented as a historical migration replay. The new entitlement runtime test is useful branch coverage, but does not resolve that migration-lineage blocker.
