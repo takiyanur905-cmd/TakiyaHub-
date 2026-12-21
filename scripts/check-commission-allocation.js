@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 
-const migrationPath = 'supabase/migrations/20261220000300_orders_delivery_ledger.sql';
+const migrationPath = 'supabase/migrations/20261221000100_seller_net_payable_accounting.sql';
 const source = fs.readFileSync(migrationPath, 'utf8');
 const start = source.indexOf('create or replace function public.record_verified_order_payment');
 const end = source.indexOf('revoke all on function public.record_verified_order_payment', start);
@@ -48,9 +48,13 @@ function assertAllocation(grosses, commission, label) {
 
 if (!fn.includes('remainder_numerator desc,seller_id')) failures.push('SQL does not rank fractional remainders with deterministic seller tie-break');
 if (!fn.includes('row_number() over (order by remainder_numerator desc,seller_id)')) failures.push('SQL row-number allocation ranking missing');
-if (!fn.includes('base_commission + case when remainder_rank<=residual_minor_units then 1 else 0 end')) failures.push('SQL does not distribute residual minor units one-by-one');
-if (!fn.includes("raise exception 'Allocated seller commission exceeds seller gross'")) failures.push('SQL per-seller commission safety guard missing');
+if (!fn.includes('base_net + case when remainder_rank<=residual_minor_units then 1 else 0 end')) failures.push('SQL does not distribute Seller NET residual minor units one-by-one');
+if (!fn.includes("raise exception 'Allocated Seller NET exceeds seller gross'")) failures.push('SQL per-seller Seller NET safety guard missing');
 if (fn.includes('if v_seller_index=v_seller_count then')) failures.push('Old last-seller remainder allocation remains');
+if (!fn.includes('values(v_tx_id,v_seller_account,0,v_seller.seller_net_minor)')) failures.push('Seller Payable must be credited with allocated Seller NET');
+if (!fn.includes('values(v_tx_id,v_retained,0,p_amount_minor-p_commission_minor)')) failures.push('Residual must be credited to the unclassified liability account');
+if (fn.includes("where code='4000'")) failures.push('Seller NET migration must not recognize Marketplace commission revenue');
+if (!fn.includes("auth.jwt()->>'role'")) failures.push('Trusted payment RPC must validate the service_role JWT claim');
 
 assertAllocation([{sellerId:'a',gross:100n},{sellerId:'b',gross:100n},{sellerId:'c',gross:1n}], 50n, 'small final seller');
 assertAllocation([{sellerId:'a',gross:1n},{sellerId:'b',gross:1n},{sellerId:'c',gross:1n}], 2n, 'near-total commission');
@@ -75,4 +79,4 @@ if (failures.length) {
   for (const failure of failures.slice(0, 20)) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Commission allocation checks passed: deterministic largest-remainder distribution, exact totals, and per-seller caps across exhaustive small-value vectors. Source-contract/property checks only; PostgreSQL execution is still required.');
+console.log('Seller NET allocation checks passed: deterministic largest-remainder distribution, exact totals, per-seller caps, liability-only residual posting, and no Marketplace revenue recognition. Source-contract/property checks only; PostgreSQL execution is still required.');
