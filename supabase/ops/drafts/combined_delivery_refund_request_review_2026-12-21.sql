@@ -711,9 +711,12 @@ begin
     left join public.order_items oi on oi.id=rri.order_item_id
     where rri.refund_request_id=v_refund.id
       and (oi.id is null or oi.order_id<>v_order.id
-        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0)
+        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0
+        or oi.delivery_type_snapshot is distinct from rri.delivery_type_snapshot
+        or rri.delivery_type_snapshot='unknown'
+        or rri.eligibility_class is distinct from v_refund.review_class)
   ) then
-    raise exception 'Refund item seller/order linkage is inconsistent';
+    raise exception 'Refund item seller/order, delivery snapshot, or eligibility linkage is inconsistent';
   end if;
 
   return query
