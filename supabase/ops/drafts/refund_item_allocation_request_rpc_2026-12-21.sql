@@ -37,6 +37,7 @@ declare
   v_order public.orders%rowtype;
   v_refund_id uuid;
   v_amount bigint;
+  v_reserved_payment bigint;
   v_item_count integer;
   v_exception_count integer;
   v_standard_count integer;
@@ -167,8 +168,21 @@ begin
   select sum(amount_minor)::bigint into v_amount
   from jsonb_to_recordset(p_allocations)
     as x(order_item_id uuid,amount_minor bigint);
-  if v_amount is null or v_amount<=0 or v_amount>v_payment.amount_minor then
-    raise exception 'Total item allocation must be positive and within captured payment';
+  if v_amount is null or v_amount<=0 then
+    raise exception 'Total item allocation must be positive';
+  end if;
+
+  -- The payment row is already locked above, so this aggregate serializes
+  -- concurrent requests across different items on the same captured payment.
+  -- Requested/approved/completed refunds reserve captured funds; rejected
+  -- requests release the reservation.
+  select coalesce(sum(rr.amount_minor),0)::bigint
+    into v_reserved_payment
+    from public.refund_requests rr
+   where rr.payment_record_id=v_payment.id
+     and rr.status in ('requested','approved','completed');
+  if v_amount > v_payment.amount_minor-v_reserved_payment then
+    raise exception 'Refund allocation exceeds the remaining captured payment balance';
   end if;
 
   insert into public.refund_requests(
