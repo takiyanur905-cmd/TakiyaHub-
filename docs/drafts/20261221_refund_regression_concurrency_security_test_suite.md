@@ -229,3 +229,13 @@ Release gate:
 - Only after that may a separate deployment approval be requested.
 
 **Current execution status: NOT RUN.** No migration was applied, no live data was modified, no provider refund was initiated, and no deployment/merge was performed.
+
+
+### Digital file storage boundary — required before enabling transfers
+- Customer with a valid entitlement requests an object at `<product_uuid>/deliverables/<file>`: allowed.
+- Same customer requests `<product_uuid>/preview/<file>`, `<product_uuid>/drafts/<file>`, or an object directly under `<product_uuid>/`: denied.
+- Unrelated customer requests the deliverables object: denied.
+- Seller and admin access remain consistent with their existing roles.
+- Metadata insert/update outside `<product_uuid>/deliverables/`: rejected by RLS/CHECK.
+- Entitlement RPC returns only metadata inside the deliverables folder.
+- Verify the frontend uploader writes to the deliverables path.
