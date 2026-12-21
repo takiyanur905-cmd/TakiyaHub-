@@ -1,5 +1,5 @@
 -- Minimal Supabase-compatible platform stubs for disposable PostgreSQL CI only.
--- This bootstraps Auth and Storage catalog shapes required by migrations 001–015.
+-- This bootstraps Auth and Storage catalog shapes required by migrations 001–016.
 -- Never run against a hosted Supabase project.
 \set ON_ERROR_STOP on
 create extension if not exists pgcrypto;
