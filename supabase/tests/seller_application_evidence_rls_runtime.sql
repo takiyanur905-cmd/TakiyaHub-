@@ -1,8 +1,8 @@
 \set ON_ERROR_STOP on
 -- Disposable PostgreSQL only. Simulates authenticated JWT subjects against the
--- Migration 012 seller-application document and private Storage RLS policies.
--- No live users, uploads, or Supabase project are touched.
-\ir ../ops/drafts/seller_application_evidence_object_guard_2026-12-21.sql
+-- Canonical migrations including the forward-only live-object approval guard.
+-- No draft overlay, live users, uploads, or Supabase project are touched.
+\ir ../migrations/20261221081000_seller_application_live_object_guard.sql
 
 insert into auth.users(id,raw_user_meta_data) values
  ('31000000-0000-0000-0000-000000000001','{"display_name":"Seller Evidence A"}'),
