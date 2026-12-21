@@ -14,14 +14,48 @@
 
 ## Migration history evidence
 
-The Main project's migration history contains the canonical marketplace migrations 001–010, followed by two additional Main-only migrations:
+The live Main project reports **30 applied migration records**, not merely the canonical marketplace chain. Its history contains legacy wallet/game foundation work, the marketplace migrations, separate Main versions of the profile/legal-document changes, and the two later Seller NET/Storage migrations. The exact ordered history returned by Supabase is:
 
-| Version | Name |
+| Live version | Live migration name |
 |---|---|
+| `20261220115754` | `takiya_hub_core_foundation` |
+| `20261220115832` | `takiya_core_privilege_hardening` |
+| `20261220115900` | `takiya_wallet_rpc_safe_operations` |
+| `20261220115940` | `takiya_referral_codes_secure_rpc` |
+| `20261220120005` | `takiya_referral_code_read_own_policy` |
+| `20261220120406` | `takiya_auth_bootstrap_and_verified_game_rewards` |
+| `20261220120422` | `fix_auth_username_fallback_length` |
+| `20261220120438` | `takiya_profile_validation_and_game_audit_index` |
+| `20261220120452` | `takiya_game_audit_access_and_fk_index` |
+| `20261220121537` | `block_anonymous_wallet_referral_rpcs` |
+| `20261220121657` | `restrict_anonymous_referral_code_reads` |
+| `20261220122153` | `profile_username_updated_at_trigger` |
+| `20261220122731` | `harden_username_signup_race_fallback` |
+| `20261220122927` | `restrict_future_postgres_public_object_grants` |
+| `20261220123112` | `enforce_wallet_transaction_shape` |
+| `20261220224745` | `remove_legacy_game_demo_wallet_tables` |
+| `20261220224756` | `20261220000100_core_marketplace` |
+| `20261220224801` | `20261220000200_security_hardening` |
+| `20261220224806` | `20261220000300_orders_delivery_ledger` |
+| `20261220224811` | `20261220000400_admin_order_operations` |
+| `20261220224815` | `20261220000500_seller_order_view` |
+| `20261220224819` | `20261220000600_admin_bootstrap_guard` |
+| `20261220224824` | `20261220000700_storage_object_approval_guard` |
+| `20261220224829` | `20261220000800_seller_payable_summary` |
+| `20261220224833` | `20261220000900_seller_payout_requests` |
+| `20261220224839` | `20261220001000_seller_payout_maker_checker` |
+| `20261220224905` | `remove_legacy_game_wallet_rpc_and_auth_trigger` |
+| `20261220230351` | `profiles_self_update_column_grants` |
+| `20261220233145` | `seller_application_legal_documents` |
 | `20261221080816` | `seller_net_payable_accounting` |
 | `20261221080926` | `product_storage_mime_allowlist` |
 
-Both exact SQL source files have now been recovered from repository branch `fix/seller-payable-net-earnings`; they were not present on `finance-settlement-main-schema` at the time of the initial review. Preserve the source and provenance below. Do not re-run either migration on Main: both versions are already recorded as applied.
+The repository inventories are also materially different:
+- `main` has only canonical marketplace source files 001–010.
+- `finance-settlement-main-schema` has marketplace 001–010 plus a distinct refund migration named `20261220001100_order_refund_lifecycle.sql`.
+- `fix/seller-payable-net-earnings` has marketplace 001–010, profile grants as 011, legal documents as 012, the two recovered Main migration sources, and two later live-object guard migrations.
+
+Both exact SQL sources for Main versions `20261221080816` and `20261221080926` have been recovered from `fix/seller-payable-net-earnings`. Do not re-run either migration on Main: both versions are already recorded as applied. The older legacy migration SQL sources are not present in the currently inspected `main` or source-branch migration directories; they must be obtained from trusted history/artifacts before attempting a true full-history replay.
 
 ## Read-only live schema evidence
 
