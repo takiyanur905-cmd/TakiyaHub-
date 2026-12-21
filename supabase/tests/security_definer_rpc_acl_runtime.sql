@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Regression gate for the 14 authenticated-callable SECURITY DEFINER RPCs.
+-- Regression gate for the 15 authenticated-callable SECURITY DEFINER RPCs.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -20,7 +20,8 @@ declare
     'is_admin',
     'request_seller_payout',
     'review_product_listing',
-    'review_seller_application'
+    'review_seller_application',
+    'seller_record_service_event'
   ];
   actual_count integer;
   bad record;
@@ -73,7 +74,8 @@ declare
     'can_read_digital_product_file','cancel_seller_payout_request',
     'cancel_unpaid_order','create_order','get_entitled_product_file',
     'get_seller_order_items','get_seller_payable_summary','is_admin',
-    'request_seller_payout','review_product_listing','review_seller_application'
+    'request_seller_payout','review_product_listing','review_seller_application',
+    'seller_record_service_event'
   ];
   bad record;
 begin
@@ -101,9 +103,9 @@ begin
          or has_function_privilege('anon',p.oid,'EXECUTE')
          or (has_function_privilege('authenticated',p.oid,'EXECUTE')
              and not (p.proname=any(expected_browser_names)))
-         or (p.proname='record_verified_order_payment'
+         or (p.proname=any(array['record_verified_order_payment','record_digital_access_grant'])
              and not has_function_privilege('service_role',p.oid,'EXECUTE'))
-         or (p.proname<>'record_verified_order_payment'
+         or (p.proname<>all(array['record_verified_order_payment','record_digital_access_grant'])
              and has_function_privilege('service_role',p.oid,'EXECUTE'))
        )
   loop
