@@ -332,6 +332,10 @@ insert into delivery_test_items(kind,item_id)
 select 'mixed_digital',id from public.order_items
 where order_id='71000000-0000-0000-0000-000000000005'
   and delivery_type_snapshot='digital_file';
+insert into delivery_test_items(kind,item_id)
+select 'mixed_service',id from public.order_items
+where order_id='71000000-0000-0000-0000-000000000005'
+  and delivery_type_snapshot='service';
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
@@ -346,23 +350,32 @@ select public.record_digital_access_grant(
 );
 reset role;
 
+-- Item-level API accepts the selected mixed-cart lines, but the accessed
+-- digital line forces explicit exception review; it is never auto-approved.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $$
-begin
- begin
-   perform public.request_order_refund(
-    (select payment_id from delivery_test_payments where kind='mixed'),
-    100,'mixed cart eligibility test'
-   );
-   raise exception 'mixed eligible/ineligible cart refund unexpectedly succeeded';
- exception when others then
-   if sqlerrm='mixed eligible/ineligible cart refund unexpectedly succeeded' then raise; end if;
-   if sqlerrm not like '%Mixed eligible and delivered items%' then raise; end if;
- end;
-end $$;
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='mixed'),
+ jsonb_build_array(
+   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
+   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
+ ),
+ 'mixed cart item-level eligibility test'
+);
 reset role;
+do $mixed_review$
+begin
+ if (select review_class from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005')<>'exception_review' then
+   raise exception 'Mixed cart containing an accessed digital line was not routed to exception review';
+ end if;
+ if (select count(*) from public.refund_request_items rri
+      join public.refund_requests rr on rr.id=rri.refund_request_id
+      where rr.order_id='71000000-0000-0000-0000-000000000005')<>2 then
+   raise exception 'Mixed cart refund did not persist both selected item allocations';
+ end if;
+end $mixed_review$;
 
 -- Exercise the real refund-request RPC at the exact Dhaka-local seven-day
 -- boundary and one microsecond beyond it. now() is transaction-stable here.
@@ -383,6 +396,9 @@ insert into public.order_items(
  '11000000-0000-0000-0000-000000000001',
  'Exact seven-day boundary digital line',5000,1,5000,'digital_file'
 );
+insert into delivery_test_items(kind,item_id)
+select 'exact_boundary',id from public.order_items
+where order_id='71000000-0000-0000-0000-000000000006';
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 insert into delivery_test_payments(kind,payment_id)
@@ -395,9 +411,13 @@ set timezone='America/Los_Angeles';
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-select public.request_order_refund(
+select public.request_order_refund_items(
  (select payment_id from delivery_test_payments where kind='exact_boundary'),
- 100,'exact Dhaka seven-day deadline'
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='exact_boundary'),
+  'amount_minor',100
+ )),
+ 'exact Dhaka seven-day deadline'
 );
 do $exact_boundary$
 begin
@@ -426,6 +446,9 @@ insert into public.order_items(
  '11000000-0000-0000-0000-000000000001',
  'Expired seven-day digital line',5000,1,5000,'digital_file'
 );
+insert into delivery_test_items(kind,item_id)
+select 'expired_boundary',id from public.order_items
+where order_id='71000000-0000-0000-0000-000000000007';
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 insert into delivery_test_payments(kind,payment_id)
@@ -441,9 +464,13 @@ select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001'
 do $expired_boundary$
 begin
  begin
-  perform public.request_order_refund(
+  perform public.request_order_refund_items(
    (select payment_id from delivery_test_payments where kind='expired_boundary'),
-   100,'one microsecond after the deadline'
+   jsonb_build_array(jsonb_build_object(
+    'order_item_id',(select item_id from delivery_test_items where kind='expired_boundary'),
+    'amount_minor',100
+   )),
+   'one microsecond after the deadline'
   );
   raise exception 'Refund request one microsecond after deadline unexpectedly succeeded';
  exception when others then
