@@ -118,7 +118,7 @@ do $ begin
  end if;
  if (select eligibility_checked_at from public.refund_requests
       where id=(select refund_id from refund_test_ids where step=1))
-      > (select created_at+interval '7 days' from public.orders
+      > (select created_at+interval '168 hours' from public.orders
           where id='71000000-0000-0000-0000-000000000001') then
    raise exception 'standard refund eligibility timestamp exceeded seven-day window';
  end if;
