@@ -22,6 +22,10 @@ insert into public.product_files(
  '11000000-0000-0000-0000-000000000004'
 );
 
+select updated_at as storage_updated_at from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000043/content.pdf' \gset
+
 -- Submitted files are immutable while awaiting review, preventing a post-validation replacement race.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
@@ -73,8 +77,7 @@ begin
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
    'application/pdf',1024,repeat('a',64),
-   (select updated_at from storage.objects where bucket_id='takiya-product-files'
-     and name='72000000-0000-0000-0000-000000000043/content.pdf')
+   :'storage_updated_at'::timestamptz
   );
   raise exception 'Authenticated user forged trusted content validation';
  exception when others then
@@ -104,8 +107,7 @@ select public.record_product_file_content_validation(
  '72000000-0000-0000-0000-000000000043',
  '72000000-0000-0000-0000-000000000043/content.pdf',
  'application/pdf',1024,repeat('a',64),
- (select updated_at from storage.objects where bucket_id='takiya-product-files'
-   and name='72000000-0000-0000-0000-000000000043/content.pdf')
+ :'storage_updated_at'::timestamptz
 );
 reset role;
 
