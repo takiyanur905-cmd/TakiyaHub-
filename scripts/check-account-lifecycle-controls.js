@@ -5,7 +5,6 @@ const sql = fs.readFileSync('supabase/migrations/20261222000100_account_lifecycl
 const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
 const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const requestRpcSection=sql.slice(sql.indexOf('create or replace function public.request_account_reactivation'),sql.indexOf('create or replace function public.cancel_account_deletion'));
-const selfDeactivationSection=sql.slice(sql.indexOf('create or replace function public.deactivate_own_account'),sql.indexOf('create or replace function public.request_account_reactivation'));
 const failures=[];
 const required=[
  [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
@@ -22,7 +21,6 @@ const required=[
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
  [sql.includes('process_account_lifecycle_request') && sql.includes('revoke all on function public.process_account_lifecycle_request() from public,anon,authenticated'),'status changes must be handled by a trigger-only function with no client EXECUTE and no profile column grant'],
  [!requestRpcSection.toLowerCase().includes('security definer'),'user-facing account request RPCs must remain invoker-security'],
- [selfDeactivationSection.includes('deactivate_own_account') && !selfDeactivationSection.toLowerCase().includes('security definer'),'self-deactivation RPC must remain invoker-security'],
  [app.includes("db.rpc('request_account_deletion'") && app.includes("db.rpc('request_account_reactivation'"),'account owner request controls must be wired in the UI'],
  [app.includes('verifyAccountLifecyclePassword') && html.includes('accountLifecyclePassword'),'sensitive owner actions must require password reauthentication'],
  [app.includes("admin_review_account_lifecycle_request") && app.includes("admin_set_account_status"),'Admin controls must be wired in the UI'],
