@@ -1,0 +1,224 @@
+# TakiyaHub — Refund Regression, Concurrency & Digital Security Test Suite
+
+**Status:** Test specification only — NOT EXECUTED  
+**Target:** isolated disposable PostgreSQL/Supabase test project only  
+**Draft branch:** `draft/fix-seller-application-contract-20261221`  
+**Production/staging:** no changes made; do not apply these tests to either environment.
+
+This suite is aligned to the current draft files:
+
+- `supabase/drafts/20261221_refund_schema.sql`
+- `supabase/drafts/20261221_refund_request_admin_rpcs.sql`
+- `supabase/drafts/20261221_refund_processing_completion_rpcs.sql`
+- `supabase/drafts/20261221_line_aware_digital_entitlement_refunds.sql`
+
+It is a test plan, not evidence that any test has passed.
+
+---
+
+## 1. Release-blocking prerequisites
+
+Do not enable customer-facing partial refunds until all of these are resolved and verified:
+
+1. **Compile the complete migration chain in a disposable database.** Confirm enum types, table columns, constraints, grants, helper functions, ledger reference uniqueness, and function signatures match the live schema contract.
+2. **Digital file object isolation.** The current Storage authorization helper is product-folder based. If deliverables, previews, drafts, or internal files share a product UUID folder, a valid buyer entitlement may expose all objects in that folder. Separate private deliverables from non-deliverables or add object-level classification and enforce it in Storage policies before launch.
+3. **Quantity greater than one.** Current line-aware entitlement treats an order item as all-or-none. A partial-quantity refund cannot safely revoke only the refunded units until refunded quantity is modelled and entitlement rules are updated.
+4. **Provider reference uniqueness.** Verify and enforce the intended uniqueness scope for external refund references. The current completion RPC does not itself show a cross-request uniqueness guard; duplicate provider references must not be silently accepted for separate refunds.
+5. **Concurrent refund/payout lock protocol.** Prove that customer requests, refund completion, and payout reservation serialize without over-refund, deadlock, or paying funds already reversed by a refund.
+6. **Maker-checker policy.** Refund review currently allows an administrator to approve/reject; a distinct approver/completer rule is not implemented in these drafts. Decide and implement the required separation before launch if the marketplace requires it.
+7. **Negative Seller Payable recovery.** Verify refunds after payout create the correct negative seller payable and future Seller NET is applied against that debt before another payout can be requested or paid.
+
+---
+
+## 2. Customer request validation
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| RQ-01 | Unauthenticated caller submits request | Rejected |
+| RQ-02 | Customer A requests refund for customer B's order | Rejected; no rows written |
+| RQ-03 | Inactive customer submits request | Rejected |
+| RQ-04 | Seller/admin account submits customer refund | Rejected unless explicitly permitted by approved role policy |
+| RQ-05 | Order is unpaid/cancelled or outside allowed statuses | Rejected |
+| RQ-06 | Payment is pending/failed/unverified | Rejected |
+| RQ-07 | Payment is verified and reconciles to order total | Request may proceed |
+| RQ-08 | Payment/order currency is not BDT | Rejected |
+| RQ-09 | Empty, non-array, or more than 100 refund lines | Rejected |
+| RQ-10 | Missing/invalid order item UUID or amount | Rejected; no partial writes |
+| RQ-11 | Duplicate order item appears twice in one request | Rejected |
+| RQ-12 | Order item belongs to another order | Rejected |
+| RQ-13 | Zero or negative line amount | Rejected |
+| RQ-14 | Requested line amount exceeds remaining refundable line value | Rejected |
+| RQ-15 | Cumulative requested + approved + processing + completed exceeds line total | Rejected |
+| RQ-16 | Same idempotency key and identical payload | Same refund request ID returned; no duplicate lines/event |
+| RQ-17 | Same key reused with changed order/reason/lines/amount | Rejected |
+| RQ-18 | Rejected, failed, or cancelled request is retried with a new key | Reservation is released; new request may proceed within remaining refundable amount |
+
+**Additional edge checks:** malformed JSON types, numeric overflow, invalid UUID text, whitespace-only reason/key, and duplicate JSON keys. Assert every failure rolls back the entire transaction.
+
+---
+
+## 3. Admin lifecycle and audit history
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| AD-01 | Non-admin approves/rejects | Rejected |
+| AD-02 | Admin approves a requested refund | Status becomes approved; reviewer/time and event recorded |
+| AD-03 | Admin rejects without a valid reason | Rejected |
+| AD-04 | Admin rejects with a valid reason | Status becomes rejected; reviewer/time and event recorded |
+| AD-05 | Approve/reject an already reviewed request | Rejected |
+| AD-06 | Move requested directly to processing | Rejected |
+| AD-07 | Move approved to processing | Status/event recorded once |
+| AD-08 | Complete without external reference or proof | Rejected |
+| AD-09 | Complete while not processing | Rejected |
+| AD-10 | Complete with same provider reference and proof after success | Idempotent no-op; no second journal/event |
+| AD-11 | Replay completed request with different provider details | Rejected |
+| AD-12 | Update/delete a refund event directly | Rejected by append-only trigger |
+| AD-13 | Customer attempts direct INSERT/UPDATE/DELETE on refund tables | Denied |
+| AD-14 | Customer reads another customer's refund lines/events | No rows visible |
+
+Verify that each successful transition has exactly one corresponding append-only event, with correct actor, from/to status, and amount metadata.
+
+---
+
+## 4. Accounting and allocation correctness
+
+All amounts are integer minor units. Do not introduce or assume a commission percentage; use the recorded `orders.commission_minor`.
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| AC-01 | One seller, one order item, partial refund | Seller NET and commission reversal sum exactly to gross refund |
+| AC-02 | One seller, multiple items | Line splits sum to seller-level refund and commission reversal |
+| AC-03 | Multiple sellers in one order | Seller allocations reconcile exactly to the order totals |
+| AC-04 | Largest Remainder tie | Stable deterministic tie-break by seller UUID |
+| AC-05 | Line-level Largest Remainder tie | Stable deterministic tie-break by order_item UUID |
+| AC-06 | Zero recorded commission | Commission reversal is zero; full gross refund reduces seller payable |
+| AC-07 | Full refund of a seller's gross | Reversal equals that seller's original allocated commission |
+| AC-08 | Several partial refunds over time | Cumulative commission reversal equals the cumulative target; no repeated reversal |
+| AC-09 | Refund split includes multiple sellers | Each seller liability is debited by its own Seller NET refund |
+| AC-10 | Ledger journal after completion | Total debits equal total credits exactly |
+| AC-11 | Missing clearing/commission/seller liability account | Entire completion transaction rolls back |
+| AC-12 | Completed refund replay | No second ledger transaction or ledger entries |
+| AC-13 | Cumulative completed refund exceeds payment | Rejected |
+| AC-14 | Payment status after partial completion | `partially_refunded` |
+| AC-15 | Payment status after full cumulative completion | `refunded` |
+
+For every successful completion, independently recompute:
+- original seller gross from `order_items`;
+- original seller commission allocation using Largest Remainder;
+- prior completed seller refund and commission reversal;
+- current Seller NET refund and commission reversal;
+- journal debit/credit totals.
+
+The independently computed values must match the stored refund lines and ledger entries.
+
+---
+
+## 5. Seller payout interaction and negative balance recovery
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| PY-01 | Refund before seller payout | Seller payable decreases by Seller NET refund |
+| PY-02 | Seller already withdrew; later refund makes payable negative | Negative Seller Payable/debt is recorded correctly |
+| PY-03 | Seller earns new NET while debt exists | New NET first offsets outstanding debt |
+| PY-04 | Debt remains after partial offset | Payout request is blocked for unavailable balance |
+| PY-05 | Debt fully recovered | Only remaining positive payable becomes payout-eligible |
+| PY-06 | Refund and payout request run concurrently for same seller | Serialized; no overpayment or double reservation |
+| PY-07 | Multiple sellers affected by one refund | Seller account locks are acquired in deterministic seller UUID order |
+| PY-08 | Payout is requested while funds are reserved or reversed | Available balance excludes reservations and completed refund debits |
+
+Use two independent database sessions for concurrency tests. Record transaction start/end, lock waits, resulting balances, payout reservation totals, and final ledger state.
+
+---
+
+## 6. Digital product entitlement and Storage security
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| DG-01 | Buyer has verified payment and no refund | Entitled order item can access its published deliverable |
+| DG-02 | One item is partially refunded but not fully refunded | That item retains access under current all-or-none line policy |
+| DG-03 | One item is fully refunded | Only that item loses access |
+| DG-04 | Another item in same order is not refunded | Its access remains |
+| DG-05 | Every item in order is fully refunded | No item remains entitled |
+| DG-06 | Refund is only requested/approved/processing | Access is not revoked before completed refund |
+| DG-07 | Different customer requests product file | Denied |
+| DG-08 | Unverified payment, inactive seller, or unpublished product | Denied |
+| DG-09 | Invalid folder UUID or unrelated folder | Denied |
+| DG-10 | Product has deliverable plus preview/draft/internal object in same folder | Must be denied or isolated; current folder-level policy is a release blocker |
+| DG-11 | Order item quantity is greater than one and only some units are refunded | Not safely supported by current all-or-none model; block partial-quantity refund until model is extended |
+
+Test both RPC entitlement and direct Storage object URLs. A passing RPC test alone does not prove that direct object access is secure.
+
+---
+
+## 7. Concurrency and idempotency test recipes
+
+Run these only in an isolated disposable database with fixture data and two or more independent sessions.
+
+### C-01 — competing requests against one order item
+- Session A and Session B submit different idempotency keys for the same remaining line value at the same time.
+- Combined accepted reservations must never exceed the line's refundable amount.
+- One request may be rejected after the other commits; no partial data may remain.
+
+### C-02 — duplicate request retry
+- Two sessions submit the same customer/key/payload concurrently.
+- Exactly one request ID, one set of lines, and one requested event must exist.
+
+### C-03 — duplicate completion
+- Two admins/sessions attempt to complete the same processing refund.
+- Exactly one journal transaction and one completion event must exist.
+- A retry with identical provider details is a no-op.
+
+### C-04 — refund completion versus payout reservation
+- Run refund completion and seller payout request concurrently for the same seller.
+- Final payable and reservation values must reflect one serializable ordering.
+- It must be impossible to pay the seller funds already reversed by the completed refund.
+
+### C-05 — multi-seller lock ordering
+- Run two refunds affecting overlapping seller sets in opposite line order.
+- Both RPCs must lock seller accounts in the same deterministic order; no deadlock should occur.
+
+### C-06 — refund request versus completion
+- Race a new customer request with completion of an earlier request for the same order.
+- Cumulative accepted + completed amounts must never exceed the original item/payment cap.
+
+Capture PostgreSQL deadlock/serialization errors. A transaction that aborts safely is preferable to an incorrect balance, but repeated unexplained deadlocks must be resolved before release.
+
+---
+
+## 8. Required fixture matrix
+
+Create synthetic users and records only in a disposable test project:
+
+- Customer A and Customer B.
+- Two sellers, each with an active BDT seller-liability ledger account.
+- One admin; optionally two admins to test maker-checker.
+- One paid order with at least three items split across both sellers.
+- One order with quantity greater than one.
+- Verified payment record exactly matching order total.
+- Published digital products with separate deliverable and preview/internal objects.
+- A seller with positive payable, a seller with zero payable, and a seller with a negative payable after a simulated prior payout/refund.
+- Ledger accounts 1000 and 4000 and the exact helper functions required by the RPCs.
+
+Never use real customer data, live payment credentials, or actual provider refund calls.
+
+---
+
+## 9. Execution evidence required before release
+
+For each test, record:
+- test ID and timestamp;
+- database version and migration commit;
+- fixture identifiers (synthetic only);
+- SQL/session commands or automated test name;
+- expected and actual result;
+- final relevant row counts and ledger sums;
+- pass/fail and reviewer.
+
+Release gate:
+- All RQ, AD, AC, PY, DG and C tests pass in isolated PostgreSQL/Supabase.
+- No unresolved release-blocking prerequisite remains.
+- Security checks include direct Storage object access, not only RPC calls.
+- A second reviewer independently checks the financial allocation and journal outputs.
+- Only after that may a separate deployment approval be requested.
+
+**Current execution status: NOT RUN.** No migration was applied, no live data was modified, no provider refund was initiated, and no deployment/merge was performed.
