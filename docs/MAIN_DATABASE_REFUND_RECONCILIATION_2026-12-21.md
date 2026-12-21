@@ -127,3 +127,20 @@ This closes a test-coverage gap: prior release assertions checked function sourc
 ### Remaining release blocker
 
 The exact first 16 Main historical migration SQL sources remain unavailable. The current connected tool surface exposes no backup/export retrieval operation. A catalog-derived disposable schema fixture may be used only with clear provenance and review; it must not be represented as a historical migration replay. The entitlement runtime test passed on a disposable database built from the branch's canonical migrations 001–011. It does not resolve the missing Main migration-lineage blocker or prove exact replay of Main's historical schema.
+
+
+## Invalid admin refund decision guard — 2026-12-21
+
+A focused review found a nullable-input edge case in `admin_review_order_refund`: SQL three-valued logic meant `p_decision NOT IN ('approve','reject')` did not reject NULL, and the function could fall through into the rejection branch when a valid rejection reason was supplied.
+
+### Branch-only correction
+
+- The guard now explicitly rejects `p_decision IS NULL` as well as values outside `approve/reject`.
+- The full-schema runtime test now calls the admin RPC with a NULL decision and a valid-looking rejection reason, asserts the RPC returns `Unsupported refund decision`, and confirms the refund remains in `requested` status.
+- The active payout review RPC was inspected in the same pass; its action guard already explicitly checks `p_action IS NULL`, so no payout change was needed.
+
+### Verification
+
+- Code commit: `258ecdbda3c2053a6f4f3076cbcc299e48e558fc`.
+- GitHub Actions run `50826828520` completed all five jobs successfully, including SQL delimiter validation and full-schema PostgreSQL runtime. The runtime job passed the refund lifecycle, product-level download entitlement, partial-refund commission, refund settlement race, payout lifecycle, and payout race checks.
+- The test ran only on the disposable PostgreSQL fixture created by CI. Main Supabase was not changed.
