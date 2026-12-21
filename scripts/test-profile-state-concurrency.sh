@@ -43,7 +43,7 @@ if [[ "$state" != "pending_review" ]]; then echo "Listing was changed despite se
 # Buyer deactivation holds the customer profile row. Order creation must wait,
 # observe inactive status, and reject without creating an unpaid order.
 before=$("${DB[@]}" -At -c "select count(*) from public.orders where customer_id='$BUYER_ID'")
-"${DB[@]}" -c "begin; set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=false where id='$BUYER_ID'; select pg_sleep(2); commit" >/tmp/takiyahub-buyer-lock-a.log 2>&1 &
+"${DB[@]}" -c "begin; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=false where id='$BUYER_ID'; select pg_sleep(2); commit" >/tmp/takiyahub-buyer-lock-a.log 2>&1 &
 lock_pid=$!
 sleep 0.35
 set +e
@@ -63,5 +63,5 @@ if ! grep -q "Active customer account required" /tmp/takiyahub-buyer-lock-b.log;
 fi
 after=$("${DB[@]}" -At -c "select count(*) from public.orders where customer_id='$BUYER_ID'")
 if [[ "$after" != "$before" ]]; then echo "Rejected buyer race left an order row: before=$before after=$after" >&2; exit 1; fi
-"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=true where id='$BUYER_ID'"
+"${DB[@]}" -c "select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=true where id='$BUYER_ID'"
 echo "Profile-state concurrency regressions passed: seller listing approval and buyer order creation fail closed after concurrent deactivation."
