@@ -1,10 +1,17 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function corsFor(req: Request): Record<string, string> | null {
+  const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/, "");
+  const requestOrigin = req.headers.get("Origin")?.replace(/\/+$/, "");
+  if (!configuredOrigin || !requestOrigin || requestOrigin !== configuredOrigin) return null;
+  return {
+    "Access-Control-Allow-Origin": configuredOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin",
+  };
+}
 
 async function fetchAll<T>(query: any): Promise<T[]> {
   const rows: T[] = [];
@@ -17,6 +24,8 @@ async function fetchAll<T>(query: any): Promise<T[]> {
 }
 
 Deno.serve(async (req: Request) => {
+  const cors = corsFor(req);
+  if (!cors) return Response.json({ error: "Request origin is not allowed or FRONTEND_URL is not configured" }, { status: 403 });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: cors });
 
@@ -78,8 +87,9 @@ Deno.serve(async (req: Request) => {
     for (let i=0;i<related.length;i+=100) {
       const refunds = await admin.from("refund_requests").select("id")
         .in("order_id",related.slice(i,i+100)).in("status",["requested","approved"]).limit(1);
-      if (refunds.error?.code === "42P01" || refunds.error?.code === "PGRST205") break;
-      if (refunds.error) return Response.json({ error: "Could not verify refund requests" }, { status: 503, headers: cors });
+      // Missing refund tables are not proof that no refunds are open. Fail closed
+      // until the canonical refund schema is present and can be queried.
+      if (refunds.error) return Response.json({ error: "Could not verify refund requests; deletion remains blocked" }, { status: 503, headers: cors });
       if (refunds.data?.length) {
         return Response.json({ error: "Open refund requests block account deletion" }, { status: 409, headers: cors });
       }
