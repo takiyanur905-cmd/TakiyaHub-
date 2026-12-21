@@ -64,8 +64,8 @@ begin
      or upper(trim(p_currency)) <> 'BDT'
      or p_amount_minor <= 0
      or p_commission_minor < 0
-     or p_commission_minor > p_amount_minor then
-    raise exception 'Invalid verified payment or Seller NET details';
+     or p_commission_minor <> p_amount_minor then
+    raise exception 'Initial 0% commission policy requires total Seller NET to equal captured amount';
   end if;
 
   select * into v_order
@@ -83,7 +83,8 @@ begin
        and provider=trim(p_provider)
        and provider_reference=trim(p_provider_reference)
        and amount_minor=p_amount_minor
-       and currency=upper(trim(p_currency))::char(3);
+       and currency=upper(trim(p_currency))::char(3)
+       and v_order.commission_minor=p_commission_minor;
 
     if v_payment_id is not null then return v_payment_id; end if;
 
