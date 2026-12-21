@@ -32,8 +32,11 @@ jobs:
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
+          node --check scripts/check-site-usage-analytics.js
       - name: Check frontend DOM references
         run: node scripts/check.js
+      - name: Check site usage analytics source contract
+        run: node scripts/check-site-usage-analytics.js
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
       - name: Check payout maker-checker draft contract
@@ -162,7 +165,9 @@ jobs:
       - name: Reapply canonical product object approval guard after concurrency draft
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_site_usage_analytics.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -232,6 +237,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_access_runtime.sql
+      - name: Run site usage analytics privacy and authorization tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/site_usage_analytics_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
