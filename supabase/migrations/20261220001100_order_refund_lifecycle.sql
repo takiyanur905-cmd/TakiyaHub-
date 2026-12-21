@@ -6,6 +6,7 @@ begin;
 create table if not exists public.refund_requests (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id) on delete restrict,
+  order_item_id uuid not null references public.order_items(id) on delete restrict,
   payment_id uuid not null references public.payment_records(id) on delete restrict,
   buyer_id uuid not null references public.profiles(id) on delete restrict,
   requested_amount_minor bigint not null check (requested_amount_minor > 0),
@@ -34,6 +35,8 @@ create table if not exists public.refund_requests (
 );
 create index if not exists refund_requests_order_status_idx
   on public.refund_requests(order_id,status,created_at);
+create index if not exists refund_requests_item_status_idx
+  on public.refund_requests(order_item_id,status,created_at);
 create index if not exists refund_requests_buyer_idx
   on public.refund_requests(buyer_id,created_at desc);
 
@@ -122,7 +125,7 @@ create trigger refund_event_capture after insert or update on public.refund_requ
   for each row execute function public.capture_refund_event();
 
 create or replace function public.request_order_refund(
-  p_order_id uuid,p_amount_minor bigint,p_reason text
+  p_order_id uuid,p_order_item_id uuid,p_amount_minor bigint,p_reason text
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -130,7 +133,9 @@ declare
   v_buyer uuid:=auth.uid();
   v_order public.orders%rowtype;
   v_payment public.payment_records%rowtype;
+  v_item public.order_items%rowtype;
   v_reserved bigint;
+  v_item_reserved bigint;
   v_id uuid;
 begin
   if v_buyer is null then raise exception 'Authentication required'; end if;
@@ -144,11 +149,20 @@ begin
   if v_order.status not in ('paid','processing','completed') then
     raise exception 'Only paid orders may be refunded';
   end if;
+  select * into v_item from public.order_items
+    where id=p_order_item_id and order_id=p_order_id;
+  if not found then raise exception 'Refund product does not belong to this order'; end if;
   select * into v_payment from public.payment_records
     where order_id=p_order_id and status in ('verified','partially_refunded')
     for update;
   if not found or v_payment.amount_minor<>v_order.total_minor or v_payment.currency<>'BDT' then
     raise exception 'A matching verified BDT payment is required';
+  end if;
+  select coalesce(sum(requested_amount_minor),0)::bigint into v_item_reserved
+    from public.refund_requests
+    where order_item_id=p_order_item_id and status in ('requested','approved','settled');
+  if p_amount_minor>v_item.line_total_minor-v_item_reserved then
+    raise exception 'Refund exceeds remaining refundable amount for this product';
   end if;
   select coalesce(sum(requested_amount_minor),0)::bigint into v_reserved
     from public.refund_requests
@@ -156,8 +170,8 @@ begin
   if p_amount_minor>v_payment.amount_minor-v_reserved then
     raise exception 'Refund exceeds remaining refundable payment balance';
   end if;
-  insert into public.refund_requests(order_id,payment_id,buyer_id,requested_amount_minor,reason)
-    values(p_order_id,v_payment.id,v_buyer,p_amount_minor,trim(p_reason))
+  insert into public.refund_requests(order_id,order_item_id,payment_id,buyer_id,requested_amount_minor,reason)
+    values(p_order_id,p_order_item_id,v_payment.id,v_buyer,p_amount_minor,trim(p_reason))
     returning id into v_id;
   return v_id;
 end $$;
@@ -410,5 +424,38 @@ begin
 end $$;
 revoke all on function public.record_verified_order_refund(uuid,text,text,uuid) from public,anon,authenticated;
 grant execute on function public.record_verified_order_refund(uuid,text,text,uuid) to service_role;
+
+
+-- Product-level entitlement: a settled refund revokes only the refunded order item.
+create or replace function public.get_entitled_product_file(p_product_id uuid)
+returns table(bucket_id text,object_path text,original_name text,mime_type text,byte_size bigint)
+language plpgsql security definer set search_path = ''
+as $
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  return query
+  select f.bucket_id,f.object_path,f.original_name,f.mime_type,f.byte_size
+  from public.product_files f
+  join public.products p on p.id=f.product_id
+  join public.profiles seller_profile on seller_profile.id=p.seller_id
+  where f.product_id=p_product_id and p.delivery_type='digital_file'
+    and p.status='published' and seller_profile.role='seller' and seller_profile.is_active=true
+    and exists (
+      select 1 from public.orders o
+      join public.order_items oi on oi.order_id=o.id
+      join public.payment_records pr on pr.order_id=o.id
+      where o.customer_id=auth.uid() and o.status in ('paid','processing','completed')
+        and pr.status in ('verified','partially_refunded')
+        and pr.amount_minor=o.total_minor and pr.currency=o.currency
+        and oi.product_id=p_product_id
+        and not exists (
+          select 1 from public.refund_requests rr
+          where rr.order_item_id=oi.id and rr.status='settled'
+        )
+    );
+  if not found then raise exception 'No current product-level paid entitlement or file available'; end if;
+end $;
+revoke all on function public.get_entitled_product_file(uuid) from public,anon;
+grant execute on function public.get_entitled_product_file(uuid) to authenticated;
 
 commit;
