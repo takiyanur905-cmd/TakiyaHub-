@@ -28,6 +28,8 @@ jobs:
           node --check scripts/check-refund-concurrency-contract.js
           bash -n scripts/test-refund-completion-concurrency.sh
           bash -n scripts/test-refund-cancel-processing-race.sh
+          bash -n scripts/test-refund-provider-reference-race.sh
+          bash -n scripts/test-refund-payout-lock-race.sh
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/check-payout-legacy-preflight.js
@@ -212,6 +214,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_seller_debt_recovery_runtime.sql
+      - name: Prepare provider-reference and refund-payout race fixtures
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_provider_payout_concurrency_fixture.sql
+      - name: Run duplicate provider-reference race across separate orders
+        run: bash scripts/test-refund-provider-reference-race.sh
+      - name: Run refund completion versus seller payout lock race
+        run: bash scripts/test-refund-payout-lock-race.sh
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
