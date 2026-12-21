@@ -8,6 +8,9 @@ on conflict(id) do nothing;
 select set_config('request.jwt.claim.role','service_role',true);
 update public.profiles set role='admin',is_active=true
  where id='82000000-0000-0000-0000-000000000001';
+-- Keep this synthetic account as the only active Admin for the last-Admin guard test.
+update public.profiles set is_active=false,updated_at=now()
+ where role='admin' and id<>'82000000-0000-0000-0000-000000000001' and is_active=true;
 
 -- Owner deactivation is allowed; direct owner reactivation is rejected.
 set local role authenticated;
