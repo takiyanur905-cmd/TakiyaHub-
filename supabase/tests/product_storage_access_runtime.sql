@@ -147,6 +147,50 @@ begin
 end $metadata_mime_mismatch$;
 reset role;
 
+-- Malformed size metadata must also fail closed instead of casting or approving.
+update storage.objects
+   set metadata='{"mimetype":"application/pdf","size":"1024 bytes"}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_malformed_size$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject malformed size'
+  );
+  raise exception 'Admin approved a product with malformed Storage size metadata';
+ exception when others then
+  if sqlerrm='Admin approved a product with malformed Storage size metadata' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_malformed_size$;
+reset role;
+
+-- Missing MIME metadata must fail closed as well.
+update storage.objects
+   set metadata='{"size":1024}'::jsonb
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_missing_mime$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject missing MIME'
+  );
+  raise exception 'Admin approved a product with missing Storage MIME metadata';
+ exception when others then
+  if sqlerrm='Admin approved a product with missing Storage MIME metadata' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+end $metadata_missing_mime$;
+reset role;
+
 update storage.objects
    set metadata='{"mimetype":"application/pdf","size":1024}'::jsonb
  where bucket_id='takiya-product-files'
