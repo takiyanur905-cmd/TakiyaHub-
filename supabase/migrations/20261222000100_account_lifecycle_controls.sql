@@ -177,8 +177,8 @@ begin
     perform pg_catalog.set_config('app.account_status_reason',new.reason,true);
     update public.profiles
        set is_active=new.target_active,updated_at=now()
-     where id=new.user_id;
-    if not found then raise exception 'Target account profile not found'; end if;
+     where id=new.user_id and (new.request_type<>'self_deactivation' or is_active=true);
+    if not found then raise exception 'Target account profile not found or already inactive'; end if;
     update public.account_lifecycle_requests
        set status='completed',completed_at=now()
      where id=new.id;
