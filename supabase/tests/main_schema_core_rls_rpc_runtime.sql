@@ -165,4 +165,41 @@ do $$ begin
 end $$;
 reset role;
 
+
+-- A previously issued Admin JWT must lose its privileges immediately after
+-- the authoritative profile role is revoked; JWT claims alone are not authority.
+set session_replication_role = replica;
+update public.profiles
+   set role='customer'::public.account_role
+ where id='22000000-0000-0000-0000-000000000001';
+set session_replication_role = origin;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $ begin
+ if public.is_admin() then
+   raise exception 'stale Admin JWT retained privileges after database role revocation';
+ end if;
+ begin
+  perform public.admin_advance_order(
+   '71000000-0000-0000-0000-000000000001','processing','stale admin JWT'
+  );
+  raise exception 'stale Admin JWT advanced an order after role revocation';
+ exception when others then
+  if sqlerrm='stale Admin JWT advanced an order after role revocation' then raise; end if;
+  if sqlerrm not like '%Admin permission required%' then raise; end if;
+ end;
+ begin
+  perform public.admin_review_seller_payout(
+   '00000000-0000-0000-0000-000000000001','approve',null,null
+  );
+  raise exception 'stale Admin JWT reviewed a payout after role revocation';
+ exception when others then
+  if sqlerrm='stale Admin JWT reviewed a payout after role revocation' then raise; end if;
+  if sqlerrm not like '%Admin permission required%' then raise; end if;
+ end;
+end $;
+reset role;
+
 select 'Main-schema adversarial JWT/RLS/RPC runtime checks passed' as result;
