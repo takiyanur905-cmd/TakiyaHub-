@@ -1,6 +1,6 @@
 -- TAKIYAHUB DELIVERY EVIDENCE — REVIEW DRAFT ONLY
 -- Branch-only design artifact. NOT a canonical migration. DO NOT APPLY TO LIVE.
--- Preconditions: Marketplace migrations 001-013 are present in a disposable test DB.
+-- Preconditions: Marketplace migrations 001-014 are present in a disposable test DB.
 -- Purpose: preserve item-time delivery type and record trusted access/service events.
 -- Refund and digital file transfer remain disabled. This draft does not issue signed URLs.
 
