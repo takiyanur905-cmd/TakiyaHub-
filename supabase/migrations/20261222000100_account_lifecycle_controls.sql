@@ -35,6 +35,7 @@ grant select,update on public.account_lifecycle_requests to service_role;
 grant select on public.orders,public.order_items,public.seller_payout_requests,
   public.products,public.seller_applications,public.ledger_accounts,public.ledger_entries,
   public.product_files to service_role;
+grant select on public.profiles to service_role;
 grant update (is_active,display_name,phone,updated_at) on public.profiles to service_role;
 grant update (legal_name,shop_name,description,contact_phone,business_identifier_number,updated_at)
   on public.seller_applications to service_role;
