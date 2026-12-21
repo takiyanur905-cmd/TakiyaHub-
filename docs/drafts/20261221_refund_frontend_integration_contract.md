@@ -22,6 +22,14 @@
 | Admin mark provider failure | `admin_mark_refund_failed` | `p_refund_request_id`, `p_failure_reason` | processing only |
 | Admin complete external refund | `admin_complete_refund_request` | `p_refund_request_id`, `p_provider_refund_reference`, `p_provider_proof_note` | processing only |
 
+## Baseline refund policy decisions
+
+- Refunds are available only for verified BDT payments; the server remains authoritative.
+- Partial monetary refunds below an order-item's full line value retain that item's digital-file entitlement. A fully refunded line loses access; other separately purchased lines remain available.
+- For quantity greater than one, entitlement is all-or-none at the order-item level. Partial-quantity refunds/download rights are not supported until quantity-aware refund tracking exists.
+- This baseline preserves the existing runtime-test contract. It is a Draft product policy and must be disclosed in the customer UI before enabling live Refunds; it does not authorize applying the SQL or enabling the feature by itself.
+- No automatic provider payout/refund is assumed. An admin records completion only after external provider settlement and evidence are independently checked.
+
 ## UI requirements
 
 1. Customer order cards may show a **Refund request** action only for eligible paid, processing, or completed orders. Eligibility shown in the UI is advisory; the RPC remains authoritative.
