@@ -3,6 +3,7 @@
 -- Uses the paid multi-seller order 7100...001 from full_schema_payment_earning_runtime.sql.
 
 create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,payout_a uuid,payout_b uuid);
+insert into refund_test_ids default values;
 grant select,insert,update on refund_test_ids to authenticated,service_role;
 
 -- Simulate a seller withdrawing most accrued earnings before a later refund.
@@ -10,8 +11,8 @@ grant select,insert,update on refund_test_ids to authenticated,service_role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-insert into refund_test_ids(payout_a)
-select public.request_seller_payout(9000,'withdraw before refund debt recovery test');
+update refund_test_ids set payout_a=
+ public.request_seller_payout(9000,'withdraw before refund debt recovery test');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
@@ -29,8 +30,8 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',false);
-insert into refund_test_ids(payout_b)
-select public.request_seller_payout(9000,'second seller payout before refund debt test');
+update refund_test_ids set payout_b=
+ public.request_seller_payout(9000,'second seller payout before refund debt test');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
@@ -46,8 +47,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-insert into refund_test_ids(first_id)
-select public.request_order_refund(
+update refund_test_ids set first_id=public.request_order_refund(
  '71000000-0000-0000-0000-000000000001',2000,'First partial refund test'
 );
 do $$ begin
@@ -120,8 +120,7 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-insert into refund_test_ids(second_id)
-select public.request_order_refund(
+update refund_test_ids set second_id=public.request_order_refund(
  '71000000-0000-0000-0000-000000000001',3000,'Second partial refund test'
 );
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
@@ -175,8 +174,7 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-insert into refund_test_ids(final_id)
-select public.request_order_refund(
+update refund_test_ids set final_id=public.request_order_refund(
  '71000000-0000-0000-0000-000000000001',15001,'Final full refund test'
 );
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
