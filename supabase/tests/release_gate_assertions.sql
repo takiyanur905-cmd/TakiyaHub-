@@ -476,7 +476,7 @@ begin
          and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting) where s.setting like 'search_path=%')
          and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
          and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
-         and pg_get_functiondef(p.oid) like '%not public.order_item_download_entitlement_allowed(oi.id)%'
+         and pg_get_functiondef(p.oid) like '%not public.order_item_has_settled_refund(oi.id)%'
          and pg_get_functiondef(p.oid) like '%p.status=''published''%'
          and pg_get_functiondef(p.oid) like '%p.status=''archived''%'
          and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
