@@ -1,66 +1,60 @@
-# TakiyaHub release status — 2026-12-21 (reconciled)
+# TakiyaHub release status — 2026-12-21
 
 ## Current state
 
 - Repository: `takiyanur905-cmd/TakiyaHub-`
 - Release PR: #4, base `main`, head `fix/seller-payable-net-earnings`.
-- PR remains Draft/Open and is not merged.
-- The connected Supabase project is `TakiyaHub` (`botosranvfrifjfudbtc`).
-- Marketplace migrations 001–010 were applied during the owner-authorized conversion. Migration 011 (`profiles_self_update_column_grants`) was already applied; migration 012 (`seller_application_legal_documents`) was applied and immediately verified.
-- Live migration history confirms both 011 and 012. Live catalog checks confirmed 13 public tables with RLS, the seller application documents table, identifier columns, private `seller-application-documents` bucket (10 MiB), and the six-argument seller application RPC ACL (authenticated allowed; anon denied).
-- No payment, refund, payout, user signup, email, or money movement was performed by the migration 012 change.
+- PR remains Draft/Open and is not merged or deployed.
+- Connected Supabase project: `TakiyaHub` (`botosranvfrifjfudbtc`).
+- Live project migration history contains Marketplace migrations 001–012. Migration 013 is prepared in this PR only and has **not** been applied to the live project.
+- Live read-only counts: orders 0, order items 0, payment records 0, ledger transactions 0, ledger entries 0, seller payout requests 0.
+- No payment, refund, payout, seller transfer, user signup, or email was initiated during this accounting correction.
 
 ## CI evidence
 
-- Latest PR head: `3f9f1e4c11cd0cc08a7b67250b2de437a530c954`.
-- Push workflow run `50696309814` completed successfully with all six jobs passing.
-- Pull-request workflow run `50696313802` completed successfully with all six jobs passing on the same exact head.
-- Passing jobs: `seller-net-payable-postgres-test`, `staging-payout-maker-checker-draft-test`, `static-checks`, `migration-release-gate`, `payout-maker-checker-postgres-test`, and `full-schema-postgres-release-gate`.
-- The full-schema disposable PostgreSQL job applied migrations 001–012, ran global SECURITY DEFINER assertions, seller-evidence owner/admin RLS runtime checks, payout lifecycle/RLS checks, payment earning-recognition checks, cumulative partial-refund regression, and concurrent settlement race tests.
-- The isolated Seller NET job passed payment/payout NET lifecycle, integrated refund debt/future NET payout, and Seller NET ledger release assertions.
-- These are CI tests on disposable PostgreSQL fixtures. They do not prove the current Live main-schema payment RPC matches the owner's Seller NET policy, nor do they replace live JWT/Auth/email/browser/provider testing.
+- Latest push head: `b6becbbf87d48628447b3de0ae20a63007889f5d`.
+- Push workflow run `50722389980` completed successfully with all six jobs passing: static checks, migration release gate, full-schema PostgreSQL release gate, payout maker-checker PostgreSQL test, Staging payout/refund integration test, and isolated Seller NET payable PostgreSQL test.
+- The full-schema disposable PostgreSQL job applied migrations 001–013 in order and passed the global SECURITY DEFINER assertions, Migration 012 evidence RLS tests, payout lifecycle/RLS tests, Seller NET payment-recognition test, partial-refund cumulative-delta math regression, and concurrent payout settlement race.
+- The isolated Seller NET job passed payment/payout NET lifecycle, integrated refund-debt/future-NET payout tests, and Seller NET ledger release assertions.
+- These are disposable PostgreSQL tests. They do not prove live JWT/Auth/email/browser/provider behavior or independent review.
 
-Current detailed review: `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`.
+## Seller NET accounting correction — prepared and tested, not live-applied
 
-## Live SECURITY DEFINER review — static only
+The owner approved proportional multi-seller Seller NET allocation by each seller's gross line value, with deterministic Largest Remainder distribution of leftover minor units.
 
-Read-only catalog and function-body inspection of the connected Marketplace project found 19 public SECURITY DEFINER functions:
-- 14 authenticated-callable RPCs: `admin_advance_order`, `admin_review_seller_payout`, `apply_as_seller`, `can_read_digital_product_file`, `cancel_seller_payout_request`, `cancel_unpaid_order`, `create_order`, `get_entitled_product_file`, `get_seller_order_items`, `get_seller_payable_summary`, `is_admin`, `request_seller_payout`, `review_product_listing`, and `review_seller_application`.
-- One trusted-backend-only RPC: `record_verified_order_payment` (service_role only; anon and authenticated denied).
-- Three trigger functions: `capture_order_status_change`, `capture_seller_payout_event`, and `handle_new_user`.
-- One internal helper: `ledger_transaction_is_balanced` (not browser-callable).
+Forward-only migration `20261221000100_seller_net_payable_accounting.sql`:
+- Defines `orders.commission_minor` / `p_commission_minor` as the **total Seller NET payable**, not Marketplace revenue.
+- Allocates that total proportionally across sellers using gross line totals and seller UUID as the deterministic tie-break.
+- Credits each seller's own Seller Payable liability account with their allocated NET.
+- Credits the residual captured amount to liability account code `2200` (Marketplace Retained Amount — Pending Classification).
+- Does not credit income account `4000`.
+- Keeps payment posting restricted to the trusted `service_role`; the replacement checks the JWT role claim through `auth.jwt()`.
 
-All 19 inspected functions had an empty/fixed `search_path` setting; none were executable by anon. Static body review found identity/role/ownership checks in the 14 authenticated-callable RPCs, seller payout approval-vs-settlement actor separation, and evidence checks in seller application approval. The warning count from Supabase Advisor is not itself proof of a vulnerability.
+The migration and its full-schema runtime test passed in disposable PostgreSQL. It has not been applied to the live Supabase project. Do not enable payment processing until the remaining accounting and provider gates are closed.
 
-This is a static review, not an independent penetration test. No real customer, seller, inactive-user, or admin JWTs were used. Cross-user IDOR, role revocation/token refresh, invalid state, and dynamic Storage behavior still need runtime tests.
+## Remaining release blockers
 
-## Important accounting blocker
+1. **Marketplace fee basis is not decided.** Seller NET means buyer payment less the Marketplace's determined fee, but the fee rate/formula (zero, fixed, percentage, tiered, or admin-configured) has not been approved. Do not invent a rate.
+2. **Main-schema refund lifecycle is not implemented.** The agreed rule is proportional Seller NET reduction (e.g. Payment 10,000, Seller NET 1,000, Refund 400 => NET adjustment 40); any negative Seller Payable after a prior payout must be recovered fully from future NET before another payout. The Staging-only tests are not a substitute for a main-schema refund RPC, journal, idempotency, cumulative partial-refund, and seller-level runtime tests.
+3. Run role-isolated live-shaped JWT/RLS/RPC tests for customer, seller, inactive account, admin, wrong-role, cross-user IDs, role revocation/token refresh, and two-admin separation.
+4. Complete real Auth signup, login, logout, password recovery, session refresh, and email-delivery tests.
+5. Complete desktop/mobile browser smoke tests, direct-route refresh, seller evidence upload/admin review, product listing, order lifecycle, and private download checks.
+6. Select and implement a payment/refund provider only after accounting is aligned; verify signed webhooks, idempotency, settlement, and refunds. Disclose any cost and obtain owner approval before paid services.
+7. Complete independent security/accounting review before production release.
+8. Configure public Supabase URL and anon/publishable key in frontend deployment configuration; never expose a service-role key.
+9. Render hosting was selected, but no TakiyaHub Render service has been created/deployed and no user-facing URL is verified. Deployment still requires the Render account connection and safe public frontend configuration.
 
-The main-schema payment RPC and the owner's confirmed accounting policy are not yet aligned:
-- Current `record_verified_order_payment` treats `p_commission_minor` as a marketplace fee, credits income account `4000`, and credits sellers with gross less that fee.
-- The confirmed policy defines the order commission field as the seller's NET payable. On payment, Seller NET must be credited to Seller Payable; the residual must be credited to `marketplace_retained_clearing` as an unclassified liability, not revenue.
-- The separate Seller NET/refund draft targets a different Staging schema generation (`payments`, `journal_entries`, `journal_lines`, `commission_paisa`) and cannot safely be copied onto the current main schema without a schema/contract crosswalk.
-- Multi-seller allocation of Seller NET is unresolved. Refund completion and cumulative partial-refund deltas are not implemented in the current main-schema payment lifecycle.
+## Supabase Advisor snapshot
 
-Therefore, no real payment, refund, payout, or seller transfer may be enabled. Do not apply the Staging-specific accounting draft to the primary project.
-
-## Remaining release gates
-
-1. Reconcile the main-schema payment/accounting contract to the confirmed Seller NET policy, including explicit multi-seller allocation, retained-clearing classification, and refund journal behavior. Add forward-only migration(s) and regression tests; do not rewrite already-applied migration history.
-2. Complete role-isolated runtime RLS/RPC tests using disposable identities and JWTs: customer, seller, inactive account, admin, and two separate sellers/admins. Include wrong-role, cross-user ID, and role-change/token-refresh cases.
-3. Complete real Auth signup, login, logout, password reset/recovery, session refresh, and email-delivery tests.
-4. Complete desktop/mobile browser smoke tests, direct-route refresh, seller application document upload, admin review, product listing, order lifecycle, and private download checks.
-5. Select and implement a payment provider only after the accounting contract is resolved; verify signed webhooks, idempotency, refunds, and settlement. Disclose any cost and obtain owner approval before paid services.
-6. Complete independent security/accounting review before production release.
-7. Configure the public Supabase URL and anon/publishable key in the frontend deployment configuration; never expose a service-role key.
-8. Render hosting was selected by the owner, but no TakiyaHub Render service has been created/deployed and no user-facing URL is verified. Deployment requires the Render account connection and public frontend configuration.
+- Security checks completed. The 14 authenticated-callable SECURITY DEFINER RPC warnings correspond to the reviewed application RPC surface; static review found no anon EXECUTE access and fixed/empty search paths. These warnings are not proof that runtime authorization is safe.
+- Performance checks reported 17 unindexed foreign keys and 8 unused indexes at this early, empty-data stage. Treat these as optimization review items, not production test results.
+- Health checks completed with no issues reported.
 
 ## Actions already completed
 
-- Live migration 011 verified.
-- Live migration 012 applied and verified.
-- CI workflow already includes migrations 001–012; its stale step label was corrected.
-- Global SECURITY DEFINER boundary assertions were added to the disposable full-schema Release Gate.
-- README and this release-status document were reconciled with the live project and current blockers.
+- Live migrations 011 and 012 were applied and verified previously.
+- Forward-only migration 013 was added to PR #4 and included in the disposable full-schema CI sequence.
+- Full-schema PostgreSQL CI and all five companion CI jobs passed on the latest push head.
+- Static SECURITY DEFINER inventory and global release-gate assertions are documented in `docs/PRIMARY_MARKETPLACE_SECURITY_DEFINER_REVIEW_2026-12-21.md`.
 
-**Release decision: NOT RELEASED.** PR #4 must remain Draft/Open until the accounting mismatch and the required runtime/security/browser gates are closed. Do not report 100% completion.
+**Release decision: NOT RELEASED.** Keep PR #4 Draft/Open. Do not apply migration 013 to the live project, enable payments, or report 100% completion until the fee basis, main-schema refund lifecycle, runtime/browser tests, deployment, and independent review are closed.
