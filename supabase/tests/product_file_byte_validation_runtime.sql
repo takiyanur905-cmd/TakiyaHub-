@@ -72,7 +72,9 @@ begin
   perform public.record_product_file_content_validation(
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
-   'application/pdf',1024,repeat('a',64)
+   'application/pdf',1024,repeat('a',64),
+   (select updated_at from storage.objects where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000043/content.pdf')
   );
   raise exception 'Authenticated user forged trusted content validation';
  exception when others then
@@ -84,10 +86,26 @@ reset role;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
+do $
+begin
+ begin
+  perform public.record_product_file_content_validation(
+   '72000000-0000-0000-0000-000000000043',
+   '72000000-0000-0000-0000-000000000043/content.pdf',
+   'application/pdf',1024,repeat('a',64),now()+interval '1 second'
+  );
+  raise exception 'Stale Storage object version accepted';
+ exception when others then
+  if sqlerrm='Stale Storage object version accepted' then raise; end if;
+  if sqlerrm not like '%does not match current private Storage object%' then raise; end if;
+ end;
+end $;
 select public.record_product_file_content_validation(
  '72000000-0000-0000-0000-000000000043',
  '72000000-0000-0000-0000-000000000043/content.pdf',
- 'application/pdf',1024,repeat('a',64)
+ 'application/pdf',1024,repeat('a',64),
+ (select updated_at from storage.objects where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000043/content.pdf')
 );
 reset role;
 
@@ -98,6 +116,25 @@ select public.review_product_listing(
  '72000000-0000-0000-0000-000000000043',true,'Trusted byte validation passed'
 );
 reset role;
+
+-- Replacing the object in place with same MIME/size must invalidate its old evidence.
+update storage.objects
+ set updated_at=updated_at+interval '1 second'
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000043/content.pdf';
+do $
+begin
+ begin
+  update public.products set status='pending_review'
+   where id='72000000-0000-0000-0000-000000000043';
+  update public.products set status='published'
+   where id='72000000-0000-0000-0000-000000000043';
+  raise exception 'Same-path Storage replacement retained stale validation';
+ exception when others then
+  if sqlerrm='Same-path Storage replacement retained stale validation' then raise; end if;
+  if sqlerrm not like '%Trusted file-content validation is required%' then raise; end if;
+ end;
+end $;
 
 -- Replacing the object path invalidates the old validation evidence.
 update public.product_files
