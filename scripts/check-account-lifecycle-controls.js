@@ -29,6 +29,8 @@ const required=[
  [edge.includes('account_deletion_blockers') && edge.includes('scheduled_for'),'worker must recheck blockers and cooling-off before deletion'],
  [edge.includes('Deno.env.get("FRONTEND_URL")') && edge.includes('"Access-Control-Allow-Origin": configuredOrigin') && !edge.includes('"Access-Control-Allow-Origin": "*"'),'worker CORS must be restricted to the configured frontend origin'],
  [edge.includes('deletion remains blocked') && edge.includes('if (refunds.error) return Response.json'),'missing or failed refund-schema checks must fail closed'],
+ [edge.includes('refund_request_items').toString() && edge.includes('Refund item schema is unavailable'),'worker must require the item-level refund schema before deletion'],
+ [sql.includes("to_regclass('public.refund_request_items') is null") && sql.includes('Refund schema is unavailable; account deletion is blocked'),'database deletion RPC must independently fail closed when refund schema is missing'],
  [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(browserConfig)),'service-role credentials must not appear in browser config']
 ];
 for(const [ok,message] of required)if(!ok)failures.push(message);
