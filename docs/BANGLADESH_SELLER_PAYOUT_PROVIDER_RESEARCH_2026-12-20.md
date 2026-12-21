@@ -90,3 +90,19 @@ Decision: possible pay-in candidate; do not infer seller payout capability from 
 ## Current engineering boundary
 
 As of the latest live read-only inventory, no provider is onboarded or approved. No API credentials, webhook secrets, payout beneficiary configuration, or written seller-disbursement authorization exist in the repository or verified project state. Do not code a live transfer endpoint from generic gateway docs. The bKash candidate needs written confirmation and its actual approved API specification first. For gateway-only providers, merchant settlement to the platform bank account is not a substitute for paying individual sellers.
+
+
+## Recheck — official provider pages (2026-12-21)
+
+A fresh check of the official pages confirms and sharpens the earlier distinction between pay-in and seller disbursement:
+
+- **bKash:** the Online Business page explicitly lists payment gateway, tokenized checkout, subscription payments, instant refunds, direct charges, B2C payout and APIs. Its Corporate & Enterprise page says organizations can digitally disburse payments to employees, DSOs, retailers and partners, and asks organizations to submit a registration form for review. This is the strongest public candidate for seller payouts, but the pages do not establish that an open marketplace may pay independent sellers, nor do they publish eligibility, fees, API docs, limits or settlement/reversal terms. Written approval remains mandatory.
+  - https://www.bkash.com/en/business
+  - https://www.bkash.com/en/business/corporate-enterprise
+- **shurjoPay:** official developer docs confirm REST APIs for authentication, initiating payment and verifying payment, plus sandbox endpoints. The public merchant FAQ describes pooled funds being transferred to the merchant's registered business bank account after verification and weekly settlement. This is merchant settlement, not evidence of individual seller payout or split settlement.
+  - https://shurjopay.com.bd/frontend-developers/direct-integration-with-api
+  - https://shurjopay.com.bd/
+- **aamarPay:** official FAQ currently describes merchant payout twice weekly and API support, but does not establish seller-level payout/split settlement. The twice-weekly statement should not be interpreted as an instant or per-seller payout service.
+  - https://aamarpay.com/index.php/faq
+
+**Updated conclusion:** bKash remains the first provider to approach for a written marketplace-seller-disbursement eligibility decision. shurjoPay and aamarPay remain pay-in/merchant-settlement candidates only unless they confirm seller-level disbursement in writing. No provider selected, no credentials, no paid onboarding, and no integration performed.
