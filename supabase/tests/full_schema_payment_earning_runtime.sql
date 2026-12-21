@@ -48,7 +48,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 create temporary table payment_post_result as
 select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000001',
- 'test-provider','PAYMENT-EARNING-0001',20001,0,'BDT'
+ 'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
 ) as payment_id;
 grant select on payment_post_result to service_role;
 
@@ -75,19 +75,19 @@ begin
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'verified payment did not mark order paid';
  end if;
- if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>0 then
-   raise exception 'zero-commission snapshot missing from order';
+ if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>20001 then
+   raise exception 'Seller NET snapshot missing from order';
  end if;
 end $$;
 
--- Zero-commission payment case: the order commission is zero, so pass
--- p_commission_minor = 0 and credit the full captured amount to Seller NET.
+-- Zero Marketplace commission means total Seller NET equals the captured amount.
+-- The legacy p_commission_minor argument stores that full Seller NET amount.
 -- This third seller is isolated from the later refund/payout debt fixture.
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000003',
- 'test-provider','PAYMENT-ZERO-COMMISSION-0003',10000,0,'BDT'
+ 'test-provider','PAYMENT-ZERO-COMMISSION-0003',10000,10000,'BDT'
 );
 reset role;
 
@@ -132,7 +132,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000001',
-   'test-provider','PAYMENT-EARNING-0001',19999,0,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',19999,19999,'BDT'
   );
   raise exception 'mismatched retry unexpectedly accepted';
  exception when others then
@@ -146,7 +146,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-EARNING-0001',5000,0,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',5000,5000,'BDT'
   );
   raise exception 'duplicate provider reference unexpectedly accepted';
  exception when others then
@@ -180,7 +180,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-CURRENCY',5000,0,'USD'
+   'test-provider','PAYMENT-WRONG-CURRENCY',5000,5000,'USD'
   );
   raise exception 'wrong currency unexpectedly accepted';
  exception when others then
@@ -190,7 +190,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-AMOUNT',4999,0,'BDT'
+   'test-provider','PAYMENT-WRONG-AMOUNT',4999,4999,'BDT'
   );
   raise exception 'wrong captured amount unexpectedly accepted';
  exception when others then
@@ -217,7 +217,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-BROWSER-ATTEMPT',5000,250,'BDT'
+   'test-provider','PAYMENT-BROWSER-ATTEMPT',5000,5000,'BDT'
   );
   raise exception 'authenticated browser unexpectedly executed payment posting';
  exception when insufficient_privilege then
