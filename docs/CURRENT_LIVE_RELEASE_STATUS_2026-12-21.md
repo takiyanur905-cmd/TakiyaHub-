@@ -38,7 +38,7 @@ This is the current source of truth for the primary Supabase project. It superse
 
 ## Current code branch and CI
 
-- Draft PR: [#4 — Seller NET payable ledger posting and reconciliation gate](https://github.com/takiyanur905-cmd/TakiyaHub-/pull/4)
+- Open PR (Ready for Review, not merged): [#4 — TakiyaHub Marketplace: Seller NET accounting and release gates](https://github.com/takiyanur905-cmd/TakiyaHub-/pull/4)
 - Working branch: `fix/seller-payable-net-earnings`
 - Latest previously completed full CI run: [#1075](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50755328760) — all seven jobs passed on the application-code head before the new fail-closed UI guard. The later documentation-only run [#1081](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50755336287) passed; the new guard changes require their own full CI result.
   - static checks and release-boundary checks;
