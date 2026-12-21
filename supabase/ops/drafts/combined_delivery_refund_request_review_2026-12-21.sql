@@ -675,6 +675,7 @@ declare
   v_prior_seller_adjusted bigint;
   v_seller_delta bigint;
 begin
+  raise exception 'Refund completion is disabled until a verified provider execution workflow is independently released';
   if v_actor is null or not public.is_admin() then
     raise exception 'Active administrator permission required';
   end if;
