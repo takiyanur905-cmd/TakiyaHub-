@@ -206,6 +206,21 @@ select public.seller_record_service_event(
  (select item_id from delivery_test_items where kind='service'),
  'started','Seller began service delivery'
 );
+do $service_null_event$
+declare
+ v_message text;
+begin
+ begin
+  perform public.seller_record_service_event(
+   (select item_id from delivery_test_items where kind='service'),
+   null,'Null event type must be rejected');
+  raise exception 'Null service event type unexpectedly succeeded';
+ exception when others then
+  get stacked diagnostics v_message = message_text;
+  if v_message='Null service event type unexpectedly succeeded' then raise; end if;
+  if v_message not like '%Valid service event details are required%' then raise; end if;
+ end;
+end $service_null_event$;
 do $service_duplicate$
 declare
  v_message text;
