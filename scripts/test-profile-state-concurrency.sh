@@ -16,7 +16,7 @@ PRODUCT_ID=72000000-0000-0000-0000-000000000003
 
 # Admin A deactivation holds the profile row. Admin B's approval must wait,
 # observe the committed inactive state, and reject instead of publishing.
-"${DB[@]}" -c "begin; set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=false where id='$SELLER_ID'; select pg_sleep(2); commit" >/tmp/takiyahub-seller-lock-a.log 2>&1 &
+"${DB[@]}" -c "begin; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=false where id='$SELLER_ID'; select pg_sleep(2); commit" >/tmp/takiyahub-seller-lock-a.log 2>&1 &
 lock_pid=$!
 sleep 0.35
 set +e
@@ -38,7 +38,7 @@ fi
 state=$("${DB[@]}" -At -c "select status from public.products where id='$LISTING_ID'")
 if [[ "$state" != "pending_review" ]]; then echo "Listing was changed despite seller deactivation: $state" >&2; exit 1; fi
 # Restore seller before the independent buyer race.
-"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=true where id='$SELLER_ID'"
+"${DB[@]}" -c "select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','$ADMIN_A',false); update public.profiles set is_active=true where id='$SELLER_ID'"
 
 # Buyer deactivation holds the customer profile row. Order creation must wait,
 # observe inactive status, and reject without creating an unpaid order.
