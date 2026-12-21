@@ -79,10 +79,10 @@ insert into public.ledger_transactions(
   '22000000-0000-0000-0000-000000000001'
 );
 insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
-select '64000000-0000-0000-0000-000000000001',id,1000000,0
+select '64000000-0000-0000-0000-000000000001'::uuid,id,1000000,0
   from public.ledger_accounts where code='1000' and account_type='asset' and currency='BDT' and is_active
 union all
-select '64000000-0000-0000-0000-000000000001',id,0,1000000
+select '64000000-0000-0000-0000-000000000001'::uuid,id,0,1000000
   from public.ledger_accounts
  where seller_id='11000000-0000-0000-0000-000000000002'
    and account_type='liability' and currency='BDT' and is_active;
