@@ -21,6 +21,7 @@ const required = [
   [/p_decision is null or p_decision not in \('approved','rejected'\)/i, 'strict refund decision validation'],
   [/refund is not awaiting review/i, 'refund approval state transition'],
   [/requester cannot approve own refund/i, 'requester self-approval prevention'],
+  [/v_seller_reserved\\s*>\\s*0[\\s\\S]*?v_seller_available-v_seller_reserved\\s*<\\s*v_reverse_delta/i, 'pending payout reservations remain protected while post-payout debt is allowed'],
   [/revoke all on function public\.admin_review_refund/i, 'refund approval privilege reset'],
   [/grant execute on function public\.admin_review_refund/i, 'authenticated RPC grant with finance-admin gate'],
   [/set search_path to ''/i, 'empty search_path'],
@@ -49,6 +50,9 @@ if (/^do \$(?!\$)/m.test(runtimeTest) || /^end \$(?!\$);/m.test(runtimeTest)) {
 }
 if (!/admin_review_refund\([^;]*'approved'/is.test(runtimeTest)) {
   throw new Error('Runtime test must exercise the server-side refund approval RPC');
+}
+if (!runtimeTest.includes('refund consumed seller payable reserved by a pending payout')) {
+  throw new Error('Runtime test must prove a pending payout reservation cannot be consumed by a refund');
 }
 if (/insert into public\.refund_reviews/i.test(runtimeTest)) {
   throw new Error('Runtime test must not forge approval evidence with direct table inserts');
