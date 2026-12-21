@@ -25,6 +25,7 @@ jobs:
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-staging-refund-draft.js
           bash -n scripts/test-staging-refund-concurrency.sh
+          bash -n scripts/test-main-refund-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
@@ -184,6 +185,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_refund_lifecycle_runtime.sql
+      - name: Run concurrent Main-schema refund completion race
+        env:
+          PGPASSWORD: postgres
+        run: bash scripts/test-main-refund-concurrency.sh
       - name: Apply product Storage MIME allowlist draft to disposable database
         env:
           PGPASSWORD: postgres
