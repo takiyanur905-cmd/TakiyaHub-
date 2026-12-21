@@ -20,11 +20,13 @@ for (const file of files) {
   }
   const unbalanced = [...counts].filter(([, count]) => count % 2 !== 0);
   const malformed = [...sql.matchAll(/^\s*as\s+\$(?!\$|[A-Za-z_0-9]+\$)\s*$/gm)];
+  const malformedDo = [...sql.matchAll(/^\s*do\s+\$(?!\$|[A-Za-z_0-9]+\$)/gim)];
   if (unbalanced.length || malformed.length || malformedDo.length) {
     failed = true;
     console.error('SQL dollar-quote check failed:', file);
     for (const [tag, count] of unbalanced) console.error('  Unbalanced delimiter', tag, 'count:', count);
     for (const match of malformed) console.error('  Malformed AS dollar delimiter near line', sql.slice(0, match.index).split('\n').length);
+    for (const match of malformedDo) console.error('  Malformed DO dollar delimiter near line', sql.slice(0, match.index).split('\n').length);
   }
 }
 
