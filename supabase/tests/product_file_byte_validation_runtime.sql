@@ -1,0 +1,98 @@
+\set ON_ERROR_STOP on
+-- Disposable full-schema PostgreSQL test. Exercises trusted evidence and fail-closed publication.
+insert into public.products(
+ id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
+) values (
+ '72000000-0000-0000-0000-000000000043',
+ '11000000-0000-0000-0000-000000000004',
+ 'Content validation gate','content-validation-gate','Test summary',
+ 'Test description','test',1000,'BDT','digital_file','pending_review'
+);
+insert into storage.objects(id,bucket_id,name,metadata) values (
+ '51000000-0000-0000-0000-000000000043','takiya-product-files',
+ '72000000-0000-0000-0000-000000000043/content.pdf',
+ '{"mimetype":"application/pdf","size":1024}'::jsonb
+);
+insert into public.product_files(
+ product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+) values (
+ '72000000-0000-0000-0000-000000000043',
+ '72000000-0000-0000-0000-000000000043/content.pdf',
+ 'content.pdf','application/pdf',1024,
+ '11000000-0000-0000-0000-000000000004'
+);
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000043',true,'Must require byte validation'
+  );
+  raise exception 'Digital listing published without trusted byte validation';
+ exception when others then
+  if sqlerrm='Digital listing published without trusted byte validation' then raise; end if;
+  if sqlerrm not like '%Trusted file-content validation is required%' then raise; end if;
+ end;
+end $$;
+reset role;
+
+-- Authenticated users cannot register trusted evidence.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+do $$
+begin
+ begin
+  perform public.record_product_file_content_validation(
+   '72000000-0000-0000-0000-000000000043',
+   '72000000-0000-0000-0000-000000000043/content.pdf',
+   'application/pdf',1024,repeat('a',64)
+  );
+  raise exception 'Authenticated user forged trusted content validation';
+ exception when others then
+  if sqlerrm='Authenticated user forged trusted content validation' then raise; end if;
+  if sqlerrm not like '%permission denied%' and sqlerrm not like '%Trusted service role required%' then raise; end if;
+ end;
+end $$;
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_product_file_content_validation(
+ '72000000-0000-0000-0000-000000000043',
+ '72000000-0000-0000-0000-000000000043/content.pdf',
+ 'application/pdf',1024,repeat('a',64)
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.review_product_listing(
+ '72000000-0000-0000-0000-000000000043',true,'Trusted byte validation passed'
+);
+reset role;
+
+-- Replacing the object path invalidates the old validation evidence.
+update public.product_files
+ set object_path='72000000-0000-0000-0000-000000000043/replaced.pdf',
+     original_name='replaced.pdf'
+ where product_id='72000000-0000-0000-0000-000000000043';
+-- Published listing cannot silently retain a stale validation record.
+do $$
+begin
+ begin
+  update public.products set status='pending_review'
+   where id='72000000-0000-0000-0000-000000000043';
+  update public.products set status='published'
+   where id='72000000-0000-0000-0000-000000000043';
+  raise exception 'Published listing accepted stale validation evidence';
+ exception when others then
+  if sqlerrm='Published listing accepted stale validation evidence' then raise; end if;
+  if sqlerrm not like '%Trusted file-content validation is required%' then raise; end if;
+ end;
+end $$;
+
+select 'trusted product-file byte-validation release gate tests passed' as result;
