@@ -1,0 +1,54 @@
+\set ON_ERROR_STOP on
+-- Structural release assertions for Main-schema refund migration 011.
+do $$ begin
+ if not exists(select 1 from pg_class where oid='public.refund_requests'::regclass and relrowsecurity)
+    or not exists(select 1 from pg_class where oid='public.refund_allocations'::regclass and relrowsecurity)
+    or not exists(select 1 from pg_class where oid='public.refund_events'::regclass and relrowsecurity) then
+  raise exception 'Refund tables must all have RLS enabled';
+ end if;
+ if not exists(select 1 from pg_policies where schemaname='public' and tablename='refund_requests'
+   and policyname='refund_requests_buyer_admin_read' and cmd='SELECT')
+    or not exists(select 1 from pg_policies where schemaname='public' and tablename='refund_events'
+   and policyname='refund_events_buyer_admin_read' and cmd='SELECT') then
+  raise exception 'Refund owner/admin read isolation policies are missing';
+ end if;
+ if has_table_privilege('anon','public.refund_requests','SELECT')
+    or has_table_privilege('authenticated','public.refund_requests','INSERT')
+    or has_table_privilege('authenticated','public.refund_requests','UPDATE')
+    or has_table_privilege('authenticated','public.refund_allocations','SELECT')
+    or has_table_privilege('authenticated','public.refund_events','INSERT')
+    or has_table_privilege('authenticated','public.refund_events','UPDATE')
+    or has_table_privilege('authenticated','public.refund_events','DELETE') then
+  raise exception 'Refund table ACL is too broad';
+ end if;
+ if has_function_privilege('anon','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
+    or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
+    or not has_function_privilege('service_role','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE') then
+  raise exception 'Trusted refund settlement RPC ACL is incorrect';
+ end if;
+ if has_function_privilege('anon','public.request_order_refund(uuid,bigint,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.request_order_refund(uuid,bigint,text)','EXECUTE') then
+  raise exception 'Customer refund request RPC ACL is incorrect';
+ end if;
+ if not exists(select 1 from pg_trigger where tgrelid='public.refund_requests'::regclass
+   and tgname='refund_event_capture' and not tgisinternal)
+    or not exists(select 1 from pg_trigger where tgrelid='public.refund_events'::regclass
+   and tgname='refund_events_immutable' and not tgisinternal)
+    or not exists(select 1 from pg_trigger where tgrelid='public.refund_allocations'::regclass
+   and tgname='refund_allocations_immutable' and not tgisinternal) then
+  raise exception 'Append-only refund event/allocation triggers are missing';
+ end if;
+ if not exists(select 1 from pg_indexes where schemaname='public'
+   and tablename='refund_requests' and indexdef ilike '%provider_refund_reference%unique%') then
+  raise exception 'Unique provider refund reference constraint is missing';
+ end if;
+ if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname='record_verified_order_refund'
+   and p.prosecdef and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting)
+     where s.setting='search_path=""')
+   and pg_get_functiondef(p.oid) like '%auth.role() is distinct from ''service_role''%'
+   and pg_get_functiondef(p.oid) like '%A different finance administrator must confirm refund settlement%') then
+  raise exception 'Refund settlement trusted backend or maker-checker guard is missing';
+ end if;
+end $$;
+select 'Main-schema refund structural release assertions passed' as result;
