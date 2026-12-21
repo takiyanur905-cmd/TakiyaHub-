@@ -116,7 +116,7 @@ do $$ begin
   raise exception 'non-zero commission unexpectedly accepted under initial zero-commission policy';
  exception when others then
   if sqlerrm='non-zero commission unexpectedly accepted under initial zero-commission policy' then raise; end if;
-  if sqlerrm not like '%do not match the original%' then raise; end if;
+  if sqlerrm not like '%Initial zero-commission policy requires total Seller NET to equal captured amount%' then raise; end if;
  end;
 end $$;
 
