@@ -480,7 +480,8 @@ begin
          and pg_get_functiondef(p.oid) like '%p.status=''archived''%'
          and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
          and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
-         and pg_get_functiondef(p.oid) like '%buyer_profile.is_active=true%'
+         and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
+       and pg_get_functiondef(p.oid) like '%buyer_profile.is_active=true%'
      ) then
     raise exception 'Scoped Storage entitlement helper is missing, unsafe, or has incorrect grants';
   end if;
