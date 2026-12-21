@@ -23,6 +23,7 @@ jobs:
           node --check scripts/check-auth-lifecycle.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
+          node --check scripts/check-digital-refund-entitlement-draft.js
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/check-payout-legacy-preflight.js
@@ -50,6 +51,8 @@ jobs:
         run: node scripts/check-refund-release-guard.js
       - name: Check digital transfer release boundary
         run: node scripts/check-digital-transfer-release-guard.js
+      - name: Check line-aware digital refund entitlement draft
+        run: node scripts/check-digital-refund-entitlement-draft.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
