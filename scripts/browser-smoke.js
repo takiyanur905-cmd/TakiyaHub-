@@ -55,6 +55,8 @@ async function main() {
       await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'networkidle' });
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
+      if (await page.locator('#customerRefundPanel').count() !== 1) failures.push(viewport.name + ' customer refund panel is missing');
+      if (await page.locator('#adminRefundQueue').count() !== 1) failures.push(viewport.name + ' admin refund queue is missing');
       await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
       await page.locator('header a.btn.primary[href="#account"]').click();
       await page.locator('#authPanel').waitFor({state:'visible'});
