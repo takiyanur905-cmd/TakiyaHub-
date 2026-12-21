@@ -28,6 +28,7 @@ const checks = [
   ['payout race runs refund completion against distinct-admin payout settlement', /admin_complete_refund_request[\s\S]*admin_review_seller_payout[\s\S]*mark_paid/, payoutRace],
   ['payout race accepts only safe serialized outcomes', /payout_status.*paid[\s\S]*seller_balance.*-500[\s\S]*payout_status.*approved[\s\S]*seller_balance.*6500/, payoutRace],
   ['payout fixture reserves exact pre-refund seller payable', /request_seller_payout\(7000/, providerPayoutFixture],
+  ['payout race targets the uniquely marked fixture request', /seller_note='Refund\/payout lock race; exact pre-refund Seller Payable balance'/, payoutRace],
   ['CI wires all race fixtures and scripts', /refund_provider_payout_concurrency_fixture\.sql[\s\S]*test-refund-provider-reference-race\.sh[\s\S]*test-refund-payout-lock-race\.sh/, workflow],
   ['CI validates both new shell scripts', /bash -n scripts\/test-refund-provider-reference-race\.sh[\s\S]*bash -n scripts\/test-refund-payout-lock-race\.sh/, workflow],
 ];
