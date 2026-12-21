@@ -3,10 +3,10 @@ const app = fs.readFileSync('app.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const failures = [];
 
-if (!/const\\s+DIGITAL_FILE_TRANSFER_ENABLED\\s*=\\s*false\\s*;/.test(app)) {
+if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
-if (!/const\\s+DIGITAL_FILE_UPLOAD_ENABLED\\s*=\\s*true\\s*;/.test(app)) {
+if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*true\s*;/.test(app)) {
   failures.push('draft seller upload must use a separate explicit enablement flag');
 }
 function functionBody(name, nextName) {
@@ -28,14 +28,14 @@ if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
     download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.rpc('get_entitled_product_file'")) {
   failures.push('download handler must fail closed before entitlement or signed-URL requests');
 }
-if (!/option\\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('id="productFile"')) {
+if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('id="productFile"')) {
   failures.push('seller form must provide a draft-only digital product upload field');
 }
 if (!(html + app).includes('ডিজিটাল পণ্য প্রথমে Draft হবে') ||
     !(html + app).includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) {
   failures.push('UI must explain draft validation and disabled buyer downloads');
 }
-if (/createSignedUrl\\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
+if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
 
 if (failures.length) {
   console.error('Digital transfer release guard failed:');
