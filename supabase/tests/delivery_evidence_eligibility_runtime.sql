@@ -46,6 +46,7 @@ create temporary table delivery_test_payments(kind text primary key,payment_id u
 grant select,insert on delivery_test_orders to authenticated;
 grant select,insert on delivery_test_items to authenticated;
 grant select on delivery_test_orders,delivery_test_items to service_role;
+grant select on delivery_test_payments to authenticated;
 grant select,insert on delivery_test_payments to service_role;
 
 -- Customer checkout snapshots the delivery type read from the published product.
