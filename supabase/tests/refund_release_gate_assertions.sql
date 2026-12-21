@@ -68,6 +68,13 @@ do $$ begin
    and pg_get_functiondef(p.oid) like '%rr.status=''settled''%') then
   raise exception 'Product download entitlement must revoke only a settled refunded order item';
  end if;
+ if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname='can_read_digital_product_file'
+   and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
+   and pg_get_functiondef(p.oid) like '%rr.order_item_id=oi.id%'
+   and pg_get_functiondef(p.oid) like '%rr.status=''settled''%') then
+  raise exception 'Private Storage entitlement must preserve non-refunded products after partial refunds';
+ end if;
  if not exists(select 1 from pg_trigger where tgrelid='public.refund_requests'::regclass
    and tgname='refund_event_capture' and not tgisinternal)
     or not exists(select 1 from pg_trigger where tgrelid='public.refund_events'::regclass
