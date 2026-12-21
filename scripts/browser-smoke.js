@@ -56,7 +56,7 @@ async function main() {
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
       await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
-      await page.locator('a[href="#account"]').first().click();
+      await page.locator('header a.btn.primary[href="#account"]').click();
       await page.locator('#authPanel').waitFor({state:'visible'});
       await page.locator('#authEmail').fill('browser-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
