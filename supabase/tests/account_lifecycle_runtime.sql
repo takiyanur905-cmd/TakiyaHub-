@@ -83,13 +83,27 @@ select public.admin_review_account_lifecycle_request(
  (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='requested'),
  'approve','Deletion request verified; cooling-off begins'
 );
-do $$ begin
+do $ begin
   if not exists(select 1 from public.account_lifecycle_requests
     where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion'
       and status='approved' and scheduled_for>=now()+interval '29 days') then
     raise exception 'Deletion approval did not enforce the 30-day cooling-off period';
   end if;
-end $$;
+end $;
+reset role;
+set local role service_role;
+select set_config('request.jwt.claim.role','service_role',true);
+do $ begin
+  begin
+    perform public.prepare_account_deletion(
+      (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='approved')
+    );
+    raise exception 'Deletion worker bypassed the 30-day cooling-off period';
+  exception when others then
+    if sqlerrm='Deletion worker bypassed the 30-day cooling-off period' then raise; end if;
+    if sqlerrm not like '%cooling-off period%' then raise; end if;
+  end;
+end $;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
