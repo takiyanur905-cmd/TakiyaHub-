@@ -14,7 +14,7 @@ if [[ -z "$item_id" ]]; then echo "No order item with at least 5000 minor units 
 
 # Keep JWT setup out of stdout: refund_id must contain only the UUID returned
 # by request_order_refund, not the set_config diagnostic rows.
-refund_id="$("${DB[@]}" <<SQL
+refund_id="$(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q -A -t <<SQL
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false) as role_claim \\gset
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false) as user_claim \\gset
