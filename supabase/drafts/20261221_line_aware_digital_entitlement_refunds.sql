@@ -82,6 +82,7 @@ begin
     join public.products p on p.id = f.product_id
     join public.profiles seller_profile on seller_profile.id = p.seller_id
    where f.product_id = p_product_id
+     and f.object_path like p_product_id::text || '/deliverables/%'
      and p.delivery_type = 'digital_file'
      and p.status = 'published'
      and seller_profile.role = 'seller'
@@ -116,7 +117,9 @@ $function$;
 
 -- Preserve the existing authenticated RPC contract. These functions remain
 -- SECURITY DEFINER with an empty search_path; do not broaden grants here.
--- Storage policy continues to call can_read_digital_product_file(foldername(name)[1]).
+-- Storage buyer-read policy must additionally require the second path segment to be 'deliverables'.
+-- The companion storage-policy draft enforces that path boundary. The RPC also returns
+-- only metadata rows whose object_path is inside the deliverables folder.
 
 commit;
 
