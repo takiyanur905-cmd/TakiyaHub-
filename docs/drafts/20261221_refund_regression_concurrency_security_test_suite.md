@@ -164,6 +164,8 @@ Run these only in an isolated disposable database with fixture data and two or m
 ### C-02 — duplicate request retry
 - Two sessions submit the same customer/key/payload concurrently.
 - Exactly one request ID, one set of lines, and one requested event must exist.
+- Repeat the request after completion/payment status becomes refunded; the original ID must still be returned.
+- Replace one item with a duplicate of another while keeping the same total; the changed payload must be rejected.
 
 ### C-03 — duplicate completion
 - Two admins/sessions attempt to complete the same processing refund.
