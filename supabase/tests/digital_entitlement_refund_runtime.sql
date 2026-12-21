@@ -121,6 +121,33 @@ select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002'
 select public.admin_complete_refund_request(
  '76000000-0000-0000-0000-000000000001','DIGITAL-REFUND-001','Confirmed partial refund of 1000'
 );
+-- Exact replay is idempotent: same provider reference + proof cannot create
+-- a second journal. Changed settlement evidence must fail closed.
+do $
+declare v_before integer; v_after integer;
+begin
+ select count(*) into v_before from public.ledger_transactions
+  where reference_type='customer_refund'
+    and reference_id='76000000-0000-0000-0000-000000000001';
+ perform public.admin_complete_refund_request(
+  '76000000-0000-0000-0000-000000000001','DIGITAL-REFUND-001','Confirmed partial refund of 1000'
+ );
+ select count(*) into v_after from public.ledger_transactions
+  where reference_type='customer_refund'
+    and reference_id='76000000-0000-0000-0000-000000000001';
+ if v_before<>1 or v_after<>v_before then
+   raise exception 'exact refund completion replay duplicated or lost the ledger journal';
+ end if;
+ begin
+   perform public.admin_complete_refund_request(
+    '76000000-0000-0000-0000-000000000001','DIGITAL-REFUND-CHANGED','Changed proof should be rejected'
+   );
+   raise exception 'completed refund accepted changed settlement evidence';
+ exception when others then
+   if sqlerrm='completed refund accepted changed settlement evidence' then raise; end if;
+   if sqlerrm not like '%already completed with different provider details%' then raise; end if;
+ end;
+end $;
 reset role;
 
 set role authenticated;
@@ -227,6 +254,58 @@ begin
    raise exception 'product B must remain accessible while its own line remains paid';
  end if;
 end $$;
+reset role;
+
+-- Rejected, failed and cancelled refund records for product B must not
+-- revoke digital entitlement. These non-completed states are not settlements.
+insert into public.refund_requests(
+ id,order_id,payment_record_id,customer_id,currency,amount_minor,status,reason,
+ customer_idempotency_key,reviewed_by,reviewed_at
+)
+select '76000000-0000-0000-0000-000000000005',o.id,pr.id,o.customer_id,'BDT',500,
+ 'rejected','Rejected test refund','digital-refund-test-05',
+ '22000000-0000-0000-0000-000000000001',now()
+from public.orders o
+join public.payment_records pr on pr.order_id=o.id
+where o.id='74000000-0000-0000-0000-000000000001';
+insert into public.refund_request_lines(refund_request_id,order_item_id,seller_id,gross_refund_minor)
+values ('76000000-0000-0000-0000-000000000005','75000000-0000-0000-0000-000000000003',
+        '11000000-0000-0000-0000-000000000002',500);
+
+insert into public.refund_requests(
+ id,order_id,payment_record_id,customer_id,currency,amount_minor,status,reason,
+ customer_idempotency_key,failure_reason
+)
+select '76000000-0000-0000-0000-000000000006',o.id,pr.id,o.customer_id,'BDT',500,
+ 'failed','Failed test refund','digital-refund-test-06','Provider settlement failed'
+from public.orders o
+join public.payment_records pr on pr.order_id=o.id
+where o.id='74000000-0000-0000-0000-000000000001';
+insert into public.refund_request_lines(refund_request_id,order_item_id,seller_id,gross_refund_minor)
+values ('76000000-0000-0000-0000-000000000006','75000000-0000-0000-0000-000000000003',
+        '11000000-0000-0000-0000-000000000002',500);
+
+insert into public.refund_requests(
+ id,order_id,payment_record_id,customer_id,currency,amount_minor,status,reason,
+ customer_idempotency_key
+)
+select '76000000-0000-0000-0000-000000000007',o.id,pr.id,o.customer_id,'BDT',500,
+ 'cancelled','Cancelled test refund','digital-refund-test-07'
+from public.orders o
+join public.payment_records pr on pr.order_id=o.id
+where o.id='74000000-0000-0000-0000-000000000001';
+insert into public.refund_request_lines(refund_request_id,order_item_id,seller_id,gross_refund_minor)
+values ('76000000-0000-0000-0000-000000000007','75000000-0000-0000-0000-000000000003',
+        '11000000-0000-0000-0000-000000000002',500);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $
+begin
+ if not public.can_read_digital_product_file('73000000-0000-0000-0000-000000000002') then
+   raise exception 'rejected, failed or cancelled refund records must not revoke product B access';
+ end if;
+end $;
 reset role;
 
 -- Refund 4: complete product B's line. The whole order is now refunded.
