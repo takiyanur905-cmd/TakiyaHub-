@@ -15,7 +15,7 @@ const checks = [
   ['fixture creates two over-cap competing refunds', /'78000000-0000-0000-0000-000000000001'[\s\S]*6000[\s\S]*'78000000-0000-0000-0000-000000000002'[\s\S]*6000/],
   ['race test asserts exactly one completion', /Expected exactly one concurrent refund completion to succeed/],
   ['race test checks one journal and capped amount', /journals.*6000|refunded.*6000/],
-  ['CI installs fixture before race', /refund_completion_concurrency_fixture\.sql[\s\S]*test-refund-completion-concurrency\.sh/],
+  ['CI installs fixture before race', /Prepare concurrent refund completion fixture[\\s\\S]*refund_completion_concurrency_fixture\\.sql[\\s\\S]*Run concurrent refund completion and cumulative cap race[\\s\\S]*bash scripts\\/test-refund-completion-concurrency\\.sh/],
   ['CI validates shell syntax', /bash -n scripts\/test-refund-completion-concurrency\.sh/],
 ];
 const failures = checks.filter(([_, re]) => !re.test(
