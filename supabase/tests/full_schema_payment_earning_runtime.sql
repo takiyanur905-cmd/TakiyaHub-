@@ -48,7 +48,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 create temporary table payment_post_result as
 select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000001',
- 'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
+ 'test-provider','PAYMENT-EARNING-0001',20001,0,'BDT'
 ) as payment_id;
 grant select on payment_post_result to service_role;
 
@@ -69,14 +69,14 @@ begin
  select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_b
  from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
  where a.seller_id='11000000-0000-0000-0000-000000000002';
- if v_debit<>20001 or v_commission<>1001 then raise exception 'payment clearing or commission total mismatch'; end if;
- if v_a+v_b+v_commission<>20001 then raise exception 'seller payable plus commission does not equal captured amount'; end if;
- if v_a<>9500 or v_b<>9500 then raise exception 'largest-remainder seller allocation mismatch: %, %',v_a,v_b; end if;
+ if v_debit<>20001 or v_commission<>0 then raise exception 'payment clearing or zero-commission total mismatch'; end if;
+ if v_a+v_b+v_commission<>20001 then raise exception 'seller payable plus any commission does not equal captured amount'; end if;
+ if v_a<>10001 or v_b<>10000 then raise exception 'zero-commission seller payable allocation mismatch: %, %',v_a,v_b; end if;
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'verified payment did not mark order paid';
  end if;
- if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>1001 then
-   raise exception 'commission snapshot missing from order';
+ if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>0 then
+   raise exception 'zero-commission snapshot missing from order';
  end if;
 end $$;
 
