@@ -56,7 +56,9 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 - CI #886 completed successfully with all six then-existing jobs green on code commit `89044f2e`, including Main-schema refund lifecycle, seller-debt recovery, fractional concurrent multi-seller refund, RLS/RPC and Storage MIME metadata tests.
 - A seventh `browser-smoke` job was added using Playwright on desktop and mobile viewports. The first run failed before test execution because GitHub's `ubuntu-latest` runner had moved to Ubuntu 26.04, unsupported by the pinned Playwright version. The workflow was corrected to `ubuntu-24.04`.
-- Latest branch head is `756372a3`. CI runs #903/#904 for that head are queued; do not treat them as passed until all seven jobs finish.
+- Latest branch head is `0e86605fdff1249fadb11a21e0b28b1daafa9ebd`.
+- CI run #908 completed successfully on that exact head: all seven jobs passed, including Playwright browser smoke, full-schema PostgreSQL release gate, payout maker-checker, Seller NET payable, Staging payout, migration gate and static checks.
+- The prior CI #905 passed six jobs but Browser Smoke failed because the test selected a hidden mobile navigation link. The selector was corrected to target the visible header primary account link; CI #908 then passed.
 - The browser smoke uses a mocked Supabase client and local static server. It is useful frontend regression coverage, not real hosted Auth, email, Storage API or deployed-domain testing.
 
 ## Remaining release blockers
