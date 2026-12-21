@@ -93,4 +93,60 @@ create trigger products_require_content_validation
 before insert or update of status,delivery_type on public.products
 for each row execute function public.enforce_product_file_content_validation();
 
+-- Once submitted for review, the seller cannot replace or delete the object or
+-- its metadata between trusted validation and Admin approval. Rejected/draft
+-- listings remain editable and must be revalidated after replacement.
+drop policy if exists product_files_seller_update on public.product_files;
+create policy product_files_seller_update on public.product_files
+for update to authenticated using (
+  uploaded_by=(select auth.uid()) and exists(
+    select 1 from public.products p
+    join public.profiles s on s.id=p.seller_id
+    where p.id=product_id and p.seller_id=(select auth.uid())
+      and p.status in ('draft','rejected')
+      and s.role='seller' and s.is_active=true
+  )
+) with check (
+  uploaded_by=(select auth.uid()) and exists(
+    select 1 from public.products p
+    join public.profiles s on s.id=p.seller_id
+    where p.id=product_id and p.seller_id=(select auth.uid())
+      and p.status in ('draft','rejected')
+      and s.role='seller' and s.is_active=true
+  )
+  and object_path like product_id::text || '/%'
+);
+
+drop policy if exists takiyah_private_update on storage.objects;
+create policy takiyah_private_update on storage.objects
+for update to authenticated using (
+  bucket_id='takiya-product-files'
+  and exists(select 1 from public.products p
+    join public.profiles s on s.id=p.seller_id
+    where p.id::text=(storage.foldername(name))[1]
+      and p.seller_id=(select auth.uid())
+      and p.status in ('draft','rejected')
+      and s.role='seller' and s.is_active=true)
+) with check (
+  bucket_id='takiya-product-files'
+  and exists(select 1 from public.products p
+    join public.profiles s on s.id=p.seller_id
+    where p.id::text=(storage.foldername(name))[1]
+      and p.seller_id=(select auth.uid())
+      and p.status in ('draft','rejected')
+      and s.role='seller' and s.is_active=true)
+);
+
+drop policy if exists takiyah_private_delete on storage.objects;
+create policy takiyah_private_delete on storage.objects
+for delete to authenticated using (
+  bucket_id='takiya-product-files'
+  and exists(select 1 from public.products p
+    join public.profiles s on s.id=p.seller_id
+    where p.id::text=(storage.foldername(name))[1]
+      and p.seller_id=(select auth.uid())
+      and p.status in ('draft','rejected')
+      and s.role='seller' and s.is_active=true)
+);
+
 commit;
