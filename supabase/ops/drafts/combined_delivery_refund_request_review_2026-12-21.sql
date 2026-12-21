@@ -621,8 +621,8 @@ begin
      or v_refund.customer_id<>v_order.customer_id then
     raise exception 'Refund payment/order/customer linkage is inconsistent';
   end if;
-  if not exists(select 1 from public.refund_request_items rri
-    where rri.refund_request_id=v_refund.id)
+  if (select count(*) from public.refund_request_items rri
+       where rri.refund_request_id=v_refund.id)<>1
      or (select coalesce(sum(rri.amount_minor),0)
            from public.refund_request_items rri
           where rri.refund_request_id=v_refund.id)<>v_refund.amount_minor
@@ -717,7 +717,7 @@ begin
     into v_allocation_count,v_allocated_total
     from public.refund_request_items rri
    where rri.refund_request_id=v_refund.id;
-  if v_allocation_count<1 or v_allocated_total<>v_refund.amount_minor then
+  if v_allocation_count<>1 or v_allocated_total<>v_refund.amount_minor then
     raise exception 'Item allocations must exactly equal the refund request amount';
   end if;
 
