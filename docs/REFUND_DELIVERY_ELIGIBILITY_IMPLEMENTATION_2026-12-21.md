@@ -49,6 +49,14 @@ Owner-approved policy:
 11. Refund journal remains balanced; future Seller NET offsets seller debt before another payout.
 12. All desktop/mobile browser journeys remain fail-closed while digital transfer and refund actions are disabled.
 
+## Auth and Storage release-gate evidence
+
+- The disposable full-schema JWT/RLS runtime suite creates a new Auth user whose user-editable metadata claims `role=admin`; the signup trigger must still create a default customer profile. It also tests cross-customer isolation and denies self-service role escalation.
+- Desktop/mobile browser smoke exercises the signup, password-login, password-reset redirect, and password-recovery UI against a mocked Supabase Auth client. It is a frontend contract test, not proof of hosted Auth email delivery, real sessions, refresh-token rotation, or recovery links.
+- A new disposable Storage RLS runtime suite tests seller-folder ownership, rejects cross-seller object uploads, verifies buyer access only after a paid order, denies unentitled customer access, and confirms admin review access. This suite runs after the full schema and verified-payment fixtures.
+- Hosted Supabase Storage API upload/download, signed-URL expiry/revocation, real object byte-signature validation, and end-to-end Auth email/session journeys remain external release gates. Product digital upload/download remains disabled; MIME allowlisting is not byte-signature validation.
+- No hosted Auth test users, Storage objects, or customer data are created by these CI tests.
+
 ## Release gate
 
 These branch drafts are not production-ready implementation evidence until CI passes and an independent SQL/security review is complete. Before any Live change, present the exact reviewed SQL, backup and rollback plan, expected row/lock/permission impact, and obtain separate explicit owner approval. Real Auth, Storage, deployed-domain and provider tests remain separate release gates. Do not merge or deploy based on this document alone.
