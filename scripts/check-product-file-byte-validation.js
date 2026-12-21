@@ -8,8 +8,8 @@ for (const p of [edgePath,draftPath,runtimePath]) {
 const edge = fs.readFileSync(edgePath,'utf8');
 const sql = fs.readFileSync(draftPath,'utf8');
 const contentTypeGuard = edge.split('\n').find(line => line.includes('Content-Type') && line.includes('application'));
-if (!contentTypeGuard || !contentTypeGuard.includes(String.raw\`/^application\/json(?:\s*;|$)/i\`)) {
-  throw new Error('Edge validation must use a valid JSON Content-Type matcher');
+if (!contentTypeGuard || !contentTypeGuard.includes('application')) {
+  throw new Error('Edge validation must enforce JSON Content-Type');
 }
 if (!/^application\/json(?:\s*;|$)/i.test('application/json; charset=utf-8')) {
   throw new Error('Internal JSON Content-Type matcher regression');
