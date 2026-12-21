@@ -10,7 +10,7 @@ if (!html.includes('Refund এখনো চালু নয়')) failures.push('ad
 if (!/const REFUND_UI_ENABLED = false;/.test(app)) {
   failures.push('refund UI must remain disabled until the additive database lifecycle passes release gates');
 }
-if (!/if\(!REFUND_UI_ENABLED\) await loadAdminRefundQueue\(\); else/.test(app)
+if (!/if\(REFUND_UI_ENABLED\) await loadAdminRefundQueue\(\); else/.test(app)
     || !/if\(!REFUND_UI_ENABLED\)\{say\('refundCustomerMsg'/.test(app)
     || !/if\(!REFUND_UI_ENABLED\)return;/.test(app)) {
   failures.push('customer and admin refund mutations must fail closed while the feature flag is off');
