@@ -57,7 +57,7 @@ async function uploadProductFile(productId){
  if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'digital-file';
  const previous=await db.from('product_files').select('object_path').eq('product_id',productId).maybeSingle();
- const path=productId+'/'+crypto.randomUUID()+'-'+safeName;
+ const path=productId+'/deliverables/'+crypto.randomUUID()+'-'+safeName;
  const {error:uploadError}=await db.storage.from('takiya-product-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
  if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
  const {error:metaError}=await db.from('product_files').upsert({product_id:productId,object_path:path,original_name:file.name,mime_type:file.type||'application/octet-stream',byte_size:file.size,uploaded_by:user.id},{onConflict:'product_id'});
