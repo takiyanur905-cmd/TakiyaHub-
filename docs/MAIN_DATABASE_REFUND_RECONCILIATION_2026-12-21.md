@@ -80,3 +80,14 @@ The existing full-schema refund runtime scenario uses a commission/revenue credi
 - Exact post-010 migration replay: **blocked pending original migration source recovery or a reviewed fixture**.
 - Live-shaped zero-commission payment/refund runtime: **not yet exercised**.
 - Live Main remains untouched; no migration, merge, or deployment was performed.
+
+## Zero-commission payment fixture and entitlement finding — 2026-12-21
+
+- Added a separate third-seller test order to `supabase/tests/full_schema_payment_earning_runtime.sql` that calls the payment RPC with `p_commission_minor = p_amount_minor`, matching the live Main zero-commission guard. It asserts the seller payable receives the full captured amount, retained-liability account `2200` receives zero, the journal balances, and the order becomes paid. This fixture is isolated from the existing two-seller refund/payout debt test data.
+- The live Main `get_entitled_product_file(uuid)` function was inspected. Its entitlement predicate requires `payment_records.status = 'verified'` and order status in `paid/processing/completed`. Migration 011 changes a partially refunded payment to `partially_refunded`; therefore the current entitlement RPC will deny **all digital-file downloads for that order**, not only the refunded item. Full refund also denies access. This is current fail-closed behavior, not an inferred assumption.
+- The frontend currently keeps digital file upload and download disabled (`DIGITAL_FILE_TRANSFER_ENABLED = false`). No live access behavior is being changed by this work.
+- Product policy remains unresolved: should a partial refund revoke all digital downloads for the order, revoke only refunded item(s), or preserve access to retained items? Do not change entitlement logic until the user chooses.
+
+### Verification boundary
+
+The new zero-commission fixture has been committed to the feature branch and requires its newly triggered CI run. It has not yet been reported as passing. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
