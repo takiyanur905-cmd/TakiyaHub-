@@ -665,6 +665,65 @@ begin
     jsonb_build_object('reason',trim(p_reason),'review_class',v_refund.review_class));
 end;
 $function$;
+-- Internal calculation only: under the currently approved 0% commission
+-- contract, allocated item gross equals the Seller NET reversal for this request.
+-- This helper posts no journal and is not executable by API roles.
+create or replace function public.calculate_refund_item_seller_net_deltas(
+  p_refund_request_id uuid
+) returns table(seller_id uuid,seller_net_reversal_minor bigint)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_refund public.refund_requests%rowtype;
+  v_payment public.payment_records%rowtype;
+  v_order public.orders%rowtype;
+  v_allocated_total bigint;
+  v_allocation_count integer;
+begin
+  select * into v_refund from public.refund_requests
+   where id=p_refund_request_id;
+  if not found then raise exception 'Refund request not found'; end if;
+
+  select * into v_payment from public.payment_records
+   where id=v_refund.payment_record_id;
+  if not found then raise exception 'Refund payment is missing'; end if;
+  select * into v_order from public.orders where id=v_refund.order_id;
+  if not found or v_payment.order_id<>v_order.id
+     or v_refund.customer_id<>v_order.customer_id then
+    raise exception 'Refund payment/order/customer linkage is inconsistent';
+  end if;
+
+  select count(*)::integer,coalesce(sum(rri.amount_minor),0)::bigint
+    into v_allocation_count,v_allocated_total
+    from public.refund_request_items rri
+   where rri.refund_request_id=v_refund.id;
+  if v_allocation_count<1 or v_allocated_total<>v_refund.amount_minor then
+    raise exception 'Item allocations must exactly equal the refund request amount';
+  end if;
+
+  if exists(
+    select 1 from public.refund_request_items rri
+    left join public.order_items oi on oi.id=rri.order_item_id
+    where rri.refund_request_id=v_refund.id
+      and (oi.id is null or oi.order_id<>v_order.id
+        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0)
+  ) then
+    raise exception 'Refund item seller/order linkage is inconsistent';
+  end if;
+
+  return query
+  select rri.seller_id,sum(rri.amount_minor)::bigint
+    from public.refund_request_items rri
+   where rri.refund_request_id=v_refund.id
+   group by rri.seller_id
+   order by rri.seller_id;
+end;
+$function$;
+revoke all on function public.calculate_refund_item_seller_net_deltas(uuid)
+  from public,anon,authenticated,service_role;
+
 create or replace function public.admin_complete_order_refund(
   p_refund_request_id uuid,
   p_provider_reference text,
