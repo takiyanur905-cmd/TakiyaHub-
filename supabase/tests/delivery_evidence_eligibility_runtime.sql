@@ -165,13 +165,13 @@ select public.request_order_refund_items(
 );
 reset role;
 
-do $
+do $$
 begin
  if (select review_class from public.refund_requests
       where order_id=(select order_id from delivery_test_orders where kind='digital'))<>'exception_review' then
    raise exception 'Downloaded digital item was not classified for special complaint review';
  end if;
-end $;
+end $$;
 
 -- The seven-day digital-product filing deadline also applies to accessed files
 -- routed to exception review. Test both customer request and Admin revalidation.
