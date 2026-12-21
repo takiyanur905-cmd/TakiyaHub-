@@ -90,7 +90,7 @@ The existing full-schema refund runtime scenario uses a commission/revenue credi
 
 ### Verification boundary
 
-The Main catalog compatibility fixture, Seller NET payment runtime, product-level refund entitlement tests, payout lifecycle, and concurrent refund/payout tests all passed in CI run `50831254152` on commit `cdf2956ab236eaab9bf8e19456b5aa775ddf5b75`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
+The Main catalog compatibility fixture, Seller NET payment runtime, product-level refund entitlement tests, payout lifecycle, and concurrent refund/payout tests all passed in CI run `50831739385` on commit `fcc9007b588c9aff38ee9893e2ef93d9da5b74e6`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
 
 ## User policy confirmation and product-level entitlement runtime coverage — 2026-12-21
 
