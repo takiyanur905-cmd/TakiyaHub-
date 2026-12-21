@@ -303,6 +303,11 @@ begin
       and pr.amount_minor=v_order.total_minor and pr.currency=v_order.currency) then
     raise exception 'Verified payment required';
   end if;
+  if exists(select 1 from public.refund_requests rr
+    where rr.order_id=v_order.id
+      and rr.status in ('requested','approved','completed')) then
+    raise exception 'Digital access is blocked while a refund is reserved or under review';
+  end if;
   select * into v_file from public.product_files
    where product_id=v_item.product_id;
   if not found or v_file.bucket_id<>'takiya-product-files' then
