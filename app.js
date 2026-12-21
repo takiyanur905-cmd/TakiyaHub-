@@ -294,7 +294,8 @@ document.addEventListener('click',async e=>{
  if(b.dataset.cancelPayout){const {data,error}=await db.rpc('cancel_seller_payout_request',{p_request_id:b.dataset.cancelPayout});say('authMsg',error?'অনুরোধ বাতিল হয়নি: '+error.message:(data?'পেআউট অনুরোধ বাতিল হয়েছে।':'অনুরোধটি আর বাতিলযোগ্য নয়।'));return loadAccountActivity();}
  if(b.dataset.payout){const id=b.dataset.payout,action=b.dataset.action;if(action==='mark_paid'&&!PAYOUT_SETTLEMENT_ENABLED){say('adminMsg','দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও Release Gate যাচাই না হওয়া পর্যন্ত পেআউট settlement বন্ধ আছে।');return;}const {error}=await db.rpc('admin_review_seller_payout',{p_request_id:id,p_action:action,p_admin_note:$('payout-note-'+id)?.value.trim()||null,p_transfer_reference:$('transfer-ref-'+id)?.value.trim()||null});say('adminMsg',error?'পেআউট আপডেট হয়নি: '+error.message:(action==='mark_paid'?'বাহ্যিক ট্রান্সফার রেফারেন্সসহ পেআউট হিসাব পোস্ট হয়েছে।':'পেআউট অনুরোধ আপডেট হয়েছে।'));return loadQueues();}
  if(b.id==='adminUsersSearchBtn')return loadAdminUsers(false);
- if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);\n if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
+ if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
+ if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
