@@ -208,6 +208,9 @@ reset role;
 
 -- An active Admin can advance a verified paid order and the audit trigger
 -- records both transitions with the authenticated actor and supplied note.
+-- Roll back the fixture mutations so downstream refund lifecycle tests still
+-- receive the original paid order and standard eligibility class.
+begin;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
@@ -236,6 +239,7 @@ begin
 end
 $admin_order_transition$;
 reset role;
+rollback;
 
 
 -- A previously issued Admin JWT must lose its privileges immediately after
