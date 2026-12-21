@@ -7,7 +7,7 @@ const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>
 const failures=[];
 const required=[
  [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
- [sql.includes('deactivate_own_account') && sql.includes('old.is_active is distinct from true'),'self-deactivation must be supported while direct self-reactivation is blocked'],
+ [!sql.includes('deactivate_own_account') && !app.includes("db.rpc('deactivate_own_account'") && !html.includes('deactivateAccountBtn'),'customer self-deactivation RPC and UI must remain removed'],
  [sql.includes("now()+interval '30 days'"),'deletion approval must enforce a 30-day cooling-off period'],
  [sql.includes('account_deletion_blockers') && sql.includes('nonzero_seller_payable_balance'),'deletion must be blocked by unresolved marketplace liabilities'],
  [sql.includes('account_deletion_product_files_to_remove') && sql.includes("p.status='archived'") && sql.includes("alr.status in ('processing','completed')"),'deletion must preserve files and paid buyer downloads for archived seller products'],
@@ -16,8 +16,8 @@ const required=[
  [!sql.includes('grant update (is_active) on public.profiles to authenticated'),'authenticated clients must not receive direct is_active column update privileges'],
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
  [sql.includes('process_account_lifecycle_request') && sql.includes('revoke all on function public.process_account_lifecycle_request() from public,anon,authenticated'),'status changes must be handled by a trigger-only function with no client EXECUTE and no profile column grant'],
- [!(/security definer/i.test(sql.slice(sql.indexOf('create or replace function public.deactivate_own_account'),sql.indexOf('-- The trusted deletion worker')))),'user-facing lifecycle RPCs must remain invoker-security'],
- [app.includes("db.rpc('deactivate_own_account'") && app.includes("db.rpc('request_account_deletion'"),'account owner controls must be wired in the UI'],
+ [!(/create or replace function public\\.request_account_(?:reactivation|deletion)[\\s\\S]*?security definer/i.test(sql)),'user-facing account request RPCs must remain invoker-security'],
+ [app.includes("db.rpc('request_account_deletion'") && app.includes("db.rpc('request_account_reactivation'"),'account owner request controls must be wired in the UI'],
  [app.includes('verifyAccountLifecyclePassword') && html.includes('accountLifecyclePassword'),'sensitive owner actions must require password reauthentication'],
  [app.includes("admin_review_account_lifecycle_request") && app.includes("admin_set_account_status"),'Admin controls must be wired in the UI'],
  [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
