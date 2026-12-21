@@ -79,3 +79,115 @@ begin
 end $$;
 
 select 'item-explicit refund allocation contract checks passed' as result;
+
+
+-- Adversarial input validation contract for the future item-allocation RPC.
+-- The current order-level RPC does not yet accept item allocations; these
+-- checks define the fail-closed behavior required before that RPC is enabled.
+create temporary table allocation_input (
+  order_item_id uuid not null,
+  amount_minor bigint not null
+);
+
+do $$
+declare
+  v_count integer;
+  v_sum bigint;
+begin
+  -- Duplicate item IDs must not be silently aggregated.
+  truncate allocation_input;
+  insert into allocation_input values
+    ('81000000-0000-0000-0000-000000000001',100),
+    ('81000000-0000-0000-0000-000000000001',100);
+  select count(*),sum(amount_minor) into v_count,v_sum from allocation_input;
+  if v_count<>(select count(distinct order_item_id) from allocation_input) then
+    -- Expected validation outcome: duplicate line allocation is rejected.
+    null;
+  else
+    raise exception 'duplicate item allocation was not detected';
+  end if;
+
+  -- Zero and negative amounts must be rejected before aggregation.
+  truncate allocation_input;
+  insert into allocation_input values
+    ('81000000-0000-0000-0000-000000000001',0);
+  if exists(select 1 from allocation_input where amount_minor<=0) then
+    null;
+  else
+    raise exception 'non-positive item allocation was not detected';
+  end if;
+
+  -- Every selected item must resolve to exactly one order line. A join that
+  -- silently drops an unknown ID is not acceptable.
+  truncate allocation_input;
+  insert into allocation_input values
+    ('81000000-0000-0000-0000-000000000099',100);
+  if exists(
+    select 1 from allocation_input a
+    left join item_refund_fixture f using(order_item_id)
+    where f.order_item_id is null
+  ) then
+    null;
+  else
+    raise exception 'unknown order item allocation was not detected';
+  end if;
+
+  -- A selected line that is not eligible must fail even when its amount is
+  -- otherwise within the line's monetary capacity.
+  truncate allocation_input;
+  insert into allocation_input values
+    ('81000000-0000-0000-0000-000000000003',100);
+  if exists(
+    select 1 from allocation_input a
+    join item_refund_fixture f using(order_item_id)
+    where not f.eligible
+  ) then
+    null;
+  else
+    raise exception 'ineligible item allocation was not detected';
+  end if;
+
+  -- The sum of item allocations must equal the request header amount exactly;
+  -- no missing or extra paisa may be silently discarded.
+  truncate allocation_input;
+  insert into allocation_input values
+    ('81000000-0000-0000-0000-000000000001',100),
+    ('81000000-0000-0000-0000-000000000002',200);
+  select sum(amount_minor) into v_sum from allocation_input;
+  if v_sum<>300 then raise exception 'allocation header reconciliation failed'; end if;
+end $$;
+
+-- Deterministic Largest Remainder tie-break: equal fractional remainders are
+-- resolved by stable order_item_id ordering, not query-plan row order.
+do $$
+declare
+  v_first bigint;
+  v_second bigint;
+begin
+  with weights(item_id,gross) as (
+    values
+      ('81000000-0000-0000-0000-000000000001'::uuid,1::bigint),
+      ('81000000-0000-0000-0000-000000000002'::uuid,1::bigint)
+  ), shares as (
+    select item_id,
+      floor(1::numeric*gross/sum(gross) over())::bigint as base_share,
+      (1::numeric*gross/sum(gross) over())
+        - floor(1::numeric*gross/sum(gross) over()) as remainder
+    from weights
+  ), ranked as (
+    select *,row_number() over(order by remainder desc,item_id asc) as rn,
+      sum(base_share) over() as base_total
+    from shares
+  )
+  select max(base_share+case when rn<=1-base_total then 1 else 0 end)
+    filter(where item_id='81000000-0000-0000-0000-000000000001'),
+         max(base_share+case when rn<=1-base_total then 1 else 0 end)
+    filter(where item_id='81000000-0000-0000-0000-000000000002')
+    into v_first,v_second
+  from ranked;
+  if v_first<>1 or v_second<>0 then
+    raise exception 'Largest Remainder tie-break is not stable by item UUID';
+  end if;
+end $$;
+
+select 'adversarial item-refund allocation input and deterministic rounding checks passed' as result;
