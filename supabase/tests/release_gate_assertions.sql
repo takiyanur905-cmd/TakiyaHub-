@@ -470,7 +470,7 @@ begin
 
   -- Global SECURITY DEFINER boundary: every public function must pin search_path,
   -- anon must have no effective EXECUTE (including inherited PUBLIC grants), and
-  -- the reviewed authenticated RPC surface must remain exactly 14 functions.
+  -- the reviewed authenticated RPC surface includes the new seller service-event writer (15 total).
   if exists (
     select 1
       from pg_proc p
@@ -503,8 +503,32 @@ begin
    where n.nspname='public'
      and p.prosecdef
      and has_function_privilege('authenticated',p.oid,'EXECUTE');
-  if v_count <> 14 then
-    raise exception 'Expected exactly 14 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  if v_count <> 15 then
+    raise exception 'Expected exactly 15 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  end if;
+
+  if not has_function_privilege('authenticated',
+       'public.seller_record_service_event(uuid,text,text,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.seller_record_service_event(uuid,text,text,text)','EXECUTE')
+     or not exists (
+       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+       where n.nspname='public' and p.proname='seller_record_service_event'
+         and p.prosecdef
+         and pg_get_functiondef(p.oid) like '%v_item.seller_id<>v_actor%'
+         and pg_get_functiondef(p.oid) like '%refund_requests%'
+         and pg_get_functiondef(p.oid) like '%v_item.delivery_type_snapshot<>''service''%'
+     ) then
+    raise exception 'Seller service-event RPC authorization, item ownership, or refund lock guard is missing';
+  end if;
+
+  if not has_function_privilege('service_role',
+       'public.record_digital_access_grant(uuid,text,text)','EXECUTE')
+     or has_function_privilege('authenticated',
+       'public.record_digital_access_grant(uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.record_digital_access_grant(uuid,text,text)','EXECUTE') then
+    raise exception 'Digital access grant writer must remain trusted-backend-only';
   end if;
 
   if not has_function_privilege('service_role',
