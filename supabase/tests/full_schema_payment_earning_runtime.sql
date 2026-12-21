@@ -44,7 +44,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 create temporary table payment_post_result as
 select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000001',
- 'test-provider','PAYMENT-EARNING-0001',20001,10001,'BDT'
+ 'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
 ) as payment_id;
 grant select on payment_post_result to service_role;
 
@@ -68,13 +68,13 @@ begin
  select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_b
  from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
  where a.seller_id='11000000-0000-0000-0000-000000000002';
- if v_debit<>20001 or v_commission<>0 or v_retained<>10000 then raise exception 'payment clearing, income, or retained-liability total mismatch'; end if;
- if v_a+v_b+v_commission+v_retained<>20001 then raise exception 'Seller NET plus retained liability does not equal captured amount'; end if;
- if v_a<>5001 or v_b<>5000 then raise exception 'largest-remainder Seller NET allocation mismatch: %, %',v_a,v_b; end if;
+ if v_debit<>20001 or v_commission<>0 or v_retained<>0 then raise exception '0% commission must create zero Marketplace income and zero retained residual'; end if;
+ if v_a+v_b+v_commission+v_retained<>20001 then raise exception 'Seller NET plus zero income/residual does not equal captured amount'; end if;
+ if v_a<>10001 or v_b<>10000 then raise exception '0% Seller NET must equal each seller gross line total: %, %',v_a,v_b; end if;
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'verified payment did not mark order paid';
  end if;
- if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>10001 then
+ if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>20001 then
    raise exception 'commission snapshot missing from order';
  end if;
 end $$;
@@ -87,7 +87,7 @@ begin
  select payment_id into v_original from payment_post_result;
  v_retry:=public.record_verified_order_payment(
   '71000000-0000-0000-0000-000000000001',
-  'test-provider','PAYMENT-EARNING-0001',20001,10001,'BDT'
+  'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
  );
  if v_retry is distinct from v_original then raise exception 'idempotent retry returned a different payment ID'; end if;
 end $$;
@@ -97,7 +97,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000001',
-   'test-provider','PAYMENT-EARNING-0001',19999,1001,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',19999,19999,'BDT'
   );
   raise exception 'mismatched retry unexpectedly accepted';
  exception when others then
@@ -239,7 +239,7 @@ begin
   where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability' and is_active;
  select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
   from public.ledger_entries where account_id=v_account;
- if v_balance<>1 then raise exception 'seller payable after 5000 payout should be 1, got %',v_balance; end if;
+ if v_balance<>5001 then raise exception 'seller payable after 5000 payout should be 5001, got %',v_balance; end if;
  select id into v_tx from public.ledger_transactions
   where reference_type='seller_payout'
     and reference_id=(select payout_id from earning_to_payout_result);
@@ -263,7 +263,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 do $$ begin
  begin
-  perform public.request_seller_payout(4501,'must exceed remaining payable');
+  perform public.request_seller_payout(5501,'must exceed remaining payable');
   raise exception 'payout above remaining seller payable unexpectedly accepted';
  exception when others then
   if sqlerrm='payout above remaining seller payable unexpectedly accepted' then raise; end if;
