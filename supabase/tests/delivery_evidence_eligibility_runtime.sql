@@ -130,7 +130,7 @@ begin
       <>'21000000-0000-0000-0000-000000000001' then
    raise exception 'Digital access grant customer attribution is incorrect';
  end if;
-end $;
+end $$;
 
 -- A pending refund reserves the order: a later signed-URL grant must fail closed.
 set role authenticated;
@@ -143,17 +143,17 @@ select public.request_order_refund(
 );
 reset role;
 
-do $
+do $$
 begin
  if (select review_class from public.refund_requests
       where order_id=(select order_id from delivery_test_orders where kind='digital'))<>'exception_review' then
    raise exception 'Downloaded digital item was not classified for special complaint review';
  end if;
-end $;
+end $$;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $
+do $$
 begin
  begin
    perform public.record_digital_access_grant(
@@ -164,17 +164,17 @@ begin
    if sqlerrm='Digital access grant succeeded during refund reservation' then raise; end if;
    if sqlerrm not like '%refund is reserved or under review%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
-do $
+do $$
 begin
  if (select count(*) from public.digital_access_grants
       where order_item_id=(select oi.id from public.order_items oi
        where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))<>1 then
    raise exception 'A second digital access grant was recorded during refund reservation';
  end if;
-end $;
+end $$;
 
 -- Service fulfilment: only assigned active seller may start, then complete once.
 set role authenticated;
@@ -203,19 +203,19 @@ select public.seller_record_service_event(
 );
 reset role;
 
-do $
+do $$
 begin
  if (select count(*) from public.service_delivery_events e
       join public.order_items oi on oi.id=e.order_item_id
      where oi.order_id=(select order_id from delivery_test_orders where kind='service'))<>2 then
    raise exception 'Service start/completion audit events are missing';
  end if;
-end $;
+end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
  begin
    update public.service_delivery_events set note='tampered'
@@ -226,7 +226,7 @@ begin
    if sqlerrm='Service audit event mutation unexpectedly succeeded' then raise; end if;
    if sqlerrm not like '%permission denied%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- Legacy order items default to unknown and must not be accepted as service evidence.
@@ -307,7 +307,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
  begin
    perform public.request_order_refund(
@@ -320,7 +320,7 @@ begin
    if sqlerrm='mixed eligible/ineligible cart refund unexpectedly succeeded' then raise; end if;
    if sqlerrm not like '%Mixed eligible and delivered items%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 select 'delivery evidence runtime checks passed' as result;
