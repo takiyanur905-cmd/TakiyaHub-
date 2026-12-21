@@ -69,3 +69,17 @@ The combined delivery/refund draft is not a canonical migration and has not been
 ## Release decision
 
 **NOT RELEASED.** The two approved, reversible schema changes above are applied and verified. No Auth-user creation, provider connection, paid service, frontend deployment, refund execution, payout settlement, or money movement has occurred. Do not enable live payments until all applicable gates pass and independent sign-off is recorded.
+
+
+## Branch CI evidence update — 2026-12-21 (PR head 406066d)
+
+The branch-only release work has advanced beyond the earlier CI snapshot above. On exact PR head `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`:
+
+- Quality workflow run [50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150) completed successfully; all seven jobs passed: Seller NET payable PostgreSQL, browser smoke, static checks, migration release gate, payout maker-checker PostgreSQL, Staging payout maker-checker draft, and full-schema PostgreSQL release gate.
+- Combined refund/delivery workflow run [50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467) completed successfully.
+- The exact-signature ACL test now checks all 15 authenticated browser RPC signatures and both backend-only RPC signatures, including the global PUBLIC/anon/authenticated/service_role exposure inventory.
+- Canonical branch migrations 015 and 016 add live Storage-object checks to seller-application and digital-listing approval. They were exercised in disposable CI databases only; they have **not** been applied to the primary Supabase project.
+
+This is stronger branch regression evidence, not a change to the live project inventory. The live migration history and hosted Auth/Storage state described above remain the last verified live snapshot. No hosted Auth identities, real Storage objects, provider integration, production deployment, or independent external review were created/performed by these CI runs.
+
+**Release remains NOT RELEASED.** Keep refund requests/completion, payout settlement, and digital file transfer fail-closed until the applicable live/external acceptance gates and separate owner approvals are complete.
