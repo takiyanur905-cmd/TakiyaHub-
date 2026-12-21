@@ -112,7 +112,7 @@ begin
     raise exception 'Refund completion unexpectedly succeeded while disabled';
   exception when others then
     if sqlerrm='Refund completion unexpectedly succeeded while disabled' then raise; end if;
-    if sqlerrm not like '%Refund completion is disabled until a verified provider execution workflow is independently released%' then
+    if sqlerrm not like '%Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released%' then
       raise;
     end if;
   end;
