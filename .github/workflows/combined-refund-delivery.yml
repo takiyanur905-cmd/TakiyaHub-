@@ -44,6 +44,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql
+      - name: Apply item-level refund allocation schema draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_schema_2026-12-21.sql
       - name: Seed verified-payment fixtures on disposable schema
         env:
           PGPASSWORD: postgres
@@ -56,3 +60,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/combined_refund_delivery_release_runtime.sql
+      - name: Verify item-level refund allocation schema remains append-only and browser-denied
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_schema_runtime.sql
