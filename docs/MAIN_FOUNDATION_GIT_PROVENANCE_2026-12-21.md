@@ -30,7 +30,7 @@ This is bounded evidence from the connected repository's indexed Git history/sea
 
 The connected repository's inspected Git history begins with Marketplace work and does not currently provide exact SQL source for Main's first 16 timestamped game/wallet/referral foundation and cleanup migrations. The six quarantined Marketplace SQL files and the separate `foundation/core-platform` lineage remain unsuitable substitutes.
 
-The exact Main migration source gap remains open. Do not reconstruct the missing SQL from live objects, invent migration contents, relabel another schema lineage, or replay substitute files. Release remains blocked until exact source or a trusted, verified full database backup/export is obtained and replayed in a disposable fixture.
+The exact Main historical migration source gap remains open. Do not reconstruct the missing SQL from live objects, invent migration contents, relabel another schema lineage, or replay substitute files. A catalog-derived marketplace compatibility fixture now passes the current refund/payout/download runtime suite, but it is not a full historical replay. Remaining release gates are independent security review, live Supabase advisor review, deployed external-browser smoke tests, and explicit release approval.
 
 ## Next safe path
 
