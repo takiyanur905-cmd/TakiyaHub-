@@ -59,8 +59,9 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 - CI #886 completed successfully with all six then-existing jobs green on code commit `89044f2e`, including Main-schema refund lifecycle, seller-debt recovery, fractional concurrent multi-seller refund, RLS/RPC and Storage MIME metadata tests.
 - A seventh `browser-smoke` job was added using Playwright on desktop and mobile viewports. The first run failed before test execution because GitHub's `ubuntu-latest` runner had moved to Ubuntu 26.04, unsupported by the pinned Playwright version. The workflow was corrected to `ubuntu-24.04`.
-- Latest branch head is `0e86605fdff1249fadb11a21e0b28b1daafa9ebd`.
-- CI run #908 completed successfully on that exact head: all seven jobs passed, including Playwright browser smoke, full-schema PostgreSQL release gate, payout maker-checker, Seller NET payable, Staging payout, migration gate and static checks.
+- Earlier CI run #908 passed all seven jobs on its then-current head; it does not validate the latest changes.
+- CI run #918 on the expanded browser-smoke commit failed only in `browser-smoke`: the application correctly hides the recovery panel after successful `updateUser`, but the test incorrectly waited for hidden success text to be visible. The assertion has been corrected to expect the panel to become hidden.
+- Latest documented branch commit is `3cfcf6b3f1b2d75bb3f63d8854314c2e53f06b2a`. CI run #923 has been queued on this commit; its seven jobs must finish before the current branch can be called green.
 - The prior CI #905 passed six jobs but Browser Smoke failed because the test selected a hidden mobile navigation link. The selector was corrected to target the visible header primary account link; CI #908 then passed.
 - The browser smoke uses a mocked Supabase client and local static server. It now exercises signup, login and password-reset initiation on desktop and mobile, including checking the recovery redirect points back to the app origin. It remains frontend regression coverage, not real hosted Auth/email/session recovery, Storage API or deployed-domain testing.
 - Fresh read-only Live inventory: Marketplace migrations 001–012 are applied; 14 Marketplace public tables all have RLS enabled; both Storage buckets are private. Seller evidence bucket is limited to PDF/JPEG/PNG at 10 MiB. Product-file bucket is private at 50 MiB but its Live `allowed_mime_types` remains NULL; digital-file upload/download stays disabled in the frontend.
@@ -69,7 +70,7 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 ## Remaining release blockers
 
-1. Complete all seven CI jobs on the latest head, including the new Playwright browser-smoke job. The first Playwright run failed at browser installation due an unsupported Ubuntu 26.04 runner; the workflow now pins Ubuntu 24.04 and must be re-run.
+1. Complete CI run #923 on the latest branch commit. It includes all seven jobs and the corrected password-recovery browser assertion; do not treat it as passed until every job completes successfully.
 2. Run real hosted Auth/JWT and email-confirmation/password-recovery journeys with authorized customer, seller, inactive seller and admin A/B test identities. Live Auth user count is zero; do not create users without separate owner approval.
 3. Run real hosted Storage upload/download, cross-seller denial, MIME/content-signature rejection, size limits and signed URL expiry. Live product bucket MIME allowlist is currently NULL and no test objects exist; the branch draft must be reviewed and separately approved before Live changes.
 4. Verify deployed desktop/mobile routes, direct refresh, signup/login/logout/recovery, seller onboarding, product moderation and order journeys. The new local Playwright test does not replace this; no verified public deployment URL is established.
