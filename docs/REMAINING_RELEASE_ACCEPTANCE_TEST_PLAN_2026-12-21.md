@@ -73,3 +73,36 @@ The remaining packages below are external/live acceptance work and are **not** s
 ## Current execution boundary
 
 No new hosted Auth identities, live Storage uploads, production migration, paid service, provider connection, payment/refund/payout, or deployment is authorized by a generic request to continue repository work. Those steps require the relevant explicit owner approval and, where needed, user-provided controlled test accounts or provider credentials through secure configuration—not chat.
+
+
+## Evidence register — current PR head 65d5738 (2026-12-21)
+
+This register is the handoff record for work that cannot be truthfully closed by disposable CI. A row stays **BLOCKED** until its evidence artifact is linked and the named owner/reviewer records the outcome. Do not mark a row PASS from a mock, catalog stub, local browser run, or CI-only result.
+
+### Repository CI (already passed; reference only)
+| Gate | Evidence | Result | Scope limitation |
+|---|---|---|---|
+| Quality | [Run 50789943858](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789943858) | PASS, 7/7 jobs | Disposable PostgreSQL + local mocked-Auth browser smoke |
+| Combined refund/delivery draft | [Run 50789943845](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789943845) | PASS | Draft/runtime contract only; refund completion remains disabled |
+
+### External acceptance evidence register
+| ID | Required evidence artifact | Acceptance owner | Status |
+|---|---|---|---|
+| EXT-01 | Canonical staging project ref, schema-generation compatibility proof, migration 001–016 execution log, schema crosswalk, and rollback rehearsal | Project owner / database operator | BLOCKED — compatible staging project not provisioned |
+| EXT-02 | Hosted Auth test report covering signup, login, refresh, recovery email receipt, logout, revoked session, and role deactivation; redact identities/tokens | Auth operator / QA | BLOCKED — hosted test identities and email delivery not tested |
+| EXT-03 | Real Storage API report: upload/download, object ownership, cross-seller denial, buyer entitlement, signed URL expiry/revocation, and server-side byte-signature validation | Storage operator / QA | BLOCKED — CI Storage catalog is not HTTP or byte-level proof |
+| EXT-04 | Deployed URL plus dated desktop/mobile browser run, screenshots, console/network error summary, and role-based journey outcomes | Release owner / QA | BLOCKED — no verified deployed target |
+| EXT-05 | Provider eligibility/contract evidence, sandbox webhook signature/replay/idempotency report, payout/refund lifecycle, and balanced accounting reconciliation | Finance owner / provider operator | BLOCKED — no provider selected or sandbox tested |
+| EXT-06 | Encrypted off-site backup artifact, retention/location record, restore log, and post-restore integrity checks | Database owner | BLOCKED — no verified full backup/restore |
+| EXT-07 | Independent security and accounting review signed against the exact release commit, including each remaining live SECURITY DEFINER warning and remediation/acceptance rationale | Independent reviewer | BLOCKED — review pack prepared; no independent sign-off |
+| EXT-08 | Production migration plan with reviewed diff, backup/rollback, maintenance window, and explicit approval for migrations 015–016 | Project owner / database reviewer | BLOCKED — no production-change approval |
+
+### Evidence recording format
+For every external check, record: **ID; exact environment/project ref (never secrets); tested commit; UTC timestamp; tester; preconditions; steps; expected result; actual result; PASS/FAIL/BLOCKED; redacted logs/screenshots; defect link; retest commit and outcome.** Keep credentials, service-role keys, OTPs, signed URLs, and personal data out of this repository and chat.
+
+### Release decision rule
+- Current PR head `65d5738a37f3d4ed1efdc407915ccc2a709162e7` has 8 successful CI jobs across the two runs above.
+- This evidence register does not change the release decision: **NOT RELEASED**.
+- EXT-01 through EXT-07 must be closed with evidence before release approval. EXT-08 is a separate production-change authorization gate; a green PR does not grant it.
+- Keep refund completion, payout settlement, and digital file transfer disabled until their relevant external acceptance and separate enablement approval.
+- No staging project, paid service, provider, production migration, deployment, merge, or money movement is initiated by this documentation change.
