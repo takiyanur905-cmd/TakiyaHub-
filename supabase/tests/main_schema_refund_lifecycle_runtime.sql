@@ -7,6 +7,7 @@ create temporary table refund_test_payment as
 select id as payment_id
 from public.payment_records
 where order_id='71000000-0000-0000-0000-000000000001';
+grant select on refund_test_payment to authenticated;
 
 do $$ begin
  if (select count(*) from refund_test_payment)<>1 then
