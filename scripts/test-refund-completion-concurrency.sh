@@ -3,9 +3,9 @@ set -euo pipefail
 export PGPASSWORD=postgres
 DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 
-"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select pg_sleep(0.4); select public.admin_complete_refund_request('78000000-0000-0000-0000-000000000001','CONCURRENT-REFUND-A-001','Concurrent refund A provider proof')" >/tmp/refund-race-a.log 2>&1 &
+"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select pg_sleep(0.4); select public.admin_complete_refund_request('78000000-0000-0000-0000-000000000001','CONCURRENT-REFUND-A-001','Concurrent refund A provider proof')" >/tmp/refund-race-a.log 2>&1 &
 p1=$!
-"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select pg_sleep(0.4); select public.admin_complete_refund_request('78000000-0000-0000-0000-000000000002','CONCURRENT-REFUND-B-001','Concurrent refund B provider proof')" >/tmp/refund-race-b.log 2>&1 &
+"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select pg_sleep(0.4); select public.admin_complete_refund_request('78000000-0000-0000-0000-000000000002','CONCURRENT-REFUND-B-001','Concurrent refund B provider proof')" >/tmp/refund-race-b.log 2>&1 &
 p2=$!
 
 set +e
