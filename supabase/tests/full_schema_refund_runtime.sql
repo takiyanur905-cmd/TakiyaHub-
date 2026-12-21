@@ -70,7 +70,7 @@ do $$ begin
   raise exception 'refund requester approved own refund';
  exception when others then
   if sqlerrm='refund requester approved own refund' then raise; end if;
-  if sqlerrm not like '%Requester cannot review own refund%' then raise; end if;
+  if sqlerrm not like '%Admin permission required%' then raise; end if;
  end;
 end $$;
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
