@@ -29,7 +29,10 @@ begin
     raise exception 'Combined evidence/refund tables expose unauthorized direct client access';
   end if;
 
-  if has_function_privilege('anon','public.request_order_refund(uuid,bigint,text)','execute')
+  if has_function_privilege('anon','public.calculate_refund_item_seller_net_deltas(uuid)','execute')
+     or has_function_privilege('authenticated','public.calculate_refund_item_seller_net_deltas(uuid)','execute')
+     or has_function_privilege('service_role','public.calculate_refund_item_seller_net_deltas(uuid)','execute')
+     or has_function_privilege('anon','public.request_order_refund(uuid,bigint,text)','execute')
      or has_function_privilege('authenticated','public.request_order_refund(uuid,bigint,text)','execute')
      or has_function_privilege('anon','public.request_order_refund_items(uuid,jsonb,text)','execute')
      or not has_function_privilege('authenticated','public.request_order_refund_items(uuid,jsonb,text)','execute')
