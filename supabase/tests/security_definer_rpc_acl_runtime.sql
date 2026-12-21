@@ -23,6 +23,10 @@ declare
     to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
+  expected_backend_signatures regprocedure[] := array[
+    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
+    to_regprocedure('public.record_digital_access_grant(uuid,text,text)')
+  ];
   actual_count integer;
   bad record;
 begin
@@ -32,6 +36,11 @@ begin
    where n.nspname='public'
      and p.oid = any(expected_signatures)
      and p.prosecdef;
+
+  if array_position(expected_signatures,null) is not null
+     or array_position(expected_backend_signatures,null) is not null then
+    raise exception 'SECURITY DEFINER signature allowlist contains an unresolved function';
+  end if;
 
   if actual_count <> cardinality(expected_signatures) then
     raise exception 'Expected % SECURITY DEFINER RPCs, found %',
@@ -112,9 +121,9 @@ begin
          or has_function_privilege('anon',p.oid,'EXECUTE')
          or (has_function_privilege('authenticated',p.oid,'EXECUTE')
              and not (p.oid=any(expected_signatures)))
-         or (p.proname=any(array['record_verified_order_payment','record_digital_access_grant'])
+         or (p.oid=any(expected_backend_signatures)
              and not has_function_privilege('service_role',p.oid,'EXECUTE'))
-         or (p.proname<>all(array['record_verified_order_payment','record_digital_access_grant'])
+         or (p.oid<>all(expected_backend_signatures)
              and has_function_privilege('service_role',p.oid,'EXECUTE'))
        )
   loop
