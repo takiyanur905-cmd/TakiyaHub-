@@ -26,7 +26,7 @@ create index if not exists account_lifecycle_queue_idx
   where status in ('requested','approved','processing');
 create unique index if not exists account_lifecycle_one_open_request
   on public.account_lifecycle_requests(user_id)
-  where status in ('requested','approved','processing');
+  where status in ('requested','approved','processing') and request_type<>'admin_status_change';
 
 alter table public.account_lifecycle_requests enable row level security;
 revoke all on public.account_lifecycle_requests from public,anon,authenticated;
@@ -49,6 +49,14 @@ create policy account_lifecycle_owner_insert
     )
     and reviewed_by is null and reviewed_at is null
     and scheduled_for is null and completed_at is null
+    and (
+      (request_type in ('deletion','self_deactivation') and exists(
+        select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true
+      ))
+      or (request_type='reactivation' and exists(
+        select 1 from public.profiles p where p.id=auth.uid() and p.is_active=false
+      ))
+    )
   );
 
 drop policy if exists account_lifecycle_admin_insert on public.account_lifecycle_requests;
