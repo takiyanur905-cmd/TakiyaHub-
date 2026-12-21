@@ -174,7 +174,7 @@ values
  ('84000000-0000-0000-0000-000000000002','takiya-product-files',
   '84000000-0000-0000-0000-000000000002/unused.pdf','unused.pdf','application/pdf',100,
   '83000000-0000-0000-0000-000000000001');
-do $ begin
+do $$ begin
   if exists(select 1 from public.account_deletion_product_files_to_remove
     where product_id='84000000-0000-0000-0000-000000000001') then
     raise exception 'Deletion cleanup selected a file with a completed buyer order';
@@ -183,18 +183,18 @@ do $ begin
     where product_id='84000000-0000-0000-0000-000000000002') then
     raise exception 'Deletion cleanup did not select an unpurchased product file';
   end if;
-end $;
+end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $ begin
+do $$ begin
   if not public.can_read_digital_product_file('84000000-0000-0000-0000-000000000001') then
     raise exception 'Buyer lost storage read entitlement after seller deletion';
   end if;
   if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000001')) then
     raise exception 'Buyer lost download file entitlement after seller deletion';
   end if;
-end $;
+end $$;
 reset role;
 
 rollback;
