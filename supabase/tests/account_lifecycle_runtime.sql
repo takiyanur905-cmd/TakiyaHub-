@@ -134,5 +134,68 @@ do $$ begin
   end;
 end $$;
 
+
+reset role;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into auth.users(id,raw_user_meta_data) values
+ ('83000000-0000-0000-0000-000000000001','{"display_name":"Deleted Digital Seller"}')
+on conflict(id) do nothing;
+update public.profiles set role='seller',is_active=false
+ where id='83000000-0000-0000-0000-000000000001';
+insert into public.account_lifecycle_requests(
+ user_id,request_type,status,reason,reviewed_by,reviewed_at,scheduled_for,completed_at
+) values (
+ '83000000-0000-0000-0000-000000000001','deletion','completed',
+ 'Seller deletion completed','82000000-0000-0000-0000-000000000001',now(),now()-interval '30 days',now()
+);
+insert into public.products(
+ id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
+) values
+ ('84000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000001',
+  'Archived paid ebook','archived-paid-ebook','A test digital product summary',
+  'A test product description','ebooks',1000,'BDT','digital_file','archived'),
+ ('84000000-0000-0000-0000-000000000002','83000000-0000-0000-0000-000000000001',
+  'Unused digital file','unused-digital-file','A second test product summary',
+  'A second test product description','ebooks',1000,'BDT','digital_file','archived');
+insert into public.orders(id,customer_id,status,currency,subtotal_minor,total_minor)
+values('85000000-0000-0000-0000-000000000001',
+ '81000000-0000-0000-0000-000000000001','completed','BDT',1000,1000);
+insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+values('85000000-0000-0000-0000-000000000001',
+ '84000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000001',
+ 'Archived paid ebook',1000,1,1000);
+insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
+values('85000000-0000-0000-0000-000000000001','test','account-lifecycle-entitlement',1000,'BDT','verified');
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values
+ ('84000000-0000-0000-0000-000000000001','takiya-product-files',
+  '84000000-0000-0000-0000-000000000001/paid.pdf','paid.pdf','application/pdf',100,
+  '83000000-0000-0000-0000-000000000001'),
+ ('84000000-0000-0000-0000-000000000002','takiya-product-files',
+  '84000000-0000-0000-0000-000000000002/unused.pdf','unused.pdf','application/pdf',100,
+  '83000000-0000-0000-0000-000000000001');
+do $ begin
+  if exists(select 1 from public.account_deletion_product_files_to_remove
+    where product_id='84000000-0000-0000-0000-000000000001') then
+    raise exception 'Deletion cleanup selected a file with a completed buyer order';
+  end if;
+  if not exists(select 1 from public.account_deletion_product_files_to_remove
+    where product_id='84000000-0000-0000-0000-000000000002') then
+    raise exception 'Deletion cleanup did not select an unpurchased product file';
+  end if;
+end $;
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
+do $ begin
+  if not public.can_read_digital_product_file('84000000-0000-0000-0000-000000000001') then
+    raise exception 'Buyer lost storage read entitlement after seller deletion';
+  end if;
+  if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000001')) then
+    raise exception 'Buyer lost download file entitlement after seller deletion';
+  end if;
+end $;
+reset role;
+
 rollback;
 select 'Account lifecycle runtime tests passed' as result;
