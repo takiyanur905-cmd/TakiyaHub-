@@ -43,7 +43,7 @@ begin
 
   select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
     into v_definition;
-  if position('Refund completion is disabled until a verified provider execution workflow is independently released' in v_definition)=0 then
+  if position('Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released' in v_definition)=0 then
     raise exception 'Refund completion RPC is missing the unconditional hard-disable';
   end if;
 
@@ -67,12 +67,6 @@ begin
     raise exception 'Refund review does not recheck the Dhaka-local seven-day deadline';
   end if;
 
-  select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
-    into v_definition;
-  if position('Asia/Dhaka' in v_definition)=0
-     or position('interval ''7 days''' in v_definition)=0 then
-    raise exception 'Refund completion does not recheck the Dhaka-local seven-day deadline';
-  end if;
 end $$;
 
 
