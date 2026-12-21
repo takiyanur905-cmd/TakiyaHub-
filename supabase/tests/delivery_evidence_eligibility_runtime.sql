@@ -184,21 +184,21 @@ select public.seller_record_service_event(
  (select item_id from delivery_test_items where kind='service'),
  'started','Seller began service delivery'
 );
-do $$
+do $service_duplicate$
+declare
+ v_message text;
 begin
- begin
-   perform public.seller_record_service_event(
-    (select item_id from delivery_test_items where kind='service'),
-    'started','Duplicate service start attempt');
-   raise exception 'Duplicate service start unexpectedly succeeded';
- exception when others then
-   if sqlerrm='Duplicate service start unexpectedly succeeded' then raise; end if;
-   if sqlerrm not like '%already been started%' then raise; end if;
- end;
-end $$;
+ perform public.seller_record_service_event(
+  (select item_id from delivery_test_items where kind='service'),
+  'started','Duplicate service start attempt');
+ raise exception 'Duplicate service start unexpectedly succeeded';
+exception when others then
+ get stacked diagnostics v_message = message_text;
+ if v_message='Duplicate service start unexpectedly succeeded' then raise; end if;
+ if v_message not like '%already been started%' then raise; end if;
+end $service_duplicate$;
 select public.seller_record_service_event(
- (select oi.id from public.order_items oi
-   where oi.order_id=(select order_id from delivery_test_orders where kind='service')),
+ (select item_id from delivery_test_items where kind='service'),
  'completed','Seller completed service delivery','evidence:service-completion-0001'
 );
 reset role;
