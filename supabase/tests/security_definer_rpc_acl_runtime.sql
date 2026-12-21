@@ -95,8 +95,17 @@ declare
     to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
+  expected_backend_signatures regprocedure[] := array[
+    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
+    to_regprocedure('public.record_digital_access_grant(uuid,text,text)')
+  ];
   bad record;
 begin
+  if array_position(expected_signatures,null) is not null
+     or array_position(expected_backend_signatures,null) is not null then
+    raise exception 'SECURITY DEFINER signature allowlist contains an unresolved function';
+  end if;
+
   for bad in
     select p.oid::regprocedure as signature,
            p.proname,
