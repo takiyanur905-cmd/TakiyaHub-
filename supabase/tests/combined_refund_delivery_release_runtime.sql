@@ -65,6 +65,6 @@ begin
       raise;
     end if;
   end;
-end $;
+end $$;
 
 select 'combined delivery/refund fail-closed runtime checks passed' as result;
