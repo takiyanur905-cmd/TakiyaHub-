@@ -396,7 +396,7 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='get_entitled_product_file'
       and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
-      and pg_get_functiondef(p.oid) like '%pr.status=''verified''%'
+      and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
       and pg_get_functiondef(p.oid) like '%p.status=''published''%'
       and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
       and pg_get_functiondef(p.oid) like '%seller_profile.is_active=true%'
