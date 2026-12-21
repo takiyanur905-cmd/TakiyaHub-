@@ -55,7 +55,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
 select public.deactivate_own_account('I want to temporarily close my account');
-do $ begin
+do $$ begin
   if (select is_active from public.profiles where id=auth.uid()) is distinct from false then
     raise exception 'Owner self-deactivation did not disable the profile';
   end if;
@@ -63,7 +63,7 @@ do $ begin
     where user_id=auth.uid() and request_type='self_deactivation' and status='completed') then
     raise exception 'Owner self-deactivation was not audited';
   end if;
-end $;
+end $$;
 select public.request_account_reactivation('Please restore my account after temporary closure');
 reset role;
 set local role authenticated;
