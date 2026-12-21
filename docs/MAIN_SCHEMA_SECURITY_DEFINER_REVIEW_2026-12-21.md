@@ -24,7 +24,7 @@ Reviewed privileged routines include:
   after provider webhook signature and amount verification.
 - `admin_review_seller_payout` — authenticated active admin, row lock,
   separate approver/payer, ledger balance and transfer-reference checks.
-- Refund request/review/settlement routines in migration 011.
+- Refund request/review/settlement routines in forward-only migration `20261221100000`.
 
 All reviewed SECURITY DEFINER routines set an empty search_path and use
 schema-qualified application objects. Browser-facing privileged RPC grants
@@ -42,7 +42,7 @@ administrator had actually confirmed settlement in an authenticated session.
 A backend bug could therefore pass another admin's UUID and bypass the
 maker-checker evidence boundary.
 
-**Correction:** migration 011 now adds a private, immutable
+**Correction:** forward-only refund migration `20261221100000` adds a private, immutable
 `refund_settlement_confirmations` record. A distinct active finance admin
 must call `confirm_order_refund_settlement(uuid)` through an authenticated
 session. The service-role settlement RPC now requires its supplied actor to
@@ -91,6 +91,6 @@ Seller NET accounting and other changes after migration 010, while migration
 011 refund lifecycle is not yet applied there. The branch's disposable CI
 currently validates the repository's eleven-file canonical migration set; it
 does not establish compatibility with every later live Main migration.
-Therefore migration 011 must not be applied to live Main until a schema
+Therefore migration `20261221100000` must not be applied to live Main until a schema
 reconciliation/rebase and disposable integration test against the current live
 migration chain have passed. No live schema was changed during this inspection.
