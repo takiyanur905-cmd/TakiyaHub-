@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 -- Least-privilege browser grant/default-privilege regression checks.
 -- Run only in the disposable full-schema PostgreSQL CI database, after
--- order_write_privilege_hardening.sql. This test creates and drops probe objects.
+-- order_write_privilege_hardening.sql. Probe objects are rolled back.
 
 begin;
 
@@ -19,7 +19,11 @@ begin
     raise exception 'New public table inherited browser grants';
   end if;
   if has_sequence_privilege('anon','public.__least_privilege_probe_sequence','USAGE')
-     or has_sequence_privilege('authenticated','public.__least_privilege_probe_sequence','USAGE') then
+     or has_sequence_privilege('anon','public.__least_privilege_probe_sequence','SELECT')
+     or has_sequence_privilege('anon','public.__least_privilege_probe_sequence','UPDATE')
+     or has_sequence_privilege('authenticated','public.__least_privilege_probe_sequence','USAGE')
+     or has_sequence_privilege('authenticated','public.__least_privilege_probe_sequence','SELECT')
+     or has_sequence_privilege('authenticated','public.__least_privilege_probe_sequence','UPDATE') then
     raise exception 'New public sequence inherited browser grants';
   end if;
   if has_function_privilege('anon','public.__least_privilege_probe_function()','EXECUTE')
