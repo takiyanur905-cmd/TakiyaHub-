@@ -23,6 +23,10 @@ for (const rejected of ['text/plain', 'application/jsonp', 'application/xml']) {
 if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('headers.set("Access-Control-Allow-Origin", "*")')) {
   throw new Error('Wildcard CORS origin is forbidden');
 }
+if (edge.includes('await req.text()') || !edge.includes('async function readBodyBounded') ||
+    !edge.includes('reader.cancel()') || !edge.includes('total > maxBytes')) {
+  throw new Error('Edge validator must enforce the request-body limit while streaming, before buffering the full body');
+}
 if (!app.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})")) {
   throw new Error('Digital upload must invoke trusted byte validation before it can be accepted');
 }
@@ -33,7 +37,7 @@ const runtime = fs.readFileSync(runtimePath,'utf8');
 const requiredEdge = [
   'ALLOWED_ORIGIN', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
   'req.headers.get("Origin") !== allowedOrigin', 'Content-Type must be application/json',
-  'Request body too large',
+  'Request body too large', 'readBodyBounded(req, 1024)', 'reader.read()', 'reader.cancel()',
   'auth.getUser()', 'SUPABASE_SERVICE_ROLE_KEY', 'admin.storage.from(file.bucket_id).download',
   'blob.size !== Number(file.byte_size)', 'admin.schema("storage").from("objects")',
   'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
