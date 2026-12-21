@@ -547,7 +547,7 @@ begin
       raise exception 'unexpected over-reservation rejection: %',v_message;
     end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- A payout request reserves the seller's remaining 300 paisa. A new refund
@@ -566,7 +566,7 @@ select public.admin_review_refund(
  '40000000-0000-0000-0000-000000000006','approved','Approve pending payout reservation regression'
 );
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
-do $test$
+do $$
 declare v_message text;
 begin
  begin
@@ -583,7 +583,7 @@ begin
   end if;
  end;
 end
-$test$;
+$$;
 reset role;
 
 rollback;
