@@ -2,7 +2,7 @@
 -- Do not apply to Live until this draft has been reviewed and approved.
 
 create or replace function public.get_seller_payable_summary()
-returns table(currency char(3), accrued_payable_minor bigint)
+returns table(currency character, accrued_payable_minor bigint)
 language plpgsql
 stable
 security definer
