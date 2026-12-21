@@ -145,7 +145,7 @@ insert into public.account_lifecycle_requests(
  'Missing refund schema must block deletion','82000000-0000-0000-0000-000000000001',
  now(),now()-interval '31 days'
 );
-do $ begin
+do $missing_refund_schema$ begin
   begin
     perform public.prepare_account_deletion(
       (select id from public.account_lifecycle_requests
@@ -161,7 +161,7 @@ do $ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
     raise exception 'Deletion changed account status before refund schema validation';
   end if;
-end $;
+end $missing_refund_schema$;
 insert into auth.users(id,raw_user_meta_data) values
  ('83000000-0000-0000-0000-000000000001','{"display_name":"Deleted Digital Seller"}')
 on conflict(id) do nothing;
