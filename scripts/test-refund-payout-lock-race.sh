@@ -3,7 +3,7 @@ set -euo pipefail
 export PGPASSWORD=postgres
 DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 
-"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select pg_sleep(0.35); select public.admin_complete_refund_request('78000000-0000-0000-0000-000000000006','REFUND-PAYOUT-RACE-001','Provider confirmed while payout settles')" >/tmp/ref-payout-refund.log 2>&1 &
+"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select pg_sleep(0.35); select public.admin_complete_refund_request('78000000-0000-0000-0000-000000000006','REFUND-PAYOUT-RACE-001','Provider confirmed while payout settles')" >/tmp/ref-payout-refund.log 2>&1 &
 p1=$!
 "${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select pg_sleep(0.35); select public.admin_review_seller_payout((select id from public.seller_payout_requests where seller_id='11000000-0000-0000-0000-000000000001' and amount_minor=7000 and seller_note='Refund/payout lock race; exact pre-refund Seller Payable balance' and status='approved' order by created_at desc limit 1),'mark_paid',null,'REFUND-PAYOUT-RACE-TRANSFER-001')" >/tmp/ref-payout-settle.log 2>&1 &
 p2=$!
