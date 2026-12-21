@@ -263,3 +263,23 @@ Release gate:
 - Signed URL issuance rechecks current customer entitlement and clean validation status; direct Storage access is tested separately.
 - Verify per-seller quotas, concurrent upload isolation, rate limits, parser limits, audit metadata, and orphan cleanup.
 - No paid malware-scanning provider may be connected until setup/monthly/per-file costs and privacy terms are disclosed and explicitly approved.
+
+### 2026-12-21 source-level lock-order review — additional concurrency gates
+
+A read-only inspection of the current primary-project function definitions was compared with the refund drafts. This is source-level evidence only; it is not a concurrency test.
+
+| Operation | Relevant lock order observed | Interaction |
+|---|---|---|
+| `request_order_refund` | order row → existing refund row (idempotency retry) → payment row | Same order-first prefix as completion; order lock serializes competing requests for one order. |
+| `admin_complete_refund_request` | order row → refund row → payment row → seller liability rows in seller UUID order | Serializes completion against requests for the same order and against payout balance changes on each seller account. |
+| `record_verified_order_payment` | order row → seller liability account upsert(s), seller UUID order | Same order-first pattern; a refund cannot complete against an order while its payment-posting transaction still owns the order lock. |
+| `request_seller_payout` | seller liability account row → read balance/reservations → insert payout request | Shares the seller-account serialization point with refund completion. |
+| `admin_review_seller_payout` mark-paid | payout request row → seller liability account row → journal | Refund completion does not lock payout-request rows, so this observed pair has no reverse lock edge in the current function bodies; both serialize at the seller account. |
+
+**Additional execution gates (not run):**
+- **C-07 — refund completion vs payout mark-paid:** run two sessions against one seller, with an already-approved payout. Assert one serial order, exact final Seller Payable, no payout beyond the post-refund balance, and no double debit.
+- **C-08 — refund completion vs payment posting:** use a controlled fixture and two sessions; verify order-row serialization prevents a refund from completing against an order while payment posting is still in flight. A paid order must retain its exact payment/ledger reconciliation.
+- **C-09 — multi-seller account acquisition:** verify the database actually acquires seller liability row locks in seller UUID order under the deployed query plan; do not treat the SQL `ORDER BY` text alone as runtime proof.
+- Record lock waits and transaction outcomes. Safe transaction aborts are acceptable; incorrect payable, duplicate journal, or payment mismatch is not.
+
+**Source-level conclusion:** the inspected functions share compatible order/account serialization points; no direct payout-request-row/account-row lock cycle was identified in these bodies. This does not prove absence of deadlocks involving triggers, constraints, other RPCs, or runtime query plans. All C-07–C-09 tests remain NOT RUN.
