@@ -158,7 +158,7 @@ jobs:
       - name: Apply proposed refund lifecycle migration to disposable Main-compatible schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220001100_order_refund_lifecycle.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221100000_order_refund_lifecycle.sql
       - name: Run read-only legacy payout preflight on disposable schema
         env:
           PGPASSWORD: postgres
