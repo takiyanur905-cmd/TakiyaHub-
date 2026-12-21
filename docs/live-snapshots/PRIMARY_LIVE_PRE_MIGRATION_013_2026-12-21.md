@@ -3,7 +3,7 @@
 Project: `botosranvfrifjfudbtc` (TakiyaHub, Free plan, PostgreSQL 17.12, ACTIVE_HEALTHY).
 
 ## Backup limitation
-The project is on the Free plan. Supabase documents automated daily database backups for Pro/Team/Enterprise; Free projects should export with `supabase db dump` and retain off-site copies. No database password/CLI dump or backup-download capability is available in this session. This is therefore a targeted pre-change snapshot and compensation script, **not a full database backup**. The migration is a single transactional SQL migration; if it fails, its transaction rolls back. Do not treat this targeted snapshot as a general restore point.
+The project is on the Free plan. Supabase documents automated daily database backups for Pro/Team/Enterprise; Free projects should export with `supabase db dump` and retain off-site copies. No database password/CLI dump or backup-download capability was available in this session. This is therefore a targeted pre-change snapshot and compensation script, **not a full database backup**. The migration is a single transactional SQL migration; if it fails, its transaction rolls back. Do not treat this targeted snapshot as a general restore point.
 
 ## Pre-change data inventory
 - profiles: 0
@@ -35,7 +35,7 @@ The project is on the Free plan. Supabase documents automated daily database bac
 
 ## Compensation rollback
 The exact previous payment-posting function body, original grant boundary, and guarded removal of the new unreferenced account 2200 are preserved in:
-`supabase/ops/rollback/20261221000100_restore_previous_payment_posting.sql`.
+`supabase/ops/rollback/20261221080816_restore_previous_payment_posting.sql`.
 
 This compensation rollback does not remove the migration-history row and must not be run after new payment ledger entries are posted without separately reconciling those entries.
 
