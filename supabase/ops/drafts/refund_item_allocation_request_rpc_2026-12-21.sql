@@ -39,6 +39,7 @@ declare
   v_amount bigint;
   v_item_count integer;
   v_exception_count integer;
+  v_standard_count integer;
   v_unknown_count integer;
   v_review_class text;
   v_bad_count integer;
@@ -124,9 +125,13 @@ begin
     raise exception 'Legacy unknown-delivery items cannot be refunded automatically';
   end if;
 
-  -- An exception line is accepted only into an explicit exception-review
-  -- request. It is never silently treated as standard eligibility.
-  v_review_class:=case when v_exception_count>0
+  -- A request may contain only one eligibility class. Do not let an exception
+  -- line silently pull otherwise-standard items into the same review/refund.
+  v_standard_count:=v_item_count-v_exception_count;
+  if v_exception_count>0 and v_standard_count>0 then
+    raise exception 'Standard and exception-review item allocations cannot be mixed';
+  end if;
+  v_review_class:=case when v_exception_count=v_item_count
     then 'exception_review' else 'standard' end;
 
   if v_review_class='standard' then
@@ -174,9 +179,18 @@ begin
   returning id into v_refund_id;
 
   insert into public.refund_request_items(
-    refund_request_id,order_item_id,seller_id,amount_minor
+    refund_request_id,order_item_id,seller_id,
+    delivery_type_snapshot,eligibility_class,amount_minor
   )
-  select v_refund_id,oi.id,oi.seller_id,x.amount_minor
+  select v_refund_id,oi.id,oi.seller_id,oi.delivery_type_snapshot,
+    case when exists(select 1 from public.digital_access_grants dag
+        where dag.order_item_id=oi.id)
+      or exists(select 1 from public.service_delivery_events sde
+        where sde.order_item_id=oi.id
+          and sde.event_type in ('started','completed'))
+      or (oi.delivery_type_snapshot='service' and v_order.status='completed')
+      then 'exception_review' else 'standard' end,
+    x.amount_minor
   from jsonb_to_recordset(p_allocations)
     as x(order_item_id uuid,amount_minor bigint)
   join public.order_items oi
