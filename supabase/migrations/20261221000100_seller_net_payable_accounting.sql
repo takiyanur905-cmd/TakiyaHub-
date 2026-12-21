@@ -64,7 +64,11 @@ begin
      or upper(trim(p_currency)) <> 'BDT'
      or p_amount_minor <= 0
      or p_commission_minor < 0
-     or p_commission_minor <> p_amount_minor then
+     or p_commission_minor > p_amount_minor then
+    raise exception 'Invalid verified payment or Seller NET details';
+  end if;
+
+  if p_commission_minor <> p_amount_minor then
     raise exception 'Initial 0% commission policy requires total Seller NET to equal captured amount';
   end if;
 
