@@ -54,6 +54,21 @@ if (!requestSql.includes("rr.status in ('requested','approved','completed')") ||
     !requestSql.includes('v_payment.amount_minor-v_reserved_payment')) {
   failures.push('Item-level refund requests must reserve the remaining captured payment balance across all active item requests');
 }
+if (!requestSql.includes('jsonb_array_length(p_allocations)<>1') ||
+    !requestSql.includes('Each refund request must target exactly one order item')) {
+  failures.push('Each customer refund request must be restricted to exactly one order item');
+}
+if (!requestSql.includes("oi.delivery_type_snapshot='digital_file'") ||
+    !requestSql.includes('Digital product refund requests must be submitted within 7 days')) {
+  failures.push('The seven-day deadline must apply to digital items even in exception review');
+}
+if (!sql.includes('Digital product refund request was filed after the seven-day deadline')) {
+  failures.push('Admin review must independently revalidate the seven-day digital-product deadline');
+}
+if (!sql.includes('where rri.refund_request_id=v_refund.id)<>1') ||
+    !sql.includes('v_allocation_count<>1')) {
+  failures.push('Admin review and Seller NET helper must reject requests containing more than one item');
+}
 if (!requestSql.includes('grant execute on function public.request_order_refund_items(uuid,jsonb,text)')) failures.push('Authenticated customer item-level refund request RPC must remain available');
 if (!requestSql.includes('revoke all on function public.request_order_refund(uuid,bigint,text)')) failures.push('Legacy amount-only refund request API must be revoked');
 if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\\)/i.test(requestSql)) {
