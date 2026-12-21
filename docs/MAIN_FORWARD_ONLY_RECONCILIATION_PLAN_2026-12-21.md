@@ -32,6 +32,9 @@
 3. Keep missing legacy SQL marked as unavailable; do not claim exact historical replay.
 
 ### Phase B — build a trustworthy disposable baseline
+
+**Progress (2026-12-21):** A read-only catalog fingerprint query and a captured Main catalog snapshot have now been added at `scripts/capture-main-catalog-fingerprint.sql` and `docs/MAIN_CATALOG_SNAPSHOT_2026-12-21.md`. The query was executed successfully against Main and reproduced the recorded 30-entry ledger, 14 RLS-enabled public tables, selected table/function fingerprints, 22 public RLS policies, private Storage bucket settings, and point-in-time row counts. This is a useful, repeatable source for a compatibility fixture, but it is **not itself a deployable fixture or a complete schema dump**.
+
 Choose one of two evidence-backed inputs:
 - **Preferred:** a Supabase backup/export tied to this exact Main project and captured at a known migration version, with its migration ledger and schema/data provenance.
 - **Alternative:** a catalog-derived disposable compatibility fixture generated from reviewed Main schema definitions and explicitly labelled as a schema snapshot, not a historical migration replay.
@@ -63,6 +66,6 @@ Only after the disposable fixture and all tests pass: request independent securi
 
 ## 4. Current disposition
 
-**Blocked before Phase B.** No trusted backup/export is exposed through the currently connected tool surface, and the exact first 16 historical SQL sources remain unavailable. A catalog-derived fixture may be pursued only if its output can be captured and reviewed without inventing schema or claiming exact replay. Until then, keep PR #5 Draft and unmerged.
+**Phase B partially unblocked; disposable fixture still pending.** No trusted backup/export is exposed through the currently connected tool surface, and the exact first 16 historical SQL sources remain unavailable. The catalog fingerprint query and snapshot are now captured and repeatable, but they omit role ownership, full grants, all dependencies, Supabase internal/auth/storage schemas, and data. Before using a catalog-derived fixture, create and review the complete dependency closure for the relevant marketplace, ledger, payout, auth, and Storage objects; then prove that the fixture accepts the forward-only refund migration and matches the captured Main contracts. Do not call this a historical replay. Until that fixture and the remaining release gates pass, keep PR #5 Draft and unmerged.
 
 This plan is not permission to change Main, merge, deploy, or initiate payments.
