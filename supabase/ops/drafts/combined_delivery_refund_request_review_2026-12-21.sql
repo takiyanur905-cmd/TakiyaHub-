@@ -627,10 +627,13 @@ begin
            from public.refund_request_items rri
           where rri.refund_request_id=v_refund.id)<>v_refund.amount_minor
      or exists(select 1 from public.refund_request_items rri
-       join public.order_items oi on oi.id=rri.order_item_id
+       left join public.order_items oi on oi.id=rri.order_item_id
        where rri.refund_request_id=v_refund.id
-         and (oi.order_id<>v_order.id or oi.seller_id<>rri.seller_id
-           or oi.delivery_type_snapshot='unknown')) then
+         and (oi.id is null or oi.order_id<>v_order.id
+           or oi.seller_id<>rri.seller_id
+           or oi.delivery_type_snapshot<>rri.delivery_type_snapshot
+           or oi.delivery_type_snapshot='unknown'
+           or rri.eligibility_class<>v_refund.review_class)) then
     raise exception 'Refund item allocations are missing or inconsistent';
   end if;
   if v_refund.review_class='standard' then
