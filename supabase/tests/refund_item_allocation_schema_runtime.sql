@@ -1,0 +1,70 @@
+-- Disposable PostgreSQL assertions for item-level refund allocation schema.
+-- This validates the fail-closed schema contract, not request/completion RPCs.
+do $$
+declare
+  v_rls boolean;
+  v_trigger boolean;
+begin
+  if to_regclass('public.refund_request_items') is null then
+    raise exception 'refund_request_items table is missing';
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='refund_request_items'
+      and column_name='order_item_id' and is_nullable='NO'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='refund_request_items'
+      and column_name='seller_id' and is_nullable='NO'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='refund_request_items'
+      and column_name='amount_minor' and is_nullable='NO'
+  ) then
+    raise exception 'required immutable item/seller/amount allocation fields are missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.refund_request_items'::regclass
+      and contype='u'
+      and pg_get_constraintdef(oid) like '%refund_request_id, order_item_id%'
+  ) then
+    raise exception 'duplicate item allocation per refund request is not prevented';
+  end if;
+
+  select relrowsecurity into v_rls
+  from pg_class where oid='public.refund_request_items'::regclass;
+  if v_rls is distinct from true then
+    raise exception 'refund item allocation RLS is not enabled';
+  end if;
+
+  if has_table_privilege('anon','public.refund_request_items','select')
+     or has_table_privilege('anon','public.refund_request_items','insert')
+     or has_table_privilege('authenticated','public.refund_request_items','insert')
+     or has_table_privilege('authenticated','public.refund_request_items','update')
+     or has_table_privilege('authenticated','public.refund_request_items','delete') then
+    raise exception 'browser/anon role has an unexpected refund allocation table privilege';
+  end if;
+
+  select exists (
+    select 1 from pg_trigger
+    where tgrelid='public.refund_request_items'::regclass
+      and tgname='refund_request_items_immutable'
+      and not tgisinternal
+  ) into v_trigger;
+  if not v_trigger then
+    raise exception 'append-only allocation mutation guard is missing';
+  end if;
+
+  if has_function_privilege('authenticated',
+       'public.guard_refund_request_item_immutable()','execute')
+     or has_function_privilege('anon',
+       'public.guard_refund_request_item_immutable()','execute') then
+    raise exception 'browser role can execute internal allocation guard';
+  end if;
+end
+$$;
+
+select 'item-level refund allocation schema assertions passed' as result;
