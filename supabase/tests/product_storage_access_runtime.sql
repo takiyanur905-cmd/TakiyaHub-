@@ -57,7 +57,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000005',false);
-insert into storage.objects(id,bucket_id,name) values
+insert into storage.objects(id,bucket_id,name,metadata) values
  ('51000000-0000-0000-0000-000000000042','takiya-product-files',
   '72000000-0000-0000-0000-000000000042/storage-b.pdf',
   '{"mimetype":"application/pdf","size":1024}'::jsonb);
