@@ -102,7 +102,9 @@ All amounts are integer minor units. Do not introduce or assume a commission per
 | AC-12 | Completed refund replay | No second ledger transaction or ledger entries |
 | AC-13 | Cumulative completed refund exceeds payment | Rejected |
 | AC-14 | Payment status after partial completion | `partially_refunded` |
-| AC-15 | Payment status after full cumulative completion | `refunded` |\n| AC-16 | Reuse same external provider refund reference on a different request | Rejected by normalized unique index, including case/outer-space variants |\n| AC-17 | Order item sum differs from subtotal/total, or commission is outside 0..subtotal | Completion rejected before allocation or ledger writes |
+| AC-15 | Payment status after full cumulative completion | `refunded` |
+| AC-16 | Reuse same external provider refund reference on a different request | Rejected by normalized unique index, including case/outer-space variants |
+| AC-17 | Order item sum differs from subtotal/total, or commission is outside 0..subtotal | Completion rejected before allocation or ledger writes |
 
 For every successful completion, independently recompute:
 - original seller gross from `order_items`;
@@ -171,6 +173,7 @@ Run these only in an isolated disposable database with fixture data and two or m
 - Two admins/sessions attempt to complete the same processing refund.
 - Exactly one journal transaction and one completion event must exist.
 - A retry with identical provider details is a no-op.
+- Two different refunds race using the same external provider reference; the normalized unique index permits only one.
 
 ### C-04 — refund completion versus payout reservation
 - Run refund completion and seller payout request concurrently for the same seller.
