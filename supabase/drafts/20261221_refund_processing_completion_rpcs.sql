@@ -84,6 +84,7 @@ declare
   v_total_commission_delta bigint := 0;
   v_total_refunded bigint;
   v_current_total bigint;
+  v_original_order_gross bigint;
   v_account_count integer;
   v_expected_accounts integer;
 begin
@@ -138,6 +139,32 @@ begin
      or v_payment.currency <> 'BDT'
      or v_order.currency <> 'BDT' then
     raise exception 'Payment and order totals do not reconcile';
+  end if;
+
+  -- Recheck the same invariant enforced by payment posting. Refund commission
+  -- allocation must never divide by a mismatched or zero order subtotal.
+  select coalesce(sum(oi.line_total_minor),0)::bigint
+    into v_original_order_gross
+    from public.order_items oi
+   where oi.order_id = v_order.id;
+  if v_original_order_gross <= 0
+     or v_original_order_gross <> v_order.subtotal_minor
+     or v_order.total_minor <> v_order.subtotal_minor
+     or v_order.commission_minor < 0
+     or v_order.commission_minor > v_order.subtotal_minor then
+    raise exception 'Order lines, subtotal, total, or commission do not reconcile';
+  end if;
+
+  -- Friendly duplicate detection; the schema's unique normalized index is the
+  -- concurrency-safe final guard if two requests race with the same reference.
+  if exists (
+    select 1
+      from public.refund_requests other_refund
+     where other_refund.id <> v_refund.id
+       and lower(trim(other_refund.provider_refund_reference))
+           = lower(trim(p_provider_refund_reference))
+  ) then
+    raise exception 'Provider refund reference has already been used';
   end if;
 
   select coalesce(sum(rl.gross_refund_minor),0)::bigint
