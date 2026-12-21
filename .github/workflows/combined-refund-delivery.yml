@@ -1,0 +1,58 @@
+name: Combined delivery and refund draft runtime gate
+on:
+  push:
+    branches: [fix/seller-payable-net-earnings]
+  pull_request:
+    branches: [main]
+jobs:
+  combined-refund-delivery-postgres-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Bootstrap disposable Supabase Auth and Storage catalog stubs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
+      - name: Apply canonical migrations 001 through 014 in order
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql supabase/migrations/20261220001100_profiles_self_update_column_grants.sql supabase/migrations/20261220001200_seller_application_legal_documents.sql supabase/migrations/20261221080816_seller_net_payable_accounting.sql; do
+            echo "Applying $migration"
+            psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
+      - name: Seed verified-payment fixtures on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Apply combined delivery and refund review draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql
+      - name: Run delivery evidence, access-grant and refund-reservation runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
+      - name: Verify combined refund completion remains hard-disabled and ungranted
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/combined_refund_delivery_release_runtime.sql
