@@ -12,7 +12,7 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 update refund_test_ids set payout_a=
- public.request_seller_payout(9000,'withdraw before refund debt recovery test');
+ public.request_seller_payout(4000,'withdraw before refund debt recovery test');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
