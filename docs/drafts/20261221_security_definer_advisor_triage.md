@@ -59,3 +59,24 @@ Revoking EXECUTE from all 14 would break expected customer/seller RPCs and may b
 ## Release decision
 
 No automatic grant revocations were made. No SQL fix is applied to production. The next safe step is to build a function-by-function ACL matrix from exact proacl and frontend call sites, then draft only narrowly scoped changes. Keep all live operations gated until isolated role-based tests pass.
+
+## Exact ACL and dependency verification (read-only)
+
+For each of the 14 Advisor findings, catalog ACL was exactly:
+- Owner: postgres
+- EXECUTE: postgres and authenticated
+- PUBLIC EXECUTE: false
+- anon EXECUTE: false
+- search_path: empty
+
+No extra PUBLIC or anon grant was found on these 14 functions. The app.js frontend directly calls the following RPCs: get_seller_payable_summary, get_seller_order_items, get_entitled_product_file, create_order, apply_as_seller, request_seller_payout, cancel_seller_payout_request, cancel_unpaid_order, admin_review_seller_payout, admin_advance_order, review_seller_application, and review_product_listing.
+
+The two helpers are not called directly by app.js:
+- is_admin() is referenced by numerous RLS policies on profiles, seller_applications, products, orders, order_items, ledger tables, payment_records, product_files, seller payout tables/events, order status events, seller application documents, and Storage objects.
+- can_read_digital_product_file(text) is referenced by the Storage object read policy.
+
+**ACL conclusion:** Do not revoke authenticated EXECUTE from is_admin() or can_read_digital_product_file() as a superficial response to the warning; their RLS policy call sites need function execution permission. Do not revoke from the 12 frontend RPCs either. The current ACL already excludes PUBLIC and anon. No grant-change SQL Draft is justified by this evidence.
+
+## Corrected risk classification
+
+The 14 findings are 12 application RPCs called from app.js plus 2 policy helpers. Among the 12 app RPCs, four are admin-only (admin_advance_order, admin_review_seller_payout, review_product_listing, review_seller_application), and eight are customer/seller workflows or reads. Both helpers are boolean authorization functions. The generic Advisor warning is therefore expected for this architecture; the main remaining work is role-based negative testing and function-specific logic review, not blanket revocation.
