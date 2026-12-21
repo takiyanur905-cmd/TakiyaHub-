@@ -248,13 +248,25 @@ end $$;
 reset role;
 
 -- Legacy order items default to unknown and must not be accepted as service evidence.
--- Make this disposable legacy fixture paid so the RPC reaches the delivery-type guard.
-do $legacy_fixture$
+-- Create an isolated paid legacy fixture without any refund reservation.
+insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
+values('71000000-0000-0000-0000-000000000003',
+       '21000000-0000-0000-0000-000000000001','paid','BDT',10001,0,10001);
+insert into public.order_items(
+ order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor
+) values(
+ '71000000-0000-0000-0000-000000000003',
+ '72000000-0000-0000-0000-000000000001',
+ '11000000-0000-0000-0000-000000000001',
+ 'Legacy unknown delivery fixture',10001,1,10001
+);
+do $legacy_snapshot$
 begin
- update public.orders set status='paid'
-  where id='71000000-0000-0000-0000-000000000001';
- if not found then raise exception 'Legacy delivery fixture order is missing'; end if;
-end $legacy_fixture$;
+ if (select delivery_type_snapshot from public.order_items
+      where order_id='71000000-0000-0000-0000-000000000003')<>'unknown' then
+   raise exception 'Legacy fixture did not retain unknown delivery type';
+ end if;
+end $legacy_snapshot$;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
@@ -264,7 +276,7 @@ declare
 begin
  perform public.seller_record_service_event(
   (select id from public.order_items
-    where order_id='71000000-0000-0000-0000-000000000001' limit 1),
+    where order_id='71000000-0000-0000-0000-000000000003' limit 1),
   'started','Legacy unknown delivery must fail');
  raise exception 'Unknown legacy delivery type unexpectedly accepted';
 exception when others then
@@ -272,7 +284,7 @@ exception when others then
  if v_message='Unknown legacy delivery type unexpectedly accepted' then raise; end if;
  if v_message not like '%delivery type is unknown%' then raise; end if;
 end $legacy_delivery$;
-reset role;
+
 
 -- Customers cannot write audit rows or mint access grants through the RPC.
 set role authenticated;
