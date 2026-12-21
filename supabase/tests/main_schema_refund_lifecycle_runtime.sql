@@ -311,6 +311,10 @@ select public.record_verified_order_payment(
 );
 reset role;
 
+create temporary table refund_race_payment as
+select id as payment_id from public.payment_records
+where order_id='71000000-0000-0000-0000-000000000004';
+grant select on refund_race_payment to authenticated;
 create temporary table refund_race_ids(step integer primary key,refund_id uuid);
 grant select,insert on refund_race_ids to authenticated;
 set role authenticated;
@@ -318,12 +322,12 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 insert into refund_race_ids
 select 1,public.request_order_refund(
- (select id from public.payment_records where order_id='71000000-0000-0000-0000-000000000004'),
+ (select payment_id from refund_race_payment),
  4000,'concurrent refund A request'
 );
 insert into refund_race_ids
 select 2,public.request_order_refund(
- (select id from public.payment_records where order_id='71000000-0000-0000-0000-000000000004'),
+ (select payment_id from refund_race_payment),
  6000,'concurrent refund B request'
 );
 reset role;
