@@ -319,9 +319,11 @@ begin
     where code='1000' and is_active and currency='BDT';
   if v_clearing is null then raise exception 'Payment clearing account is missing'; end if;
 
-  -- Reverse the cumulative pro-rata share of every original payment credit.
-  -- Largest remainder across seller payable + commission accounts guarantees
-  -- that all component deltas add to this exact refund amount in BDT poisha.
+  -- Reverse the cumulative pro-rata share of EVERY positive credit component
+  -- in the original payment journal. This includes seller payable and any
+  -- retained-liability/commission components; never silently leave part of a
+  -- captured customer payment unreversed. Largest remainder makes the deltas
+  -- add to this exact refund amount in BDT poisha.
   for v_component in
     with original_components as (
       select e.account_id,sum(e.credit_minor)::bigint as original_minor
@@ -330,7 +332,6 @@ begin
       join public.ledger_accounts a on a.id=e.account_id
       where t.reference_type='order_payment' and t.reference_id=v_order_id
         and e.credit_minor>0
-        and (a.seller_id is not null or a.code='4000')
       group by e.account_id
     ), base as (
       select account_id,original_minor,
