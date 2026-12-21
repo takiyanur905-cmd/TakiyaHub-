@@ -139,7 +139,7 @@ end $$;
 
 -- Confirm the successful trusted access grant did not alter payment eligibility.
 set role service_role;
-do $
+do $assert$
 begin
  if not exists (
    select 1 from public.payment_records pr
@@ -148,7 +148,7 @@ begin
  ) then
    raise exception 'Digital fixture payment lost refundable status after successful access grant';
  end if;
-end $;
+end $assert$;
 reset role;
 
 -- A pending refund reserves the order: a later signed-URL grant must fail closed.
