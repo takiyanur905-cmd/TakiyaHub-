@@ -136,6 +136,37 @@ begin
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
 
+  -- Adversarially bypass the append-only trigger in this disposable test
+  -- schema to prove the internal calculator independently rejects tampering.
+  alter table public.refund_request_items disable trigger refund_request_items_immutable;
+  update public.refund_request_items
+     set delivery_type_snapshot='digital_file'
+   where refund_request_id=v_refund;
+  begin
+    perform public.calculate_refund_item_seller_net_deltas(v_refund);
+    raise exception 'Seller NET helper accepted a tampered delivery snapshot';
+  exception when others then
+    if sqlerrm='Seller NET helper accepted a tampered delivery snapshot' then raise; end if;
+    if sqlerrm not like '%snapshot, or eligibility linkage is inconsistent%' then raise; end if;
+  end;
+  update public.refund_request_items
+     set delivery_type_snapshot='service'
+   where refund_request_id=v_refund;
+  update public.refund_request_items
+     set eligibility_class='standard'
+   where refund_request_id=v_refund;
+  begin
+    perform public.calculate_refund_item_seller_net_deltas(v_refund);
+    raise exception 'Seller NET helper accepted a tampered eligibility class';
+  exception when others then
+    if sqlerrm='Seller NET helper accepted a tampered eligibility class' then raise; end if;
+    if sqlerrm not like '%snapshot, or eligibility linkage is inconsistent%' then raise; end if;
+  end;
+  update public.refund_request_items
+     set eligibility_class='exception_review'
+   where refund_request_id=v_refund;
+  alter table public.refund_request_items enable trigger refund_request_items_immutable;
+
   -- Both sellers have an independently started service item. The shared
   -- exception-review request must preserve each seller's NET reversal separately.
   v_refund:=public.request_order_refund_items(v_payment,
