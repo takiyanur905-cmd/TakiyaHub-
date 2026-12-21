@@ -106,7 +106,7 @@ Until every applicable box has evidence, status remains **NOT RELEASED**. Do not
 The canonical primary project is `botosranvfrifjfudbtc`. Its live migration history already contains Marketplace migrations 001–012. **Do not re-run migrations 001–012** and do not reset, drop, or recreate the project. The separate legacy Staging project (`gfayftyjrbpxnajxtcve`) is not schema-compatible with this Main-schema release and must not be treated as the staging target.
 
 Current branch artifacts and order:
-1. `supabase/migrations/20261221000100_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. It must be applied after live migrations 001–012.
+1. `supabase/migrations/20261221080816_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. It must be applied after live migrations 001–012.
 2. `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql` — refund request/review/completion ledger lifecycle draft. It targets the schema after migration 013 and remains a draft, not an active migration.
 3. `supabase/ops/drafts/product_storage_mime_allowlist_2026-12-21.sql` — private product bucket MIME metadata and product-file row constraint. It remains a draft.
 4. `supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql` — order-item delivery snapshot and evidence design. It remains a draft and needs a separate policy/security review before any activation. Digital delivery stays disabled.
