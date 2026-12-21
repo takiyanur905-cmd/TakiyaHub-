@@ -137,6 +137,20 @@ begin
  end if;
 end $$;
 
+-- Confirm the successful trusted access grant did not alter payment eligibility.
+set role service_role;
+do $
+begin
+ if not exists (
+   select 1 from public.payment_records pr
+   join delivery_test_payments dp on dp.payment_id=pr.id
+   where dp.kind='digital' and pr.status in ('verified','partially_refunded')
+ ) then
+   raise exception 'Digital fixture payment lost refundable status after successful access grant';
+ end if;
+end $;
+reset role;
+
 -- A pending refund reserves the order: a later signed-URL grant must fail closed.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
