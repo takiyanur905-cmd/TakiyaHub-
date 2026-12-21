@@ -12,22 +12,23 @@ update public.profiles set role='admin',is_active=true
 update public.profiles set is_active=false,updated_at=now()
  where role='admin' and id<>'82000000-0000-0000-0000-000000000001' and is_active=true;
 
--- Owner deactivation is allowed; direct owner reactivation is rejected.
+-- Customers cannot change their own account status; only an Admin can reactivate.
+update public.profiles set is_active=false
+ where id='81000000-0000-0000-0000-000000000001';
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-select public.deactivate_own_account('User requested temporary account closure');
-do $$ begin
-  if (select is_active from public.profiles where id=auth.uid()) is distinct from false then
-    raise exception 'Self-deactivation did not update the profile';
-  end if;
+do $ begin
   begin
     update public.profiles set is_active=true where id=auth.uid();
-    raise exception 'Owner unexpectedly reactivated their own account';
+    raise exception 'Customer unexpectedly changed their own account status';
   exception when others then
-    if sqlerrm='Owner unexpectedly reactivated their own account' then raise; end if;
+    if sqlerrm='Customer unexpectedly changed their own account status' then raise; end if;
   end;
-end $$;
+  if (select is_active from public.profiles where id=auth.uid()) is distinct from false then
+    raise exception 'Customer account status changed without Admin approval';
+  end if;
+end $;
 select public.request_account_reactivation('Please restore my account access');
 
 -- A customer cannot perform Admin actions.
