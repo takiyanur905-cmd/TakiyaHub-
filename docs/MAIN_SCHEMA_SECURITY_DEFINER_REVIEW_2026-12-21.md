@@ -2,10 +2,7 @@
 
 ## Scope and method
 
-Static review of the canonical Main-schema migrations 001–011 on branch
-`finance-settlement-main-schema`. This is a source review plus disposable CI
-coverage, not an independent third-party penetration test and not a live
-Supabase database advisor run.
+Static review of the canonical Main-schema migrations 001–010, four Main-specific compatibility sources, and forward-only refund migration `20261221100000` on branch `finance-settlement-main-schema`. This is a source review plus disposable CI coverage, not an independent third-party penetration test and not a live Supabase database advisor run.
 
 Reviewed privileged routines include:
 - `handle_new_user` — trigger-only Auth profile creation; copies only display
@@ -71,8 +68,7 @@ record confirmation for each refund before service-role settlement.
 The updated disposable runtime test covers authenticated second-admin
 confirmation, service-role-only settlement, refund idempotency, cumulative
 Largest Remainder allocation, balanced journals, and refund-after-payout debt.
-The corresponding GitHub Actions run must pass before this change is considered
-verified.
+The Main catalog compatibility assertions and full refund/payout runtime suite passed in GitHub Actions run `50829780788` on code commit `31a54c8c9acb83a4d3fb7c0655aacda79c7f2f4d`. The subsequent migration re-versioning is undergoing a fresh CI run; do not transfer the earlier result to a newer HEAD until that run passes.
 
 ## Read-only live Main-project comparison
 
@@ -86,11 +82,20 @@ checks). The linter warning alone does not establish an authorization bypass.
 The live project should retain these only where the authenticated API is
 intentional and the function body enforces the relevant owner/admin predicate.
 
-The live Main project's migration history includes later migrations for
-Seller NET accounting and other changes after migration 010, while migration
-011 refund lifecycle is not yet applied there. The branch's disposable CI
-currently validates the repository's eleven-file canonical migration set; it
-does not establish compatibility with every later live Main migration.
-Therefore migration `20261221100000` must not be applied to live Main until a schema
-reconciliation/rebase and disposable integration test against the current live
-migration chain have passed. No live schema was changed during this inspection.
+The live Main project has later applied Seller NET, seller legal-document, profile-grant, and product Storage changes after the canonical marketplace 001–010 set. The disposable CI fixture now applies the four recovered Main-specific compatibility sources and asserts the captured current marketplace catalog before applying refund version `20261221100000`. Run `50829780788` passed the full refund, payout, item-level download, and concurrency suite against that fixture. This is not a full historical replay: the first 16 legacy SQL sources and legacy game-wallet cleanup source remain unavailable. Migration `20261221100000` is not applied to Main. No live schema was changed during this inspection.
+
+
+## Focused refund SECURITY DEFINER review — forward-only version 20261221100000
+
+The five lifecycle RPCs and two download-entitlement helpers were reviewed in source:
+
+- `request_order_refund`: derives buyer from `auth.uid()`; locks the customer order and payment; validates order/payment state, item membership, BDT currency, positive amount and reason; caps cumulative requested/approved/settled amounts at both the order-item line total and captured payment.
+- `cancel_order_refund_request`: permits only the owning buyer to cancel a still-`requested` refund.
+- `admin_review_order_refund`: requires an active admin, rejects NULL/unsupported decisions, prevents self-review, and requires a substantive rejection reason.
+- `confirm_order_refund_settlement`: requires an active admin distinct from buyer and approver; records a private confirmation and makes same-admin retries idempotent.
+- `record_verified_order_refund`: requires the `service_role` JWT role, exact matching authenticated confirmer evidence, active admin attribution, an approved request, unique provider reference, captured-payment cap, balanced journal, and protection for outstanding seller payout reservations. Cumulative component allocation uses deterministic largest-remainder ordering by remainder then account ID.
+- `get_entitled_product_file` and `can_read_digital_product_file`: both require a current paid/partially-refunded order and exclude only the order item with a settled refund. Requests and approvals do not revoke access.
+
+All seven public RPC/helper functions use an empty search_path and schema-qualified objects. Browser roles cannot execute the service-role settlement RPC; browser table writes to refund history/allocations/confirmations remain revoked. Trigger-only history functions are not granted to browser roles.
+
+No additional source-level authorization flaw was identified in this pass. This is not an independent security review; the remaining blockers above still apply, particularly real provider verification, Supabase advisors, and deployed browser smoke tests.
