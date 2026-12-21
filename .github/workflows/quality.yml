@@ -172,6 +172,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Apply Main-schema refund lifecycle draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql
+      - name: Run Main-schema refund lifecycle and seller-debt runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_refund_lifecycle_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
