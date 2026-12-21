@@ -9,6 +9,7 @@ declare
   v_refund uuid;
   v_payload jsonb;
   v_total bigint;
+  v_seller_count integer;
 begin
   select id into v_payment from public.payment_records
    where order_id='71000000-0000-0000-0000-000000000001';
@@ -51,6 +52,14 @@ begin
     join public.order_items oi on oi.id=rri.order_item_id
     where rri.refund_request_id=v_refund and rri.seller_id<>oi.seller_id) then
     raise exception 'Seller snapshot does not match immutable order item seller';
+  end if;
+  select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
+    into v_seller_count,v_total
+    from public.calculate_refund_item_seller_net_deltas(v_refund);
+  if v_seller_count<>2 or v_total<>5000
+     or (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund)
+         where seller_net_reversal_minor<>2500)<>0 then
+    raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
 
   begin
