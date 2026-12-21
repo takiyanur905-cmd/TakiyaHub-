@@ -197,12 +197,12 @@ begin
     execute $maintain_check$
       select exists (
         select 1
-          from pg_class c
-          join pg_namespace n on n.oid=c.relnamespace
-         where n.nspname='public' and c.relkind in ('r','p')
+          from pg_class pc
+          join pg_namespace pn on pn.oid=pc.relnamespace
+         where pn.nspname='public' and pc.relkind in ('r','p')
            and (
-             has_table_privilege('anon',c.oid,'MAINTAIN')
-             or has_table_privilege('authenticated',c.oid,'MAINTAIN')
+             has_table_privilege('anon',pc.oid,'MAINTAIN')
+             or has_table_privilege('authenticated',pc.oid,'MAINTAIN')
            )
       )
     $maintain_check$ into has_maintain;
