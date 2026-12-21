@@ -214,6 +214,13 @@ begin
  if (select status from public.payment_records where order_id='71000000-0000-0000-0000-000000000001')<>'refunded' then
   raise exception 'fully refunded payment status was not recorded';
  end if;
+ if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'refunded' then
+  raise exception 'fully refunded order status was not recorded';
+ end if;
+ if not exists(select 1 from public.order_status_events
+   where order_id='71000000-0000-0000-0000-000000000001' and new_status='refunded') then
+  raise exception 'full refund did not create an order status audit event';
+ end if;
  select id into v_account from public.ledger_accounts
   where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability';
  select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
