@@ -5,7 +5,7 @@ DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 ORDER_ID="71000000-0000-0000-0000-000000000002"
 
 # Create a separate paid order in the disposable full-schema fixture.
-"${DB[@]}" -c "set role service_role; select set_config('request.jwt.claim.role','service_role',false); select public.record_verified_order_payment('${ORDER_ID}','test-provider','PAYMENT-REFUND-RACE-0001',5000,250,'BDT')"
+"${DB[@]}" -c "set role service_role; select set_config('request.jwt.claim.role','service_role',false); select public.record_verified_order_payment('${ORDER_ID}','test-provider','PAYMENT-REFUND-RACE-0001',5000,5000,'BDT')"
 
 # Refund requests are product-scoped: resolve the fixture's order item and pass
 # both order and item IDs to the current four-argument RPC.
