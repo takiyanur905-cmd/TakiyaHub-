@@ -1,0 +1,50 @@
+const fs = require('node:fs');
+
+const path = 'supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql';
+const requestPath = 'supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql';
+const sql = fs.readFileSync(path, 'utf8');
+const requestSql = fs.readFileSync(requestPath, 'utf8');
+const failures = [];
+
+function requireText(value, message) {
+  if (!sql.includes(value)) failures.push(message);
+}
+
+const serviceEvents = sql.indexOf('create table if not exists public.service_delivery_events');
+const digitalGrants = sql.indexOf('create table if not exists public.digital_access_grants');
+const refundRequests = sql.indexOf('create table if not exists public.refund_requests');
+const requestRpc = sql.indexOf('create or replace function public.request_order_refund');
+const completeRpc = sql.indexOf('create or replace function public.admin_complete_order_refund');
+
+if (!(serviceEvents >= 0 && digitalGrants > serviceEvents && refundRequests > digitalGrants && requestRpc > refundRequests && completeRpc > requestRpc)) {
+  failures.push('Combined draft dependency order must be service events, digital grants, refund tables, then refund RPCs');
+}
+
+requireText("add column if not exists delivery_type_snapshot text not null default 'unknown'", 'Historical delivery type must fail closed as unknown');
+requireText("check (delivery_type_snapshot in ('digital_file','service','unknown'))", 'Delivery type snapshot allowlist is missing');
+requireText('create unique index if not exists service_delivery_one_start_uq', 'Service start event must be unique');
+requireText('create unique index if not exists service_delivery_one_complete_uq', 'Service completion event must be unique');
+requireText('create table if not exists public.digital_access_grants', 'Digital access grant evidence table is missing');
+requireText("coalesce(auth.jwt()->>'role','') is distinct from 'service_role'", 'Digital grant RPC must require trusted backend JWT role');
+if (sql.includes("current_setting('request.jwt.claim.role'")) failures.push('Avoid deprecated/manual request JWT claim setting for backend role authorization');
+requireText('delivery_type_snapshot=\'unknown\'', 'Unknown historic delivery must remain ineligible');
+requireText("values(v_customer,'pending_payment','BDT',v_subtotal::bigint,0,v_subtotal::bigint)", 'Checkout must preserve the approved zero-commission contract');
+requireText('select rri.seller_id,sum(rri.amount_minor)::bigint', 'Item-level Seller NET reversal must aggregate allocated amounts by seller');
+requireText("raise exception 'Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released'", 'Refund completion must hard-fail closed');
+requireText('revoke all on function public.admin_complete_order_refund(uuid,text,text,text)', 'Refund completion EXECUTE must be revoked');
+if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) {
+  failures.push('Refund completion must not have an EXECUTE grant');
+}
+if (!requestSql.includes('grant execute on function public.request_order_refund_items(uuid,jsonb,text)')) failures.push('Authenticated customer item-level refund request RPC must remain available');
+if (!requestSql.includes('revoke all on function public.request_order_refund(uuid,bigint,text)')) failures.push('Legacy amount-only refund request API must be revoked');
+if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\\)/i.test(requestSql)) {
+  failures.push('Legacy amount-only refund request API must not have an EXECUTE grant');
+}
+requireText('grant execute on function public.admin_review_order_refund(uuid,text,text)', 'Admin refund review RPC must remain available for controlled review');
+
+if (failures.length) {
+  console.error('Combined refund/delivery release guard failed:');
+  for (const failure of failures) console.error(' - ' + failure);
+  process.exit(1);
+}
+console.log('Combined refund/delivery guard passed: dependencies ordered, historical delivery fails closed, and refund completion is unreachable and ungranted.');

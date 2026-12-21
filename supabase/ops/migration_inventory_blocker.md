@@ -1,96 +1,91 @@
-# TakiyaHub migration and live-database reconciliation
+# TakiyaHub live Marketplace schema and migration reconciliation
 
-**Status: BLOCKED — do not apply marketplace migrations to the connected Supabase project yet.**
+**Status: Marketplace schema is present in the canonical Supabase project. Migration 013 and the new Main-schema refund lifecycle remain branch-only. Do not apply either to Live without separate owner approval.**
 
-## Repository inventory
+## Canonical project identity
 
-The six older SQL files have been preserved, byte-for-byte, under
-`supabase/legacy_migrations/` on branch
-`fix/quarantine-legacy-migrations`. They are no longer in the active
-`supabase/migrations/` directory. The active directory is intended to contain
-only the nine reviewed marketplace migrations listed in the README.
+- Project: TakiyaHub
+- Project ref: `botosranvfrifjfudbtc`
+- Read-only inspection date: 2026-12-21
+- Project is the canonical Marketplace database, not the older Staging project.
+- Separate Staging project ref: `gfayftyjrbpxnajxtcve`; it contains a different/legacy schema generation and is not a source for Main migrations.
 
-## Live applied migration history
+## Applied migration history
 
-A fresh read-only check of the connected Supabase project
-`TakiyaHub` (`botosranvfrifjfudbtc`) on 2026-12-20 returned **15 applied
-migrations**, not the nine listed in the earlier version of this document:
+The live `supabase_migrations.schema_migrations` catalog contains the historical Takiya game/demo-wallet migrations, the explicit legacy-wallet removal, and Marketplace migrations 001–012, including:
+- Core Marketplace foundation (001)
+- Security hardening (002)
+- Orders, private delivery and ledger foundation (003)
+- Admin order operations (004)
+- Seller order view (005)
+- Admin bootstrap guard (006)
+- Storage object approval guard (007)
+- Seller payable summary (008)
+- Seller payout requests (009)
+- Payout maker-checker (010)
+- Profile self-update column grants (011)
+- Seller application legal documents (012)
 
-- `takiya_hub_core_foundation`
-- `takiya_core_privilege_hardening`
-- `takiya_wallet_rpc_safe_operations`
-- `takiya_referral_codes_secure_rpc`
-- `takiya_referral_code_read_own_policy`
-- `takiya_auth_bootstrap_and_verified_game_rewards`
-- `fix_auth_username_fallback_length`
-- `takiya_profile_validation_and_game_audit_index`
-- `takiya_game_audit_access_and_fk_index`
-- `block_anonymous_wallet_referral_rpcs`
-- `restrict_anonymous_referral_code_reads`
-- `profile_username_updated_at_trigger`
-- `harden_username_signup_race_fallback`
-- `restrict_future_postgres_public_object_grants`
-- `enforce_wallet_transaction_shape`
+Migration 013 (`20261221000100_seller_net_payable_accounting.sql`) is **not applied to Live**. The Main-schema refund lifecycle SQL is also a branch-only review draft under `supabase/ops/drafts/`, not a canonical migration.
 
-This is a point-in-time observation; re-check migration history before any
-future migration or deployment.
+## Fresh read-only live inventory
 
-## Live database mismatch
+The canonical `public` schema currently has 14 Marketplace tables:
+- `profiles`
+- `seller_applications`
+- `products`
+- `orders`
+- `order_items`
+- `ledger_accounts`
+- `ledger_transactions`
+- `ledger_entries`
+- `payment_records`
+- `product_files`
+- `order_status_events`
+- `seller_payout_requests`
+- `seller_payout_events`
+- `seller_application_documents`
 
-The current public schema contains nine game/demo-wallet tables:
-`profiles`, `game_scores`, `demo_wallets`,
-`demo_coin_transactions`, `wallet_balances`, `wallet_transactions`,
-`takiya_referrals`, `takiya_referral_codes`, and
-`game_result_events`. All nine currently report RLS enabled.
+All 14 public tables have RLS enabled; the read-only catalog check found zero public tables without RLS.
 
-Of the marketplace tables checked, only `profiles` exists. The marketplace
-tables such as `seller_applications`, `products`, `orders`,
-`order_items`, `payment_records`, `ledger_accounts`,
-`ledger_transactions`, `ledger_entries`, and `seller_payout_requests`
-were not found.
+Current live row counts:
+- Auth users: 0
+- Orders: 0
+- Payment records: 0
+- Ledger transactions: 0
+- Ledger entries: 0
+- Seller payout requests: 0
+- Objects in the two Marketplace private buckets: 0
 
-The live project therefore represents the game/demo-wallet database generation,
-not the marketplace schema described by this repository's current nine
-migrations. This is a project/schema alignment blocker, not merely a filename
-problem. Do not apply the nine marketplace migrations on top of this live
-schema until the intended product direction and a reviewed baseline/rebuild
-strategy are confirmed. Do not drop or overwrite the existing game tables.
+The live database therefore has no real customer/seller/admin identities or payment/order history available for authenticated end-to-end testing.
+
+## Private Storage inventory
+
+Both Marketplace buckets are private:
+- `seller-application-documents`: 10 MiB limit; MIME allowlist is PDF, JPEG and PNG.
+- `takiya-product-files`: 50 MiB limit; **MIME allowlist is currently NULL**.
+
+Storage object RLS policies exist for seller-owned evidence, admin review, seller-owned product-file mutation, and buyer access through the entitlement helper. No actual objects exist to exercise ownership, signed URL expiry, MIME rejection, or download behavior. The product-file MIME allowlist and server-side content validation must be resolved before enabling digital uploads/downloads; the frontend currently keeps digital file transfers fail-closed.
+
+## Security and performance observations
+
+- Supabase Security Advisor reports 14 authenticated-callable SECURITY DEFINER functions. Source/ACL review documents the intended authorization checks; this advisory is not proof of a vulnerability and must not be "fixed" by blindly revoking RPC access used by the app.
+- Earlier source/ACL inspection found no anon EXECUTE grant on the 14 reviewed Marketplace SECURITY DEFINER RPCs. Runtime adversarial JWT testing is still required.
+- Supabase Performance Advisor reports 17 foreign keys without covering indexes. Review query patterns and add only justified indexes in a forward-only branch change; do not modify Live as part of this audit.
 
 ## Required next steps
 
-1. Confirm whether this Supabase project is intended to host the marketplace
-   described by this repository, or whether a separate clean staging project
-   should be used.
-2. Preserve the existing game/demo-wallet schema and its data unless the owner
-   explicitly approves a separate archival/rebuild plan.
-3. Apply the nine marketplace migrations only to a dedicated clean staging
-   project first, after backup and review.
-4. Run `supabase/tests/staging_verification.sql`,
-   `supabase/tests/order_delivery_ledger_verification.sql`, and
-   `supabase/tests/release_gate_assertions.sql` against that staging project.
-5. Keep real customer payments disabled until payment-provider selection,
-   signed webhook verification, refunds, payout controls, reconciliation, and
-   independent security review are complete.
+1. Complete CI for the branch-only Main-schema refund draft and its integrated PostgreSQL tests.
+2. Review and test the new refund functions for authorization, maker-checker separation, concurrency, balanced journals, idempotency, and future Seller NET debt recovery.
+3. Obtain real customer, seller and admin test sessions only when an authorized test-account workflow is available; do not create users or send email without approval.
+4. Test private Storage upload/download with synthetic objects, signed URL expiry, MIME allowlist, size limits, and cross-seller denial in a non-production environment.
+5. Confirm a verified frontend deployment URL and run desktop/mobile browser acceptance tests. The repository's `config.js` contains the public Supabase URL and publishable key; no verified public TakiyaHub deployment URL has been established.
+6. Select a payment/refund provider only after comparing fees, contracts, supported BDT methods, webhook signing, refunds, payout support, and costs. No provider is connected and no money movement is enabled.
+7. Complete independent security/accounting review and present exact migration, backup/rollback plan, and impact before any Live release approval.
 
-## CI behavior and test limits
+## Release boundary
 
-The migration inventory check validates that only the nine reviewed marketplace
-migration files are active. Passing this check proves filename inventory only;
-it does not prove that PostgreSQL migrations execute or that the live Supabase
-project is compatible.
-
-The current staging verification and order/delivery SQL files are primarily
-inspection queries and manual JWT-based test checklists, not self-running
-end-to-end test suites. The release-gate SQL contains automated catalog and
-privilege assertions, but it must run only after the marketplace migrations
-have been applied to a dedicated staging project. It does not replace actual
-customer/seller/admin JWT tests, concurrency tests, payment-provider webhook
-tests, browser journeys, or independent financial-security review.
-
-The latest inspected main-branch workflow run for the Frontend/API audit commit
-(run 136, commit `6dabcbc4da54e8006b6ad17aa6a51a3be910b817`) passed both
-`static-checks` and `migration-release-gate`. The static job checked JavaScript
-syntax and frontend DOM references; the migration job verified the reviewed
-migration inventory. Neither job executed the marketplace database migrations
-or the manual role-based test cases above. Database and browser release checks
-remain separate.
+- Do not apply migration 013 or the refund draft to Live.
+- Do not enable payment, refund, payout or digital file transfer.
+- Do not create real Auth users, send emails, connect providers, or incur paid costs without separate approval.
+- Preserve the current Marketplace and historical migration records. No reset/drop/rewrite of Live data is authorized.

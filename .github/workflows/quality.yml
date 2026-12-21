@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main]
+    branches: [main, fix/seller-payable-net-earnings]
   pull_request:
     branches: [main]
 jobs:
@@ -24,7 +24,11 @@ jobs:
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-staging-refund-draft.js
+          node --check scripts/check-combined-refund-delivery-draft.js
+          bash -n scripts/test-staging-refund-concurrency.sh
+          bash -n scripts/test-profile-state-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
+          node --check scripts/browser-smoke.js
           node --check scripts/check-payout-legacy-preflight.js
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
@@ -50,6 +54,8 @@ jobs:
         run: node scripts/check-refund-release-guard.js
       - name: Check digital transfer release boundary
         run: node scripts/check-digital-transfer-release-guard.js
+      - name: Check combined delivery and refund draft release boundary
+        run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
@@ -91,6 +97,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          # The hosted Ubuntu image may include a Microsoft package feed that
+          # intermittently returns HTTP 403; this job only needs Ubuntu packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Build disposable payout schema fixture
@@ -127,20 +136,37 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          # The hosted Ubuntu image may include a Microsoft package feed that
+          # intermittently returns HTTP 403; this job only needs Ubuntu packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Bootstrap disposable Supabase Auth and Storage catalog stubs
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
-      - name: Apply canonical migrations 001 through 010 in order
+      - name: Apply canonical migrations 001 through 016 in order
         env:
           PGPASSWORD: postgres
         run: |
-          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql; do
+          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql supabase/migrations/20261220001100_profiles_self_update_column_grants.sql supabase/migrations/20261220001200_seller_application_legal_documents.sql supabase/migrations/20261221080816_seller_net_payable_accounting.sql; do
             echo "Applying $migration"
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081000_seller_application_live_object_guard.sql
+      - name: Apply profile-state concurrency hardening draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/profile_state_concurrency_hardening_2026-12-21.sql
+      - name: Reapply canonical product object approval guard after concurrency draft
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+      - name: Apply delivery evidence eligibility draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql
       - name: Run read-only legacy payout preflight on disposable schema
         env:
           PGPASSWORD: postgres
@@ -153,6 +179,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/release_gate_assertions.sql
+      - name: Run Migration 012 seller evidence owner/admin RLS runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_application_evidence_rls_runtime.sql
       - name: Run payout lifecycle and RLS checks on full migration schema
         env:
           PGPASSWORD: postgres
@@ -161,6 +191,47 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run Main-schema adversarial JWT/RLS/RPC runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_core_rls_rpc_runtime.sql
+      - name: Run two-session profile-state concurrency regressions
+        run: bash scripts/test-profile-state-concurrency.sh
+      - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_acl_runtime.sql
+      - name: Apply Main-schema refund lifecycle draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql
+      - name: Run Main-schema refund lifecycle and seller-debt runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_refund_lifecycle_runtime.sql
+      - name: Apply combined delivery and item-level refund review draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_schema_2026-12-21.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql
+      - name: Run item-level refund allocation contract regressions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_contract.sql
+      - name: Run delivery snapshot, service evidence and trusted access grant tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
+      - name: Run private product Storage MIME allowlist runtime checks
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_mime_allowlist_runtime.sql
+      - name: Run product Storage owner and paid-buyer RLS isolation tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_access_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
@@ -187,6 +258,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          # The hosted Ubuntu image may include a Microsoft package feed that
+          # intermittently returns HTTP 403; this job only needs Ubuntu packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Build isolated Staging payout fixture
@@ -197,6 +271,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_payout_maker_checker_2026-12-21.sql
+      - name: Apply seller NET payable accounting draft to disposable Staging database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_seller_payable_net_earnings_2026-12-21.sql
       - name: Apply Staging refund completion delta + maker-checker draft
         env:
           PGPASSWORD: postgres
@@ -205,9 +283,76 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_refund_completion_delta_runtime.sql
+      - name: Run Staging concurrent refund completion race
+        run: bash scripts/test-staging-refund-concurrency.sh
       - name: Run Staging two-admin payout and ledger tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_payout_maker_checker_runtime.sql
       - name: Run concurrent Staging payout settlement race
         run: bash scripts/test-staging-payout-concurrency.sh
+
+  seller-net-payable-postgres-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          # The hosted Ubuntu image may include a Microsoft package feed that
+          # intermittently returns HTTP 403; this job only needs Ubuntu packages.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Build isolated seller NET payable schema fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_net_payable_fixture.sql
+      - name: Apply seller NET payable accounting draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_seller_payable_net_earnings_2026-12-21.sql
+      - name: Apply Staging refund completion delta draft to integrated seller NET fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/staging_refund_completion_delta_maker_checker_2026-12-21.sql
+      - name: Run payment and payout NET payable lifecycle tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_net_payable_runtime.sql
+      - name: Run integrated refund debt and future NET payout tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/staging_refund_completion_delta_runtime.sql
+      - name: Run seller NET payable ledger release assertions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_net_payable_release_gate.sql
+
+  browser-smoke:
+    # Pin the runner image because the current ubuntu-latest moved to 26.04,
+    # which Playwright 1.57 does not support yet.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install pinned Playwright
+        run: npm install --no-save --package-lock=false playwright@1.57.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser smoke tests
+        run: node scripts/browser-smoke.js

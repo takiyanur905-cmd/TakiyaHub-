@@ -3,7 +3,11 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false;
+let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null;
+// Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
+const REFUND_COMPLETION_ENABLED = false;
+// Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
+const REFUND_REQUESTS_ENABLED = false;
 // Fail closed: settlement recording stays disabled until the active database schema
 // enforces two-person approval and the isolated release gate has passed.
 const PAYOUT_SETTLEMENT_ENABLED = false;
@@ -15,7 +19,7 @@ const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',ma
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){
  $('adminPanel').classList.add('hidden');
- $('sellerQueue').replaceChildren();$('productQueue').replaceChildren();
+ $('sellerQueue').replaceChildren();$('productQueue').replaceChildren();$('adminRefundQueue').replaceChildren();
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
  $('userBadge').textContent=user?(user.email||'সাইন ইন'):'অতিথি';
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
@@ -49,7 +53,43 @@ async function loadAccountActivity(){
  const itemsByOrder=new Map();
  for(const item of itemRows){const list=itemsByOrder.get(item.order_id)||[];list.push(item);itemsByOrder.set(item.order_id,list);}
  $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.total_minor)+'</p>'+(x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'')+((itemsByOrder.get(x.id)||[]).map(i=>'<p>'+esc(i.product_title_snapshot)+' · ডাউনলোড সাময়িকভাবে বন্ধ</p>').join(''))+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
+ await loadCustomerRefunds(orders.data||[]);
 }
+async function loadCustomerRefunds(orders){
+ const panel=$('customerRefundPanel');
+ if(!panel)return;
+ if(!REFUND_REQUESTS_ENABLED){panel.classList.add('hidden');return;}
+ const enabled=profile?.role==='customer'&&profile?.is_active===true;
+ panel.classList.toggle('hidden',!enabled);
+ if(!enabled)return;
+ const eligibleOrders=orders.filter(x=>['paid','processing','completed'].includes(x.status));
+ const orderIds=eligibleOrders.map(x=>x.id);
+ const payments=orderIds.length
+  ?await db.from('payment_records').select('id,order_id,amount_minor,status,currency,created_at').in('order_id',orderIds).order('created_at',{ascending:false})
+  :{data:[],error:null};
+ if(payments.error){$('refundPaymentSelect').innerHTML='<option value="">পেমেন্ট লোড হয়নি</option>';say('refundMsg','পেমেন্টের তথ্য পড়া যায়নি: '+payments.error.message);return;}
+ const paymentIds=(payments.data||[]).map(x=>x.id);
+ const refunds=paymentIds.length
+  ?await db.from('refund_requests').select('id,payment_record_id,order_id,amount_minor,status,review_class,customer_reason,review_reason,created_at').in('payment_record_id',paymentIds).order('created_at',{ascending:false})
+  :{data:[],error:null};
+ if(refunds.error){$('refundPaymentSelect').innerHTML='<option value="">রিফান্ডের অবস্থা লোড হয়নি</option>';say('refundMsg','রিফান্ডের তথ্য পড়া যায়নি: '+refunds.error.message);return;}
+ const reserved=new Map();
+ for(const r of refunds.data||[]){
+  if(['requested','approved','completed'].includes(r.status))reserved.set(r.payment_record_id,(reserved.get(r.payment_record_id)||0)+Number(r.amount_minor));
+ }
+ const orderMap=new Map(eligibleOrders.map(x=>[x.id,x]));
+ const choices=(payments.data||[]).filter(p=>p.currency==='BDT'&&['verified','partially_refunded'].includes(p.status)).map(p=>{
+  const remaining=Math.max(0,Number(p.amount_minor)-(reserved.get(p.id)||0));
+  return {...p,remaining,order:orderMap.get(p.order_id)};
+ }).filter(p=>p.remaining>0&&p.order);
+ $('refundPaymentSelect').innerHTML=choices.length
+  ?choices.map(p=>'<option value="'+esc(p.id)+'" data-remaining="'+p.remaining+'">'+esc(p.order.order_number)+' · অবশিষ্ট '+money(p.remaining)+'</option>').join('')
+  :'<option value="">এখন রিফান্ডযোগ্য পেমেন্ট নেই</option>';
+ $('requestRefundBtn').disabled=!choices.length;
+ if(!refunds.data?.length){$('myRefundRequests').innerHTML='<p class="small">এখনো কোনো রিফান্ড অনুরোধ নেই।</p>';}
+ else{$('myRefundRequests').innerHTML=refunds.data.map(r=>'<article class="tile"><b>'+money(r.amount_minor)+'</b><p>অবস্থা: '+esc(r.status)+' · '+esc(r.review_class==='exception_review'?'বিশেষ পর্যালোচনা':'সাধারণ পর্যালোচনা')+'</p><p>'+esc(r.customer_reason)+'</p>'+(r.review_reason?'<p>অ্যাডমিনের নোট: '+esc(r.review_reason)+'</p>':'')+'<p class="small">'+esc(new Date(r.created_at).toLocaleString('bn-BD'))+'</p></article>').join('');}
+}
+
 async function uploadProductFile(productId){
  if(!DIGITAL_FILE_TRANSFER_ENABLED){say('productMsg','নিরাপত্তা যাচাই সম্পূর্ণ না হওয়া পর্যন্ত ডিজিটাল ফাইল আপলোড বন্ধ আছে।');return;}
  const input=$('file-'+productId),file=input?.files?.[0];
@@ -106,8 +146,46 @@ async function auth(action){
 }
 async function applySeller(){
  if(!user){say('sellerMsg','আগে লগইন করুন।');return;}
- const args={p_legal_name:$('legalName').value,p_shop_name:$('shopName').value,p_description:$('sellerDesc').value,p_contact_phone:$('sellerPhone').value};
- const {data,error}=await db.rpc('apply_as_seller',args);say('sellerMsg',error?'আবেদন ব্যর্থ: '+error.message:'আবেদন জমা হয়েছে। আবেদন আইডি: '+data);if(!error)await loadAccountActivity();
+ const file=$('sellerPrimaryDoc')?.files?.[0];
+ if(!file){say('sellerMsg','প্রযোজ্য ব্যবসায়িক কাগজপত্রের স্ক্যান/ছবি নির্বাচন করুন।');return;}
+ const allowed=['application/pdf','image/jpeg','image/png'];
+ if(!allowed.includes(file.type)||file.size<1||file.size>10485760){say('sellerMsg','শুধু PDF, JPG বা PNG ফাইল; সর্বোচ্চ ১০ MB।');return;}
+ let identifierType=$('sellerIdentifierType').value;
+ const identifierNumber=$('sellerIdentifierNumber').value.trim();
+ let applicationId=pendingSellerApplicationId;
+ if(!applicationId){
+  const existing=await db.from('seller_applications').select('id,business_identifier_type').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
+  applicationId=existing.data?.id||null;
+  if(existing.data?.business_identifier_type)identifierType=existing.data.business_identifier_type;
+ }
+ if(!applicationId&&!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
+ if(!applicationId){
+  const args={p_legal_name:$('legalName').value.trim(),p_shop_name:$('shopName').value.trim(),p_description:$('sellerDesc').value.trim(),p_contact_phone:$('sellerPhone').value.trim(),p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
+  const created=await db.rpc('apply_as_seller',args);
+  if(created.error){say('sellerMsg','আবেদন তৈরি হয়নি: '+created.error.message);return;}
+  applicationId=created.data;pendingSellerApplicationId=applicationId;
+ }
+ const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'business-document';
+ const path=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+safeName;
+ say('sellerMsg','আবেদন তৈরি হয়েছে। গোপনীয় স্টোরেজে কাগজপত্র আপলোড হচ্ছে…');
+ const uploaded=await db.storage.from('seller-application-documents').upload(path,file,{upsert:false,contentType:file.type});
+ if(uploaded.error){say('sellerMsg','আবেদন সংরক্ষিত আছে, কিন্তু ফাইল আপলোড হয়নি: '+uploaded.error.message+'। একই আবেদন আবার চেষ্টা করতে পারবেন।');return;}
+ const meta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:identifierType,object_path:path,original_name:file.name,mime_type:file.type,byte_size:file.size});
+ if(meta.error){await db.storage.from('seller-application-documents').remove([path]);say('sellerMsg','ফাইলের যাচাইযোগ্য রেকর্ড তৈরি হয়নি: '+meta.error.message+'। একই আবেদন আবার চেষ্টা করুন।');return;}
+ const extraFiles=Array.from($('sellerExtraDocs')?.files||[]);let extraFailures=0;
+ for(const extra of extraFiles){
+  if(!allowed.includes(extra.type)||extra.size<1||extra.size>10485760){extraFailures++;continue;}
+  const extraPath=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+(extra.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'supporting-document');
+  const extraUpload=await db.storage.from('seller-application-documents').upload(extraPath,extra,{upsert:false,contentType:extra.type});
+  if(extraUpload.error){extraFailures++;continue;}
+  const extraMeta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:$('sellerExtraDocType').value,object_path:extraPath,original_name:extra.name,mime_type:extra.type,byte_size:extra.size});
+  if(extraMeta.error){await db.storage.from('seller-application-documents').remove([extraPath]);extraFailures++;}
+ }
+ pendingSellerApplicationId=null;
+ $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
+ say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন।':''));
+ await loadAccountActivity();
 }
 async function submitProduct(){
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
@@ -118,12 +196,28 @@ async function submitProduct(){
  const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
 }
 async function loadQueues(){
- const a=await db.from('seller_applications').select('id,legal_name,shop_name,description,contact_phone,created_at').eq('status','pending').order('created_at');
- $('sellerQueue').innerHTML=a.error?'<p>'+esc(a.error.message)+'</p>':(a.data.length?a.data.map(x=>'<article class="tile"><b>'+esc(x.shop_name)+'</b><p>'+esc(x.legal_name)+' · '+esc(x.contact_phone)+'</p><p>'+esc(x.description)+'</p><input class="field" id="seller-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-seller="'+x.id+'" data-approve="true">অনুমোদন</button><button class="btn" data-seller="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো অপেক্ষমাণ আবেদন নেই।');
+ const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
+ if(a.error){$('sellerQueue').innerHTML='<p>'+esc(a.error.message)+'</p>';}else{
+  const cards=await Promise.all((a.data||[]).map(async x=>{
+   const docs=await db.from('seller_application_documents').select('document_type,object_path,original_name,mime_type,byte_size,created_at').eq('application_id',x.id).order('created_at');
+   let docHtml=docs.error?'<p>কাগজপত্র লোড হয়নি: '+esc(docs.error.message)+'</p>':(docs.data?.length?'<ul>'+ (await Promise.all(docs.data.map(async d=>{const signed=await db.storage.from('seller-application-documents').createSignedUrl(d.object_path,300);return '<li>'+esc(d.document_type)+' · '+esc(d.original_name)+' · '+Math.ceil(d.byte_size/1024)+' KB '+(signed.error?'(নিরাপদ লিংক তৈরি হয়নি)':'<a target="_blank" rel="noopener" href="'+esc(signed.data.signedUrl)+'">প্রমাণপত্র দেখুন</a>');}))).join('')+'</ul>':'<p class="small">প্রমাণপত্র এখনো নেই—অনুমোদন করা যাবে না।</p>');
+   return '<article class="tile"><b>'+esc(x.shop_name)+'</b><p>'+esc(x.legal_name)+' · '+esc(x.contact_phone)+'</p><p>'+esc(x.description)+'</p><p>পরিচয়পত্র: '+esc(x.business_identifier_type||'নেই')+' · নম্বর: '+esc(x.business_identifier_number||'নেই')+'</p><p>আবেদনকারী: '+esc(x.user_id)+'</p>'+docHtml+'<input class="field" id="seller-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-seller="'+x.id+'" data-approve="true" '+(!docs.data?.some(d=>d.document_type===x.business_identifier_type)?'disabled':'')+'>অনুমোদন</button><button class="btn" data-seller="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>';
+  }));
+  $('sellerQueue').innerHTML=cards.join('')||'কোনো অপেক্ষমাণ আবেদন নেই।';
+ }
  const p=await db.from('products').select('id,title,summary,category,price_minor').eq('status','pending_review').order('created_at');
  $('productQueue').innerHTML=p.error?'<p>'+esc(p.error.message)+'</p>':(p.data.length?p.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>'+esc(x.category)+' · '+money(x.price_minor)+'</p><p>'+esc(x.summary)+'</p><input class="field" id="product-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-product="'+x.id+'" data-approve="true">প্রকাশ অনুমোদন</button><button class="btn" data-product="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো অপেক্ষমাণ পণ্য নেই।');
  const payouts=await db.from('seller_payout_requests').select('id,seller_id,amount_minor,status,seller_note,admin_note,created_at').in('status',['requested','approved']).order('created_at');
  $('adminPayouts').innerHTML=payouts.error?'<p>'+esc(payouts.error.message)+'</p>':(payouts.data?.length?payouts.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+'</b><p>বিক্রেতা: '+esc(x.seller_id)+' · '+esc(x.status)+'</p>'+(x.seller_note?'<p>'+esc(x.seller_note)+'</p>':'')+'<input class="field" id="payout-note-'+x.id+'" maxlength="500" placeholder="অ্যাডমিন নোট"><div class="row">'+(x.status==='requested'?'<button class="btn primary" data-payout="'+x.id+'" data-action="approve">অনুমোদন</button><button class="btn" data-payout="'+x.id+'" data-action="reject">প্রত্যাখ্যান</button>':(PAYOUT_SETTLEMENT_ENABLED?'<input class="field" id="transfer-ref-'+x.id+'" maxlength="200" placeholder="বাহ্যিক ট্রান্সফার রেফারেন্স"><button class="btn primary" data-payout="'+x.id+'" data-action="mark_paid">বাহ্যিক পেমেন্ট সম্পন্ন—রেকর্ড করুন</button>':'<p class="muted">দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও যাচাই না হওয়া পর্যন্ত পেমেন্ট সম্পন্ন রেকর্ড বন্ধ আছে।</p>'))+'</div></article>').join(''):'কোনো অপেক্ষমাণ পেআউট অনুরোধ নেই।');
+ if(REFUND_REQUESTS_ENABLED){
+ const refunds=await db.from('refund_requests').select('id,order_id,customer_id,payment_record_id,amount_minor,status,review_class,customer_reason,review_reason,approved_by,created_at').in('status',['requested','approved']).order('created_at',{ascending:false}).limit(100);
+ const refundOrderIds=(refunds.data||[]).map(x=>x.order_id);
+ const refundOrders=refundOrderIds.length?await db.from('orders').select('id,order_number').in('id',refundOrderIds):{data:[],error:null};
+ const refundOrderMap=new Map((refundOrders.data||[]).map(x=>[x.id,x.order_number]));
+ $('adminRefundQueue').innerHTML=refunds.error?'<p>রিফান্ড কিউ লোড হয়নি: '+esc(refunds.error.message)+'</p>':(refunds.data?.length?refunds.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+' · '+esc(refundOrderMap.get(x.order_id)||x.order_id)+'</b><p>গ্রাহক: '+esc(x.customer_id)+' · অবস্থা: '+esc(x.status)+' · '+esc(x.review_class==='exception_review'?'বিশেষ পর্যালোচনা':'সাধারণ পর্যালোচনা')+'</p><p>'+esc(x.customer_reason)+'</p>'+(x.review_reason?'<p>পর্যালোচনা: '+esc(x.review_reason)+'</p>':'')+(x.status==='requested'?'<label class="field">অ্যাডমিনের সিদ্ধান্তের কারণ<input id="refund-review-note-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-refund-review="'+x.id+'" data-decision="approved">অনুমোদন</button><button class="btn" data-refund-review="'+x.id+'" data-decision="rejected">প্রত্যাখ্যান</button></div>':'<p class="notice">অনুমোদিত। বাহ্যিক পেমেন্ট প্রোভাইডার থেকে Refund সম্পন্ন ও প্রমাণ যাচাই না হওয়া পর্যন্ত completion বন্ধ। দ্বিতীয় আলাদা Admin-কে রেকর্ড করতে হবে।</p><label class="field">Provider reference<input disabled placeholder="Provider integration / confirmation pending"></label><label class="field">Refund proof reference<input disabled placeholder="Verified proof required"></label><button class="btn" disabled>বাহ্যিক Refund সম্পন্ন—রেকর্ড (বন্ধ)</button>')+'</article>').join(''):'কোনো অপেক্ষমাণ রিফান্ড নেই।');
+ } else {
+  $('adminRefundQueue').closest('.panel')?.classList.add('hidden');
+ }
  const o=await db.from('orders').select('id,order_number,status,total_minor,created_at').order('created_at',{ascending:false}).limit(50);
  const orderIds=(o.data||[]).map(x=>x.id);
  const events=orderIds.length?await db.from('order_status_events').select('order_id,old_status,new_status,note,changed_at').in('order_id',orderIds).order('changed_at',{ascending:false}).limit(150):{data:[],error:null};
@@ -133,6 +227,32 @@ async function loadQueues(){
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='requestRefundBtn'){
+  if(!REFUND_REQUESTS_ENABLED){say('refundMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund request বন্ধ আছে।');return;}
+  const paymentId=$('refundPaymentSelect').value;
+  const amount=Number($('refundAmount').value);
+  const reason=$('refundReason').value.trim();
+  const max=Number($('refundPaymentSelect').selectedOptions[0]?.dataset.remaining||0);
+  if(!paymentId||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)>max){say('refundMsg','সঠিক পেমেন্ট নির্বাচন করে অবশিষ্ট সীমার মধ্যে Refund amount লিখুন।');return;}
+  if(reason.length<5||reason.length>500){say('refundMsg','Refund-এর কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  const {data,error}=await db.rpc('request_order_refund',{p_payment_record_id:paymentId,p_amount_minor:Math.round(amount*100),p_reason:reason});
+  say('refundMsg',error?'রিফান্ড অনুরোধ জমা হয়নি: '+error.message:'রিফান্ড অনুরোধ জমা হয়েছে। Admin পর্যালোচনা করবেন; এটি টাকা ফেরত পাঠানো নয়।');
+  if(!error){$('refundAmount').value='';$('refundReason').value='';await loadAccountActivity();}
+  return;
+ }
+ if(b.dataset.refundReview){
+  if(!REFUND_REQUESTS_ENABLED){say('adminMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund review বন্ধ আছে।');return;}
+  const reason=$('refund-review-note-'+b.dataset.refundReview)?.value.trim()||'';
+  if(reason.length<5||reason.length>500){say('adminMsg','রিফান্ড সিদ্ধান্তের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  const {error}=await db.rpc('admin_review_order_refund',{p_refund_request_id:b.dataset.refundReview,p_decision:b.dataset.decision,p_reason:reason});
+  say('adminMsg',error?'রিফান্ড সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'রিফান্ড সিদ্ধান্ত সংরক্ষিত হয়েছে।');return loadQueues();
+ }
+ if(b.dataset.refundComplete){
+  if(!REFUND_COMPLETION_ENABLED){say('adminMsg','Provider integration, external confirmation এবং Release Gate সম্পন্ন না হওয়া পর্যন্ত Refund completion বন্ধ।');return;}
+  const id=b.dataset.refundComplete;
+  const {error}=await db.rpc('admin_complete_order_refund',{p_refund_request_id:id,p_provider_reference:$('refund-provider-'+id)?.value.trim(),p_proof_reference:$('refund-proof-'+id)?.value.trim(),p_reason:$('refund-complete-reason-'+id)?.value.trim()});
+  say('adminMsg',error?'রিফান্ড completion হয়নি: '+error.message:'বাহ্যিক Refund reference ও ledger posting রেকর্ড হয়েছে।');return loadQueues();
+ }
  if(b.id==='requestPayoutBtn'){
   const amount=Number($('payoutAmount').value);
   if(!Number.isFinite(amount)||amount<=0){say('authMsg','সঠিক পেআউটের পরিমাণ লিখুন।');return;}

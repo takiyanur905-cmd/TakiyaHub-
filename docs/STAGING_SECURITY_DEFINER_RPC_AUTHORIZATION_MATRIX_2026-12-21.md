@@ -1,5 +1,7 @@
 # Staging SECURITY DEFINER RPC Authorization Matrix (2026-12-21)
 
+> Historical read-only snapshot of the live Staging functions on 2026-12-21. The later branch draft contains proposed maker-checker/refund fixes tested only in disposable PostgreSQL fixtures; it does not alter the live functions or supersede the live findings below. Re-run the live inventory after canonical project access is restored.
+
 ## Scope and method
 
 Read-only inspection of live Supabase project `TakiyaHub-Staging` (`gfayftyjrbpxnajxtcve`), public schema. The inventory enumerated exact `regprocedure` signatures where `prosecdef=true` and the effective role `authenticated` has EXECUTE. Function bodies were read from `pg_get_functiondef`; effective `anon` EXECUTE was checked separately.

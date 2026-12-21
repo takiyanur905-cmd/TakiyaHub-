@@ -32,7 +32,14 @@ const migrations = [
   'supabase/migrations/20261220000600_admin_bootstrap_guard.sql',
   'supabase/migrations/20261220000700_storage_object_approval_guard.sql',
   'supabase/migrations/20261220000800_seller_payable_summary.sql',
-  'supabase/migrations/20261220000900_seller_payout_requests.sql'
+  'supabase/migrations/20261220000900_seller_payout_requests.sql',
+  'supabase/migrations/20261220001000_seller_payout_maker_checker.sql',
+  'supabase/migrations/20261220001100_profiles_self_update_column_grants.sql',
+  'supabase/migrations/20261220001200_seller_application_legal_documents.sql',
+  'supabase/migrations/20261221080816_seller_net_payable_accounting.sql',
+  'supabase/migrations/20261221080926_product_storage_mime_allowlist.sql',
+  'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
+  'supabase/migrations/20261221081100_product_listing_live_object_guard.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -69,9 +76,9 @@ if (!publishedReadPolicy.includes("seller_profile.role='seller'") ||
   console.error('Published products must be hidden when their seller account is inactive.');
   process.exit(1);
 }
-if (!sql[6].includes('v_seller_active') ||
-    !sql[6].includes("role='seller' and is_active=true") ||
-    !sql[6].includes('Only an active approved seller can publish a listing')) {
+if (!sql[15].includes('v_seller_active') ||
+    !sql[15].includes("role='seller' and is_active=true") ||
+    !sql[15].includes('Only an active approved seller can publish a listing')) {
   console.error('Admin listing approval must reject products from inactive or non-seller accounts.');
   process.exit(1);
 }
@@ -86,8 +93,8 @@ if (!sellerReviewFn.includes('from public.profiles where id=v_user_id for update
 }
 if (!sellerReviewFn.includes('A rejection reason of at least 5 characters is required') ||
     !sellerReviewFn.includes('Review note must be 500 characters or fewer') ||
-    !sql[6].includes('A rejection reason of at least 5 characters is required') ||
-    !sql[6].includes('Review note must be 500 characters or fewer')) {
+    !sql[15].includes('A rejection reason of at least 5 characters is required') ||
+    !sql[15].includes('Review note must be 500 characters or fewer')) {
   console.error('Seller and product review RPCs must enforce meaningful rejection reasons and bounded notes.');
   process.exit(1);
 }
@@ -124,7 +131,7 @@ if (!sql[3].includes('new.status is distinct from old.status') ||
   console.error('Order status changes must create immutable audit-history events.');
   process.exit(1);
 }
-if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.object_path') || !sql[6].includes('A real private Storage object must exist')) {
+if (!sql[15].includes('from storage.objects o') || !sql[15].includes('o.name=v_file.object_path') || !sql[15].includes('Required private product file is missing or does not match its listing')) {
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
@@ -205,7 +212,7 @@ if (!sql[2].includes('add column if not exists seller_id') ||
   console.error('Seller payout must use the seller-specific liability ledger introduced before the payout migration and validate its balanced journal.');
   process.exit(1);
 }
-for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','get_seller_payable_summary','request_seller_payout','cancel_seller_payout_request','admin_review_seller_payout','storage.objects','o.name=f.object_path']) {
+for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','get_seller_payable_summary','request_seller_payout','cancel_seller_payout_request','admin_review_seller_payout','storage.objects','o.name=v_file.object_path']) {
   if (!releaseGate.includes(required)) {
     console.error('Database release gate is missing assertion:', required);
     process.exit(1);

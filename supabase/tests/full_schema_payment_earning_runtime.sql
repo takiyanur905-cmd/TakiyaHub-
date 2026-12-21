@@ -25,11 +25,13 @@ values
  ('71000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001','pending_payment','BDT',20001,0,20001),
  ('71000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000001','pending_payment','BDT',5000,0,5000);
 
-insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+insert into public.order_items(
+ order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+)
 values
- ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','Seller A item',10001,1,10001),
- ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002','Seller B item',10000,1,10000),
- ('71000000-0000-0000-0000-000000000002','72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order',5000,1,5000);
+ ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','Seller A item',10001,1,10001,'service'),
+ ('71000000-0000-0000-0000-000000000001','72000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002','Seller B item',10000,1,10000,'service'),
+ ('71000000-0000-0000-0000-000000000002','72000000-0000-0000-0000-000000000003','11000000-0000-0000-0000-000000000001','Second order',5000,1,5000,'service');
 
 -- Browser roles must not execute the trusted payment posting RPC.
 do $$ begin
@@ -44,13 +46,13 @@ select set_config('request.jwt.claim.role','service_role',false);
 create temporary table payment_post_result as
 select public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000001',
- 'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
+ 'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
 ) as payment_id;
 grant select on payment_post_result to service_role;
 
 -- Exact journal conservation and seller-level allocation are checked from ledger rows.
 reset role;
-do $$ declare v_tx uuid; v_a bigint; v_b bigint; v_commission bigint; v_debit bigint;
+do $$ declare v_tx uuid; v_a bigint; v_b bigint; v_commission bigint; v_retained bigint; v_debit bigint;
 begin
  select id into v_tx from public.ledger_transactions
   where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000001';
@@ -59,19 +61,22 @@ begin
  select coalesce(sum(credit_minor),0) into v_commission
  from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
  where e.transaction_id=v_tx and a.code='4000';
+ select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_retained
+ from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
+ where e.transaction_id=v_tx and a.code='2200';
  select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_a
  from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
  where a.seller_id='11000000-0000-0000-0000-000000000001';
  select coalesce(sum(e.credit_minor-e.debit_minor),0) into v_b
  from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
  where a.seller_id='11000000-0000-0000-0000-000000000002';
- if v_debit<>20001 or v_commission<>1001 then raise exception 'payment clearing or commission total mismatch'; end if;
- if v_a+v_b+v_commission<>20001 then raise exception 'seller payable plus commission does not equal captured amount'; end if;
- if v_a<>9500 or v_b<>9500 then raise exception 'largest-remainder seller allocation mismatch: %, %',v_a,v_b; end if;
+ if v_debit<>20001 or v_commission<>0 or v_retained<>0 then raise exception 'Zero commission must create zero Marketplace income and zero retained residual'; end if;
+ if v_a+v_b+v_commission+v_retained<>20001 then raise exception 'Seller NET plus zero income/residual does not equal captured amount'; end if;
+ if v_a<>10001 or v_b<>10000 then raise exception 'Zero-rate Seller NET must equal each seller gross line total: %, %',v_a,v_b; end if;
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'verified payment did not mark order paid';
  end if;
- if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>1001 then
+ if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>20001 then
    raise exception 'commission snapshot missing from order';
  end if;
 end $$;
@@ -84,7 +89,7 @@ begin
  select payment_id into v_original from payment_post_result;
  v_retry:=public.record_verified_order_payment(
   '71000000-0000-0000-0000-000000000001',
-  'test-provider','PAYMENT-EARNING-0001',20001,1001,'BDT'
+  'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
  );
  if v_retry is distinct from v_original then raise exception 'idempotent retry returned a different payment ID'; end if;
 end $$;
@@ -94,12 +99,26 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000001',
-   'test-provider','PAYMENT-EARNING-0001',19999,1001,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',19999,19999,'BDT'
   );
   raise exception 'mismatched retry unexpectedly accepted';
  exception when others then
   if sqlerrm='mismatched retry unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%do not match the original%' then raise; end if;
+  if sqlerrm not like '%Payment retry details do not match the original verified record%' then raise; end if;
+ end;
+end $$;
+
+-- At the approved initial 0% rate, Seller NET must equal the full captured amount.
+do $$ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000001',
+   'test-provider','PAYMENT-EARNING-0001',20001,20000,'BDT'
+  );
+  raise exception 'non-zero commission unexpectedly accepted under initial zero-commission policy';
+ exception when others then
+  if sqlerrm='non-zero commission unexpectedly accepted under initial zero-commission policy' then raise; end if;
+  if sqlerrm not like '%Initial zero-commission policy requires total Seller NET to equal captured amount%' then raise; end if;
  end;
 end $$;
 
@@ -108,7 +127,7 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-EARNING-0001',5000,250,'BDT'
+   'test-provider','PAYMENT-EARNING-0001',5000,5000,'BDT'
   );
   raise exception 'duplicate provider reference unexpectedly accepted';
  exception when others then
@@ -142,32 +161,45 @@ do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-CURRENCY',5000,250,'USD'
+   'test-provider','PAYMENT-NONZERO-COMMISSION',5000,250,'BDT'
+  );
+  raise exception 'nonzero commission unexpectedly accepted under zero-commission policy';
+ exception when others then
+  if sqlerrm='nonzero commission unexpectedly accepted under zero-commission policy' then raise; end if;
+  if sqlerrm not like '%Initial zero-commission policy requires total Seller NET to equal captured amount%' then raise; end if;
+ end;
+end $$;
+
+do $$ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-WRONG-CURRENCY',5000,5000,'USD'
   );
   raise exception 'wrong currency unexpectedly accepted';
  exception when others then
   if sqlerrm='wrong currency unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Invalid verified payment details%' then raise; end if;
+  if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-WRONG-AMOUNT',4999,250,'BDT'
+   'test-provider','PAYMENT-WRONG-AMOUNT',4999,4999,'BDT'
   );
   raise exception 'wrong captured amount unexpectedly accepted';
  exception when others then
   if sqlerrm='wrong captured amount unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
+  if sqlerrm not like '%Verified amount, currency, or Seller NET does not match order%' then raise; end if;
  end;
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
-   'test-provider','PAYMENT-EXCESS-COMMISSION',5000,5001,'BDT'
+   'test-provider','PAYMENT-EXCESS-SELLER-NET',5000,5001,'BDT'
   );
   raise exception 'commission greater than captured amount unexpectedly accepted';
  exception when others then
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
-  if sqlerrm not like '%Verified amount or commission does not match order%' then raise; end if;
+  if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
 end $$;
 reset role;
@@ -236,7 +268,7 @@ begin
   where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability' and is_active;
  select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
   from public.ledger_entries where account_id=v_account;
- if v_balance<>4500 then raise exception 'seller payable after payout should be 4500, got %',v_balance; end if;
+ if v_balance<>5001 then raise exception 'seller payable after 5000 payout should be 5001, got %',v_balance; end if;
  select id into v_tx from public.ledger_transactions
   where reference_type='seller_payout'
     and reference_id=(select payout_id from earning_to_payout_result);
@@ -260,7 +292,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 do $$ begin
  begin
-  perform public.request_seller_payout(4501,'must exceed remaining payable');
+  perform public.request_seller_payout(5501,'must exceed remaining payable');
   raise exception 'payout above remaining seller payable unexpectedly accepted';
  exception when others then
   if sqlerrm='payout above remaining seller payable unexpectedly accepted' then raise; end if;

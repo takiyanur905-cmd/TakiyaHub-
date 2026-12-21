@@ -10,6 +10,7 @@ declare
   v_routine text;
   v_bucket_public boolean;
   v_bucket_limit bigint;
+  v_count integer;
 begin
   foreach v_table in array array[
     'profiles','seller_applications','products','orders','order_items',
@@ -32,6 +33,23 @@ begin
   end if;
   if v_bucket_limit is distinct from 52428800::bigint then
     raise exception 'Digital product Storage size limit must be exactly 50 MiB';
+  end if;
+  if not exists (
+    select 1 from storage.buckets b
+     where b.id='takiya-product-files'
+       and b.public=false
+       and cardinality(b.allowed_mime_types)=14
+  ) then
+    raise exception 'Product Storage MIME allowlist must contain exactly 14 types on a private bucket';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid='public.product_files'::regclass
+       and conname='product_files_mime_type_allowlist'
+       and convalidated
+  ) then
+    raise exception 'Product-file MIME allowlist constraint is missing or not validated';
   end if;
 
   if has_function_privilege('anon',
@@ -116,8 +134,8 @@ begin
   end if;
 
   -- Every browser-facing RPC must be callable by authenticated users only.
-  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text)','EXECUTE')
-     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text)','EXECUTE')
+  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.review_seller_application(uuid,boolean,text)','EXECUTE')
      or has_function_privilege('anon','public.review_seller_application(uuid,boolean,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.review_product_listing(uuid,boolean,text)','EXECUTE')
@@ -176,6 +194,44 @@ begin
     raise exception 'Ledger immutability triggers are missing';
   end if;
 
+  if has_column_privilege('authenticated','public.profiles','role','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','is_active','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','id','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','created_at','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','updated_at','UPDATE')
+     or not has_column_privilege('authenticated','public.profiles','display_name','UPDATE')
+     or not has_column_privilege('authenticated','public.profiles','phone','UPDATE') then
+    raise exception 'Authenticated users may update only profile display_name and phone columns';
+  end if;
+
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='seller_application_documents' and c.relrowsecurity
+  ) or not exists (
+    select 1 from storage.buckets where id='seller-application-documents' and public=false
+      and file_size_limit=10485760
+  ) then raise exception 'Private seller-application evidence storage or RLS is missing'; end if;
+  if has_table_privilege('anon','public.seller_application_documents','SELECT')
+     or has_table_privilege('anon','public.seller_application_documents','INSERT')
+     or has_table_privilege('authenticated','public.seller_application_documents','UPDATE')
+     or has_table_privilege('authenticated','public.seller_application_documents','TRUNCATE')
+     or not has_table_privilege('authenticated','public.seller_application_documents','INSERT')
+     or not has_table_privilege('authenticated','public.seller_application_documents','SELECT') then
+    raise exception 'Seller application evidence table grants are too broad or incomplete';
+  end if;
+  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
+     or to_regprocedure('public.apply_as_seller(text,text,text,text)') is not null
+     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Seller application RPC must require the qualifying business identifier';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and policyname='seller_app_docs_insert' and cmd='INSERT'
+  ) or not exists (
+    select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and policyname='seller_app_docs_read' and cmd='SELECT'
+  ) then raise exception 'Private seller application Storage policies are missing'; end if;
+
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='guard_profile_update'
@@ -188,7 +244,9 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='review_product_listing'
       and pg_get_functiondef(p.oid) like '%storage.objects%'
-      and pg_get_functiondef(p.oid) like '%o.name=f.object_path%'
+      and pg_get_functiondef(p.oid) like '%o.name=v_file.object_path%'
+      and pg_get_functiondef(p.oid) like '%v_file.uploaded_by <> v_seller_id%'
+      and pg_get_functiondef(p.oid) like '%Required private product file is missing or does not match its listing%'
   ) then
     raise exception 'Digital listing approval does not verify the real private Storage object';
   end if;
@@ -426,6 +484,79 @@ begin
       and qual like '%can_read_digital_product_file%'
   ) then
     raise exception 'Private Storage buyer policy does not call the scoped entitlement helper';
+  end if;
+
+
+  -- Global SECURITY DEFINER boundary: every public function must pin search_path,
+  -- anon must have no effective EXECUTE (including inherited PUBLIC grants), and
+  -- the reviewed authenticated RPC surface includes the new seller service-event writer (15 total).
+  if exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public'
+       and p.prosecdef
+       and not exists (
+         select 1
+           from unnest(coalesce(p.proconfig,array[]::text[])) s(setting)
+          where s.setting like 'search_path=%'
+       )
+  ) then
+    raise exception 'A public SECURITY DEFINER function is missing a fixed search_path';
+  end if;
+
+  if exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public'
+       and p.prosecdef
+       and has_function_privilege('anon',p.oid,'EXECUTE')
+  ) then
+    raise exception 'A public SECURITY DEFINER function is executable by anon/PUBLIC';
+  end if;
+
+  select count(*) into v_count
+    from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public'
+     and p.prosecdef
+     and has_function_privilege('authenticated',p.oid,'EXECUTE');
+  if v_count <> 15 then
+    raise exception 'Expected exactly 15 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  end if;
+
+  if not has_function_privilege('authenticated',
+       'public.seller_record_service_event(uuid,text,text,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.seller_record_service_event(uuid,text,text,text)','EXECUTE')
+     or not exists (
+       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+       where n.nspname='public' and p.proname='seller_record_service_event'
+         and p.prosecdef
+         and pg_get_functiondef(p.oid) like '%v_item.seller_id<>v_actor%'
+         and pg_get_functiondef(p.oid) like '%refund_requests%'
+         and pg_get_functiondef(p.oid) like '%v_item.delivery_type_snapshot<>''service''%'
+     ) then
+    raise exception 'Seller service-event RPC authorization, item ownership, or refund lock guard is missing';
+  end if;
+
+  if not has_function_privilege('service_role',
+       'public.record_digital_access_grant(uuid,text,text)','EXECUTE')
+     or has_function_privilege('authenticated',
+       'public.record_digital_access_grant(uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.record_digital_access_grant(uuid,text,text)','EXECUTE') then
+    raise exception 'Digital access grant writer must remain trusted-backend-only';
+  end if;
+
+  if not has_function_privilege('service_role',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
+     or has_function_privilege('authenticated',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE') then
+    raise exception 'Trusted payment posting RPC must be service_role-only';
   end if;
 
 end $$;

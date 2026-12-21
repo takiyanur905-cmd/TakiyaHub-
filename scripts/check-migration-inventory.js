@@ -11,7 +11,13 @@ const expected = new Set([
   '20261220000700_storage_object_approval_guard.sql',
   '20261220000800_seller_payable_summary.sql',
   '20261220000900_seller_payout_requests.sql',
-  '20261220001000_seller_payout_maker_checker.sql'
+  '20261220001000_seller_payout_maker_checker.sql',
+  '20261220001100_profiles_self_update_column_grants.sql',
+  '20261220001200_seller_application_legal_documents.sql',
+  '20261221080816_seller_net_payable_accounting.sql',
+  '20261221080926_product_storage_mime_allowlist.sql',
+  '20261221081000_seller_application_live_object_guard.sql',
+  '20261221081100_product_listing_live_object_guard.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
@@ -33,4 +39,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed ten-file allowlist.');
+console.log('Migration inventory matches the reviewed sixteen-file allowlist.');

@@ -1,0 +1,170 @@
+\set ON_ERROR_STOP on
+-- Product Storage object RLS tests. Disposable PostgreSQL/Supabase-catalog CI only.
+-- This tests database authorization predicates, not hosted Storage API/signature validation.
+
+insert into auth.users(id,raw_user_meta_data) values
+ ('11000000-0000-0000-0000-000000000004','{"display_name":"Storage Seller A"}'),
+ ('11000000-0000-0000-0000-000000000005','{"display_name":"Storage Seller B"}'),
+ ('21000000-0000-0000-0000-000000000004','{"display_name":"Storage Customer B"}');
+
+update public.profiles set role='seller'::public.account_role
+ where id in ('11000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000005');
+
+insert into public.products(
+ id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
+) values
+ ('72000000-0000-0000-0000-000000000041','11000000-0000-0000-0000-000000000004',
+  'Storage Seller A digital','storage-seller-a-digital','Storage test A summary',
+  'Storage test A description','test',2000,'BDT','digital_file','pending_review'),
+ ('72000000-0000-0000-0000-000000000042','11000000-0000-0000-0000-000000000005',
+  'Storage Seller B digital','storage-seller-b-digital','Storage test B summary',
+  'Storage test B description','test',3000,'BDT','digital_file','pending_review');
+
+-- Supabase Storage normally grants these operations to authenticated; mirror those
+-- platform table grants so the disposable database exercises the actual RLS policies.
+grant select,insert,update,delete on storage.objects to authenticated;
+
+-- Seller A uploads only into Seller A's draft product folder.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+insert into storage.objects(id,bucket_id,name) values
+ ('51000000-0000-0000-0000-000000000041','takiya-product-files',
+  '72000000-0000-0000-0000-000000000041/storage-a.pdf');
+insert into public.product_files(
+ product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+) values (
+ '72000000-0000-0000-0000-000000000041',
+ '72000000-0000-0000-0000-000000000041/storage-a.pdf',
+ 'storage-a.pdf','application/pdf',1024,'11000000-0000-0000-0000-000000000004'
+);
+do $cross_owner_upload$
+begin
+ begin
+  insert into storage.objects(bucket_id,name) values(
+   'takiya-product-files','72000000-0000-0000-0000-000000000042/forged-by-a.pdf'
+  );
+  raise exception 'Seller A uploaded into Seller B product folder';
+ exception when others then
+  if sqlerrm='Seller A uploaded into Seller B product folder' then raise; end if;
+  if sqlstate not in ('42501','P0001') then raise; end if;
+ end;
+end $cross_owner_upload$;
+reset role;
+
+-- Seller B uploads their own object and cannot inspect Seller A's object.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000005',false);
+insert into storage.objects(id,bucket_id,name) values
+ ('51000000-0000-0000-0000-000000000042','takiya-product-files',
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+insert into public.product_files(
+ product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+) values (
+ '72000000-0000-0000-0000-000000000042',
+ '72000000-0000-0000-0000-000000000042/storage-b.pdf',
+ 'storage-b.pdf','application/pdf',1024,'11000000-0000-0000-0000-000000000005'
+);
+do $seller_b_isolation$
+begin
+ if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
+  raise exception 'Seller B can see another seller product object';
+ end if;
+end $seller_b_isolation$;
+reset role;
+
+-- Admin approval must fail closed if metadata survives but the real object is gone.
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $missing_product_object$
+begin
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Must reject missing object'
+  );
+  raise exception 'Admin approved digital listing after its Storage object was deleted';
+ exception when others then
+  if sqlerrm='Admin approved digital listing after its Storage object was deleted' then raise; end if;
+  if sqlerrm not like '%Required private product file is missing%' then raise; end if;
+ end;
+end $missing_product_object$;
+reset role;
+
+insert into storage.objects(id,bucket_id,name) values
+ ('51000000-0000-0000-0000-000000000043','takiya-product-files',
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.review_product_listing('72000000-0000-0000-0000-000000000041',true,'Storage object verified');
+select public.review_product_listing('72000000-0000-0000-0000-000000000042',true,'Storage object verified');
+reset role;
+
+-- Customer A orders and pays for Seller A's digital product using the trusted
+-- service-role payment RPC in this disposable database only.
+create temporary table storage_test_order(order_id uuid not null);
+grant select,insert on storage_test_order to authenticated,service_role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into storage_test_order select public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000041","quantity":1}]'::jsonb
+);
+reset role;
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_payment(
+ (select order_id from storage_test_order),
+ 'test-provider','STORAGE-ENTITLEMENT-0001',2000,2000,'BDT'
+);
+reset role;
+
+-- Only the paying customer receives the digital object entitlement.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $buyer_entitlement$
+begin
+ if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
+  raise exception 'Paying customer can read a non-purchased product object or cannot read purchased object';
+ end if;
+ if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
+  raise exception 'Entitled customer cannot resolve the purchased private product file';
+ end if;
+ begin
+  perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000042');
+  raise exception 'Customer received an unpurchased product file entitlement';
+ exception when others then
+  if sqlerrm='Customer received an unpurchased product file entitlement' then raise; end if;
+  if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
+end $buyer_entitlement$;
+reset role;
+
+-- A different customer has no access to either seller's private object.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000004',false);
+do $unentitled_customer$
+begin
+ if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>0 then
+  raise exception 'Unentitled customer can read a private digital product object';
+ end if;
+end $unentitled_customer$;
+reset role;
+
+do $$ begin
+ if has_table_privilege('anon','storage.objects','select')
+    or has_table_privilege('anon','storage.objects','insert') then
+  raise exception 'Anonymous role has direct Storage object access';
+ end if;
+end $$;
+
+select 'Product Storage seller ownership, buyer entitlement and cross-user isolation tests passed' as result;

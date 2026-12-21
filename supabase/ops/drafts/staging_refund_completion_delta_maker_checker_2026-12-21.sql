@@ -1,6 +1,83 @@
+-- Refund completion needs explicit actor/time audit columns; the live
+-- Staging schema currently has neither column. This remains draft-only DDL.
+alter table public.refunds
+  add column if not exists completed_by uuid references auth.users(id),
+  add column if not exists completed_at timestamptz;
+
+-- Prerequisite: apply the seller payable account helper from the paired
+-- seller-net draft in the same disposable test transaction/environment.
+
 -- DRAFT ONLY: Staging refund completion correction.
 -- Apply ONLY to a disposable Staging-shaped PostgreSQL fixture.
 -- Never apply to live Supabase without owner approval, backup, and migration review.
+
+-- RLS does not protect TRUNCATE. Strip broad table grants from client roles;
+-- authenticated users retain read-only access subject to the existing RLS policies.
+-- RLS does not protect TRUNCATE. Remove it globally, plus client-created
+-- triggers/references, while preserving other RLS-governed CRUD where required.
+revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
+
+-- Financial ledgers are RPC-write-only; client roles receive read-only access.
+revoke all on table public.refunds, public.refund_reviews,
+  public.affiliate_commissions, public.affiliate_commission_adjustments
+from anon, authenticated;
+grant select on table public.refunds, public.refund_reviews,
+  public.affiliate_commissions, public.affiliate_commission_adjustments
+to authenticated;
+
+-- Server-side refund approval; never seed refund_reviews directly in runtime flows.
+create or replace function public.admin_review_refund(
+  p_refund_id uuid,
+  p_decision text,
+  p_reason text
+)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_ref public.refunds%rowtype;
+begin
+  if auth.uid() is null or not public.is_finance_admin() then
+    raise exception 'finance administrator required';
+  end if;
+
+  if p_decision is null or p_decision not in ('approved','rejected')
+     or length(trim(coalesce(p_reason,''))) < 5 then
+    raise exception 'valid refund decision and reason required';
+  end if;
+
+  select * into v_ref
+    from public.refunds
+   where id=p_refund_id
+   for update;
+
+  if not found or v_ref.status <> 'requested' then
+    raise exception 'refund is not awaiting review';
+  end if;
+  if v_ref.requested_by=auth.uid() then
+    raise exception 'requester cannot approve own refund';
+  end if;
+
+  insert into public.refund_reviews(refund_id,decision,reviewer_id,reason)
+  values(v_ref.id,p_decision,auth.uid(),trim(p_reason));
+
+  update public.refunds
+     set status=p_decision,
+         approved_by=case when p_decision='approved' then auth.uid() else null end
+   where id=v_ref.id;
+
+  insert into public.audit_logs(actor_id,action,entity_type,entity_id,after_data)
+  values(
+    auth.uid(),'refund.reviewed','refund',v_ref.id,
+    jsonb_build_object('decision',p_decision,'reason',trim(p_reason))
+  );
+end;
+$function$;
+
+revoke all on function public.admin_review_refund(uuid,text,text) from public, anon, authenticated;
+grant execute on function public.admin_review_refund(uuid,text,text) to authenticated;
 
 create or replace function public.admin_complete_refund(
   p_refund_id uuid,
@@ -25,8 +102,11 @@ declare
   v_refundable bigint;
   v_approver uuid;
   v_cash uuid;
-  v_refund_liability uuid;
-  v_comm_expense uuid;
+  v_retained_clearing uuid;
+  v_payment_journal uuid;
+  v_payment_seller_account uuid;
+  v_seller_payable uuid;
+  v_expected_retained bigint;
 begin
   if auth.uid() is null or not public.is_finance_admin() then
     raise exception 'finance administrator required';
@@ -81,22 +161,102 @@ begin
     raise exception 'refund order is missing';
   end if;
 
-  select id into v_cash
-    from public.ledger_accounts
-   where account_code='cash_clearing' and is_active;
-
-  select id into v_refund_liability
-    from public.ledger_accounts
-   where account_code='refunds_payable' and is_active;
-
-  select id into v_comm_expense
-    from public.ledger_accounts
-   where account_code='seller_commission_reversal' and is_active;
-
-  if v_cash is null or v_refund_liability is null or v_comm_expense is null then
-    raise exception 'ledger accounts are not configured';
+  -- The payment row is locked above, serializing all completion attempts for
+  -- this payment. Reject zero/negative refunds and cumulative completed refunds
+  -- above the original captured payment before creating any journal entries.
+  if v_ref.amount_paisa is null or v_ref.amount_paisa <= 0 then
+    raise exception 'refund amount must be greater than zero';
   end if;
 
+  select coalesce(sum(amount_paisa),0)
+    into v_refundable
+    from public.refunds
+   where payment_id=v_ref.payment_id and status='completed';
+
+  if v_refundable + v_ref.amount_paisa > v_payment.amount_paisa then
+    raise exception 'cumulative completed refunds cannot exceed the captured payment amount';
+  end if;
+
+  -- Verify that the original payment recognition journal exists and exactly
+  -- represents the captured payment before any refund ledger posting. The
+  -- proportional Seller NET allocation is owner-approved and applied below.
+  select id into v_payment_journal
+    from public.journal_entries
+   where idempotency_key='customer-payment:'||v_payment.id::text
+     and source_type='customer_payment'
+     and source_id=v_payment.id;
+
+  if v_payment_journal is null then
+    raise exception 'original customer payment journal is missing or has mismatched source identity';
+  end if;
+
+  if (select coalesce(sum(debit_paisa),0)
+        from public.journal_lines
+       where journal_entry_id=v_payment_journal) <= 0
+     or (select coalesce(sum(debit_paisa),0)
+           from public.journal_lines
+          where journal_entry_id=v_payment_journal)
+        <> (select coalesce(sum(credit_paisa),0)
+              from public.journal_lines
+             where journal_entry_id=v_payment_journal) then
+    raise exception 'original customer payment journal is unbalanced or empty';
+  end if;
+
+  -- Require exactly one correctly typed BDT cash, retained-liability and
+  -- legacy refund-liability account before evaluating the captured journal.
+  if (select count(*) from public.ledger_accounts
+       where account_code='cash_clearing' and account_type='asset'
+         and currency='BDT' and is_active) <> 1
+     or (select count(*) from public.ledger_accounts
+       where account_code='marketplace_retained_clearing' and account_type='liability'
+         and currency='BDT' and is_active) <> 1 then
+    raise exception 'exactly one active BDT cash asset and retained clearing liability account are required';
+  end if;
+
+  select id into strict v_cash
+    from public.ledger_accounts
+   where account_code='cash_clearing' and account_type='asset'
+     and currency='BDT' and is_active;
+
+  select id into strict v_retained_clearing
+    from public.ledger_accounts
+   where account_code='marketplace_retained_clearing' and account_type='liability'
+     and currency='BDT' and is_active;
+
+  v_expected_retained := v_payment.amount_paisa
+    - case when v_order.seller_id is null
+           then 0 else coalesce(v_order.commission_paisa,0) end;
+
+  if (select coalesce(sum(debit_paisa),0)
+        from public.journal_lines
+       where journal_entry_id=v_payment_journal and account_id=v_cash)
+       <> v_payment.amount_paisa
+     or (select coalesce(sum(credit_paisa),0)
+           from public.journal_lines
+          where journal_entry_id=v_payment_journal and account_id=v_retained_clearing)
+       <> v_expected_retained then
+    raise exception 'original customer payment journal does not reconcile to captured gross and retained residual';
+  end if;
+
+  if v_order.seller_id is not null and coalesce(v_order.commission_paisa,0)>0 then
+    select id into v_payment_seller_account
+      from public.ledger_accounts
+     where account_code='seller_payable_'||replace(v_order.seller_id::text,'-','')
+       and owner_user_id=v_order.seller_id
+       and account_type='liability' and currency='BDT' and is_active;
+
+    if v_payment_seller_account is null
+       or (select coalesce(sum(credit_paisa),0)
+             from public.journal_lines
+            where journal_entry_id=v_payment_journal
+              and account_id=v_payment_seller_account) <> v_order.commission_paisa then
+      raise exception 'original customer payment journal does not reconcile to seller NET payable';
+    end if;
+  end if;
+
+  -- The original payment split credited marketplace_retained_clearing for
+  -- gross less Seller NET. Reverse that same clearing liability on refunds;
+  -- do not create an unmatched refunds_payable debit.
   -- Customer refund journal, idempotent by refund ID.
   insert into public.journal_entries(
     idempotency_key,source_type,source_id,description,posted_by
@@ -113,10 +273,14 @@ begin
       journal_entry_id,account_id,debit_paisa,credit_paisa
     )
     values
-      (v_entry,v_refund_liability,v_ref.amount_paisa,0),
+      (v_entry,v_retained_clearing,v_ref.amount_paisa,0),
       (v_entry,v_cash,0,v_ref.amount_paisa);
   else
     raise exception 'refund journal already exists; manual reconciliation required';
+  end if;
+
+  if v_order.seller_id is null and coalesce(v_order.commission_paisa,0)<>0 then
+    raise exception 'order without a seller cannot carry seller NET payable';
   end if;
 
   if v_order.seller_id is not null then
@@ -125,12 +289,14 @@ begin
      where order_id=v_order.id and seller_id=v_order.seller_id
      for update;
 
-    if found and v_comm.amount_paisa>0 then
-      select coalesce(sum(amount_paisa),0)
-        into v_refundable
-        from public.refunds
-       where payment_id=v_ref.payment_id and status='completed';
+    if coalesce(v_order.commission_paisa,0)>0 and not found then
+      raise exception 'seller NET commission record is missing for refund';
+    end if;
+    if found and v_comm.amount_paisa<>v_order.commission_paisa then
+      raise exception 'seller commission amount does not match original order NET payable';
+    end if;
 
+    if found and v_comm.amount_paisa>0 then
       select coalesce(sum(amount_paisa),0)
         into v_prior_adjustments
         from public.commission_adjustments
@@ -150,6 +316,11 @@ begin
       v_reverse_delta := greatest(v_target_reverse-v_prior_adjustments,0);
 
       if v_reverse_delta>0 then
+        -- Debit the seller's payable liability. If prior payouts already
+        -- exhausted the balance, this creates a debit balance (seller debt).
+        -- Future NET payable credits offset this balance before new payouts.
+        v_seller_payable := public.ensure_seller_payable_account(v_order.seller_id);
+
         insert into public.commission_adjustments(
           commission_id,refund_id,amount_paisa,reason
         )
@@ -170,8 +341,8 @@ begin
           journal_entry_id,account_id,debit_paisa,credit_paisa
         )
         values
-          (v_entry,v_comm_expense,v_reverse_delta,0),
-          (v_entry,v_refund_liability,0,v_reverse_delta);
+          (v_entry,v_seller_payable,v_reverse_delta,0),
+          (v_entry,v_retained_clearing,0,v_reverse_delta);
       end if;
 
       if v_refundable+v_ref.amount_paisa>=v_payment.amount_paisa then
@@ -203,10 +374,10 @@ begin
       'provider_reference',p_provider_reference,
       'proof_uri',p_proof_uri,
       'reason',trim(p_reason),
-      'commission_reversal_delta_paisa',coalesce(v_reverse_delta,0)
+      'seller_payable_debit_paisa',coalesce(v_reverse_delta,0)
     )
   );
-end
+end;
 $function$;
 
 -- Preserve the narrow execution model; confirm the exact existing grant

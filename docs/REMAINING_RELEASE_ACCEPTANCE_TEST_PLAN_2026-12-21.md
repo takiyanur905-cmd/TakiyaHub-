@@ -58,3 +58,52 @@ The five CI jobs already passing are not counted again. A package closes only wh
 - No live migration, production data write, project deletion/reset, paid service, payment, refund, or payout was performed by this plan.
 - Supabase project selection and any new authorization must be explicit. Do not ask for or store passwords, OTPs, service-role keys, or provider secrets in chat.
 - Keep `PAYOUT_SETTLEMENT_ENABLED=false` and `DIGITAL_FILE_TRANSFER_ENABLED=false` until their respective gates pass.
+
+
+## CI evidence refresh — PR head 406066d (2026-12-21)
+
+The automated repository gates listed above have since been expanded and rerun on exact PR head `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`:
+
+- [Quality workflow 50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150): all seven jobs passed, including full-schema PostgreSQL Release Gate, exact SECURITY DEFINER signature/ACL checks, Seller NET payable, payout maker-checker, Staging payout draft, browser smoke, static checks, and migration inventory.
+- [Combined refund/delivery workflow 50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467): passed, including item-level refund reservation concurrency and confirmation that refund completion remains disabled and browser-denied.
+- Branch migrations 015 and 016 were applied only to disposable CI databases. They are not approved/applied production migrations.
+
+The remaining packages below are external/live acceptance work and are **not** satisfied by green CI. Preserve the four-package checklist; do not count automated CI as evidence for hosted Auth, real Storage, provider money movement, external browser deployment, backup/restore, or independent review.
+
+## Current execution boundary
+
+No new hosted Auth identities, live Storage uploads, production migration, paid service, provider connection, payment/refund/payout, or deployment is authorized by a generic request to continue repository work. Those steps require the relevant explicit owner approval and, where needed, user-provided controlled test accounts or provider credentials through secure configuration—not chat.
+
+
+## Evidence register — PR head refresh (2026-12-21)
+
+This register is the handoff record for work that cannot be truthfully closed by disposable CI. A row stays **BLOCKED** until its evidence artifact is linked and the named owner/reviewer records the outcome. Do not mark a row PASS from a mock, catalog stub, local browser run, or CI-only result.
+
+### Repository CI (already passed; reference only)
+| Gate | Evidence | Result | Scope limitation |
+|---|---|---|---|
+| Quality | [Run 50789943858](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789943858) | PASS, 7/7 jobs | Disposable PostgreSQL + local mocked-Auth browser smoke |
+| Combined refund/delivery draft | [Run 50789943845](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789943845) | PASS | Draft/runtime contract only; refund completion remains disabled |
+
+### External acceptance evidence register
+| ID | Required evidence artifact | Acceptance owner | Status |
+|---|---|---|---|
+| EXT-01 | Canonical staging project ref, schema-generation compatibility proof, migration 001–016 execution log, schema crosswalk, and rollback rehearsal | Project owner / database operator | BLOCKED — compatible staging project not provisioned |
+| EXT-02 | Hosted Auth test report covering signup, login, refresh, recovery email receipt, logout, revoked session, and role deactivation; redact identities/tokens | Auth operator / QA | BLOCKED — hosted test identities and email delivery not tested |
+| EXT-03 | Real Storage API report: upload/download, object ownership, cross-seller denial, buyer entitlement, signed URL expiry/revocation, and server-side byte-signature validation | Storage operator / QA | BLOCKED — CI Storage catalog is not HTTP or byte-level proof |
+| EXT-04 | Deployed URL plus dated desktop/mobile browser run, screenshots, console/network error summary, and role-based journey outcomes | Release owner / QA | BLOCKED — no verified deployed target |
+| EXT-05 | Provider eligibility/contract evidence, sandbox webhook signature/replay/idempotency report, payout/refund lifecycle, and balanced accounting reconciliation | Finance owner / provider operator | BLOCKED — no provider selected or sandbox tested |
+| EXT-06 | Encrypted off-site backup artifact, retention/location record, restore log, and post-restore integrity checks | Database owner | BLOCKED — no verified full backup/restore |
+| EXT-07 | Independent security and accounting review signed against the exact release commit, including each remaining live SECURITY DEFINER warning and remediation/acceptance rationale | Independent reviewer | BLOCKED — review pack prepared; no independent sign-off |
+| EXT-08 | Production migration plan with reviewed diff, backup/rollback, maintenance window, and explicit approval for migrations 015–016 | Project owner / database reviewer | BLOCKED — no production-change approval |
+
+### Evidence recording format
+For every external check, record: **ID; exact environment/project ref (never secrets); tested commit; UTC timestamp; tester; preconditions; steps; expected result; actual result; PASS/FAIL/BLOCKED; redacted logs/screenshots; defect link; retest commit and outcome.** Keep credentials, service-role keys, OTPs, signed URLs, and personal data out of this repository and chat.
+
+### Release decision rule
+- The 8 successful CI jobs listed above ran on parent commit `65d5738a37f3d4ed1efdc407915ccc2a709162e7`.
+- This evidence-register-only update is commit `8b9ba488e271d94ca5b50149676c845b6470c78d`; no CI run was returned for this exact commit at the time of writing. Do not transfer the parent's CI result to this new HEAD; wait for its own checks.
+- This evidence register does not change the release decision: **NOT RELEASED**.
+- EXT-01 through EXT-07 must be closed with evidence before release approval. EXT-08 is a separate production-change authorization gate; a green PR does not grant it.
+- Keep refund completion, payout settlement, and digital file transfer disabled until their relevant external acceptance and separate enablement approval.
+- No staging project, paid service, provider, production migration, deployment, merge, or money movement is initiated by this documentation change.
