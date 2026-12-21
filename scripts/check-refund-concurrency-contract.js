@@ -26,7 +26,8 @@ const checks = [
   ['provider race asserts one completion and one journal', /completed[\s\S]*journals[\s\S]*refs/, providerRace],
   ['provider/payout fixture creates separate-order payments and refund requests', /RACE-PAYMENT-002[\s\S]*RACE-PAYMENT-003[\s\S]*RACE-PAYMENT-004[\s\S]*78000000-0000-0000-0000-000000000006/, providerPayoutFixture],
   ['payout race runs refund completion against distinct-admin payout settlement', /admin_complete_refund_request[\s\S]*admin_review_seller_payout[\s\S]*mark_paid/, payoutRace],
-  ['payout race verifies both journals', /refund_journal[\s\S]*payout_journal/, payoutRace],
+  ['payout race accepts only safe serialized outcomes', /payout_status.*paid[\s\S]*seller_balance.*-500[\s\S]*payout_status.*approved[\s\S]*seller_balance.*6500/, payoutRace],
+  ['payout fixture reserves exact pre-refund seller payable', /request_seller_payout\(7000/, providerPayoutFixture],
   ['CI wires all race fixtures and scripts', /refund_provider_payout_concurrency_fixture\.sql[\s\S]*test-refund-provider-reference-race\.sh[\s\S]*test-refund-payout-lock-race\.sh/, workflow],
   ['CI validates both new shell scripts', /bash -n scripts\/test-refund-provider-reference-race\.sh[\s\S]*bash -n scripts\/test-refund-payout-lock-race\.sh/, workflow],
 ];
