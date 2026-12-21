@@ -63,3 +63,22 @@ The full-schema disposable PostgreSQL Release Gate now asserts:
 - the payment posting RPC remains service-role-only.
 
 These assertions are structural safeguards. They do not replace the runtime tests and independent review listed above.
+
+
+## Fresh live catalog and Advisor verification — 2026-12-21
+
+Read-only checks against the canonical project after Marketplace migrations 001–012 confirmed:
+
+- 14 public Marketplace tables have RLS enabled; zero public tables without RLS.
+- Auth user count is zero, and there are no live orders, payment records, ledger transactions, ledger entries, or payout requests. Real user JWT testing cannot be performed against existing live accounts because none exist.
+- Both Marketplace Storage buckets are private. Seller application evidence is restricted to PDF/JPEG/PNG and 10 MiB. The product-file bucket is private and 50 MiB, but its live `allowed_mime_types` is NULL; there are currently zero objects in either bucket.
+- Storage policies are owner/admin/entitlement scoped by bucket and object path. This is source/catalog evidence only; no real upload, signed URL expiry, MIME rejection, or download was exercised.
+- Supabase Security Advisor reports 14 authenticated-callable SECURITY DEFINER functions. This matches the source/ACL inventory above; the warning is expected for RPC endpoints whose bodies enforce authorization. Do not revoke all authenticated EXECUTE grants indiscriminately.
+- The reviewed 14 Marketplace SECURITY DEFINER functions have no anon EXECUTE grant. The trusted payment posting function remains service-role-only.
+- Supabase Performance Advisor reports 17 foreign keys without covering indexes. These are performance findings, not proof of an authorization bypass; review actual query patterns before adding indexes.
+
+## Live-versus-branch boundary
+
+The live project migration history ends with Marketplace migration 012. Branch migration 013 updates payment accounting to the owner-approved Seller NET / 0% commission contract and switches the trusted role check to `auth.jwt()`; it is not applied to Live. The new Main-schema refund lifecycle and product Storage MIME allowlist are also review drafts only.
+
+The live payment RPC still belongs to the pre-013 migration generation and uses the older `auth.role()` check noted above. Keep payment disabled until the reviewed forward migration is separately approved, applied to a dedicated validated environment, and tested with a trusted backend. No provider is connected and no payment/refund/payout money movement is enabled.
