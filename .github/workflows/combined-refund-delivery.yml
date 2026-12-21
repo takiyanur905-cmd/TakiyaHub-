@@ -1,7 +1,7 @@
 name: Combined delivery and refund draft runtime gate
 on:
   push:
-    branches: [fix/seller-payable-net-earnings]
+    branches: [fix/seller-payable-net-earnings, staging/auth-isolation]
   pull_request:
     branches: [main]
 jobs:
