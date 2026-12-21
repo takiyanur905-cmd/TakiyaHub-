@@ -186,7 +186,7 @@ begin
   else
     v_review_class:='standard';
     if v_order.created_at>now()
-       or now()>v_order.created_at+interval '7 days' then
+       or now()>v_order.created_at+interval '168 hours' then
       raise exception 'Standard refund requests must be submitted within 7 days of order creation';
     end if;
   end if;
@@ -268,7 +268,7 @@ begin
     raise exception 'Refund payment/order/customer linkage is inconsistent';
   end if;
   if v_refund.review_class='standard' then
-    if v_refund.eligibility_checked_at>v_order.created_at+interval '7 days'
+    if v_refund.eligibility_checked_at>v_order.created_at+interval '168 hours'
        or exists(select 1 from public.digital_access_grants dag
           join public.order_items oi on oi.id=dag.order_item_id
          where oi.order_id=v_order.id)
@@ -334,7 +334,7 @@ begin
     raise exception 'Provider refund reference, proof reference and reason are required';
   end if;
 
-  -- Lock order of operations: payment row first, refund row second.
+  -- Lock order: payment row, order row, order items by UUID, then refund row.
   select payment_record_id,order_id into v_payment_id,v_order_id
     from public.refund_requests where id=p_refund_request_id;
   if v_payment_id is null or v_order_id is null then
@@ -370,7 +370,7 @@ begin
     raise exception 'Refund order/customer ownership is inconsistent';
   end if;
   if v_refund.review_class='standard' then
-    if v_refund.eligibility_checked_at>v_order.created_at+interval '7 days'
+    if v_refund.eligibility_checked_at>v_order.created_at+interval '168 hours'
        or exists(select 1 from public.digital_access_grants dag
           join public.order_items oi on oi.id=dag.order_item_id
          where oi.order_id=v_order.id)
