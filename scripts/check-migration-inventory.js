@@ -38,4 +38,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed fourteen-file allowlist.');
+console.log('Migration inventory matches the reviewed fifteen-file allowlist.');
