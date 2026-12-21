@@ -45,6 +45,7 @@ create table public.refund_requests (
   constraint refund_requests_completed_requires_proof check (
     status <> 'completed' or (
       completed_by is not null and completed_at is not null
+      and reviewed_by is not null and reviewed_by <> completed_by
       and provider_refund_reference is not null
       and provider_proof_note is not null
     )
