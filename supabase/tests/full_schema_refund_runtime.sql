@@ -96,6 +96,18 @@ do $$ begin
  end;
 end $$;
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $ begin
+ begin
+  perform public.admin_review_order_refund((select first_id from refund_test_ids),null,'must not silently reject');
+  raise exception 'NULL refund decision unexpectedly accepted';
+ exception when others then
+  if sqlerrm='NULL refund decision unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%Unsupported refund decision%' then raise; end if;
+ end;
+ if (select status from public.refund_requests where id=(select first_id from refund_test_ids))<>'requested' then
+  raise exception 'invalid NULL decision changed refund status';
+ end if;
+end $;
 select public.admin_review_order_refund((select first_id from refund_test_ids),'approve',null);
 -- Approval is not settlement: both product downloads must remain available.
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
