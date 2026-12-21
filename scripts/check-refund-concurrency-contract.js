@@ -31,7 +31,7 @@ const checks = [
   ['payout race targets the uniquely marked fixture request', /seller_note='Refund\/payout lock race; exact pre-refund Seller Payable balance'/, payoutRace],
   ['refund settlement requires a different administrator than approver', /v_refund\.reviewed_by = v_actor[\s\S]*A different administrator must complete refund settlement/, completion],
   ['completed refund constraint enforces distinct approver and settler', /reviewed_by <> completed_by/, schema],
-  ['concurrent completion fixture uses separate approvers', /concurrent-refund-key-01','22000000-[\s\S]*concurrent-refund-key-02','22000000-0000-0000-0000-000000000002/, providerPayoutFixture],
+  ['concurrent completion fixture uses separate approvers', /concurrent-refund-key-01','22000000-[\s\S]*concurrent-refund-key-02','22000000-0000-0000-0000-000000000002/, fixture],
   ['CI wires all race fixtures and scripts', /refund_provider_payout_concurrency_fixture\.sql[\s\S]*test-refund-provider-reference-race\.sh[\s\S]*test-refund-payout-lock-race\.sh/, workflow],
   ['CI validates both new shell scripts', /bash -n scripts\/test-refund-provider-reference-race\.sh[\s\S]*bash -n scripts\/test-refund-payout-lock-race\.sh/, workflow],
 ];
