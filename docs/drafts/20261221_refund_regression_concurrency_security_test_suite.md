@@ -324,3 +324,24 @@ The new SQL remains a GitHub Draft only. It has not been applied or runtime-test
 **Operational boundary:** an admin must not cancel an approved refund after the provider has actually initiated settlement. The RPC cannot independently query an external provider; operators must confirm the refund has not been sent before using admin cancellation. Once status is `processing`, provider reconciliation is mandatory.
 
 The SQL remains a Draft only; no migration or runtime test was run.
+
+### Refund after seller withdrawal — future-earning debt recovery integration
+
+**Gap addressed:** earlier tests described the expected negative Seller Payable behavior but did not execute the complete sequence across verified payment posting, completed refund, future earnings, and a later payout.
+
+**New disposable PostgreSQL test:** `supabase/tests/refund_seller_debt_recovery_runtime.sql`.
+
+The test depends on the full-schema earning fixture and the refund/payout drafts being installed in a disposable database. It does not run against primary or production.
+
+Scenario:
+1. Seller A earns 9,500 minor units from a verified sale and withdraws 5,000, leaving 4,500 payable.
+2. A full-line refund is externally completed for the withdrawn sale. The seller-net refund is 9,500, so Seller Payable becomes -5,000.
+3. A payout request while the balance is negative must fail.
+4. A later verified sale credits 4,750 net; the balance remains -250 and payout remains unavailable.
+5. A second future sale credits 4,750 net; the balance becomes 4,500.
+6. A payout request for 4,501 must fail; exactly 4,500 may be requested and settled only by the two-person payout workflow.
+7. The final Seller Payable balance must be zero and the payout journal balanced.
+
+**Assertions:** exact Seller NET reversal, negative balance, payout denial while negative, future credits offset debt before withdrawal, amount cap after recovery, maker-checker attribution, and balanced payout journal.
+
+**Execution status:** test file authored and saved to the Draft branch. It has not been run; it requires an isolated PostgreSQL database with the listed prerequisites. No Supabase schema was changed.
