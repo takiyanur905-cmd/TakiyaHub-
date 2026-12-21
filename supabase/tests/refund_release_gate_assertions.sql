@@ -39,7 +39,7 @@ do $$ begin
   raise exception 'Append-only refund event/allocation triggers are missing';
  end if;
  if not exists(select 1 from pg_indexes where schemaname='public'
-   and tablename='refund_requests' and indexdef ilike '%provider_refund_reference%unique%') then
+   and tablename='refund_requests' and indexdef ilike '%unique%provider_refund_reference%') then
   raise exception 'Unique provider refund reference constraint is missing';
  end if;
  if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
