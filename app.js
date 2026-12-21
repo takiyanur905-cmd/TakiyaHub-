@@ -19,6 +19,7 @@ const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',ma
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){
  $('adminPanel').classList.add('hidden');
+ $('accountLifecyclePanel').classList.add('hidden');
  $('sellerQueue').replaceChildren();$('productQueue').replaceChildren();$('adminRefundQueue').replaceChildren();
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
  $('userBadge').textContent=user?(user.email||'সাইন ইন'):'অতিথি';
