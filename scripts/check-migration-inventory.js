@@ -13,7 +13,8 @@ const expected = new Set([
   '20261220000900_seller_payout_requests.sql',
   '20261220001000_seller_payout_maker_checker.sql',
   '20261220001100_profiles_self_update_column_grants.sql',
-  '20261220001200_seller_application_legal_documents.sql'
+  '20261220001200_seller_application_legal_documents.sql',
+  '20261221000100_seller_net_payable_accounting.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
@@ -35,4 +36,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed twelve-file allowlist.');
+console.log('Migration inventory matches the reviewed thirteen-file allowlist.');
