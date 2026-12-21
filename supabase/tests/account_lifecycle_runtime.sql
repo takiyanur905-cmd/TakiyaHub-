@@ -55,10 +55,10 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
 select public.deactivate_own_account('I want to temporarily close my account');
-do $ begin
+do $$ begin
   if (select is_active from public.profiles where id=auth.uid()) is distinct from false then raise exception 'Owner self-deactivation did not disable the profile'; end if;
   if not exists(select 1 from public.account_lifecycle_requests where user_id=auth.uid() and request_type='self_deactivation' and status='completed') then raise exception 'Owner self-deactivation was not audited'; end if;
-end $;
+end $$;
 select public.request_account_reactivation('Please restore my account after temporary closure');
 reset role;
 set local role authenticated;
@@ -70,7 +70,7 @@ select public.admin_review_account_lifecycle_request(
 );
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',false,'Temporary Admin suspension');
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',true,'Suspension review completed');
-do $ begin
+do $$ begin
   begin
     perform public.deactivate_own_account('Try to self-deactivate the final Admin');
     raise exception 'Last active Admin was unexpectedly self-deactivated';
@@ -86,7 +86,7 @@ do $ begin
     if sqlerrm not like '%last active Admin%' then raise; end if;
   end;
   if (select is_active from public.profiles where id=auth.uid()) is distinct from true then raise exception 'Last active Admin was disabled'; end if;
-end $;
+end $$;
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
     raise exception 'Admin reactivation failed';
