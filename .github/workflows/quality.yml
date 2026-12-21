@@ -186,6 +186,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_refund_lifecycle_runtime.sql
+      - name: Apply delivery evidence eligibility draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql
+      - name: Run delivery snapshot, service evidence and trusted access grant tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
       - name: Run concurrent Main-schema refund completion race
         env:
           PGPASSWORD: postgres
