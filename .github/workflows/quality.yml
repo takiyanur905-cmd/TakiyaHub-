@@ -26,6 +26,7 @@ jobs:
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           bash -n scripts/test-staging-refund-concurrency.sh
+          bash -n scripts/test-profile-state-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/browser-smoke.js
           node --check scripts/check-payout-legacy-preflight.js
@@ -153,6 +154,10 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
+      - name: Apply profile-state concurrency hardening draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/profile_state_concurrency_hardening_2026-12-21.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -185,6 +190,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_core_rls_rpc_runtime.sql
+      - name: Run two-session profile-state concurrency regressions
+        run: bash scripts/test-profile-state-concurrency.sh
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
