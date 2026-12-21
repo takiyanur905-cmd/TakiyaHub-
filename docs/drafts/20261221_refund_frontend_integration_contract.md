@@ -1,6 +1,6 @@
 # TakiyaHub refund frontend integration contract
 
-**Status: design only — not wired to the live frontend.** The refund schema and RPCs are Draft SQL and have not been applied to either Supabase project. The current frontend correctly states that refunds are not enabled. Do not expose mutation controls or call these RPCs until the database release gate passes.
+**Status: Draft frontend wiring added; feature flag remains OFF until database Release Gate passes.** The refund schema and RPCs are Draft SQL and have not been applied to either Supabase project. The current frontend correctly states that refunds are not enabled. Do not expose mutation controls or call these RPCs until the database release gate passes.
 
 ## Existing frontend boundary
 
@@ -45,4 +45,4 @@
 
 ## Current state
 
-No frontend controls were added, no Supabase SQL was applied, no payment was moved, and no runtime tests were executed. This document defines the safe integration boundary for the next implementation phase.
+Customer and admin UI surfaces plus RPC handlers are now wired in the Draft frontend behind `REFUND_UI_ENABLED = false`. They remain unavailable until the additive SQL is applied to an approved target and the full PostgreSQL Release Gate passes. No Supabase SQL was applied and no payment was moved. Browser verification with real isolated accounts remains outstanding.
