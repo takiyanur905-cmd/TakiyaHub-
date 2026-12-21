@@ -90,11 +90,8 @@ Deno.serve(async (req: Request) => {
 
   // Capture private object paths before preparing anonymization. Metadata is retained
   // until Storage removal succeeds, so failures remain safely retryable.
-  const [docs, files] = await Promise.all([
-    fetchAll<{object_path:string}>(admin.from("seller_application_documents").select("object_path").eq("user_id",request.user_id)),
-    fetchAll<{bucket_id:string,object_path:string}>(admin.from("product_files").select("bucket_id,object_path").eq("uploaded_by",request.user_id)),
-  ]).catch(() => [null, null]);
-  if (!docs || !files) {
+  const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("product_files").select("bucket_id,object_path").eq("uploaded_by",request.user_id)).catch(() => null);
+  if (!files) {
     return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
   }
 
@@ -104,10 +101,6 @@ Deno.serve(async (req: Request) => {
   }
 
   const removals = new Map<string, string[]>();
-  for (const item of docs) {
-    const list = removals.get("seller-application-documents") || [];
-    list.push(item.object_path); removals.set("seller-application-documents", list);
-  }
   for (const item of files) {
     const list = removals.get(item.bucket_id) || [];
     list.push(item.object_path); removals.set(item.bucket_id, list);
