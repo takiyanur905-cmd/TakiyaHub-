@@ -27,7 +27,7 @@ create unique index seller_one_open_payout_request on public.seller_payout_reque
 create or replace function public.cancel_seller_payout_request(p_request_id uuid)
 returns boolean
 language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_count integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -36,7 +36,8 @@ begin
    where id=p_request_id and seller_id=auth.uid() and status='requested';
   get diagnostics v_count=row_count;
   return v_count=1;
-end $;
+end;
+$$;
 revoke all on function public.cancel_seller_payout_request(uuid) from public,anon;
 grant execute on function public.cancel_seller_payout_request(uuid) to authenticated;
 
