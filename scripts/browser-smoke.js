@@ -76,7 +76,8 @@ async function main() {
       await page.locator('#recoveryPanel').waitFor({state:'visible'});
       await page.locator('#newPassword').fill('NewSmokePassword123!');
       await page.locator('#saveNewPasswordBtn').click();
-      await page.getByText('পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।').waitFor();
+      // Successful recovery intentionally hides the recovery panel; assert the state transition, not hidden copy visibility.
+      await page.locator('#recoveryPanel').waitFor({state:'hidden'});
       const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
