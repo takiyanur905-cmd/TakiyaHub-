@@ -46,7 +46,7 @@ The disposable test must cover:
 
 ## CI follow-up — service-role helper portability
 
-The first runtime attempt after the allocator/order-state changes exposed a test-environment portability issue: the disposable PostgreSQL fixture does not define Supabase's `auth.jwt()` helper, so the trusted settlement guard failed before refund posting. The migration and structural assertion have been restored to the established `auth.role() = 'service_role'` guard used by the earlier passing Supabase-compatible test chain. This is a code/test correction only; the newest commit still requires a fresh CI result.
+The Main compatibility fixture initially lacked Supabase's `auth.jwt()` helper, which the recovered live Seller NET payment RPC uses to verify the `service_role` claim. A minimal disposable-only `auth.jwt()` stub was added to `full_schema_ci_bootstrap.sql`; the live Main schema and payment RPC were not changed. The zero-commission Seller NET test arguments and payout-balance expectations were aligned with the live Main policy, and the refund concurrency fixture was corrected. The current re-versioned branch then passed all five CI jobs.
 
 ## Release boundary
 
@@ -90,7 +90,7 @@ The existing full-schema refund runtime scenario uses a commission/revenue credi
 
 ### Verification boundary
 
-The Main catalog compatibility fixture, Seller NET payment runtime, product-level refund entitlement tests, payout lifecycle, and concurrent refund/payout tests all passed in CI run `50829780788` on commit `31a54c8c9acb83a4d3fb7c0655aacda79c7f2f4d`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
+The Main catalog compatibility fixture, Seller NET payment runtime, product-level refund entitlement tests, payout lifecycle, and concurrent refund/payout tests all passed in CI run `50831254152` on commit `cdf2956ab236eaab9bf8e19456b5aa775ddf5b75`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
 
 ## User policy confirmation and product-level entitlement runtime coverage — 2026-12-21
 
