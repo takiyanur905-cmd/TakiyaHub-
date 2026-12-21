@@ -289,6 +289,7 @@ begin
   loop
     select seller_id into v_seller_id from public.ledger_accounts where id=v_component.account_id;
     if v_seller_id is not null then
+      perform 1 from public.ledger_accounts where id=v_component.account_id for update;
       select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_account_balance
         from public.ledger_entries where account_id=v_component.account_id;
       select coalesce(sum(amount_minor),0)::bigint into v_reserved_payout
