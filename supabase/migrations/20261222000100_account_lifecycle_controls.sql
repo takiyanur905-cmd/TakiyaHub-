@@ -319,15 +319,31 @@ begin
   if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
     raise exception 'An Admin reason between 5 and 500 characters is required';
   end if;
+
+  -- Serialize all Admin status changes before reading the active-Admin count.
+  -- This protects the last-Admin invariant even if a trigger is bypassed by
+  -- a privileged trigger execution context.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('takiya-admin-account-status',0)
+  );
   select role,is_active into v_target_role,v_target_active
     from public.profiles where id=p_user_id for update;
   if not found then raise exception 'Target account not found'; end if;
+
+  if v_target_role='admin' and v_target_active=true and p_active=false then
+    select count(*) into v_admin_count
+      from public.profiles where role='admin' and is_active=true;
+    if v_admin_count<=1 then
+      raise exception 'The last active Admin account cannot be deactivated';
+    end if;
+  end if;
+
   insert into public.account_lifecycle_requests(
     user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at
   ) values (
     p_user_id,'admin_status_change','requested',trim(p_reason),p_active,auth.uid(),now()
   );
-end $$;
+end $;
 revoke all on function public.admin_set_account_status(uuid,boolean,text) from public,anon;
 grant execute on function public.admin_set_account_status(uuid,boolean,text) to authenticated;
 
