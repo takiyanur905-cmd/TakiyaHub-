@@ -31,7 +31,7 @@ window.supabase = { createClient: () => {
       onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
       async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);return {data:{user:null,session:null},error:null}},
-      async resetPasswordForEmail(email){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email]);return {data:{},error:null}},
+      async resetPasswordForEmail(email,options){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email,options?.redirectTo]);return {data:{},error:null}},
       async updateUser(){return {data:{},error:null}},
       async signOut(){window.__takiyaAuthCalls.push(['signOut']);return {error:null}}
     },
@@ -64,6 +64,14 @@ async function main() {
       await page.getByText('অনুরোধ সম্পন্ন। ইমেইল কনফার্মেশন লাগতে পারে।').waitFor();
       const calls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!calls.some(call => call[0] === 'signUp' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' signup button did not call Auth signUp');
+      await page.locator('#loginBtn').click();
+      await page.getByText('অনুরোধ সম্পন্ন। ইমেইল কনফার্মেশন লাগতে পারে।').waitFor();
+      await page.locator('#resetBtn').click();
+      await page.getByText('ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।').waitFor();
+      const lifecycleCalls = await page.evaluate(() => window.__takiyaAuthCalls);
+      if (!lifecycleCalls.some(call => call[0] === 'signInWithPassword' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' login button did not call Auth signInWithPassword');
+      const resetCall = lifecycleCalls.find(call => call[0] === 'resetPasswordForEmail');
+      if (!resetCall || resetCall[1] !== 'browser-smoke@example.invalid' || !resetCall[2]?.startsWith('http://127.0.0.1:4173/')) failures.push(viewport.name + ' password reset did not request an app-origin recovery redirect');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       if (dimensions.scroll > dimensions.width + 1) failures.push(viewport.name + ' horizontal overflow: ' + JSON.stringify(dimensions));
       await page.close();
