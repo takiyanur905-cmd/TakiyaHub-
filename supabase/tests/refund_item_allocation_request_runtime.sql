@@ -8,6 +8,7 @@ declare
   v_item_b uuid;
   v_item_c uuid;
   v_item_d uuid;
+  v_item_e uuid;
   v_refund uuid;
   v_payload jsonb;
   v_total bigint;
@@ -26,9 +27,18 @@ begin
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
-  -- Add a second Seller A line for the payment-cap adversarial case and a
-  -- separate Seller B line for multi-seller NET coverage. Start the latter
-  -- before any refund request reserves it.
+  -- Add separate, unused lines for payment-cap coverage and multi-seller NET
+  -- coverage. Start exception-review service lines before any refund request.
+  insert into public.products(
+    id,seller_id,title,slug,summary,description,category,price_minor,
+    currency,delivery_type,status
+  ) values (
+    '72000000-0000-0000-0000-000000000005',
+    '11000000-0000-0000-0000-000000000001',
+    'Second Seller A cap service','refund-seller-a-cap-second',
+    'Refund runtime fixture','Refund runtime fixture description',
+    'test',7501,'BDT','service','published'
+  );
   insert into public.products(
     id,seller_id,title,slug,summary,description,category,price_minor,
     currency,delivery_type,status
@@ -53,6 +63,15 @@ begin
     unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
   ) values (
     '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000005',
+    '11000000-0000-0000-0000-000000000001',
+    'Second Seller A cap service',7501,1,7501,'service'
+  ) returning id into v_item_e;
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+  ) values (
+    '71000000-0000-0000-0000-000000000001',
     '72000000-0000-0000-0000-000000000004',
     '11000000-0000-0000-0000-000000000002',
     'Second Seller B service',1000,1,1000,'service'
@@ -64,6 +83,7 @@ begin
   perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
   perform public.seller_record_service_event(v_item_a,'started','Refund eligibility test start',null);
   perform public.seller_record_service_event(v_item_c,'started','Refund eligibility test start',null);
+  perform public.seller_record_service_event(v_item_e,'started','Payment-cap test start',null);
   perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',true);
   perform public.seller_record_service_event(v_item_d,'started','Multi-seller NET test start',null);
 
@@ -134,14 +154,14 @@ begin
     raise exception 'Multi-seller item-level Seller NET reversal was not allocated exactly';
   end if;
 
-  -- All item lines below have enough remaining value, but the combined
-  -- request exceeds the captured payment's remaining balance by one paisa.
+  -- These two fresh item lines each have enough value, but their combined
+  -- request exceeds the captured payment's remaining balance.
   -- The payment-level reservation must reject it before any request is written.
   begin
     perform public.request_order_refund_items(v_payment,
       jsonb_build_array(
-        jsonb_build_object('order_item_id',v_item_a,'amount_minor',7501),
-        jsonb_build_object('order_item_id',v_item_c,'amount_minor',7501)
+        jsonb_build_object('order_item_id',v_item_c,'amount_minor',7501),
+        jsonb_build_object('order_item_id',v_item_e,'amount_minor',7501)
       ),
       'Exceed remaining captured payment balance');
     raise exception 'Captured payment over-refund unexpectedly succeeded';
