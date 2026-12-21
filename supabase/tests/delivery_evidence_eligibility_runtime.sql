@@ -422,7 +422,7 @@ begin
   raise exception 'Mixed standard and exception allocation unexpectedly succeeded';
  exception when others then
   if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%cannot be mixed%' then raise; end if;
+  if sqlerrm not like '%exactly one order item%' then raise; end if;
  end;
 end $mixed_reject$;
 
