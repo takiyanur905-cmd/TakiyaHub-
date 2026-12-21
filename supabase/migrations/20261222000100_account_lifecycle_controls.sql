@@ -415,7 +415,7 @@ begin
          contact_phone='REDACTED',
          business_identifier_number=null,
          status=case when status='pending' then 'rejected' else status end,
-         review_note=coalesce(review_note,'')||' Closed and anonymized after approved account deletion.',
+         review_note='Identity fields redacted after approved account deletion; verification documents retained privately for legal review.',
          reviewed_at=case when status='pending' then now() else reviewed_at end,
          updated_at=now()
    where user_id=v_user;
