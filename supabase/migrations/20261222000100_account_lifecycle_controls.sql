@@ -317,8 +317,6 @@ begin
          updated_at=now()
    where user_id=v_user;
   update public.products set status='archived',updated_at=now() where seller_id=v_user;
-  delete from public.seller_application_documents where user_id=v_user;
-  delete from public.product_files where uploaded_by=v_user;
   update public.account_lifecycle_requests set status='processing'
    where id=p_request_id;
   return v_user;
@@ -331,6 +329,10 @@ returns void language plpgsql set search_path = ''
 as $$
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
+  delete from public.seller_application_documents
+   where user_id=(select user_id from public.account_lifecycle_requests where id=p_request_id);
+  delete from public.product_files
+   where uploaded_by=(select user_id from public.account_lifecycle_requests where id=p_request_id);
   update public.account_lifecycle_requests
      set status='completed',completed_at=now()
    where id=p_request_id and request_type='deletion' and status='processing';
