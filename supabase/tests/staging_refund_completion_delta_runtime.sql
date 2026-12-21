@@ -318,7 +318,7 @@ end
 $test$;
 
 -- A completed refund cannot be posted again; no second journal or adjustment.
-do $
+do $$
 declare
   before_count integer;
   after_count integer;
