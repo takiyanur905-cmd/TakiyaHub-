@@ -9,7 +9,7 @@ const required=[
  [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
  [sql.includes('deactivate_own_account') && sql.includes('old.is_active is distinct from true'),'self-deactivation must be supported while direct self-reactivation is blocked'],
  [sql.includes("now()+interval '30 days'"),'deletion approval must enforce a 30-day cooling-off period'],
- [sql.includes('account_deletion_blockers') && sql.includes('positive_seller_payable'),'deletion must be blocked by unresolved marketplace liabilities'],
+ [sql.includes('account_deletion_blockers') && sql.includes('nonzero_seller_payable_balance'),'deletion must be blocked by unresolved marketplace liabilities'],
  [sql.includes('The last active Admin account cannot be deactivated'),'the final active Admin must be protected'],
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
  [sql.includes('record_profile_status_event') && sql.includes('revoke all on function public.record_profile_status_event() from public,anon,authenticated'),'status changes must be audit-logged by a trigger-only function with no client EXECUTE'],
