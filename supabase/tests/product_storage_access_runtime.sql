@@ -30,7 +30,8 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
 insert into storage.objects(id,bucket_id,name) values
  ('51000000-0000-0000-0000-000000000041','takiya-product-files',
-  '72000000-0000-0000-0000-000000000041/storage-a.pdf');
+  '72000000-0000-0000-0000-000000000041/storage-a.pdf',
+  '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
  product_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
@@ -58,7 +59,8 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000005',false);
 insert into storage.objects(id,bucket_id,name) values
  ('51000000-0000-0000-0000-000000000042','takiya-product-files',
-  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf',
+  '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
  product_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
@@ -96,13 +98,47 @@ begin
 end $missing_product_object$;
 reset role;
 
-insert into storage.objects(id,bucket_id,name) values
+insert into storage.objects(id,bucket_id,name,metadata) values
  ('51000000-0000-0000-0000-000000000043','takiya-product-files',
-  '72000000-0000-0000-0000-000000000042/storage-b.pdf');
+  '72000000-0000-0000-0000-000000000042/storage-b.pdf',
+  '{"mimetype":"application/pdf","size":1024}'::jsonb);
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $metadata_mismatch$
+begin
+ update storage.objects
+    set metadata='{"mimetype":"application/pdf","size":2048}'::jsonb
+  where bucket_id='takiya-product-files'
+    and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject mismatched size'
+  );
+  raise exception 'Admin approved a product whose stored size mismatched product_files';
+ exception when others then
+  if sqlerrm='Admin approved a product whose stored size mismatched product_files' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+ update storage.objects
+    set metadata='{"mimetype":"application/octet-stream","size":1024}'::jsonb
+  where bucket_id='takiya-product-files'
+    and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+ begin
+  perform public.review_product_listing(
+   '72000000-0000-0000-0000-000000000042',true,'Reject mismatched MIME'
+  );
+  raise exception 'Admin approved a product whose stored MIME mismatched product_files';
+ exception when others then
+  if sqlerrm='Admin approved a product whose stored MIME mismatched product_files' then raise; end if;
+  if sqlerrm not like '%metadata does not match%' then raise; end if;
+ end;
+ update storage.objects
+    set metadata='{"mimetype":"application/pdf","size":1024}'::jsonb
+  where bucket_id='takiya-product-files'
+    and name='72000000-0000-0000-0000-000000000042/storage-b.pdf';
+end $metadata_mismatch$;
 select public.review_product_listing('72000000-0000-0000-0000-000000000041',true,'Storage object verified');
 select public.review_product_listing('72000000-0000-0000-0000-000000000042',true,'Storage object verified');
 reset role;
