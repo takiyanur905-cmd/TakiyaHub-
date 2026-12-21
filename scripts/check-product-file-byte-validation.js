@@ -9,6 +9,9 @@ const edge = fs.readFileSync(edgePath,'utf8');
 const sql = fs.readFileSync(draftPath,'utf8');
 const runtime = fs.readFileSync(runtimePath,'utf8');
 const requiredEdge = [
+  'ALLOWED_ORIGIN', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
+  'req.headers.get("Origin") !== allowedOrigin', 'Content-Type must be application/json',
+  'Request body too large',
   'auth.getUser()', 'SUPABASE_SERVICE_ROLE_KEY', 'admin.storage.from(file.bucket_id).download',
   'blob.size !== Number(file.byte_size)', 'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
