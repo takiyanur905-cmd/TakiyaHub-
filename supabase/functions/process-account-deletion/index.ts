@@ -79,6 +79,13 @@ Deno.serve(async (req: Request) => {
   if (blockerError) return Response.json({ error: "Could not verify account obligations" }, { status: 503, headers: cors });
   if (blockers?.length) return Response.json({ error: "Unresolved account obligations block deletion", blockers }, { status: 409, headers: cors });
 
+  // Both refund tables are required to prove item-level refund state. A partial
+  // schema is not evidence that an account has no open refund obligations.
+  const refundItemsSchema = await admin.from("refund_request_items").select("id").limit(0);
+  if (refundItemsSchema.error) {
+    return Response.json({ error: "Refund item schema is unavailable; deletion remains blocked" }, { status: 503, headers: cors });
+  }
+
   // Recheck open refunds for every customer/seller order associated with the user.
   try {
     const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("created_at"));
