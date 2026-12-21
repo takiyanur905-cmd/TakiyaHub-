@@ -26,6 +26,28 @@ begin
     end if;
   end loop;
 
+  -- Global exposed-schema invariant: every ordinary or partitioned table in
+  -- public must have RLS enabled, including tables added after this allowlist.
+  -- Keep the explicit list above for critical-table presence; this dynamic
+  -- inventory prevents a newly introduced public table from escaping RLS checks.
+  if exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind in ('r','p')
+       and not c.relrowsecurity
+  ) then
+    select string_agg(format('%I',c.relname), ', ' order by c.relname)
+      into v_table
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind in ('r','p')
+       and not c.relrowsecurity;
+    raise exception 'RLS is not enabled on every public table; missing: %',v_table;
+  end if;
+
   select b.public,b.file_size_limit into v_bucket_public,v_bucket_limit
   from storage.buckets b where b.id='takiya-product-files';
   if not found or v_bucket_public is distinct from false then
