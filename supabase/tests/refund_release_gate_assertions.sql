@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Structural release assertions for Main-schema refund migration 011.
+-- Structural release assertions for Main-schema forward-only refund migration 20261221100000.
 do $$ begin
  if not exists(select 1 from pg_class where oid='public.refund_requests'::regclass and relrowsecurity)
     or not exists(select 1 from pg_class where oid='public.refund_allocations'::regclass and relrowsecurity)
@@ -95,5 +95,64 @@ do $$ begin
    and pg_get_functiondef(p.oid) like '%A different finance administrator must confirm refund settlement%') then
   raise exception 'Refund settlement trusted backend or maker-checker guard is missing';
  end if;
+end $$;
+
+-- Every public refund RPC/helper must be SECURITY DEFINER with an empty
+-- search_path, explicit browser grants, and the trusted settlement boundary.
+do $$ declare v_signature text;
+begin
+  foreach v_signature in array array[
+    'public.request_order_refund(uuid,uuid,bigint,text)',
+    'public.cancel_order_refund_request(uuid)',
+    'public.admin_review_order_refund(uuid,text,text)',
+    'public.confirm_order_refund_settlement(uuid)',
+    'public.record_verified_order_refund(uuid,text,text,uuid)',
+    'public.get_entitled_product_file(uuid)',
+    'public.can_read_digital_product_file(text)'
+  ] loop
+    if not exists(
+      select 1 from pg_proc p
+      where p.oid=v_signature::regprocedure
+        and p.prosecdef
+        and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting)
+          where s.setting='search_path=""')
+    ) then
+      raise exception 'Refund SECURITY DEFINER RPC/helper missing empty search_path: %',v_signature;
+    end if;
+  end loop;
+
+  if has_function_privilege('anon','public.request_order_refund(uuid,uuid,bigint,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.request_order_refund(uuid,uuid,bigint,text)','EXECUTE')
+     or has_function_privilege('anon','public.cancel_order_refund_request(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.cancel_order_refund_request(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.admin_review_order_refund(uuid,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_review_order_refund(uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.confirm_order_refund_settlement(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.confirm_order_refund_settlement(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.get_entitled_product_file(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.can_read_digital_product_file(text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.can_read_digital_product_file(text)','EXECUTE') then
+    raise exception 'Authenticated refund/download RPC grants or anonymous denial are incorrect';
+  end if;
+
+  if has_function_privilege('anon','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
+     or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
+     or not has_function_privilege('service_role','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE') then
+    raise exception 'Provider-confirmed refund settlement must be service-role-only';
+  end if;
+
+  if has_function_privilege('anon','public.capture_refund_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.capture_refund_event()','EXECUTE')
+     or has_function_privilege('anon','public.reject_refund_history_mutation()','EXECUTE')
+     or has_function_privilege('authenticated','public.reject_refund_history_mutation()','EXECUTE') then
+    raise exception 'Refund trigger functions must not be directly executable by browser roles';
+  end if;
+
+  if not exists(select 1 from pg_proc p
+    where p.oid='public.admin_review_order_refund(uuid,text,text)'::regprocedure
+      and pg_get_functiondef(p.oid) like '%p_decision is null%') then
+    raise exception 'Admin refund review must explicitly reject NULL decisions';
+  end if;
 end $$;
 select 'Main-schema refund structural release assertions passed' as result;
