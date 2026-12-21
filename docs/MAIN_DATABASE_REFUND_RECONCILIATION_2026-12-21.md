@@ -44,6 +44,10 @@ The disposable test must cover:
 - RLS, authenticated approver/confirmer separation, service-role-only settlement;
 - payment and order status transitions and digital entitlement consequences.
 
+## CI follow-up — service-role helper portability
+
+The first runtime attempt after the allocator/order-state changes exposed a test-environment portability issue: the disposable PostgreSQL fixture does not define Supabase's `auth.jwt()` helper, so the trusted settlement guard failed before refund posting. The migration and structural assertion have been restored to the established `auth.role() = 'service_role'` guard used by the earlier passing Supabase-compatible test chain. This is a code/test correction only; the newest commit still requires a fresh CI result.
+
 ## Release boundary
 
 Do **not** apply migration 011 to live Main, merge the branch, deploy the frontend, or initiate provider transfers as part of this reconciliation. Those remain separate, explicitly approved release actions. No payment provider is selected or integrated.
