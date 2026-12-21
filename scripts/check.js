@@ -32,7 +32,9 @@ const migrations = [
   'supabase/migrations/20261220000600_admin_bootstrap_guard.sql',
   'supabase/migrations/20261220000700_storage_object_approval_guard.sql',
   'supabase/migrations/20261220000800_seller_payable_summary.sql',
-  'supabase/migrations/20261220000900_seller_payout_requests.sql'
+  'supabase/migrations/20261220000900_seller_payout_requests.sql',
+  'supabase/migrations/20261220001000_seller_payout_maker_checker.sql',
+  'supabase/migrations/20261221100000_order_refund_lifecycle.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {

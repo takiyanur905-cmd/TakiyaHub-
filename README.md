@@ -37,13 +37,17 @@ No payment gateway is connected. The browser cannot mark an order paid. A truste
 
 A seller payout-request and externally verified settlement-accounting workflow exists, but automated payout execution and payout-destination verification do not. Refund execution and refund-ledger handling are not implemented. A commercial commission rate is not selected. Do not accept customer funds until a provider and business terms are selected, signed webhook handling and refund support are implemented, settlement is verified, and the full staging tests plus independent security review pass.
 
+## Refund workflow boundary
+
+Customers can request a full or partial refund against their own verified paid BDT order, subject to remaining captured balance. They can cancel only a request that has not yet been reviewed. Admins can approve or reject; rejection requires a reason. Approval is not a money transfer. A separate active finance admin must confirm the settlement in an authenticated session before a trusted backend may record a provider-confirmed refund. The ledger posts only the cumulative incremental reversal and keeps the original payment journal immutable. Seller payable may become negative after a seller has already withdrawn; future earnings offset that debt. Provider integration, signed refund webhook verification, and real-money end-to-end testing remain release blockers.
+
 ## Deployment and live verification limits
-Migrations 001–009 are committed to GitHub only; they have not been applied to Supabase in this work session. No live database credentials or connection were used. Storage policies, RPCs and frontend workflows have not been tested against a live project.
+Migrations 001–011 on the settlement branch are committed to GitHub only; they have not been applied to Supabase in this work session. The live Main project has schema drift/later migration history and requires a reconciliation before migration 011 can be safely applied. No live database credentials or connection were used. Storage policies, RPCs and frontend workflows have not been tested against a live project.
 
 Not yet implemented or verified:
 - Secure first-admin bootstrap execution.
 - Payment provider integration and verified webhook backend.
-- Refund workflow and refund-ledger reconciliation.
+- Live deployment and browser verification of the refund request/review UI; provider refund execution and webhook verification.
 - Automated payout execution/destination verification; current payout feature only records requests and externally verified settlement.
 - Commercial commission policy/reconciliation.
 - Full automated database/security tests and deployed browser end-to-end tests.

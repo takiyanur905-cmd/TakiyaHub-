@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main]
+    branches: [main, finance-settlement-main-schema]
   pull_request:
     branches: [main]
 jobs:
@@ -91,6 +91,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          # Remove the preconfigured Microsoft feed, which can return 403 on fresh runner images.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y postgresql-client
       - name: Build disposable payout schema fixture
@@ -133,7 +135,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
-      - name: Apply canonical migrations 001 through 010 in order
+      - name: Apply canonical marketplace migrations 001 through 010
         env:
           PGPASSWORD: postgres
         run: |
@@ -141,6 +143,22 @@ jobs:
             echo "Applying $migration"
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Apply recovered Main catalog compatibility sources 011 through 014
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for migration in supabase/tests/fixtures/main_catalog_compatibility/011_profiles_self_update_column_grants.sql supabase/tests/fixtures/main_catalog_compatibility/012_seller_application_legal_documents.sql supabase/tests/fixtures/main_catalog_compatibility/013_seller_net_payable_accounting.sql supabase/tests/fixtures/main_catalog_compatibility/014_product_storage_mime_allowlist.sql; do
+            echo "Applying disposable Main compatibility source $migration"
+            psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Assert captured Main marketplace catalog compatibility
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_catalog_compatibility_assertions.sql
+      - name: Apply proposed refund lifecycle migration to disposable Main-compatible schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221100000_order_refund_lifecycle.sql
       - name: Run read-only legacy payout preflight on disposable schema
         env:
           PGPASSWORD: postgres
@@ -149,10 +167,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql
+      - name: Run Main-schema refund structural release assertions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_release_gate_assertions.sql
       - name: Run full database Release Gate assertions
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/release_gate_assertions.sql
+      - name: Run Auth signup profile-trigger runtime checks on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/auth_profile_trigger_runtime.sql
       - name: Run payout lifecycle and RLS checks on full migration schema
         env:
           PGPASSWORD: postgres
@@ -161,11 +187,17 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run Main-schema refund lifecycle runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_refund_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
-      - name: Run concurrent settlement race on full migration schema
+      - name: Run concurrent refund settlement race on full migration schema
+        run: bash scripts/test-refund-concurrency.sh
+      - name: Run concurrent payout settlement race on full migration schema
         run: bash scripts/test-payout-concurrency.sh
 
   staging-payout-maker-checker-draft-test:
