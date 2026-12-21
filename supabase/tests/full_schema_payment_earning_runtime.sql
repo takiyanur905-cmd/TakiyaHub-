@@ -155,7 +155,20 @@ end $$;
 -- payment row, ledger journal, or paid order behind.
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $$ begin
+do $ begin
+ begin
+  perform public.record_verified_order_payment(
+   '71000000-0000-0000-0000-000000000002',
+   'test-provider','PAYMENT-NONZERO-COMMISSION',5000,250,'BDT'
+  );
+  raise exception 'nonzero commission unexpectedly accepted under 0% policy';
+ exception when others then
+  if sqlerrm='nonzero commission unexpectedly accepted under 0% policy' then raise; end if;
+  if sqlerrm not like '%Initial 0% commission policy requires total Seller NET to equal captured amount%' then raise; end if;
+ end;
+end $;
+
+do $ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
