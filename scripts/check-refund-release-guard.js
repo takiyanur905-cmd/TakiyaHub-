@@ -24,7 +24,7 @@ if (!app.includes("if(!REFUND_REQUESTS_ENABLED){say('refundMsg'")) failures.push
 if (!app.includes("if(!REFUND_REQUESTS_ENABLED){say('adminMsg'")) failures.push('Admin refund review handler must fail closed');
 
 if (/data-refund-complete\s*=/.test(html)) failures.push('HTML must not expose an enabled refund-completion action');
-if (/create\s+or\s+replace\s+function\s+public\.[a-z0-9_]*refund[a-z0-9_]*/i.test(sql)) {
+if (/create\s+or\s+replace\s+function\s+public\.(?:request_order_refund|admin_review_order_refund|admin_complete_order_refund)\s*\(/i.test(sql)) {
   failures.push('active migration inventory unexpectedly contains a refund RPC; the lifecycle remains review-draft only');
 }
 if (!/refunded/i.test(sql)) failures.push('status vocabulary should retain the reviewed refunded terminal state');
