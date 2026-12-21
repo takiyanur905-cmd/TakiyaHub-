@@ -173,7 +173,9 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
-      - name: Run concurrent settlement race on full migration schema
+      - name: Run concurrent refund settlement race on full migration schema
+        run: bash scripts/test-refund-concurrency.sh
+      - name: Run concurrent payout settlement race on full migration schema
         run: bash scripts/test-payout-concurrency.sh
 
   staging-payout-maker-checker-draft-test:
