@@ -61,7 +61,10 @@ create policy account_lifecycle_owner_insert
     and reviewed_by is null and reviewed_at is null
     and scheduled_for is null and completed_at is null
     and (
-      (request_type in ('deletion','self_deactivation') and exists(
+      (request_type='deletion' and exists(
+        select 1 from public.profiles p where p.id=auth.uid()
+      ))
+      or (request_type='self_deactivation' and exists(
         select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true
       ))
       or (request_type='reactivation' and exists(
@@ -240,8 +243,8 @@ begin
   if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
     raise exception 'A reason between 5 and 500 characters is required';
   end if;
-  if not exists(select 1 from public.profiles where id=v_user and is_active=true) then
-    raise exception 'Only an active account may request deletion';
+  if not exists(select 1 from public.profiles where id=v_user) then
+    raise exception 'Account profile not found';
   end if;
   insert into public.account_lifecycle_requests(user_id,request_type,status,reason)
   values(v_user,'deletion','requested',trim(p_reason)) returning id into v_id;
