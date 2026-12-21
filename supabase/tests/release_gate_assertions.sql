@@ -116,8 +116,9 @@ begin
   end if;
 
   -- Every browser-facing RPC must be callable by authenticated users only.
-  if not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text)','EXECUTE')
-     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text)','EXECUTE')
+  if to_regprocedure('public.apply_as_seller(text,text,text,text)') is not null
+     or not has_function_privilege('authenticated','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.apply_as_seller(text,text,text,text,text,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.review_seller_application(uuid,boolean,text)','EXECUTE')
      or has_function_privilege('anon','public.review_seller_application(uuid,boolean,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.review_product_listing(uuid,boolean,text)','EXECUTE')
