@@ -13,7 +13,7 @@ function starts(bytes, values) {
  * This is format identification, not malware scanning or content sanitization.
  */
 export function sniff(bytes, declared) {
-  if (!(bytes instanceof Uint8Array) || typeof declared !== "string") return null;
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0 || typeof declared !== "string") return null;
   if (starts(bytes, [0x25,0x50,0x44,0x46,0x2d])) return "application/pdf";
   if (starts(bytes, [0xff,0xd8,0xff])) return "image/jpeg";
   if (starts(bytes, [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) return "image/png";
