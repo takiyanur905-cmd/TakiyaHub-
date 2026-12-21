@@ -581,6 +581,36 @@ begin
     raise exception 'Trusted payment posting RPC must be service_role-only';
   end if;
 
-end $$;
+
+  -- Public views run with the view owner's privileges by default and can
+  -- bypass underlying table RLS. Require SECURITY INVOKER on every view
+  -- readable by browser roles; materialized views cannot enforce RLS, so
+  -- keep them inaccessible to anon/authenticated.
+  if exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind='v'
+       and (has_table_privilege('anon',c.oid,'SELECT')
+         or has_table_privilege('authenticated',c.oid,'SELECT'))
+       and not coalesce(c.reloptions,array[]::text[]) @> array['security_invoker=true']::text[]
+  ) then
+    raise exception 'An API-accessible public view is missing security_invoker=true';
+  end if;
+
+  if exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind='m'
+       and (has_table_privilege('anon',c.oid,'SELECT')
+         or has_table_privilege('authenticated',c.oid,'SELECT'))
+  ) then
+    raise exception 'A public materialized view is directly readable by browser roles; expose only reviewed alternatives';
+  end if;
+
+end $;
 
 select 'TakiyaHub database security assertions passed' as release_gate_result;
