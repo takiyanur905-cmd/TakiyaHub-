@@ -40,7 +40,7 @@ function response(req: Request, body: string, status: number, allowedOrigin: str
     headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info");
     headers.set("Access-Control-Max-Age", "600");
   }
-  return new Response(body, { status, headers });
+  return new Response(status === 204 ? null : body, { status, headers });
 }
 
 Deno.serve(async (req) => {
@@ -76,7 +76,13 @@ Deno.serve(async (req) => {
   if (authError || !authData.user) return response(req, "Invalid session", 401, allowedOrigin);
 
   let body: { product_id?: string };
-  try { body = await req.json(); } catch { return response(req, "Invalid JSON", 400, allowedOrigin); }
+  try {
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 1024) {
+      return response(req, "Request body too large", 413, allowedOrigin);
+    }
+    body = JSON.parse(rawBody) as { product_id?: string };
+  } catch { return response(req, "Invalid JSON", 400, allowedOrigin); }
   if (!body.product_id || !/^[0-9a-f-]{36}$/i.test(body.product_id)) {
     return response(req, "Invalid product_id", 400, allowedOrigin);
   }
