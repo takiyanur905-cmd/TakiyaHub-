@@ -68,7 +68,7 @@ record confirmation for each refund before service-role settlement.
 The updated disposable runtime test covers authenticated second-admin
 confirmation, service-role-only settlement, refund idempotency, cumulative
 Largest Remainder allocation, balanced journals, and refund-after-payout debt.
-The Main catalog compatibility assertions and full refund/payout runtime suite passed in GitHub Actions run `50829780788` on code commit `31a54c8c9acb83a4d3fb7c0655aacda79c7f2f4d`. The subsequent migration re-versioning is undergoing a fresh CI run; do not transfer the earlier result to a newer HEAD until that run passes.
+The Main catalog compatibility assertions and full refund/payout runtime suite passed in GitHub Actions run `50831254152` on code commit `cdf2956ab236eaab9bf8e19456b5aa775ddf5b75`. This includes the final forward-only migration version `20261221100000` and updated release guards.
 
 ## Read-only live Main-project comparison
 
@@ -82,7 +82,7 @@ checks). The linter warning alone does not establish an authorization bypass.
 The live project should retain these only where the authenticated API is
 intentional and the function body enforces the relevant owner/admin predicate.
 
-The live Main project has later applied Seller NET, seller legal-document, profile-grant, and product Storage changes after the canonical marketplace 001–010 set. The disposable CI fixture now applies the four recovered Main-specific compatibility sources and asserts the captured current marketplace catalog before applying refund version `20261221100000`. Run `50829780788` passed the full refund, payout, item-level download, and concurrency suite against that fixture. This is not a full historical replay: the first 16 legacy SQL sources and legacy game-wallet cleanup source remain unavailable. Migration `20261221100000` is not applied to Main. No live schema was changed during this inspection.
+The live Main project has later applied Seller NET, seller legal-document, profile-grant, and product Storage changes after the canonical marketplace 001–010 set. The disposable CI fixture now applies the four recovered Main-specific compatibility sources and asserts the captured current marketplace catalog before applying refund version `20261221100000`. Run `50831254152` passed the full refund, payout, item-level download, and concurrency suite against that fixture. This is not a full historical replay: the first 16 legacy SQL sources and legacy game-wallet cleanup source remain unavailable. Migration `20261221100000` is not applied to Main. No live schema was changed during this inspection.
 
 
 ## Focused refund SECURITY DEFINER review — forward-only version 20261221100000
