@@ -40,14 +40,14 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
-      - name: Seed verified-payment fixtures on disposable schema
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
       - name: Apply combined delivery and refund review draft to disposable database
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql
+      - name: Seed verified-payment fixtures on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
       - name: Run delivery evidence, access-grant and refund-reservation runtime tests
         env:
           PGPASSWORD: postgres
