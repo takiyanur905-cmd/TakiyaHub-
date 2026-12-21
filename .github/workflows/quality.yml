@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main]
+    branches: [main, finance-settlement-main-schema]
   pull_request:
     branches: [main]
 jobs:
@@ -149,10 +149,6 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql
-      - name: Apply canonical Main-schema refund migration 011
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220001100_order_refund_lifecycle.sql
       - name: Run Main-schema refund structural release assertions
         env:
           PGPASSWORD: postgres
