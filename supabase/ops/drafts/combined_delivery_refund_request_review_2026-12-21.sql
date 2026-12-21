@@ -744,7 +744,7 @@ begin
   end if;
   if v_order.currency<>'BDT' or v_order.total_minor<>v_payment.amount_minor
      or v_order.subtotal_minor<>v_payment.amount_minor
-     or v_order.commission_minor<>v_payment.amount_minor then
+     or v_order.commission_minor<>0 then
     raise exception 'Refund is blocked: original order does not satisfy approved 0%% Seller NET accounting';
   end if;
 
