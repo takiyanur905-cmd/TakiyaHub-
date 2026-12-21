@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Regression gate for the 14 authenticated-callable SECURITY DEFINER RPCs.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
