@@ -12,9 +12,9 @@ insert into public.products(
  id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
 ) values
  ('73000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001',
-  'Digital A','digital-a-runtime','A summary','A description','test',3000,'BDT','digital_file','published'),
+  'Digital A','digital-a-runtime','A digital product summary','A description','test',3000,'BDT','digital_file','published'),
  ('73000000-0000-0000-0000-000000000002','11000000-0000-0000-0000-000000000002',
-  'Digital B','digital-b-runtime','B summary','B description','test',4000,'BDT','digital_file','published');
+  'Digital B','digital-b-runtime','B digital product summary','B description','test',4000,'BDT','digital_file','published');
 
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
 values ('74000000-0000-0000-0000-000000000001',
