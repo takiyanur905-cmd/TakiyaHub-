@@ -1,0 +1,342 @@
+-- Account lifecycle controls: owner deactivation, reactivation/deletion requests,
+-- Admin review, 30-day deletion cooling-off, and a service-role-only finalizer.
+-- Apply only after the canonical migration history has been reconciled.
+begin;
+
+create table if not exists public.account_lifecycle_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  request_type text not null check (request_type in
+    ('self_deactivation','reactivation','deletion','admin_status_change')),
+  status text not null check (status in
+    ('requested','approved','rejected','cancelled','processing','completed')),
+  reason text not null check (length(trim(reason)) between 5 and 500),
+  admin_note text check (admin_note is null or length(admin_note)<=500),
+  target_active boolean,
+  scheduled_for timestamptz,
+  requested_at timestamptz not null default now(),
+  reviewed_by uuid,
+  reviewed_at timestamptz,
+  completed_at timestamptz
+);
+create index if not exists account_lifecycle_user_history_idx
+  on public.account_lifecycle_requests(user_id,requested_at desc);
+create index if not exists account_lifecycle_queue_idx
+  on public.account_lifecycle_requests(status,scheduled_for)
+  where status in ('requested','approved','processing');
+create unique index if not exists account_lifecycle_one_open_request
+  on public.account_lifecycle_requests(user_id)
+  where status in ('requested','approved','processing');
+
+alter table public.account_lifecycle_requests enable row level security;
+revoke all on public.account_lifecycle_requests from public,anon,authenticated;
+grant select,insert,update on public.account_lifecycle_requests to authenticated;
+grant select,update on public.account_lifecycle_requests to service_role;
+
+drop policy if exists account_lifecycle_owner_admin_read on public.account_lifecycle_requests;
+create policy account_lifecycle_owner_admin_read
+  on public.account_lifecycle_requests for select to authenticated
+  using (user_id=(select auth.uid()) or public.is_admin());
+
+drop policy if exists account_lifecycle_owner_insert on public.account_lifecycle_requests;
+create policy account_lifecycle_owner_insert
+  on public.account_lifecycle_requests for insert to authenticated
+  with check (
+    user_id=(select auth.uid())
+    and request_type in ('reactivation','deletion','self_deactivation')
+    and reviewed_by is null and reviewed_at is null
+    and scheduled_for is null and target_active is null
+    and (
+      (request_type='self_deactivation' and status='completed' and completed_at is not null)
+      or (request_type in ('reactivation','deletion') and status='requested' and completed_at is null)
+    )
+  );
+
+drop policy if exists account_lifecycle_admin_insert on public.account_lifecycle_requests;
+create policy account_lifecycle_admin_insert
+  on public.account_lifecycle_requests for insert to authenticated
+  with check (public.is_admin() and request_type='admin_status_change' and status='completed');
+
+drop policy if exists account_lifecycle_admin_update on public.account_lifecycle_requests;
+create policy account_lifecycle_admin_update
+  on public.account_lifecycle_requests for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists account_lifecycle_owner_cancel on public.account_lifecycle_requests;
+create policy account_lifecycle_owner_cancel
+  on public.account_lifecycle_requests for update to authenticated
+  using (user_id=(select auth.uid()) and request_type='deletion' and status in ('requested','approved'))
+  with check (user_id=(select auth.uid()) and request_type='deletion' and status='cancelled');
+
+create or replace function public.guard_account_lifecycle_request()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if tg_op='UPDATE' then
+    if new.user_id is distinct from old.user_id
+      or new.request_type is distinct from old.request_type
+      or new.reason is distinct from old.reason
+      or new.requested_at is distinct from old.requested_at then
+      raise exception 'Account lifecycle request identity and reason are immutable';
+    end if;
+    if auth.role() is distinct from 'service_role' and not public.is_admin() then
+      if old.user_id is distinct from auth.uid()
+        or old.request_type<>'deletion'
+        or old.status not in ('requested','approved')
+        or new.status<>'cancelled' then
+        raise exception 'Only an owner may cancel their own pending deletion request';
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guard_account_lifecycle_request() from public,anon,authenticated;
+drop trigger if exists guard_account_lifecycle_request_takiyahub on public.account_lifecycle_requests;
+create trigger guard_account_lifecycle_request_takiyahub
+before update on public.account_lifecycle_requests
+for each row execute function public.guard_account_lifecycle_request();
+
+-- An owner may close an account, but cannot directly reactivate it or change roles.
+create or replace function public.guard_profile_update()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if auth.role() is distinct from 'service_role' then
+    if new.role is distinct from old.role and not public.is_admin() then
+      raise exception 'Role changes are admin controlled';
+    end if;
+    if new.is_active is distinct from old.is_active and not public.is_admin() then
+      if auth.uid() is distinct from old.id
+        or old.is_active is distinct from true
+        or new.is_active is distinct from false then
+        raise exception 'An owner may only deactivate their own active account; reactivation requires Admin review';
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+grant update (is_active) on public.profiles to authenticated;
+
+create or replace function public.deactivate_own_account(p_reason text)
+returns void language plpgsql set search_path = ''
+as $$
+declare v_user uuid := auth.uid();
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
+    raise exception 'A reason between 5 and 500 characters is required';
+  end if;
+  update public.profiles set is_active=false,updated_at=now()
+   where id=v_user and is_active=true;
+  if not found then raise exception 'Only an active account can be deactivated'; end if;
+  insert into public.account_lifecycle_requests(user_id,request_type,status,reason,completed_at)
+  values(v_user,'self_deactivation','completed',trim(p_reason),now());
+end $$;
+revoke all on function public.deactivate_own_account(text) from public,anon;
+grant execute on function public.deactivate_own_account(text) to authenticated;
+
+create or replace function public.request_account_reactivation(p_reason text)
+returns uuid language plpgsql set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_id uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
+    raise exception 'A reason between 5 and 500 characters is required';
+  end if;
+  if not exists(select 1 from public.profiles where id=v_user and is_active=false) then
+    raise exception 'Only an inactive account may request reactivation';
+  end if;
+  insert into public.account_lifecycle_requests(user_id,request_type,status,reason)
+  values(v_user,'reactivation','requested',trim(p_reason)) returning id into v_id;
+  return v_id;
+end $$;
+revoke all on function public.request_account_reactivation(text) from public,anon;
+grant execute on function public.request_account_reactivation(text) to authenticated;
+
+create or replace function public.request_account_deletion(p_reason text)
+returns uuid language plpgsql set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_id uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
+    raise exception 'A reason between 5 and 500 characters is required';
+  end if;
+  if not exists(select 1 from public.profiles where id=v_user and is_active=true) then
+    raise exception 'Only an active account may request deletion';
+  end if;
+  insert into public.account_lifecycle_requests(user_id,request_type,status,reason)
+  values(v_user,'deletion','requested',trim(p_reason)) returning id into v_id;
+  return v_id;
+end $$;
+revoke all on function public.request_account_deletion(text) from public,anon;
+grant execute on function public.request_account_deletion(text) to authenticated;
+
+create or replace function public.cancel_account_deletion(p_request_id uuid)
+returns boolean language plpgsql set search_path = ''
+as $$
+declare v_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  update public.account_lifecycle_requests set status='cancelled'
+   where id=p_request_id and user_id=auth.uid()
+     and request_type='deletion' and status in ('requested','approved');
+  get diagnostics v_count=row_count;
+  return v_count=1;
+end $$;
+revoke all on function public.cancel_account_deletion(uuid) from public,anon;
+grant execute on function public.cancel_account_deletion(uuid) to authenticated;
+
+create or replace function public.admin_review_account_lifecycle_request(
+  p_request_id uuid,p_decision text,p_reason text
+) returns void language plpgsql set search_path = ''
+as $$
+declare v_request public.account_lifecycle_requests%rowtype;
+begin
+  if not public.is_admin() then raise exception 'Admin permission required'; end if;
+  if p_decision not in ('approve','reject') then raise exception 'Unsupported account request decision'; end if;
+  if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
+    raise exception 'An Admin decision reason between 5 and 500 characters is required';
+  end if;
+  select * into v_request from public.account_lifecycle_requests
+   where id=p_request_id and request_type in ('reactivation','deletion')
+     and status='requested' for update;
+  if not found then raise exception 'Pending account lifecycle request not found'; end if;
+
+  if p_decision='reject' then
+    update public.account_lifecycle_requests
+       set status='rejected',admin_note=trim(p_reason),reviewed_by=auth.uid(),reviewed_at=now()
+     where id=p_request_id;
+    return;
+  end if;
+
+  if v_request.request_type='reactivation' then
+    update public.profiles set is_active=true,updated_at=now() where id=v_request.user_id;
+    if not found then raise exception 'Account profile not found'; end if;
+    update public.account_lifecycle_requests
+       set status='completed',admin_note=trim(p_reason),reviewed_by=auth.uid(),
+           reviewed_at=now(),completed_at=now()
+     where id=p_request_id;
+  else
+    update public.account_lifecycle_requests
+       set status='approved',admin_note=trim(p_reason),reviewed_by=auth.uid(),
+           reviewed_at=now(),scheduled_for=now()+interval '30 days'
+     where id=p_request_id;
+  end if;
+end $$;
+revoke all on function public.admin_review_account_lifecycle_request(uuid,text,text) from public,anon;
+grant execute on function public.admin_review_account_lifecycle_request(uuid,text,text) to authenticated;
+
+create or replace function public.admin_set_account_status(
+  p_user_id uuid,p_active boolean,p_reason text
+) returns void language plpgsql set search_path = ''
+as $$
+declare v_target_role public.account_role; v_target_active boolean; v_admin_count bigint;
+begin
+  if not public.is_admin() then raise exception 'Admin permission required'; end if;
+  if p_user_id is null or p_active is null then raise exception 'User and target status are required'; end if;
+  if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
+    raise exception 'An Admin reason between 5 and 500 characters is required';
+  end if;
+  select role,is_active into v_target_role,v_target_active
+    from public.profiles where id=p_user_id for update;
+  if not found then raise exception 'Target account not found'; end if;
+  if v_target_role='admin' and v_target_active and not p_active then
+    select count(*) into v_admin_count from public.profiles where role='admin' and is_active=true;
+    if v_admin_count<=1 then raise exception 'The last active Admin account cannot be deactivated'; end if;
+  end if;
+  update public.profiles set is_active=p_active,updated_at=now() where id=p_user_id;
+  insert into public.account_lifecycle_requests(
+    user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at,completed_at
+  ) values (
+    p_user_id,'admin_status_change','completed',trim(p_reason),p_active,auth.uid(),now(),now()
+  );
+end $$;
+revoke all on function public.admin_set_account_status(uuid,boolean,text) from public,anon;
+grant execute on function public.admin_set_account_status(uuid,boolean,text) to authenticated;
+
+-- The trusted deletion worker uses this view to refuse deletion while obligations remain.
+create or replace view public.account_deletion_blockers
+with (security_invoker=true) as
+select user_id,blocker_type,count(*)::bigint as blocker_count
+from (
+  select o.customer_id as user_id,'open_customer_orders'::text as blocker_type
+    from public.orders o where o.status not in ('completed','cancelled','refunded')
+  union all
+  select oi.seller_id,'open_seller_orders'::text
+    from public.order_items oi join public.orders o on o.id=oi.order_id
+   where o.status not in ('completed','cancelled','refunded')
+  union all
+  select r.seller_id,'open_payout_requests'::text
+    from public.seller_payout_requests r where r.status in ('requested','approved')
+  union all
+  select s.user_id,'pending_seller_application'::text
+    from public.seller_applications s where s.status='pending'
+  union all
+  select p.seller_id,'active_listings'::text
+    from public.products p where p.status in ('pending_review','published')
+  union all
+  select la.seller_id,'positive_seller_payable'::text
+    from public.ledger_accounts la join public.ledger_entries le on le.account_id=la.id
+   where la.seller_id is not null and la.account_type='liability' and la.currency='BDT'
+   group by la.id,la.seller_id having sum(le.credit_minor-le.debit_minor)>0
+) blockers
+group by user_id,blocker_type;
+revoke all on public.account_deletion_blockers from public,anon,authenticated;
+grant select on public.account_deletion_blockers to service_role;
+
+-- Two-phase finalization: the trusted Edge Function removes private files and
+-- soft-deletes Auth; these RPCs prepare/anonymize and then close the audit request.
+create or replace function public.prepare_account_deletion(p_request_id uuid)
+returns uuid language plpgsql set search_path = ''
+as $$
+declare v_user uuid; v_status text; v_due timestamptz;
+begin
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
+  select user_id,status,scheduled_for into v_user,v_status,v_due
+    from public.account_lifecycle_requests
+   where id=p_request_id and request_type='deletion' for update;
+  if not found or v_status not in ('approved','processing') then
+    raise exception 'Approved deletion request not found';
+  end if;
+  if v_status='approved' and (v_due is null or v_due>now()) then
+    raise exception 'Account deletion cooling-off period has not elapsed';
+  end if;
+  if exists(select 1 from public.account_deletion_blockers where user_id=v_user) then
+    raise exception 'Account has unresolved marketplace, financial, or seller obligations';
+  end if;
+  update public.profiles set is_active=false,display_name='Deleted account',phone=null,updated_at=now()
+   where id=v_user;
+  update public.seller_applications
+     set legal_name='Deleted account',
+         shop_name='Closed shop',
+         description='Account data removed after approved deletion request.',
+         contact_phone='REDACTED',
+         business_identifier_number=null,
+         updated_at=now()
+   where user_id=v_user;
+  update public.products set status='archived',updated_at=now() where seller_id=v_user;
+  delete from public.seller_application_documents where user_id=v_user;
+  delete from public.product_files where uploaded_by=v_user;
+  update public.account_lifecycle_requests set status='processing'
+   where id=p_request_id;
+  return v_user;
+end $$;
+revoke all on function public.prepare_account_deletion(uuid) from public,anon,authenticated;
+grant execute on function public.prepare_account_deletion(uuid) to service_role;
+
+create or replace function public.complete_account_deletion(p_request_id uuid)
+returns void language plpgsql set search_path = ''
+as $$
+begin
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
+  update public.account_lifecycle_requests
+     set status='completed',completed_at=now()
+   where id=p_request_id and request_type='deletion' and status='processing';
+  if not found then raise exception 'Account deletion is not in processing state'; end if;
+end $$;
+revoke all on function public.complete_account_deletion(uuid) from public,anon,authenticated;
+grant execute on function public.complete_account_deletion(uuid) to service_role;
+
+commit;
