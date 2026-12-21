@@ -81,9 +81,14 @@ Deno.serve(async (req) => {
     if (new TextEncoder().encode(rawBody).byteLength > 1024) {
       return response(req, "Request body too large", 413, allowedOrigin);
     }
-    body = JSON.parse(rawBody) as { product_id?: string };
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return response(req, "Invalid request body", 400, allowedOrigin);
+    }
+    body = parsed as { product_id?: string };
   } catch { return response(req, "Invalid JSON", 400, allowedOrigin); }
-  if (!body.product_id || !/^[0-9a-f-]{36}$/i.test(body.product_id)) {
+  if (typeof body.product_id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.product_id)) {
     return response(req, "Invalid product_id", 400, allowedOrigin);
   }
 
