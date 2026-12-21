@@ -11,7 +11,7 @@
 - Main's first 16 records are the Takiya-specific game/wallet/referral foundation and cleanup lineage. Exact SQL for these records has not been recovered.
 - Main records the profile-grant and seller-legal-document changes at `20261220230351` and `20261220233145`.
 - The two latest Main source files have been recovered from the seller-payable branch, but they are already applied on Main and must not be replayed there.
-- Active PR #5 currently has a refund migration named `20261220001100_order_refund_lifecycle.sql`. This version is older than Main's latest applied version and collides with a different file at version `20261220001100` on another branch.
+- Active PR #5 now has a forward-only refund migration named `20261221100000_order_refund_lifecycle.sql`, strictly after Main's latest applied version `20261221080926`. The old colliding draft version `20261220001100` was removed.
 - The old `foundation/core-platform` lineage is a different schema/workflow model and is not an interchangeable source.
 
 ## 2. Do not do these things
@@ -21,7 +21,7 @@
 - Do not invent or reverse-engineer the missing first 16 migration files from current live objects and label them as original history.
 - Do not use the separate `foundation/core-platform` lineage or quarantined legacy SQL as replacements.
 - Do not insert/update/delete rows in Supabase's migration ledger to force alignment.
-- Do not blindly rename migration 011 until the canonical migration inventory and dependency order are agreed.
+- The migration version has now been reconciled against Main's latest ledger; keep the version fixed at `20261221100000` unless a fresh live ledger read shows a later applied version.
 - Do not merge PR #5 or deploy while the release gate is blocked.
 
 ## 3. Forward-only path
@@ -43,7 +43,7 @@ The fixture must preserve relevant Main definitions for profiles/roles, orders/o
 
 ### Phase C — resolve migration ordering
 1. Treat Main's latest applied version `20261221080926` as the lower bound for any new forward-only migration.
-2. Assign the refund migration a new unique timestamp strictly greater than that version, only after the full dependency review. Do not reuse `20261220001100`.
+2. Confirm the forward-only version `20261221100000` remains later than Main's latest ledger immediately before any separately approved rollout. Do not restore the old `20261220001100` version.
 3. Keep already-applied Main versions unchanged. Do not rename or replay the two recovered Main migrations.
 4. Reconcile the refund migration's dependencies with the exact Main objects and the recovered Seller NET/Storage source effects.
 5. Update the migration inventory checker, CI glob/order, release assertions, concurrency scripts, documentation, and PR description atomically with the new migration filename.
