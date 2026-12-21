@@ -85,7 +85,7 @@ update public.orders set created_at=now()-interval '8 days'
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ begin
+do $$ begin
  begin
   perform public.request_order_refund(
    (select payment_id from refund_test_payment),100,'outside seven day window'
@@ -95,7 +95,7 @@ do $ begin
   if sqlerrm='refund request outside seven days unexpectedly succeeded' then raise; end if;
   if sqlerrm not like '%within 7 days%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 update public.orders set created_at=now()
  where id='71000000-0000-0000-0000-000000000001';
@@ -111,7 +111,7 @@ select 1,public.request_order_refund(
 );
 reset role;
 
-do $ begin
+do $$ begin
  if (select review_class from public.refund_requests
       where id=(select refund_id from refund_test_ids where step=1))<>'standard' then
    raise exception 'undelivered service order was not classified as standard eligible';
@@ -122,7 +122,7 @@ do $ begin
           where id='71000000-0000-0000-0000-000000000001') then
    raise exception 'standard refund eligibility timestamp exceeded seven-day window';
  end if;
-end $;
+end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
