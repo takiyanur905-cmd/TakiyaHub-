@@ -119,3 +119,23 @@ Do not apply this list without reviewing the actual constraints, existing trigge
 ## Release decision
 
 NOT READY. This document is a design artifact only. No database migration, production write, feature enablement, merge, or deployment is authorized by this draft.
+
+
+## Verification notes from the follow-up audit
+
+Read-only checks on 2026-12-21 confirmed:
+- The current primary `apply_as_seller` signature exactly accepts the six fields now sent by the draft frontend: legal name, shop name, description, contact phone, business identifier type, and business identifier number. The allowed identifier types are trade_license, tin, vat_bin, dbid, ubid, and pra.
+- Authenticated users can update only `profiles.display_name` and `profiles.phone`; they do not have column UPDATE privilege for `role`, `is_active`, `id`, or timestamps. This closes the obvious role-escalation path through the self-update policy.
+- The seller payout request function locks the seller liability account row before computing the balance and active reservations. Refund completion must lock the same seller liability account rows in deterministic seller UUID order.
+- Seller payout settlement requires the settling admin to differ from `approved_by`; payout settlement remains disabled in the frontend.
+- Formula-only debt regression examples produced:
+  - full refund after payout: debt 9,000 minor units, withdrawable 0;
+  - 3,000 future earnings against 9,000 debt: debt 6,000, withdrawable 0;
+  - 12,000 future earnings against 9,000 debt: withdrawable 3,000;
+  - partial refund after payout with 3,000 future earnings: withdrawable 750.
+- A five-minor-unit refund allocated across seller gross weights 100:200:300 produced 1:2:2, summing exactly to five. This was a formula test only, not a live refund transaction.
+- The seller-application frontend changes were fetched back from the draft branch and the six-argument payload and required business-identifier form fields were verified.
+- The GitHub main branch remains at its pre-draft commit; no merge or deployment occurred.
+- No authenticated user, populated order, or live payment/refund transaction was created. No CI run was returned for the draft branch.
+
+These checks are evidence for the design and draft source only. They do not make the marketplace release-ready.
