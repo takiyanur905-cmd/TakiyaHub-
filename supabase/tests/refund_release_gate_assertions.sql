@@ -21,6 +21,28 @@ do $$ begin
     or has_table_privilege('authenticated','public.refund_events','DELETE') then
   raise exception 'Refund table ACL is too broad';
  end if;
+ if not exists(select 1 from pg_class where oid='public.refund_settlement_confirmations'::regclass and relrowsecurity)
+    or has_table_privilege('anon','public.refund_settlement_confirmations','SELECT')
+    or has_table_privilege('authenticated','public.refund_settlement_confirmations','INSERT')
+    or has_table_privilege('authenticated','public.refund_settlement_confirmations','SELECT') then
+  raise exception 'Refund settlement confirmation table must be private and RLS protected';
+ end if;
+ if has_function_privilege('anon','public.confirm_order_refund_settlement(uuid)','EXECUTE')
+    or not has_function_privilege('authenticated','public.confirm_order_refund_settlement(uuid)','EXECUTE') then
+  raise exception 'Authenticated second-admin confirmation RPC ACL is incorrect';
+ end if;
+ if not exists(select 1 from pg_trigger where tgrelid='public.refund_settlement_confirmations'::regclass
+   and tgname='refund_settlement_confirmations_immutable' and not tgisinternal)
+    or not exists(select 1 from pg_trigger where tgrelid='public.refund_settlement_confirmations'::regclass
+   and tgname='refund_settlement_confirmations_no_truncate' and not tgisinternal) then
+  raise exception 'Refund settlement confirmation audit must be immutable';
+ end if;
+ if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname='record_verified_order_refund'
+   and pg_get_functiondef(p.oid) like '%refund_settlement_confirmations%'
+   and pg_get_functiondef(p.oid) like '%p_settled_by%') then
+  raise exception 'Trusted settlement must require a persisted authenticated confirmer';
+ end if;
  if has_function_privilege('anon','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
     or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE')
     or not has_function_privilege('service_role','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE') then
