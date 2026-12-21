@@ -185,11 +185,29 @@ begin
         or has_table_privilege('authenticated',c.oid,'REFERENCES')
         or has_table_privilege('anon',c.oid,'TRIGGER')
         or has_table_privilege('authenticated',c.oid,'TRIGGER')
-        or has_table_privilege('anon',c.oid,'MAINTAIN')
-        or has_table_privilege('authenticated',c.oid,'MAINTAIN')
       )
   ) then
     raise exception 'Browser roles retain non-application table privileges';
+  end if;
+
+  -- MAINTAIN is a PostgreSQL 17+ table privilege. Keep this draft runnable
+  -- on the PostgreSQL 16 CI compatibility fixture while checking it on 17+.
+  if current_setting('server_version_num')::integer >= 170000 then
+    execute $maintain_check$
+      select exists (
+        select 1
+          from pg_class c
+          join pg_namespace n on n.oid=c.relnamespace
+         where n.nspname='public' and c.relkind in ('r','p')
+           and (
+             has_table_privilege('anon',c.oid,'MAINTAIN')
+             or has_table_privilege('authenticated',c.oid,'MAINTAIN')
+           )
+      )
+    $maintain_check$ into c;
+    if c then
+      raise exception 'Browser roles retain MAINTAIN privilege on public tables';
+    end if;
   end if;
 end
 $assert$;
