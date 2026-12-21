@@ -177,15 +177,15 @@ begin
   -- Browser roles must not retain TRUNCATE/REFERENCES/TRIGGER/MAINTAIN.
   if exists (
     select 1
-    from pg_class c join pg_namespace n on n.oid=c.relnamespace
-    where n.nspname='public' and c.relkind in ('r','p')
+    from pg_class pc join pg_namespace pn on pn.oid=pc.relnamespace
+    where pn.nspname='public' and pc.relkind in ('r','p')
       and (
-        has_table_privilege('anon',c.oid,'TRUNCATE')
-        or has_table_privilege('authenticated',c.oid,'TRUNCATE')
-        or has_table_privilege('anon',c.oid,'REFERENCES')
-        or has_table_privilege('authenticated',c.oid,'REFERENCES')
-        or has_table_privilege('anon',c.oid,'TRIGGER')
-        or has_table_privilege('authenticated',c.oid,'TRIGGER')
+        has_table_privilege('anon',pc.oid,'TRUNCATE')
+        or has_table_privilege('authenticated',pc.oid,'TRUNCATE')
+        or has_table_privilege('anon',pc.oid,'REFERENCES')
+        or has_table_privilege('authenticated',pc.oid,'REFERENCES')
+        or has_table_privilege('anon',pc.oid,'TRIGGER')
+        or has_table_privilege('authenticated',pc.oid,'TRIGGER')
       )
   ) then
     raise exception 'Browser roles retain non-application table privileges';
