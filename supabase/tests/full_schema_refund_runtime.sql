@@ -266,7 +266,7 @@ select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001'
 do $$ begin
  begin
   perform public.request_order_refund(
-   '71000000-0000-0000-0000-000000000001',1,'Must fail after full refund'
+   '71000000-0000-0000-0000-000000000001',(select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001' and product_id='72000000-0000-0000-0000-000000000001'),1,'Must fail after full refund'
   );
   raise exception 'refund above exhausted balance unexpectedly accepted';
  exception when others then
