@@ -21,8 +21,9 @@ Evidence recorded 2026-12-21:
 - A general “continue” instruction is not permission to merge a draft PR or change production.
 
 ## 2. Staging project
-1. Obtain explicit approval and advance cost disclosure before creating or selecting a hosted staging resource.
-2. Verify project ref, region, plan, ownership, and non-production purpose.
+1. The staging branch config currently references `sgtxegownblxckdxlmbs`; this is an unverified candidate only. A different project ref in `config.js` does not prove existence, ownership, plan, region, schema compatibility, or backup readiness.
+2. Obtain explicit approval and advance cost disclosure before creating or selecting a hosted staging resource.
+3. Verify project ref, region, plan, ownership, and non-production purpose.
 3. Take a recoverable staging backup and verify restore before applying migrations.
 4. Apply the exact reviewed active Marketplace migration chain from `supabase/migrations/` in filename order to the dedicated staging project. The active chain currently contains migrations 001–016; verify the exact branch inventory and CI release-gate output first.
 5. Exclude `supabase/legacy_migrations/`.
