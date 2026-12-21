@@ -172,6 +172,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run Main-schema adversarial JWT/RLS/RPC runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_core_rls_rpc_runtime.sql
       - name: Apply Main-schema refund lifecycle draft to disposable database
         env:
           PGPASSWORD: postgres
