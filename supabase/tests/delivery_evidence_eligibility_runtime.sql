@@ -250,12 +250,12 @@ reset role;
 -- Legacy order items default to unknown and must not be accepted as service evidence.
 -- Create an isolated paid legacy fixture without any refund reservation.
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
-values('71000000-0000-0000-0000-000000000003',
+values('71000000-0000-0000-0000-000000000099',
        '21000000-0000-0000-0000-000000000001','paid','BDT',10001,0,10001);
 insert into public.order_items(
  order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor
 ) values(
- '71000000-0000-0000-0000-000000000003',
+ '71000000-0000-0000-0000-000000000099',
  '72000000-0000-0000-0000-000000000001',
  '11000000-0000-0000-0000-000000000001',
  'Legacy unknown delivery fixture',10001,1,10001
@@ -263,7 +263,7 @@ insert into public.order_items(
 do $legacy_snapshot$
 begin
  if (select delivery_type_snapshot from public.order_items
-      where order_id='71000000-0000-0000-0000-000000000003')<>'unknown' then
+      where order_id='71000000-0000-0000-0000-000000000099')<>'unknown' then
    raise exception 'Legacy fixture did not retain unknown delivery type';
  end if;
 end $legacy_snapshot$;
@@ -276,7 +276,7 @@ declare
 begin
  perform public.seller_record_service_event(
   (select id from public.order_items
-    where order_id='71000000-0000-0000-0000-000000000003' limit 1),
+    where order_id='71000000-0000-0000-0000-000000000099' limit 1),
   'started','Legacy unknown delivery must fail');
  raise exception 'Unknown legacy delivery type unexpectedly accepted';
 exception when others then
