@@ -18,6 +18,7 @@
 - Partial refunds reverse Seller NET proportionally using cumulative targets and incremental deltas. Multi-seller cumulative refund targets also use Largest Remainder so per-seller reversals sum exactly to refund gross.
 - Seller debt created after a prior payout is offset by future Seller NET before another payout can be requested.
 - Any change to commission rate/formula requires fresh owner approval.
+- Owner-approved refund eligibility: digital product requests within 7 calendar days only if not downloaded; service requests before delivery; after download/completion, documented complaint plus special Admin review (not automatic approval).
 
 ## Branch-only implementation added in this batch
 
@@ -54,6 +55,8 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 ## CI status
 
+- Expanded browser smoke on the current head exposed a test assertion bug: successful password recovery intentionally hides `#recoveryPanel`, while the test incorrectly waited for its success paragraph to be visible. The assertion was corrected to verify the panel becomes hidden after `updateUser`; this is a test correction, not a change to Auth behavior. Re-run CI on the new commit before treating browser smoke as passed.
+
 - CI #886 completed successfully with all six then-existing jobs green on code commit `89044f2e`, including Main-schema refund lifecycle, seller-debt recovery, fractional concurrent multi-seller refund, RLS/RPC and Storage MIME metadata tests.
 - A seventh `browser-smoke` job was added using Playwright on desktop and mobile viewports. The first run failed before test execution because GitHub's `ubuntu-latest` runner had moved to Ubuntu 26.04, unsupported by the pinned Playwright version. The workflow was corrected to `ubuntu-24.04`.
 - Latest branch head is `0e86605fdff1249fadb11a21e0b28b1daafa9ebd`.
@@ -72,7 +75,7 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 4. Verify deployed desktop/mobile routes, direct refresh, signup/login/logout/recovery, seller onboarding, product moderation and order journeys. The new local Playwright test does not replace this; no verified public deployment URL is established.
 5. Obtain written provider confirmation for marketplace/submerchant model, digital goods, per-seller settlement, refund API/webhooks and exact fees. SSLCOMMERZ public terms restrict resale/subcontracting; aamarPay and shurjoPay require further marketplace-specific confirmation. No provider is selected or connected.
 6. Obtain an external independent security and accounting reviewer to complete `docs/INDEPENDENT_SECURITY_REVIEW_PACK_2026-12-21.md`. The pack is prepared, but independent review has not been performed.
-7. Resolve completed-order refund eligibility and digital entitlement after refund with owner policy.
+7. Implement and test the owner-approved 7-day/no-download digital eligibility, not-yet-delivered service eligibility, and complaint/special-Admin-review path after download or service completion.
 8. Present exact migration, backup/rollback plan, expected impact and request separate approval before applying migration 013, Refund SQL, Storage policy changes, provider setup, Auth user creation or any other Live changes.
 
 ## Release decision
