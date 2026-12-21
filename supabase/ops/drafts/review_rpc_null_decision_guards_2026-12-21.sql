@@ -7,7 +7,7 @@
 begin;
 
 create or replace function public.review_product_listing(
-  p_product_id uuid, p_approve boolean, p_note text
+  p_product_id uuid, p_approve boolean, p_note text default null
 ) returns void
 language plpgsql
 security definer
@@ -71,7 +71,7 @@ begin
 end $$;
 
 create or replace function public.review_seller_application(
-  p_application_id uuid, p_approve boolean, p_note text
+  p_application_id uuid, p_approve boolean, p_note text default null
 ) returns void
 language plpgsql
 security definer
