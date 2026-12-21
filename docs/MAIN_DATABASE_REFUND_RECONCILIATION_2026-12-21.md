@@ -51,3 +51,32 @@ The first runtime attempt after the allocator/order-state changes exposed a test
 ## Release boundary
 
 Do **not** apply migration 011 to live Main, merge the branch, deploy the frontend, or initiate provider transfers as part of this reconciliation. Those remain separate, explicitly approved release actions. No payment provider is selected or integrated.
+
+## Second read-only catalog pass — 2026-12-21
+
+The current Main database was inspected again through catalog-only SELECTs. No rows or schema objects were changed.
+
+### Confirmed constraints and indexes
+
+- `payment_records.status` has a check constraint allowing exactly `verified`, `partially_refunded`, and `refunded`. This confirms migration 011's payment status values are accepted by the live schema.
+- `payment_records` enforces one currently verified payment per order and unique `(provider, provider_reference)`.
+- `ledger_accounts` has a unique partial index on non-null `seller_id`, matching the one-seller-payable-account design.
+- `seller_payout_requests` allows `requested`, `approved`, `rejected`, `paid`, and `cancelled`; a partial unique index permits only one `requested` or `approved` payout per seller.
+- `ledger_entries` enforces one-sided positive debit/credit rows and is protected by the existing immutable-entry trigger.
+- The existing `orders.capture_order_status_change` trigger is present; the earlier audit-event compatibility finding is confirmed.
+
+### Important source-chain gap
+
+The live Main migration history includes `20261221080816_seller_net_payable_accounting` and `20261221080926_product_storage_mime_allowlist`, but the repository's `main` branch migration directory currently ends at migration 010 and does not contain either migration file. The feature branch also does not yet contain these two original migration sources. Therefore CI cannot honestly claim to replay the exact live Main chain merely by adding guessed SQL. The actual source SQL (or a reviewed, catalog-derived disposable compatibility fixture) must be recovered before the exact-chain test can be considered complete.
+
+### Refund fixture mismatch now made explicit
+
+The existing full-schema refund runtime scenario uses a commission/revenue credit component, while the live Main payment RPC enforces the initial zero-commission policy and credits seller payable accounts (plus retained-liability account `2200` for any residual). These are distinct test cases. Keep the existing generalized multi-component refund test, but add a separate live-Main-shaped payment fixture using the exact observed zero-commission payment path and assert that refund allocation reverses all original positive credit components without changing seller debt or payout-reservation behavior.
+
+### Current disposition
+
+- Payment status constraint compatibility: **confirmed by catalog**.
+- Payout status and one-open-request index compatibility: **confirmed by catalog**.
+- Exact post-010 migration replay: **blocked pending original migration source recovery or a reviewed fixture**.
+- Live-shaped zero-commission payment/refund runtime: **not yet exercised**.
+- Live Main remains untouched; no migration, merge, or deployment was performed.
