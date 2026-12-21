@@ -86,7 +86,7 @@ reset role;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $
+do $$
 begin
  begin
   perform public.record_product_file_content_validation(
@@ -99,7 +99,7 @@ begin
   if sqlerrm='Stale Storage object version accepted' then raise; end if;
   if sqlerrm not like '%does not match current private Storage object%' then raise; end if;
  end;
-end $;
+end $$;
 select public.record_product_file_content_validation(
  '72000000-0000-0000-0000-000000000043',
  '72000000-0000-0000-0000-000000000043/content.pdf',
@@ -122,7 +122,7 @@ update storage.objects
  set updated_at=updated_at+interval '1 second'
  where bucket_id='takiya-product-files'
    and name='72000000-0000-0000-0000-000000000043/content.pdf';
-do $
+do $$
 begin
  begin
   update public.products set status='pending_review'
@@ -134,14 +134,13 @@ begin
   if sqlerrm='Same-path Storage replacement retained stale validation' then raise; end if;
   if sqlerrm not like '%Trusted file-content validation is required%' then raise; end if;
  end;
-end $;
+end $$;
 
 -- Replacing the object path invalidates the old validation evidence.
 update public.product_files
  set object_path='72000000-0000-0000-0000-000000000043/replaced.pdf',
      original_name='replaced.pdf'
  where product_id='72000000-0000-0000-0000-000000000043';
--- Published listing cannot silently retain a stale validation record.
 do $$
 begin
  begin
