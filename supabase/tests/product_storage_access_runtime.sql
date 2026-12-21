@@ -138,6 +138,15 @@ begin
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
   raise exception 'Entitled customer cannot resolve the purchased private product file';
  end if;
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041') then
+  raise exception 'Entitled customer cannot pass the Storage folder authorization RPC';
+ end if;
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000042') then
+  raise exception 'Entitled customer can pass Storage authorization for an unpurchased product';
+ end if;
+ if public.can_read_digital_product_file('not-a-uuid') then
+  raise exception 'Malformed product folder unexpectedly passed Storage authorization';
+ end if;
  begin
   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000042');
   raise exception 'Customer received an unpurchased product file entitlement';
