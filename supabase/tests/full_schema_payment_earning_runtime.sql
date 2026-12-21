@@ -107,7 +107,7 @@ do $$ begin
 end $$;
 
 -- At the approved initial 0% rate, Seller NET must equal the full captured amount.
-do $ begin
+do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000001',
@@ -118,7 +118,7 @@ do $ begin
   if sqlerrm='non-zero commission unexpectedly accepted under initial 0% policy' then raise; end if;
   if sqlerrm not like '%do not match the original%' then raise; end if;
  end;
-end $;
+end $$;
 
 -- A provider reference already consumed by another order must roll back atomically.
 do $$ begin
@@ -155,7 +155,7 @@ end $$;
 -- payment row, ledger journal, or paid order behind.
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $ begin
+do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
@@ -166,9 +166,9 @@ do $ begin
   if sqlerrm='nonzero commission unexpectedly accepted under 0% policy' then raise; end if;
   if sqlerrm not like '%Initial 0% commission policy requires total Seller NET to equal captured amount%' then raise; end if;
  end;
-end $;
+end $$;
 
-do $ begin
+do $$ begin
  begin
   perform public.record_verified_order_payment(
    '71000000-0000-0000-0000-000000000002',
@@ -199,7 +199,7 @@ do $ begin
   if sqlerrm='commission greater than captured amount unexpectedly accepted' then raise; end if;
   if sqlerrm not like '%Invalid verified payment or Seller NET details%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- Authenticated browser sessions cannot invoke the trusted posting function.
