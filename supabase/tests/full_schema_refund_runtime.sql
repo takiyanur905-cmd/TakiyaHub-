@@ -65,6 +65,48 @@ select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002'
 select public.admin_review_seller_payout((select payout_b from refund_test_ids),'mark_paid',null,'PRE-REFUND-PAYOUT-0002');
 reset role;
 
+-- The refund window is inclusive at seven calendar days in Asia/Dhaka.
+update public.orders set created_at=now()-interval '7 days'
+ where id='71000000-0000-0000-0000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $ declare v_id uuid;
+begin
+ v_id:=public.request_order_refund(
+  '71000000-0000-0000-0000-000000000001',
+  (select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001'
+    and product_id='72000000-0000-0000-0000-000000000001'),
+  1,'Inclusive seven-day deadline boundary'
+ );
+ if not public.cancel_order_refund_request(v_id) then
+  raise exception 'seven-day boundary request could not be cancelled';
+ end if;
+end $;
+reset role;
+update public.orders set created_at=now()-interval '7 days'-interval '1 second'
+ where id='71000000-0000-0000-0000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $ begin
+ begin
+  perform public.request_order_refund(
+   '71000000-0000-0000-0000-000000000001',
+   (select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001'
+     and product_id='72000000-0000-0000-0000-000000000001'),
+   1,'Expired seven-day deadline test'
+  );
+  raise exception 'refund request after seven-day deadline unexpectedly accepted';
+ exception when others then
+  if sqlerrm='refund request after seven-day deadline unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%Refund request deadline has passed%' then raise; end if;
+ end;
+end $;
+reset role;
+update public.orders set created_at=now()
+ where id='71000000-0000-0000-0000-000000000001';
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
