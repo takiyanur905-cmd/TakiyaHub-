@@ -106,12 +106,15 @@ Until every applicable box has evidence, status remains **NOT RELEASED**. Do not
 The canonical primary project is `botosranvfrifjfudbtc`. Its live migration history already contains Marketplace migrations 001–012. **Do not re-run migrations 001–012** and do not reset, drop, or recreate the project. The separate legacy Staging project (`gfayftyjrbpxnajxtcve`) is not schema-compatible with this Main-schema release and must not be treated as the staging target.
 
 Current branch artifacts and order:
-1. `supabase/migrations/20261221080816_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. It must be applied after live migrations 001–012.
-2. `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql` — refund request/review/completion ledger lifecycle draft. It targets the schema after migration 013 and remains a draft, not an active migration.
-3. `supabase/ops/drafts/product_storage_mime_allowlist_2026-12-21.sql` — private product bucket MIME metadata and product-file row constraint. It remains a draft.
+1. `supabase/migrations/20261221080816_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. Applied to primary Live as history version `20261221080816` and verified.
+2. `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql` — refund request/review/completion ledger lifecycle draft. It targets the schema after migration 013 but depends on delivery-evidence tables/columns not yet deployed; do not apply until dependencies are reviewed and present. Refund completion must remain non-executable until provider controls are released.
+3. `supabase/migrations/20261221080926_product_storage_mime_allowlist.sql` — private product bucket MIME metadata and product-file row constraint. Applied to Live and verified; bucket remains private.
 4. `supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql` — order-item delivery snapshot and evidence design. It remains a draft and needs a separate policy/security review before any activation. Digital delivery stays disabled.
 
-Before any production execution:
+
+Applied Live migrations (2026-12-21): `20261221080816_seller_net_payable_accounting` and `20261221080926_product_storage_mime_allowlist`. Targeted snapshots and compensation SQL are under `docs/live-snapshots/` and `supabase/ops/rollback/`. The primary project is Free plan; these artifacts are not a full off-site database dump.
+
+Before any further production execution:
 - Obtain a dedicated, schema-compatible staging project; the currently known legacy Staging project is not suitable.
 - Apply the exact branch commit to staging in a disposable/recoverable environment, then run all SQL runtime, concurrency, RLS and Storage tests against that database.
 - Inspect the complete SQL diff and verify every referenced table, constraint, policy, RPC signature, grant and dependency against the live schema inventory.
