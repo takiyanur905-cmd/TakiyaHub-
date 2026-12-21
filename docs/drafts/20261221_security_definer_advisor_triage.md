@@ -80,3 +80,35 @@ The two helpers are not called directly by app.js:
 ## Corrected risk classification
 
 The 14 findings are 12 application RPCs called from app.js plus 2 policy helpers. Among the 12 app RPCs, four are admin-only (admin_advance_order, admin_review_seller_payout, review_product_listing, review_seller_application), and eight are customer/seller workflows or reads. Both helpers are boolean authorization functions. The generic Advisor warning is therefore expected for this architecture; the main remaining work is role-based negative testing and function-specific logic review, not blanket revocation.
+
+## Additional role-boundary and payout review (read-only)
+
+### Profile self-update cannot promote an account
+
+The profiles RLS policy allows a user to update their own row, but column-level grants restrict authenticated UPDATE to `display_name` and `phone`. Authenticated has SELECT, not UPDATE, on `role` and `is_active`. Therefore the observed self-update policy does not by itself allow a customer to promote themselves to seller/admin or reactivate a disabled account.
+
+### Seller payout account cardinality
+
+A unique partial index `ledger_accounts_one_seller_payable` exists on `seller_id` when non-null. This supports the payout RPC's single-account lookup and prevents multiple seller-specific payable accounts. The index is global by seller_id, so a seller cannot accidentally have two active/inactive seller-specific accounts under that uniqueness rule.
+
+### Customer and seller scoping
+
+- `cancel_unpaid_order` updates only rows where customer_id=auth.uid() and status=pending_payment.
+- `cancel_seller_payout_request` updates only rows where seller_id=auth.uid() and status=requested.
+- `get_seller_order_items` requires an active seller and filters order_items.seller_id=auth.uid().
+- `get_seller_payable_summary` requires an active seller and filters ledger_accounts.seller_id=auth.uid().
+- `request_seller_payout` requires an active seller, locks that seller's payable account, and subtracts requested/approved reservations before accepting a new request.
+- `create_order` requires an active customer, loads product price and seller from database rows, locks product and seller profile for share, rejects self-purchases and unsupported currency, and does not accept client-supplied price/commission.
+
+These are source-level findings, not executed impersonation tests.
+
+### Two live digital-entitlement gaps confirmed
+
+1. Live `get_entitled_product_file` returns metadata for every file row attached to the purchased product and does not constrain object_path to the deliverables subfolder. It also accepts only `payment_records.status='verified'` and has no completed-refund-per-order-item check.
+2. Live `can_read_digital_product_file` likewise accepts only verified payment status and has no per-line refund calculation. This means a partial refund changes the payment record to partially_refunded and may deny access to all product files for the order; conversely, folder-level Storage access is not limited to deliverables while the live policy remains unchanged.
+
+The existing Draft `20261221_line_aware_digital_entitlement_refunds.sql` addresses both by accepting verified/partially_refunded payment states, checking cumulative completed refunds per order_item, and filtering metadata paths to the deliverables folder. The companion Storage boundary Draft requires the second path segment to be deliverables. These are still unapplied Drafts and have not been runtime-tested.
+
+### Immediate test status
+
+No test accounts or populated order/refund fixtures were available in the primary database. No role impersonation, RPC execution, file download, or payout mutation test was run. All findings above are based on installed function definitions, ACLs, grants, indexes, RLS policies, and frontend call sites.
