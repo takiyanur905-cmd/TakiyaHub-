@@ -621,20 +621,34 @@ begin
      or v_refund.customer_id<>v_order.customer_id then
     raise exception 'Refund payment/order/customer linkage is inconsistent';
   end if;
+  if not exists(select 1 from public.refund_request_items rri
+    where rri.refund_request_id=v_refund.id)
+     or (select coalesce(sum(rri.amount_minor),0)
+           from public.refund_request_items rri
+          where rri.refund_request_id=v_refund.id)<>v_refund.amount_minor
+     or exists(select 1 from public.refund_request_items rri
+       join public.order_items oi on oi.id=rri.order_item_id
+       where rri.refund_request_id=v_refund.id
+         and (oi.order_id<>v_order.id or oi.seller_id<>rri.seller_id
+           or oi.delivery_type_snapshot='unknown')) then
+    raise exception 'Refund item allocations are missing or inconsistent';
+  end if;
   if v_refund.review_class='standard' then
     if (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
        ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
-       or exists(select 1 from public.digital_access_grants dag
-          join public.order_items oi on oi.id=dag.order_item_id
-         where oi.order_id=v_order.id)
-       or exists(select 1 from public.service_delivery_events sde
-          join public.order_items oi on oi.id=sde.order_item_id
-         where oi.order_id=v_order.id
+       or exists(select 1 from public.refund_request_items rri
+          join public.digital_access_grants dag on dag.order_item_id=rri.order_item_id
+         where rri.refund_request_id=v_refund.id)
+       or exists(select 1 from public.refund_request_items rri
+          join public.service_delivery_events sde on sde.order_item_id=rri.order_item_id
+         where rri.refund_request_id=v_refund.id
            and sde.event_type in ('started','completed'))
        or (v_order.status='completed' and exists(
-          select 1 from public.order_items oi
-           where oi.order_id=v_order.id and oi.delivery_type_snapshot='service')) then
-      raise exception 'Standard refund eligibility changed; Admin review blocked';
+          select 1 from public.refund_request_items rri
+          join public.order_items oi on oi.id=rri.order_item_id
+          where rri.refund_request_id=v_refund.id
+            and oi.delivery_type_snapshot='service')) then
+      raise exception 'Allocated item standard eligibility changed; Admin review blocked';
     end if;
   end if;
 
