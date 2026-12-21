@@ -127,6 +127,11 @@ begin
     raise exception 'Only processing refunds can be completed';
   end if;
 
+  -- Refund settlement is maker-checker: the approver cannot record the external payment.
+  if v_refund.reviewed_by is null or v_refund.reviewed_by = v_actor then
+    raise exception 'A different administrator must complete refund settlement';
+  end if;
+
   select * into v_payment
     from public.payment_records
    where id = v_refund.payment_record_id
