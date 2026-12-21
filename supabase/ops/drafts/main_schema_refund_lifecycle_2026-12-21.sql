@@ -2,7 +2,7 @@
 -- Target: canonical Marketplace schema after migrations 001–013.
 -- Do not apply to Live. This file is intentionally under ops/drafts, not migrations.
 -- Preconditions: migration 013 Seller NET accounting is applied in the target test schema;
--- current owner-approved 0% policy requires total Seller NET == captured BDT gross.
+-- current owner-approved 0%% policy requires total Seller NET == captured BDT gross.
 -- No provider API is called: completion records an externally executed refund only.
 
 begin;
@@ -278,7 +278,7 @@ begin
   if v_order.currency<>'BDT' or v_order.total_minor<>v_payment.amount_minor
      or v_order.subtotal_minor<>v_payment.amount_minor
      or v_order.commission_minor<>v_payment.amount_minor then
-    raise exception 'Refund is blocked: original order does not satisfy approved 0% Seller NET accounting';
+    raise exception 'Refund is blocked: original order does not satisfy approved 0%% Seller NET accounting';
   end if;
 
   select coalesce(sum(amount_minor),0)::bigint into v_cumulative_before
@@ -319,7 +319,7 @@ begin
      and a.account_type='liability'
      and a.currency='BDT';
   if v_original_seller_total<>v_payment.amount_minor then
-    raise exception 'Original Seller Payable credits do not equal captured gross under 0% policy';
+    raise exception 'Original Seller Payable credits do not equal captured gross under 0%% policy';
   end if;
 
   if exists (
@@ -329,7 +329,7 @@ begin
       and a.code in ('2200','4000')
       and e.credit_minor>0
   ) then
-    raise exception 'Original payment journal contains a retained residual or Marketplace income contrary to 0% policy';
+    raise exception 'Original payment journal contains a retained residual or Marketplace income contrary to 0%% policy';
   end if;
 
   select coalesce(sum(amount_minor),0)::bigint into v_prior_adjustment_total
