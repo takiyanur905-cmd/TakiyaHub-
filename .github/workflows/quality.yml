@@ -146,10 +146,11 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql supabase/migrations/20261220001100_profiles_self_update_column_grants.sql supabase/migrations/20261220001200_seller_application_legal_documents.sql supabase/migrations/20261221000100_seller_net_payable_accounting.sql; do
+          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql supabase/migrations/20261220001100_profiles_self_update_column_grants.sql supabase/migrations/20261220001200_seller_application_legal_documents.sql supabase/migrations/20261221080816_seller_net_payable_accounting.sql; do
             echo "Applying $migration"
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
