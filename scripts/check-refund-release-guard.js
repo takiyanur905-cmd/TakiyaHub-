@@ -36,6 +36,9 @@ if (!/refund_settlement_confirmations/i.test(sql) ||
 if (!/e\.credit_minor\s*>\s*0/.test(sql) || /a\.seller_id\s+is\s+not\s+null\s+or\s+a\.code\s*=\s*'4000'/i.test(sql)) {
   failures.push('refund allocator must include every positive original payment credit component');
 }
+if (!/update\s+public\.orders\s+set\s+status\s*=\s*'refunded'/i.test(sql)) {
+  failures.push('full refund must move the order to refunded and preserve lifecycle consistency');
+}
 
 if (failures.length) {
   console.error('Refund release guard failed:');
