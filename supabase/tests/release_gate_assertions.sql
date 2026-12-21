@@ -406,6 +406,66 @@ begin
   ) then raise exception 'Digital download entitlement is not revalidated against current payment and listing state'; end if;
 
 
+  -- Refund schema is additive and must remain customer/admin read-only at the table layer.
+  foreach v_table in array array['refund_requests','refund_request_lines','refund_events'] loop
+    if not exists (
+      select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relname=v_table and c.relrowsecurity=true
+    ) then raise exception 'Refund RLS missing: public.%',v_table; end if;
+    if has_table_privilege('anon','public.'||v_table,'SELECT')
+       or has_table_privilege('anon','public.'||v_table,'INSERT')
+       or has_table_privilege('authenticated','public.'||v_table,'INSERT')
+       or has_table_privilege('authenticated','public.'||v_table,'UPDATE')
+       or has_table_privilege('authenticated','public.'||v_table,'DELETE')
+       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
+       or not has_table_privilege('authenticated','public.'||v_table,'SELECT') then
+      raise exception 'Refund table grants are too broad or incomplete: public.%',v_table;
+    end if;
+  end loop;
+
+  if not exists(select 1 from pg_policies where schemaname='public' and tablename='refund_requests' and policyname='refund_requests_customer_or_admin_read' and cmd='SELECT')
+     or not exists(select 1 from pg_policies where schemaname='public' and tablename='refund_request_lines' and policyname='refund_lines_customer_or_admin_read' and cmd='SELECT')
+     or not exists(select 1 from pg_policies where schemaname='public' and tablename='refund_events' and policyname='refund_events_customer_or_admin_read' and cmd='SELECT') then
+    raise exception 'Refund customer/admin read-isolation policies are missing';
+  end if;
+
+  foreach v_routine in array array[
+    'request_order_refund','admin_review_refund_request','admin_mark_refund_processing',
+    'admin_complete_refund_request','admin_mark_refund_failed',
+    'customer_cancel_refund_request','admin_cancel_refund_request'
+  ] loop
+    if not exists (
+      select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and p.proname=v_routine and p.prosecdef
+        and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting) where s.setting like 'search_path=%')
+    ) then raise exception 'Refund SECURITY DEFINER function missing or search_path not fixed: %',v_routine; end if;
+  end loop;
+
+  if not has_function_privilege('authenticated','public.request_order_refund(uuid,jsonb,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.request_order_refund(uuid,jsonb,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_review_refund_request(uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_review_refund_request(uuid,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_mark_refund_processing(uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_mark_refund_processing(uuid,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_complete_refund_request(uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_complete_refund_request(uuid,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_mark_refund_failed(uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_mark_refund_failed(uuid,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.customer_cancel_refund_request(uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.customer_cancel_refund_request(uuid,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_cancel_refund_request(uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_cancel_refund_request(uuid,text)','EXECUTE') then
+    raise exception 'Refund RPC execution grants are too broad or incomplete';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='refund_request_lines' and t.tgname='refund_request_lines_validate' and not t.tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='refund_events' and t.tgname='refund_events_no_update' and not t.tgisinternal
+  ) then raise exception 'Refund line integrity or append-only event trigger is missing'; end if;
+
   if not has_function_privilege('authenticated','public.can_read_digital_product_file(text)','EXECUTE')
      or has_function_privilege('anon','public.can_read_digital_product_file(text)','EXECUTE')
      or not exists (
