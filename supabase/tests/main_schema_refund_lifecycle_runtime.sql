@@ -187,8 +187,8 @@ insert into public.orders(id,customer_id,status,currency,subtotal_minor,commissi
 values('71000000-0000-0000-0000-000000000003','21000000-0000-0000-0000-000000000001','pending_payment','BDT',4000,0,4000);
 insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot)
 values
- ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000001','Debt recovery A',2000,1,2000),
- ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000005','11000000-0000-0000-0000-000000000002','Debt recovery B',2000,1,2000);
+ ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000001','Debt recovery A',2000,1,2000,'service'),
+ ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000005','11000000-0000-0000-0000-000000000002','Debt recovery B',2000,1,2000,'service');
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
