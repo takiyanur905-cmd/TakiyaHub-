@@ -69,6 +69,33 @@ insert into public.seller_payout_requests(
   '22000000-0000-0000-0000-000000000001',now()
 );
 
+-- Seed a balanced disposable payable credit so the settlement RPC reaches the
+-- status trigger regardless of preceding refund-runtime fixture balances.
+insert into public.ledger_transactions(
+  id,reference_type,reference_id,memo,created_by
+) values (
+  '64000000-0000-0000-0000-000000000001',
+  'test_seed',null,'Seed for fail-closed settlement RPC regression',
+  '22000000-0000-0000-0000-000000000001'
+);
+insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
+select '64000000-0000-0000-0000-000000000001',id,1000000,0
+  from public.ledger_accounts where code='1000' and account_type='asset' and currency='BDT' and is_active
+union all
+select '64000000-0000-0000-0000-000000000001',id,0,1000000
+  from public.ledger_accounts
+ where seller_id='11000000-0000-0000-0000-000000000002'
+   and account_type='liability' and currency='BDT' and is_active;
+
+do $seed_balance$
+begin
+  if not public.ledger_transaction_is_balanced('64000000-0000-0000-0000-000000000001') then
+    raise exception 'Fail-closed RPC regression seed journal is not balanced';
+  end if;
+end
+$seed_balance$;
+
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
