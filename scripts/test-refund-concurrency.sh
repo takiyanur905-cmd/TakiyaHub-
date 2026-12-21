@@ -11,7 +11,16 @@ ORDER_ID="71000000-0000-0000-0000-000000000002"
 # both order and item IDs to the current four-argument RPC.
 item_id="$("${DB[@]}" -At -c "select id from public.order_items where order_id='${ORDER_ID}' and line_total_minor>=5000 order by id limit 1")"
 if [[ -z "$item_id" ]]; then echo "No order item with at least 5000 minor units exists in refund race fixture" >&2; exit 1; fi
-refund_id="$("${DB[@]}" -At -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false); select public.request_order_refund('${ORDER_ID}'::uuid,'${item_id}'::uuid,5000::bigint,'Concurrent refund settlement race test')")"
+
+# Keep JWT setup out of stdout: refund_id must contain only the UUID returned
+# by request_order_refund, not the set_config diagnostic rows.
+refund_id="$("${DB[@]}" <<SQL
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false) as role_claim \\gset
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false) as user_claim \\gset
+select public.request_order_refund('${ORDER_ID}'::uuid,'${item_id}'::uuid,5000::bigint,'Concurrent refund settlement race test');
+SQL
+)"
 if [[ -z "$refund_id" ]]; then echo "Failed to create refund race fixture" >&2; exit 1; fi
 "${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select public.admin_review_order_refund('${refund_id}','approve',null)"
 "${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false); select public.confirm_order_refund_settlement('${refund_id}')"
