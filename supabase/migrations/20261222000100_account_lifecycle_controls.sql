@@ -1,4 +1,4 @@
--- Account lifecycle controls: owner deactivation, reactivation/deletion requests,
+-- Account lifecycle controls: reactivation/deletion requests, Admin status controls,
 -- Admin review, 30-day deletion cooling-off, and a service-role-only finalizer.
 -- Apply only after the canonical migration history has been reconciled.
 begin;
@@ -7,7 +7,7 @@ create table if not exists public.account_lifecycle_requests (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
   request_type text not null check (request_type in
-    ('self_deactivation','reactivation','deletion','admin_status_change')),
+    ('reactivation','deletion','admin_status_change')),
   status text not null check (status in
     ('requested','approved','rejected','cancelled','processing','completed')),
   reason text not null check (length(trim(reason)) between 5 and 500),
@@ -58,16 +58,12 @@ create policy account_lifecycle_owner_insert
     user_id=(select auth.uid())
     and (
       (request_type in ('reactivation','deletion') and status='requested' and target_active is null)
-      or (request_type='self_deactivation' and status='requested' and target_active=false)
     )
     and reviewed_by is null and reviewed_at is null
     and scheduled_for is null and completed_at is null
     and (
       (request_type='deletion' and exists(
         select 1 from public.profiles p where p.id=auth.uid()
-      ))
-      or (request_type='self_deactivation' and exists(
-        select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true
       ))
       or (request_type='reactivation' and exists(
         select 1 from public.profiles p where p.id=auth.uid() and p.is_active=false
@@ -130,7 +126,7 @@ create trigger guard_account_lifecycle_request_takiyahub
 before update on public.account_lifecycle_requests
 for each row execute function public.guard_account_lifecycle_request();
 
--- An owner may close an account, but cannot directly reactivate it or change roles.
+-- Customers cannot change their own account status or roles; Admin status changes are audited.
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql set search_path = ''
 as $$
@@ -158,11 +154,7 @@ begin
       raise exception 'Role changes are admin controlled';
     end if;
     if new.is_active is distinct from old.is_active and not public.is_admin() then
-      if auth.uid() is distinct from old.id
-        or old.is_active is distinct from true
-        or new.is_active is distinct from false then
-        raise exception 'An owner may only deactivate their own active account; reactivation requires Admin review';
-      end if;
+      raise exception 'Account status changes are Admin controlled';
     end if;
   end if;
   return new;
@@ -175,11 +167,11 @@ set search_path = ''
 as $$
 begin
   if tg_op='INSERT' and new.status='requested'
-     and new.request_type in ('self_deactivation','admin_status_change') then
+     and new.request_type='admin_status_change' then
     perform pg_catalog.set_config('app.account_status_reason',new.reason,true);
     update public.profiles
        set is_active=new.target_active,updated_at=now()
-     where id=new.user_id and (new.request_type<>'self_deactivation' or is_active=true);
+     where id=new.user_id;
     if not found then raise exception 'Target account profile not found or already inactive'; end if;
     update public.account_lifecycle_requests
        set status='completed',completed_at=now()
@@ -200,24 +192,6 @@ drop trigger if exists process_account_lifecycle_request_takiyahub on public.acc
 create trigger process_account_lifecycle_request_takiyahub
 after insert or update of status on public.account_lifecycle_requests
 for each row execute function public.process_account_lifecycle_request();
-
-create or replace function public.deactivate_own_account(p_reason text)
-returns void language plpgsql set search_path = ''
-as $$
-declare v_user uuid := auth.uid();
-begin
-  if v_user is null then raise exception 'Authentication required'; end if;
-  if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
-    raise exception 'A reason between 5 and 500 characters is required';
-  end if;
-  if not exists(select 1 from public.profiles where id=v_user and is_active=true) then
-    raise exception 'Only an active account can be deactivated';
-  end if;
-  insert into public.account_lifecycle_requests(user_id,request_type,status,reason,target_active)
-  values(v_user,'self_deactivation','requested',trim(p_reason),false);
-end $$;
-revoke all on function public.deactivate_own_account(text) from public,anon;
-grant execute on function public.deactivate_own_account(text) to authenticated;
 
 create or replace function public.request_account_reactivation(p_reason text)
 returns uuid language plpgsql set search_path = ''
