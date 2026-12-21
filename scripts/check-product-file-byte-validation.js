@@ -8,11 +8,18 @@ for (const p of [edgePath,draftPath,runtimePath]) {
 const edge = fs.readFileSync(edgePath,'utf8');
 const sql = fs.readFileSync(draftPath,'utf8');
 const contentTypeGuard = edge.split('\n').find(line => line.includes('Content-Type') && line.includes('application'));
-if (!contentTypeGuard || !contentTypeGuard.includes('application')) {
-  throw new Error('Edge validation must enforce JSON Content-Type');
+if (!contentTypeGuard || !contentTypeGuard.includes('/^application\\/json(?:\\s*;|$)/i.test')) {
+  throw new Error('Edge validation must use the strict JSON Content-Type matcher');
 }
-if (!/^application\/json(?:\s*;|$)/i.test('application/json; charset=utf-8')) {
-  throw new Error('Internal JSON Content-Type matcher regression');
+const jsonContentType = /^application\/json(?:\s*;|$)/i;
+for (const accepted of ['application/json', 'application/json; charset=utf-8']) {
+  if (!jsonContentType.test(accepted)) throw new Error('Valid JSON Content-Type rejected: '+accepted);
+}
+for (const rejected of ['text/plain', 'application/jsonp', 'application/xml']) {
+  if (jsonContentType.test(rejected)) throw new Error('Invalid Content-Type accepted: '+rejected);
+}
+if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('headers.set("Access-Control-Allow-Origin", "*")')) {
+  throw new Error('Wildcard CORS origin is forbidden');
 }
 const runtime = fs.readFileSync(runtimePath,'utf8');
 const requiredEdge = [
