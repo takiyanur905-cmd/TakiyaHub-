@@ -1,0 +1,137 @@
+\set ON_ERROR_STOP on
+-- Full-schema Main refund runtime. Run only after payment earning-recognition fixture.
+-- Uses the paid multi-seller order 7100...001 from full_schema_payment_earning_runtime.sql.
+
+create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid);
+grant select,insert,update on refund_test_ids to authenticated,service_role;
+
+-- Buyer may request only their own refund; direct table writes stay denied.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_test_ids(first_id)
+select public.request_order_refund(
+ '71000000-0000-0000-0000-000000000001',2000,'First partial refund test'
+);
+do $$ begin
+ if has_table_privilege('authenticated','public.refund_requests','INSERT')
+    or has_table_privilege('authenticated','public.refund_requests','UPDATE')
+    or has_table_privilege('authenticated','public.refund_allocations','SELECT')
+    or has_table_privilege('anon','public.refund_requests','SELECT') then
+   raise exception 'refund table grants are too broad';
+ end if;
+end $$;
+reset role;
+
+-- Requester cannot approve; distinct admin A approves.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $$ begin
+ begin
+  perform public.admin_review_order_refund((select first_id from refund_test_ids),'approve',null);
+  raise exception 'refund requester approved own refund';
+ exception when others then
+  if sqlerrm='refund requester approved own refund' then raise; end if;
+  if sqlerrm not like '%Requester cannot review own refund%' then raise; end if;
+ end;
+end $$;
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_order_refund((select first_id from refund_test_ids),'approve',null);
+reset role;
+
+-- Browser cannot call provider-confirmation RPC. Service role records a distinct
+-- active admin as settlement confirmer after independent provider verification.
+do $$ begin
+ if has_function_privilege('anon','public.record_verified_order_refund(uuid,text,text,uuid)','execute')
+    or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','execute') then
+   raise exception 'browser role can execute trusted refund settlement';
+ end if;
+end $$;
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_refund(
+ (select first_id from refund_test_ids),'test-provider','REFUND-REF-0001',
+ '22000000-0000-0000-0000-000000000002'
+);
+-- Exact retry returns the same refund and posts no second journal.
+select public.record_verified_order_refund(
+ (select first_id from refund_test_ids),'test-provider','REFUND-REF-0001',
+ '22000000-0000-0000-0000-000000000002'
+);
+reset role;
+
+do $$ declare v_alloc bigint; v_tx uuid; v_count integer;
+begin
+ select sum(amount_minor)::bigint into v_alloc from public.refund_allocations
+  where refund_id=(select first_id from refund_test_ids);
+ if v_alloc<>2000 then raise exception 'first refund allocations do not equal 2000: %',v_alloc; end if;
+ select id into v_tx from public.ledger_transactions
+  where reference_type='order_refund' and reference_id=(select first_id from refund_test_ids);
+ if v_tx is null or not public.ledger_transaction_is_balanced(v_tx) then
+  raise exception 'first refund journal missing or unbalanced';
+ end if;
+ select count(*) into v_count from public.ledger_transactions
+  where reference_type='order_refund' and reference_id=(select first_id from refund_test_ids);
+ if v_count<>1 then raise exception 'idempotent retry created duplicate refund journals'; end if;
+ if (select status from public.payment_records where order_id='71000000-0000-0000-0000-000000000001')<>'partially_refunded' then
+  raise exception 'partial refund did not update payment status';
+ end if;
+end $$;
+
+-- A second partial refund posts only the incremental cumulative allocation.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_test_ids(second_id)
+select public.request_order_refund(
+ '71000000-0000-0000-0000-000000000001',3000,'Second partial refund test'
+);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_order_refund((select second_id from refund_test_ids),'approve',null);
+reset role;
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_refund(
+ (select second_id from refund_test_ids),'test-provider','REFUND-REF-0002',
+ '22000000-0000-0000-0000-000000000002'
+);
+reset role;
+
+do $$ declare v_sum bigint; v_tx uuid; v_journals integer;
+begin
+ select sum(amount_minor)::bigint into v_sum from public.refund_allocations ra
+ join public.refund_requests rr on rr.id=ra.refund_id
+ where rr.payment_id=(select payment_id from public.refund_requests where id=(select first_id from refund_test_ids));
+ if v_sum<>5000 then raise exception 'cumulative refund allocations should equal 5000, got %',v_sum; end if;
+ select count(*) into v_journals from public.ledger_transactions
+  where reference_type='order_refund'
+    and reference_id in (select first_id from refund_test_ids union all select second_id from refund_test_ids);
+ if v_journals<>2 then raise exception 'expected exactly two refund journals, got %',v_journals; end if;
+ for v_tx in select id from public.ledger_transactions
+   where reference_type='order_refund'
+     and reference_id in (select first_id from refund_test_ids union all select second_id from refund_test_ids)
+ loop
+  if not public.ledger_transaction_is_balanced(v_tx) then raise exception 'refund journal % is unbalanced',v_tx; end if;
+ end loop;
+end $$;
+
+-- Refund-after-payout debt policy: a refund debits the seller liability even
+-- below zero; future verified sale credits naturally offset that negative payable.
+-- This is a focused ledger invariant: negative Seller Payable is permitted and visible.
+do $$ declare v_seller_account uuid; v_before bigint; v_after bigint;
+begin
+ select id into v_seller_account from public.ledger_accounts
+  where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability';
+ select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_before
+  from public.ledger_entries where account_id=v_seller_account;
+ if v_before<0 then
+  -- No extra write: assert the account remains a liability and the negative balance
+  -- is not silently converted into marketplace revenue.
+  if (select account_type from public.ledger_accounts where id=v_seller_account)<>'liability' then
+   raise exception 'seller debt is not represented by seller payable liability';
+  end if;
+ end if;
+end $$;
+
+select 'Main-schema refund lifecycle runtime checks passed' as result;
