@@ -31,7 +31,7 @@ insert into public.refund_requests(
  customer_idempotency_key,reviewed_by,reviewed_at
 )
 select x.refund_id,'77000000-0000-0000-0000-000000000001',pr.id,
-       '21000000-0000-0000-0000-000000000001','BDT',6000,'processing',
+       '21000000-0000-0000-0000-000000000001','BDT',6000,'approved',
        'Concurrent cumulative refund cap test',x.idempotency_key,
        '22000000-0000-0000-0000-000000000001',now()
 from public.payment_records pr
@@ -54,8 +54,19 @@ insert into public.refund_events(
  refund_request_id,actor_id,event_type,from_status,to_status,note
 ) values
  ('78000000-0000-0000-0000-000000000001','22000000-0000-0000-0000-000000000001',
-  'processing','approved','processing','Concurrent completion fixture'),
+  'approved','requested','approved','Approved concurrent completion fixture'),
  ('78000000-0000-0000-0000-000000000002','22000000-0000-0000-0000-000000000001',
-  'processing','approved','processing','Concurrent completion fixture');
+  'approved','requested','approved','Approved concurrent completion fixture');
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_mark_refund_processing(
+ '78000000-0000-0000-0000-000000000001','Concurrent refund A fixture approved'
+);
+select public.admin_mark_refund_processing(
+ '78000000-0000-0000-0000-000000000002','Concurrent refund B fixture approved'
+);
+reset role;
 
 select 'concurrent refund completion fixture ready' as result;
