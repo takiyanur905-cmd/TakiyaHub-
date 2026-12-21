@@ -604,6 +604,9 @@ begin
   end if;
   select * into v_order from public.orders where id=v_order_id for update;
   if not found then raise exception 'Refund order is missing'; end if;
+  if v_payment.order_id<>v_order.id then
+    raise exception 'Refund payment/order linkage is inconsistent';
+  end if;
   perform oi.id from public.order_items oi
    where oi.order_id=v_order.id order by oi.id for update;
 
