@@ -323,10 +323,10 @@ from (
   select p.seller_id,'active_listings'::text
     from public.products p where p.status in ('pending_review','published')
   union all
-  select la.seller_id,'positive_seller_payable'::text
+  select la.seller_id,'nonzero_seller_payable_balance'::text
     from public.ledger_accounts la join public.ledger_entries le on le.account_id=la.id
    where la.seller_id is not null and la.account_type='liability' and la.currency='BDT'
-   group by la.id,la.seller_id having sum(le.credit_minor-le.debit_minor)>0
+   group by la.id,la.seller_id having sum(le.credit_minor-le.debit_minor)<>0
 ) blockers
 group by user_id,blocker_type;
 revoke all on public.account_deletion_blockers from public,anon,authenticated;
@@ -363,7 +363,11 @@ begin
          business_identifier_number=null,
          updated_at=now()
    where user_id=v_user;
-  update public.products set status='archived',updated_at=now() where seller_id=v_user;
+  update public.products
+     set status='archived',title='Archived listing',summary='Listing content removed after account deletion.',
+         description='Seller account deleted; original listing content removed.',category='archived',
+         slug='deleted-'||id::text,published_at=null,updated_at=now()
+   where seller_id=v_user;
   update public.account_lifecycle_requests set status='processing'
    where id=p_request_id;
   return v_user;
@@ -376,8 +380,6 @@ returns void language plpgsql set search_path = ''
 as $$
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
-  delete from public.seller_application_documents
-   where user_id=(select user_id from public.account_lifecycle_requests where id=p_request_id);
   delete from public.product_files
    where uploaded_by=(select user_id from public.account_lifecycle_requests where id=p_request_id);
   update public.account_lifecycle_requests
