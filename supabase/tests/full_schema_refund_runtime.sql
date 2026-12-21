@@ -77,11 +77,18 @@ select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001'
 select public.admin_review_order_refund((select first_id from refund_test_ids),'approve',null);
 reset role;
 
--- Browser cannot call provider-confirmation RPC. Service role records a distinct
--- active admin as settlement confirmer after independent provider verification.
+-- Browser cannot call provider-confirmation RPC. A distinct admin first
+-- records confirmation through their authenticated session; service_role cannot
+-- spoof the confirmer UUID on its own.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.confirm_order_refund_settlement((select first_id from refund_test_ids));
+reset role;
 do $$ begin
  if has_function_privilege('anon','public.record_verified_order_refund(uuid,text,text,uuid)','execute')
-    or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','execute') then
+    or has_function_privilege('authenticated','public.record_verified_order_refund(uuid,text,text,uuid)','execute')
+    or not has_function_privilege('authenticated','public.confirm_order_refund_settlement(uuid)','execute') then
    raise exception 'browser role can execute trusted refund settlement';
  end if;
 end $$;
@@ -125,6 +132,11 @@ update refund_test_ids set second_id=public.request_order_refund(
 );
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 select public.admin_review_order_refund((select second_id from refund_test_ids),'approve',null);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.confirm_order_refund_settlement((select second_id from refund_test_ids));
 reset role;
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
@@ -179,6 +191,11 @@ update refund_test_ids set final_id=public.request_order_refund(
 );
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 select public.admin_review_order_refund((select final_id from refund_test_ids),'approve',null);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.confirm_order_refund_settlement((select final_id from refund_test_ids));
 reset role;
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
