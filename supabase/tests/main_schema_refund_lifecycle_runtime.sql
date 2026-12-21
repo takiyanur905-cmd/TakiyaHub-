@@ -323,12 +323,12 @@ select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001'
 insert into refund_race_ids
 select 1,public.request_order_refund(
  (select payment_id from refund_race_payment),
- 4000,'concurrent refund A request'
+ 3333,'concurrent refund A request'
 );
 insert into refund_race_ids
 select 2,public.request_order_refund(
  (select payment_id from refund_race_payment),
- 6000,'concurrent refund B request'
+ 6667,'concurrent refund B request'
 );
 reset role;
 set role authenticated;
