@@ -211,7 +211,7 @@ end $$;
 reset role;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
 select public.admin_mark_refund_processing('76000000-0000-0000-0000-000000000001','Provider processing test');
 reset role;
 set role authenticated;
@@ -292,7 +292,7 @@ values ('76000000-0000-0000-0000-000000000002','22000000-0000-0000-0000-00000000
         'approved','requested','approved','Approved completion of first line refund');
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
 select public.admin_mark_refund_processing('76000000-0000-0000-0000-000000000002','Second provider processing test');
 select public.admin_complete_refund_request(
  '76000000-0000-0000-0000-000000000002','DIGITAL-REFUND-002','Confirmed remaining first-line refund'
@@ -336,7 +336,7 @@ values ('76000000-0000-0000-0000-000000000003','22000000-0000-0000-0000-00000000
         'approved','requested','approved','Approved second A line refund');
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
 select public.admin_mark_refund_processing('76000000-0000-0000-0000-000000000003','Third provider processing test');
 select public.admin_complete_refund_request(
  '76000000-0000-0000-0000-000000000003','DIGITAL-REFUND-003','Confirmed second A line refund'
@@ -436,7 +436,7 @@ values ('76000000-0000-0000-0000-000000000004','22000000-0000-0000-0000-00000000
         'approved','requested','approved','Approved B line refund');
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
 select public.admin_mark_refund_processing('76000000-0000-0000-0000-000000000004','Fourth provider processing test');
 select public.admin_complete_refund_request(
  '76000000-0000-0000-0000-000000000004','DIGITAL-REFUND-004','Confirmed B line refund'
