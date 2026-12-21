@@ -71,8 +71,15 @@ requireMatch(refundDraft, /v_seller_available-v_seller_reserved < v_reverse_delt
   'refund reversal must preserve already-reserved payout amounts');
 requireMatch(refundRuntime, /refund consumed seller earnings reserved for payout/,
   'refund runtime test must reject consuming payout-reserved seller earnings');
-requireMatch(refundDraft, /v_seller_available < v_reverse_delta/,
-  'refund reversal must fail closed when seller payable is insufficient');
+requireMatch(refundDraft, /v_seller_reserved > 0[\\s\\S]*?v_seller_available-v_seller_reserved < v_reverse_delta/,
+  'refund reversal must preserve pending payout reservations');
+if (/if\\s+v_seller_available\\s*<\\s*v_reverse_delta/i.test(refundDraft)) {
+  failures.push('refund reversal must allow negative Seller Payable after an already-paid payout');
+}
+requireMatch(refundRuntime, /refund after paid payout should create -200 paisa Seller Payable debt/,
+  'post-payout refund must assert negative Seller Payable debt');
+requireMatch(refundRuntime, /future 500-paisa NET should offset -200 debt and leave 300/,
+  'future seller NET must offset negative Seller Payable before further payouts');
 requireMatch(refundDraft, /v_seller_payable,v_reverse_delta,0[\s\S]*?v_comm_expense,0,v_reverse_delta/,
   'refund commission reversal must debit seller payable and credit commission expense');
 requireMatch(refundRuntime, /seller payable to fall from 1,000 to 600 paisa/,
