@@ -281,10 +281,10 @@ end $$;
 
 -- A different customer cannot read the first customer's refund record.
 insert into auth.users(id,raw_user_meta_data)
-values('21000000-0000-0000-0000-000000000002','{"display_name":"Other Customer"}');
+values('21000000-0000-0000-0000-000000000003','{"display_name":"Other Customer"}');
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000002',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000003',false);
 do $$ begin
  if (select count(*) from public.refund_requests)<>0 then
    raise exception 'cross-customer refund RLS isolation failed';
