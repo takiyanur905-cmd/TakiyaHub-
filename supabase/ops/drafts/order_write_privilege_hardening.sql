@@ -90,6 +90,7 @@ do $assert$
 declare
   t text;
   c record;
+  has_maintain boolean;
   required_select text[] := array[
     'profiles','seller_applications','products','orders','order_items',
     'ledger_accounts','ledger_transactions','ledger_entries','payment_records',
@@ -204,8 +205,8 @@ begin
              or has_table_privilege('authenticated',c.oid,'MAINTAIN')
            )
       )
-    $maintain_check$ into c;
-    if c then
+    $maintain_check$ into has_maintain;
+    if has_maintain then
       raise exception 'Browser roles retain MAINTAIN privilege on public tables';
     end if;
   end if;
