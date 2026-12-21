@@ -100,6 +100,17 @@ begin
     if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
     if sqlerrm not like '%exactly one order item%' then raise; end if;
   end;
+  begin
+    perform public.request_order_refund_items(v_payment,
+      jsonb_build_array(
+        jsonb_build_object('order_item_id',v_item_a,'amount_minor',100),
+        jsonb_build_object('order_item_id',v_item_c,'amount_minor',100)
+      ),'Two exception-review products still require separate requests');
+    raise exception 'Same-class multi-product refund request unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Same-class multi-product refund request unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%exactly one order item%' then raise; end if;
+  end;
 
   -- Separate requests preserve the per-item eligibility class.
   v_refund:=public.request_order_refund_items(v_payment,
