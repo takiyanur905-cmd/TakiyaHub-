@@ -2,8 +2,27 @@
 -- Full-schema Main refund runtime. Run only after payment earning-recognition fixture.
 -- Uses the paid multi-seller order 7100...001 from full_schema_payment_earning_runtime.sql.
 
-create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid);
+create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,payout_id uuid);
 grant select,insert,update on refund_test_ids to authenticated,service_role;
+
+-- Simulate a seller withdrawing most accrued earnings before a later refund.
+-- The later refund is allowed to create a negative seller payable (seller debt).
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
+insert into refund_test_ids(payout_id)
+select public.request_seller_payout(9000,'withdraw before refund debt recovery test');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_seller_payout((select payout_id from refund_test_ids),'approve',null,null);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.admin_review_seller_payout((select payout_id from refund_test_ids),'mark_paid',null,'PRE-REFUND-PAYOUT-0001');
+reset role;
 
 -- Buyer may request only their own refund; direct table writes stay denied.
 set role authenticated;
@@ -133,5 +152,58 @@ begin
   end if;
  end if;
 end $$;
+
+-- Settle the remaining balance as a final full refund and verify the cap.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_test_ids(final_id)
+select public.request_order_refund(
+ '71000000-0000-0000-0000-000000000001',15001,'Final full refund test'
+);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_order_refund((select final_id from refund_test_ids),'approve',null);
+reset role;
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_refund(
+ (select final_id from refund_test_ids),'test-provider','REFUND-REF-0003',
+ '22000000-0000-0000-0000-000000000002'
+);
+reset role;
+
+do $ declare v_sum bigint; v_balance bigint; v_account uuid;
+begin
+ select sum(ra.amount_minor)::bigint into v_sum from public.refund_allocations ra
+ join public.refund_requests rr on rr.id=ra.refund_id
+ where rr.order_id='71000000-0000-0000-0000-000000000001';
+ if v_sum<>20001 then raise exception 'full cumulative refund allocations should equal 20001, got %',v_sum; end if;
+ if (select status from public.payment_records where order_id='71000000-0000-0000-0000-000000000001')<>'refunded' then
+  raise exception 'fully refunded payment status was not recorded';
+ end if;
+ select id into v_account from public.ledger_accounts
+  where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability';
+ select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
+  from public.ledger_entries where account_id=v_account;
+ if v_balance>=0 then raise exception 'refund after payout should create seller payable debt, got %',v_balance; end if;
+end $;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $ begin
+ begin
+  perform public.request_order_refund(
+   '71000000-0000-0000-0000-000000000001',1,'Must fail after full refund'
+  );
+  raise exception 'refund above exhausted balance unexpectedly accepted';
+ exception when others then
+  if sqlerrm='refund above exhausted balance unexpectedly accepted' then raise; end if;
+  if sqlerrm not like '%Only paid orders may be refunded%' then
+   if sqlerrm not like '%verified BDT payment%' then raise; end if;
+  end if;
+ end;
+end $;
+reset role;
 
 select 'Main-schema refund lifecycle runtime checks passed' as result;
