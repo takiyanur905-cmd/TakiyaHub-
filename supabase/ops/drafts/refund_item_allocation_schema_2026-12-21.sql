@@ -4,7 +4,7 @@
 -- Admin approval/completion, provider execution, or money movement.
 --
 -- Contract:
--- * Every refund request records one or more positive allocations to immutable
+-- * Every refund request records exactly one positive allocation to one immutable
 --   order_items. Seller ownership is copied from order_items, never caller input.
 -- * The request RPC must lock payment -> order -> ALL order_items in UUID order
 --   before validating/inserting allocations.
@@ -32,10 +32,54 @@ create table if not exists public.refund_request_items (
     references public.order_items(id) on delete restrict,
   seller_id uuid not null
     references public.profiles(id) on delete restrict,
+  delivery_type_snapshot text not null
+    constraint refund_request_items_delivery_type_check
+    check (delivery_type_snapshot in ('digital_file','service')),
+  eligibility_class text not null
+    constraint refund_request_items_eligibility_class_check
+    check (eligibility_class in ('standard','exception_review')),
   amount_minor bigint not null check (amount_minor > 0),
   created_at timestamptz not null default now(),
   unique (refund_request_id, order_item_id)
 );
+
+-- Upgrade-safe for a disposable schema where an earlier version of this
+-- review draft may already have been applied. Never infer missing historical
+-- eligibility from a parent request: ambiguous rows fail closed.
+alter table public.refund_request_items
+  add column if not exists delivery_type_snapshot text;
+alter table public.refund_request_items
+  add column if not exists eligibility_class text;
+
+do $$
+begin
+  if exists(select 1 from public.refund_request_items
+    where delivery_type_snapshot not in ('digital_file','service')
+       or eligibility_class not in ('standard','exception_review')
+       or delivery_type_snapshot is null or eligibility_class is null) then
+    raise exception 'Existing refund allocations lack trustworthy delivery/eligibility snapshots';
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_request_items_delivery_type_check'
+      and conrelid='public.refund_request_items'::regclass) then
+    alter table public.refund_request_items
+      add constraint refund_request_items_delivery_type_check
+      check (delivery_type_snapshot in ('digital_file','service'));
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_request_items_eligibility_class_check'
+      and conrelid='public.refund_request_items'::regclass) then
+    alter table public.refund_request_items
+      add constraint refund_request_items_eligibility_class_check
+      check (eligibility_class in ('standard','exception_review'));
+  end if;
+end $$;
+alter table public.refund_request_items
+  alter column delivery_type_snapshot set not null,
+  alter column eligibility_class set not null;
+
+create unique index if not exists refund_request_items_one_item_per_request_idx
+  on public.refund_request_items(refund_request_id);
 
 create index if not exists refund_request_items_item_idx
   on public.refund_request_items(order_item_id, refund_request_id);
