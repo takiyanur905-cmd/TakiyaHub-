@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PGPASSWORD=postgres
+DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
+
+# Create a separate paid order in the disposable full-schema fixture.
+"${DB[@]}" -c "set role service_role; select set_config('request.jwt.claim.role','service_role',false); select public.record_verified_order_payment('71000000-0000-0000-0000-000000000002','test-provider','PAYMENT-REFUND-RACE-0001',5000,250,'BDT')"
+refund_id="$("${DB[@]}" -At -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false); select public.request_order_refund('71000000-0000-0000-0000-000000000002',5000,'Concurrent refund settlement race test')" | tail -n1)"
+if [[ -z "$refund_id" ]]; then echo "Failed to create refund race fixture" >&2; exit 1; fi
+"${DB[@]}" -c "set role authenticated; select set_config('request.jwt.claim.role','authenticated',false); select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false); select public.admin_review_order_refund('$refund_id','approve',null)"
+
+# Two trusted backend settlement workers race with separate finance actor evidence.
+"${DB[@]}" -c "set role service_role; select set_config('request.jwt.claim.role','service_role',false); select pg_sleep(0.5); select public.record_verified_order_refund('$refund_id','test-provider','REFUND-RACE-B-0001','22000000-0000-0000-0000-000000000002')" >/tmp/refund-race-b.log 2>&1 &
+p1=$!
+"${DB[@]}" -c "set role service_role; select set_config('request.jwt.claim.role','service_role',false); select pg_sleep(0.5); select public.record_verified_order_refund('$refund_id','test-provider','REFUND-RACE-C-0001','20000000-0000-0000-0000-000000000002')" >/tmp/refund-race-c.log 2>&1 &
+p2=$!
+set +e
+wait "$p1"; s1=$?
+wait "$p2"; s2=$?
+set -e
+if [[ $s1 -eq 0 && $s2 -eq 0 ]] || [[ $s1 -ne 0 && $s2 -ne 0 ]]; then
+  cat /tmp/refund-race-b.log /tmp/refund-race-c.log
+  echo "Expected exactly one concurrent refund settlement to succeed; got $s1 and $s2" >&2
+  exit 1
+fi
+status="$("${DB[@]}" -At -c "select status from public.refund_requests where id='$refund_id'")"
+journals="$("${DB[@]}" -At -c "select count(*) from public.ledger_transactions where reference_type='order_refund' and reference_id='$refund_id'")"
+events="$("${DB[@]}" -At -c "select count(*) from public.refund_events where refund_id='$refund_id'")"
+allocations="$("${DB[@]}" -At -c "select coalesce(sum(amount_minor),0) from public.refund_allocations where refund_id='$refund_id'")"
+if [[ "$status" != "settled" || "$journals" != "1" || "$events" != "3" || "$allocations" != "5000" ]]; then
+  cat /tmp/refund-race-b.log /tmp/refund-race-c.log
+  echo "Refund race invariant failed: status=$status journals=$journals events=$events allocations=$allocations" >&2
+  exit 1
+fi
+echo "Concurrent refund settlement race passed: one settlement, one journal, exact allocation and one audit transition."
