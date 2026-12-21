@@ -15,10 +15,10 @@ insert into public.products(
 ) values
  ('72000000-0000-0000-0000-000000000041','11000000-0000-0000-0000-000000000004',
   'Storage Seller A digital','storage-seller-a-digital','Storage test A summary',
-  'Storage test A description','test',2000,'BDT','digital_file','draft'),
+  'Storage test A description','test',2000,'BDT','digital_file','pending_review'),
  ('72000000-0000-0000-0000-000000000042','11000000-0000-0000-0000-000000000005',
   'Storage Seller B digital','storage-seller-b-digital','Storage test B summary',
-  'Storage test B description','test',3000,'BDT','digital_file','draft');
+  'Storage test B description','test',3000,'BDT','digital_file','pending_review');
 
 -- Supabase Storage normally grants these operations to authenticated; mirror those
 -- platform table grants so the disposable database exercises the actual RLS policies.
