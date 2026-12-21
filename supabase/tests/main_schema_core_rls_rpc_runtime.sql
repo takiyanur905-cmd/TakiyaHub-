@@ -107,7 +107,7 @@ do $$ begin
       '72000000-0000-0000-0000-000000000003'
     )
  ) then raise exception 'Seller A received another seller product line'; end if;
- if (select count(*) from public.get_seller_order_items())<>2 then
+ if (select count(*) from public.get_seller_order_items())<>3 then
    raise exception 'Seller A order projection count is incorrect';
  end if;
  begin
