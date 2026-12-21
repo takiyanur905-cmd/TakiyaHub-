@@ -1,7 +1,7 @@
-# Proposed Main-schema Refund Lifecycle — forward-only migration draft
+# Proposed Main-schema Refund Lifecycle — forward-only migration 20261221100000
 
 ## Scope
-This is the proposed refund lifecycle for the Main marketplace schema, maintained on the feature branch. It is separate from the Staging schema and does not reuse Staging refund tables or RPCs. The current filename/version `20261220001100` is provisional, predates Main's latest applied version `20261221080926`, and collides with another branch migration version. It must be assigned a new unique version strictly greater than Main's latest only after dependency review. It is not applied to Main.
+This is the proposed refund lifecycle for the Main marketplace schema, maintained on the feature branch. It is separate from the Staging schema and does not reuse Staging refund tables or RPCs. The migration is now versioned `20261221100000`, strictly after Main's latest applied version `20261221080926`. The previous colliding draft filename was removed. It is not applied to Main.
 
 ## Lifecycle
 - A customer requests a full or partial refund for their own paid/processing/completed order.
