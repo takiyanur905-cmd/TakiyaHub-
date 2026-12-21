@@ -331,7 +331,8 @@ where order_id='71000000-0000-0000-0000-000000000005'
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-select public.record_verified_order_payment(
+insert into delivery_test_payments(kind,payment_id)
+select 'mixed',public.record_verified_order_payment(
  '71000000-0000-0000-0000-000000000005',
  'test-provider','DELIVERY-EVIDENCE-MIXED-0001',11000,11000,'BDT'
 );
