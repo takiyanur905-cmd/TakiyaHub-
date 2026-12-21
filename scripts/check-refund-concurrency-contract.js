@@ -18,7 +18,7 @@ const checks = [
   ['race test checks one journal and capped amount', /journals[\s\S]*6000[\s\S]*payment_status/, race],
   ['CI installs fixture before race', /Prepare concurrent refund completion fixture[\s\S]*refund_completion_concurrency_fixture\.sql[\s\S]*Run concurrent refund completion and cumulative cap race[\s\S]*bash scripts\/test-refund-completion-concurrency\.sh/, workflow],
   ['CI validates shell syntax', /bash -n scripts\/test-refund-completion-concurrency\.sh/, workflow],
-  ['cancellation race uses customer identity for customer cancellation', /request\.jwt\.claim\.sub','21000000-[\s\S]*customer_cancel_refund_request/, cancelRace],
+  ['cancellation race uses authorized admin identity for admin cancellation', /request\.jwt\.claim\.sub','21000000-[\s\S]*admin_cancel_refund_request/, cancelRace],
   ['cancellation race competes against approved-to-processing transition', /customer_cancel_refund_request[\s\S]*admin_mark_refund_processing/, cancelRace],
   ['cancellation race requires exactly one winner and one audit event', /Expected exactly one legal transition[\s\S]*transition_events[\s\S]*!= \\"1\\"/, cancelRace],
   ['CI runs cancellation race after shared fixture', /Prepare concurrent refund completion fixture[\s\S]*refund_completion_concurrency_fixture[\s\S]*Run refund cancellation versus processing race[\s\S]*test-refund-cancel-processing-race\\.sh/, workflow],
