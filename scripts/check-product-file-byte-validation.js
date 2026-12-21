@@ -20,10 +20,10 @@ for (const x of [
   'product_file_content_validations',
   'products_require_content_validation',
   'Trusted file-content validation is required before digital listing publication',
-  'join storage.objects o',
+  'join storage.objects o', 'drop policy if exists takiyah_private_update', 'p.status in (\'draft\',\'rejected\')',
 ]) if (!sql.includes(x)) throw new Error('SQL release gate missing: '+x);
 for (const x of [
-  'Digital listing published without trusted byte validation',
+  'Digital listing published without trusted byte validation',\n  'Seller changed a submitted Storage object during review',
   'Authenticated user forged trusted content validation',
   'Trusted byte validation passed',
   'Published listing accepted stale validation evidence',
