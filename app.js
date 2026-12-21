@@ -106,7 +106,9 @@ async function auth(action){
 }
 async function applySeller(){
  if(!user){say('sellerMsg','আগে লগইন করুন।');return;}
- const args={p_legal_name:$('legalName').value,p_shop_name:$('shopName').value,p_description:$('sellerDesc').value,p_contact_phone:$('sellerPhone').value};
+ const identifierType=$('businessIdentifierType').value,identifierNumber=$('businessIdentifierNumber').value.trim();
+ if(!identifierType||identifierNumber.length<3){say('sellerMsg','ব্যবসার পরিচয়পত্রের ধরন ও নম্বর সঠিকভাবে দিন।');return;}
+ const args={p_legal_name:$('legalName').value.trim(),p_shop_name:$('shopName').value.trim(),p_description:$('sellerDesc').value.trim(),p_contact_phone:$('sellerPhone').value.trim(),p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
  const {data,error}=await db.rpc('apply_as_seller',args);say('sellerMsg',error?'আবেদন ব্যর্থ: '+error.message:'আবেদন জমা হয়েছে। আবেদন আইডি: '+data);if(!error)await loadAccountActivity();
 }
 async function submitProduct(){
