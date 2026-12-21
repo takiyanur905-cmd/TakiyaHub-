@@ -70,7 +70,7 @@ begin
   if not found or v_order.customer_id <> v_actor then
     raise exception 'Order not found for this customer';
   end if;
-  if v_order.status not in ('paid','processing','shipped','delivered','completed') then
+  if v_order.status not in ('paid','processing','completed') then
     raise exception 'Only paid orders can be refunded';
   end if;
   if v_order.currency <> 'BDT' then
