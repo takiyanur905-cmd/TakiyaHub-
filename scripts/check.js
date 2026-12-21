@@ -129,7 +129,7 @@ if (!sql[3].includes('new.status is distinct from old.status') ||
   console.error('Order status changes must create immutable audit-history events.');
   process.exit(1);
 }
-if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=f.object_path') || !sql[6].includes('A real private Storage object must exist')) {
+if (!sql[6].includes('join storage.objects o') || !sql[6].includes('o.name=v_file.object_path') || !sql[6].includes('Required private product file is missing or does not match its listing')) {
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
@@ -210,7 +210,7 @@ if (!sql[2].includes('add column if not exists seller_id') ||
   console.error('Seller payout must use the seller-specific liability ledger introduced before the payout migration and validate its balanced journal.');
   process.exit(1);
 }
-for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','get_seller_payable_summary','request_seller_payout','cancel_seller_payout_request','admin_review_seller_payout','storage.objects','o.name=f.object_path']) {
+for (const required of ['record_verified_order_payment','order_status_events','ledger_transactions_immutable','takiya-product-files','takiyah_private_upload','takiyah_private_read','payment_records','orders_customer_read','get_entitled_product_file','get_seller_payable_summary','request_seller_payout','cancel_seller_payout_request','admin_review_seller_payout','storage.objects','o.name=v_file.object_path']) {
   if (!releaseGate.includes(required)) {
     console.error('Database release gate is missing assertion:', required);
     process.exit(1);
