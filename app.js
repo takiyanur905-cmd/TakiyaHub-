@@ -98,6 +98,7 @@ async function uploadProductFile(productId,inputId='file-'+productId){
  if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'digital-file';
  const previous=await db.from('product_files').select('*').eq('product_id',productId).maybeSingle();
+ if(previous.error){say('productMsg','আগের ফাইলের রেকর্ড যাচাই করা যায়নি; নিরাপত্তার জন্য নতুন আপলোড বন্ধ রাখা হয়েছে। '+previous.error.message);return;}
  const path=productId+'/'+crypto.randomUUID()+'-'+safeName;
  const {error:uploadError}=await db.storage.from('takiya-product-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
  if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
@@ -121,8 +122,12 @@ async function uploadProductFile(productId,inputId='file-'+productId){
   return;
  }
  if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যাচাই হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। পণ্য Draft অবস্থায় থাকবে; Admin সহায়তা প্রয়োজন।');await loadAccountActivity();return;}}
- const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']);
- if(submission.error){say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পর্যালোচনায় জমা হয়নি: '+submission.error.message+'। পণ্য Draft অবস্থায় থাকবে।');await loadAccountActivity();return;}
+ const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
+ if(submission.error||submission.data?.status!=='pending_review'){
+  say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পণ্যটি পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি। '+(submission.error?.message||'পণ্যের অবস্থা ইতিমধ্যে বদলে গেছে বা অনুমতি নেই।')+' পণ্য প্রকাশ বন্ধ থাকবে।');
+  await loadAccountActivity();
+  return;
+ }
  say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন।');
  await loadAccountActivity();
 }
