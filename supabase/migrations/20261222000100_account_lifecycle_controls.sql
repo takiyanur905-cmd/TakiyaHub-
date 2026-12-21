@@ -420,6 +420,10 @@ declare
   v_product_id uuid;
 begin
   if auth.uid() is null or p_product_folder is null then return false; end if;
+  if not exists(select 1 from public.profiles buyer_profile
+    where buyer_profile.id=auth.uid() and buyer_profile.role='customer' and buyer_profile.is_active=true) then
+    return false;
+  end if;
   begin
     v_product_id := p_product_folder::uuid;
   exception when invalid_text_representation then
@@ -458,6 +462,10 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists(select 1 from public.profiles buyer_profile
+    where buyer_profile.id=auth.uid() and buyer_profile.role='customer' and buyer_profile.is_active=true) then
+    raise exception 'Active customer account required';
+  end if;
   return query
   select f.bucket_id,f.object_path,f.original_name,f.mime_type,f.byte_size
   from public.product_files f
