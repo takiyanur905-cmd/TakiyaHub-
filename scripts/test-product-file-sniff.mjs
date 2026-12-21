@@ -34,7 +34,7 @@ test('declared MIME must agree with detected bytes; archive containers fail clos
   assert.notEqual(sniff(pdf, 'image/png'), 'image/png');
   assert.equal(sniff(bytes(0x50,0x4b,0x03,0x04), 'application/zip'), null);
   assert.equal(sniff(bytes(0x50,0x4b,0x03,0x04), 'application/pdf'), null);
-  assert.equal(sniff(bytes(), 'text/plain'), 'text/plain');
+  assert.equal(sniff(bytes(), 'text/plain'), null);
 });
 test('size ceiling is 50 MiB and invalid input types fail closed', () => {
   assert.equal(MAX_BYTES, 50 * 1024 * 1024);
