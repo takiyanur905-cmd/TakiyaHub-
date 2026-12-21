@@ -72,11 +72,13 @@ create table public.refund_request_lines (
   order_item_id uuid not null references public.order_items(id) on delete restrict,
   seller_id uuid not null references public.profiles(id) on delete restrict,
   gross_refund_minor bigint not null check (gross_refund_minor > 0),
-  commission_reversal_minor bigint not null default 0 check (commission_reversal_minor >= 0),
-  seller_net_refund_minor bigint not null default 0 check (seller_net_refund_minor >= 0),
+  commission_reversal_minor bigint check (commission_reversal_minor is null or commission_reversal_minor >= 0),
+  seller_net_refund_minor bigint check (seller_net_refund_minor is null or seller_net_refund_minor >= 0),
   created_at timestamptz not null default now(),
   constraint refund_request_lines_split_balances check (
-    gross_refund_minor = commission_reversal_minor + seller_net_refund_minor
+    ((commission_reversal_minor is null and seller_net_refund_minor is null)
+      or (commission_reversal_minor is not null and seller_net_refund_minor is not null
+          and gross_refund_minor = commission_reversal_minor + seller_net_refund_minor))
   ),
   constraint refund_request_lines_one_item_per_request unique (refund_request_id, order_item_id)
 );
