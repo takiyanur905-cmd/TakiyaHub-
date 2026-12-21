@@ -21,12 +21,22 @@ The Main project's migration history contains the canonical marketplace migratio
 | `20261221080816` | `seller_net_payable_accounting` |
 | `20261221080926` | `product_storage_mime_allowlist` |
 
-These two exact SQL source files are not present in the current repository migration allowlist. Their contents must not be guessed or replaced with a newly invented migration. The live migration history is authoritative evidence that they ran, but it is not a substitute for their SQL source.
+Both exact SQL source files have now been recovered from repository branch `fix/seller-payable-net-earnings`; they were not present on `finance-settlement-main-schema` at the time of the initial review. Preserve the source and provenance below. Do not re-run either migration on Main: both versions are already recorded as applied.
 
 ## Read-only live schema evidence
 
+### Recovered source provenance
+
+| Main migration | Recovered source commit | Commit timestamp (UTC) | Commit message |
+|---|---|---|---|
+| `20261221080816_seller_net_payable_accounting` | [3634339028d9a6d2d56bd67ef45b246d88dd5615](https://github.com/takiyanur905-cmd/TakiyaHub-/commit/3634339028d9a6d2d56bd67ef45b246d88dd5615) | 2026-12-21 08:08:32Z | Align migration filename with applied primary-project version |
+| `20261221080926_product_storage_mime_allowlist` | [759ba530d3ad499d4979ff87ab378a2a8569edcf](https://github.com/takiyanur905-cmd/TakiyaHub-/commit/759ba530d3ad499d4979ff87ab378a2a8569edcf) | 2026-12-21 08:09:38Z | Promote applied product Storage MIME migration to canonical migrations |
+
+Both commits are on `fix/seller-payable-net-earnings`. The source filenames preserve the exact Main migration versions. The first source states it is a forward-only correction and depends on the canonical marketplace migration set 001–012. The second source contains a `REVIEW DRAFT ONLY` warning despite its commit message saying it promotes an applied migration; treat that discrepancy as a provenance/documentation warning, not as permission to re-run it. No source was reconstructed from live schema.
+
 ### Seller payable
 
+- `public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)` live function definition matches the recovered Seller NET migration's `CREATE OR REPLACE FUNCTION` body, including its service-role gate, proportional Largest Remainder seller allocation, retained-liability residual, and grants.
 - `public.get_seller_payable_summary()` exists.
 - It is `SECURITY DEFINER`, marked `STABLE`, and has an empty `search_path`.
 - Its current body matches the seller-facing summary function in repository migration `20261220000800_seller_payable_summary.sql`: it requires an authenticated active seller and returns that seller's active ledger-account balances.
@@ -41,7 +51,7 @@ The two current Storage buckets are private:
 | `seller-application-documents` | 10 MiB | PDF, JPEG, PNG |
 | `takiya-product-files` | 50 MiB | PDF, ZIP, EPUB, DOCX, XLSX, PPTX, TXT, CSV, JPEG, PNG, WebP, MPEG audio, MP4 audio, MP4 video |
 
-These are live bucket settings observed at inspection time. They are evidence of the resulting configuration, not proof of the exact SQL or whether the migration also changed other Storage settings/policies.
+The recovered Storage source commit is the exact source path/version and its live effects match the observed private bucket, 50 MiB limit, allowed MIME array, and validated `product_files_mime_type_allowlist` constraint. The source itself carries a `REVIEW DRAFT ONLY` header, so retain that discrepancy in the release record and do not replay it. This read-only comparison does not establish whether any other historical Storage changes were made outside the source.
 
 ### Existing finance RPC security metadata
 
@@ -72,14 +82,13 @@ This reduces the amount of existing business data to reconcile, but does not pro
 
 ## Release-gate decision
 
-**Blocked — do not apply migration 011 to Main yet.**
+**Still blocked — do not apply migration 011 to Main yet.**
 
-The missing SQL source for both Main-only migrations is still a hard reconciliation gap. Before any production migration:
+The two SQL sources are recovered and their inspected live effects match, so the original source-recovery gap is closed. The remaining compatibility gap is that the active feature branch does not yet reproduce the complete Main history in exact order. In particular, the recovered Seller NET source declares a dependency on canonical migrations 001–012, while the active PR branch's isolated release fixture currently applies only its own canonical migrations 001–011 plus its draft payout layer. Before any production migration:
 
-1. Recover the exact original SQL for both migrations from a trusted source (Supabase migration artifact, original operator copy, or repository history).
-2. Add the recovered SQL to the feature branch with provenance and original version/name preserved; do not reconstruct it from observed final state.
-3. Build a disposable PostgreSQL fixture that applies the complete Main migration history in order, including these two migrations, then applies migration 011.
-4. Run the complete refund, payout-reservation, Storage entitlement, RLS, and concurrency tests against that fixture.
-5. Re-check live Main migration history and object definitions immediately before any separately approved rollout.
+1. Reconcile the full Main migration history, including the foundation migrations and both recovered SQL sources, into a disposable PostgreSQL fixture without re-running them on Main.
+2. Resolve the Storage source's `REVIEW DRAFT ONLY` header against the migration commit and live evidence; do not silently remove the warning.
+3. Apply migration 011 to that disposable full-history fixture and run refund, payout-reservation, Storage entitlement, RLS, and concurrency tests.
+4. Re-check live Main migration history and object definitions immediately before any separately approved rollout.
 
 No live database mutation, PR merge, or deployment is authorized by this report.
