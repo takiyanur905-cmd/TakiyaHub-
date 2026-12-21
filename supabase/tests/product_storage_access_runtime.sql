@@ -28,7 +28,7 @@ grant select,insert,update,delete on storage.objects to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
-insert into storage.objects(id,bucket_id,name) values
+insert into storage.objects(id,bucket_id,name,metadata) values
  ('51000000-0000-0000-0000-000000000041','takiya-product-files',
   '72000000-0000-0000-0000-000000000041/storage-a.pdf',
   '{"mimetype":"application/pdf","size":1024}'::jsonb);
