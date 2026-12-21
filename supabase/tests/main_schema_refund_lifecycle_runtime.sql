@@ -292,4 +292,46 @@ do $$ begin
 end $$;
 reset role;
 
+-- Prepare a separate two-refund payment for a true concurrent completion race.
+insert into public.products(id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status)
+values
+ ('72000000-0000-0000-0000-000000000006','11000000-0000-0000-0000-000000000001','Race seller A','race-seller-a','Race seller A product summary','Race seller A product description','test',5000,'BDT','service','published'),
+ ('72000000-0000-0000-0000-000000000007','11000000-0000-0000-0000-000000000002','Race seller B','race-seller-b','Race seller B product summary','Race seller B product description','test',5000,'BDT','service','published');
+insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
+values('71000000-0000-0000-0000-000000000004','21000000-0000-0000-0000-000000000001','pending_payment','BDT',10000,0,10000);
+insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+values
+ ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000006','11000000-0000-0000-0000-000000000001','Race seller A',5000,1,5000),
+ ('71000000-0000-0000-0000-000000000004','72000000-0000-0000-0000-000000000007','11000000-0000-0000-0000-000000000002','Race seller B',5000,1,5000);
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_payment(
+ '71000000-0000-0000-0000-000000000004',
+ 'test-provider','PAYMENT-REFUND-RACE-0001',10000,10000,'BDT'
+);
+reset role;
+
+create temporary table refund_race_ids(step integer primary key,refund_id uuid);
+grant select,insert on refund_race_ids to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_race_ids
+select 1,public.request_order_refund(
+ (select id from public.payment_records where order_id='71000000-0000-0000-0000-000000000004'),
+ 4000,'concurrent refund A request'
+);
+insert into refund_race_ids
+select 2,public.request_order_refund(
+ (select id from public.payment_records where order_id='71000000-0000-0000-0000-000000000004'),
+ 6000,'concurrent refund B request'
+);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_order_refund((select refund_id from refund_race_ids where step=1),'approved','approve concurrent refund A');
+select public.admin_review_order_refund((select refund_id from refund_race_ids where step=2),'approved','approve concurrent refund B');
+reset role;
+
 select 'main-schema refund lifecycle runtime checks passed' as result;
