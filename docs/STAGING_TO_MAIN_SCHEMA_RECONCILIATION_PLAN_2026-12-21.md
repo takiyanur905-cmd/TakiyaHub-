@@ -56,7 +56,11 @@ The earlier shorthand that described paisa vs minor as a unit mismatch needs pre
 
 ## Project selection remains open
 
-Primary TakiyaHub (botosranvfrifjfudbtc) is the game/wallet schema generation and is not a drop-in Marketplace target. TakiyaHub-Staging is a Marketplace schema generation but is not compatible with the current main frontend without reconciliation. No project is selected as canonical by this document.
+A fresh read-only inventory on 2026-12-21 shows that Primary TakiyaHub (botosranvfrifjfudbtc) is ACTIVE_HEALTHY and currently has 14 public tables: profiles, seller_applications, products, orders, order_items, ledger_accounts, ledger_transactions, ledger_entries, payment_records, product_files, order_status_events, seller_payout_requests, seller_payout_events, and seller_application_documents. This is a Marketplace-core schema shape, not the game/wallet schema previously described in an earlier draft of this document. The current live primary schema therefore aligns more closely with the main Marketplace migration contract than that earlier characterization suggested, but its 31 recorded migrations and live objects still require a complete contract check before it can be called canonical.
+
+TakiyaHub-Staging (gfayftyjrbpxnajxtcve) is ACTIVE_HEALTHY and has 42 public tables in the latest read-only inventory (the earlier 44-table snapshot in this document is stale; counts can vary with schema changes and inventory timing). It remains a broader, separate Marketplace schema generation with different roles, seller, order, payment, payout, and journal contracts. Do not apply either schema generation over the other by assumption.
+
+No project is selected as canonical by this document. The next safe technical step is a focused, read-only comparison of the live Primary TakiyaHub objects against every active main-branch migration, followed by a disposable PostgreSQL rehearsal for any missing forward-only changes. Do not apply migrations to either live project until that comparison and the owner release approval are complete.
 
 ## Explicit non-actions
 
