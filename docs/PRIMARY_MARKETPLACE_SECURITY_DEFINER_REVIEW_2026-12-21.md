@@ -54,15 +54,21 @@ The catalog contains 19 public SECURITY DEFINER functions:
 7. Multi-seller NET allocation and main-schema refund journal/delta behavior remain unresolved. Do not enable payment, refund, payout, or digital transfer until these are implemented and tested.
 8. Real JWT tests have not been performed for customer, seller, inactive account, admin, wrong-role, cross-user IDs, role revocation/token refresh, or two-admin separation. Independent security review is still required.
 
-## CI guard
+## CI guard and inventory reconciliation — 2026-12-22
 
-The full-schema disposable PostgreSQL Release Gate now asserts:
+The Live catalog snapshot above remains a 14-authenticated-RPC inventory for the canonical Marketplace migration state. The disposable full-schema CI workflow has a deliberately broader schema: before it runs `security_definer_rpc_acl_runtime.sql`, it applies the review-only `supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql` file. That draft adds a fifteenth authenticated-callable SECURITY DEFINER RPC:
+
+- `seller_record_service_event(uuid,text,text,text)` — assigned active seller or admin only; verifies paid/processing order state, service delivery type, seller ownership, and refund reservation; enforces one start and one completion event; writes an append-only service delivery event. It has an empty `search_path`, revokes EXECUTE from `PUBLIC`, `anon`, and `authenticated` before granting EXECUTE to `authenticated`.
+
+Accordingly, the ACL test's expected count of **15** is correct for the expanded disposable CI schema. It is not evidence that this RPC exists in the Live catalog or that the draft has been applied to Live. The earlier CI summary of 14 described the base Marketplace inventory and omitted this draft-only extension; that wording is now superseded by this scope distinction.
+
+The full-schema disposable PostgreSQL Release Gate asserts:
 - every public SECURITY DEFINER function has a fixed `search_path`;
 - no public SECURITY DEFINER function is executable by `anon` (including inherited PUBLIC privileges);
-- exactly 14 public SECURITY DEFINER RPCs are executable by `authenticated`;
-- the payment posting RPC remains service-role-only.
+- exactly 15 expected RPCs from the base schema plus the delivery-evidence draft are executable by `authenticated`;
+- the trusted payment posting RPC and digital-access-grant RPC remain service-role-only.
 
-These assertions are structural safeguards. They do not replace the runtime tests and independent review listed above.
+These assertions are structural safeguards. They do not replace the runtime tests and independent review listed above. The delivery-evidence file remains a draft and must not be treated as a Live migration.
 
 
 ## Fresh live catalog and Advisor verification — 2026-12-21
