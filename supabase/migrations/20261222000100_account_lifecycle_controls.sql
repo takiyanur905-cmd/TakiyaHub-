@@ -98,7 +98,7 @@ for each row execute function public.guard_account_lifecycle_request();
 -- An owner may close an account, but cannot directly reactivate it or change roles.
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql set search_path = ''
-as $
+as $$
 declare
   v_reason text;
   v_active_admins bigint;
@@ -129,13 +129,13 @@ begin
     end if;
   end if;
   return new;
-end $;
+end $$;
 create or replace function public.record_profile_status_event()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_reason text := nullif(trim(current_setting('app.account_status_reason',true)),'');
   v_self boolean := auth.uid()=new.id and new.is_active=false;
@@ -156,7 +156,7 @@ begin
     );
   end if;
   return new;
-end $;
+end $$;
 revoke all on function public.record_profile_status_event() from public,anon,authenticated;
 drop trigger if exists record_profile_status_event_takiyahub on public.profiles;
 create trigger record_profile_status_event_takiyahub
