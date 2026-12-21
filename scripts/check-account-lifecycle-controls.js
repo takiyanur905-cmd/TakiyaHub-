@@ -8,7 +8,7 @@ const requestRpcSection=sql.slice(sql.indexOf('create or replace function public
 const failures=[];
 const required=[
  [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
- [!sql.includes('deactivate_own_account') && !app.includes("db.rpc('deactivate_own_account'") && !html.includes('deactivateAccountBtn'),'customer self-deactivation RPC and UI must remain removed'],
+ [sql.includes('deactivate_own_account') && app.includes("db.rpc('deactivate_own_account'") && html.includes('deactivateAccountBtn'),'owner self-deactivation controls must exist'],
  [sql.includes("now()+interval '30 days'"),'deletion approval must enforce a 30-day cooling-off period'],
  [sql.includes('account_deletion_blockers') && sql.includes('nonzero_seller_payable_balance'),'deletion must be blocked by unresolved marketplace liabilities'],
  [sql.includes('account_deletion_product_files_to_remove') && sql.includes("p.status='archived'") && sql.includes("alr.status in ('processing','completed')"),'deletion must preserve files and paid buyer downloads for archived seller products'],
