@@ -295,6 +295,11 @@ begin
   end if;
 
   if v_request.request_type='reactivation' then
+    if exists(select 1 from public.account_lifecycle_requests
+      where user_id=v_request.user_id and request_type='deletion'
+        and status in ('approved','processing','completed')) then
+      raise exception 'A pending or completed permanent deletion cannot be reactivated';
+    end if;
     update public.account_lifecycle_requests
        set status='approved',admin_note=trim(p_reason),reviewed_by=auth.uid(),reviewed_at=now()
      where id=p_request_id;
@@ -329,6 +334,11 @@ begin
   select role,is_active into v_target_role,v_target_active
     from public.profiles where id=p_user_id for update;
   if not found then raise exception 'Target account not found'; end if;
+  if p_active=true and exists(select 1 from public.account_lifecycle_requests
+    where user_id=p_user_id and request_type='deletion'
+      and status in ('approved','processing','completed')) then
+    raise exception 'A pending or completed permanent deletion cannot be reactivated';
+  end if;
 
   if v_target_role='admin' and v_target_active=true and p_active=false then
     select count(*) into v_admin_count
