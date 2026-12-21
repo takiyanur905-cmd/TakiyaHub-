@@ -25,6 +25,20 @@ Compare providers against all of these requirements before choosing one:
 
 Do not select a provider based only on marketing claims. Record provider, fee schedule, contract status, sandbox credentials owner, and approval before enabling integration. No paid service may be activated without the owner's explicit cost approval.
 
+### Preliminary Bangladesh provider screening (public information, 2026-12-21)
+
+This is a shortlist for written clarification, not a provider selection or approval to register/pay.
+
+| Provider | Publicly visible cost / onboarding | Marketplace-specific risk to resolve |
+|---|---|---|
+| SSLCOMMERZ | Basic package lists BDT 25,500 non-refundable setup and 2.5% per successful transaction (3.5% AMEX). | Its published merchant terms say the merchant may not resell or subcontract the gateway service. Written confirmation is essential before considering a multi-seller marketplace. Digital-goods acceptance, split settlement/submerchant and refund workflow must be confirmed. |
+| aamarPay | Public pricing page lists no monthly fee, 2.55% cards and 2.00% bKash/Nagad etc. under aamarGrowth, but says one-time fee is quote-based. | FAQ says service is offered to Bangladeshi registered companies. Public information does not establish multi-seller split settlement or submerchant payouts. Confirm digital product acceptance, marketplace model and refund API in writing. |
+| shurjoPay | No fixed setup/TDR amount is publicly stated on the reviewed pages; merchant registration leads to a quotation. | Public onboarding asks for Trade License, TIN/VAT, NID, business bank account and a sub-merchant agreement (BDT 300 stamp paper). Public FAQ says weekly settlement and describes refunds/disputes, but does not prove automated per-seller split payout. Confirm whether the agreement supports this exact marketplace model. |
+
+Sources reviewed: SSLCOMMERZ pricing and merchant terms; aamarPay pricing and FAQ; shurjoPay FAQ/onboarding pages. Public rates can change and are not a binding quote. All prices exclude unknown taxes, bank charges and contract-specific terms. No account has been opened and no provider has been contacted.
+
+**Current decision:** do not integrate or select any provider yet. First obtain written answers to: (1) is a multi-vendor marketplace permitted, (2) can each seller be onboarded as a sub-merchant, (3) can gross receipts be split/settled per seller or only to the platform's business bank account, (4) are digital downloadable goods permitted, (5) are full and partial refunds supported by API and signed webhooks, (6) who bears chargebacks/refund shortfalls, and (7) exact setup, transaction, refund, reserve and payout charges. This is especially important because the owner has approved no paid service without advance cost disclosure and approval.
+
 ## 3. Trusted backend architecture
 
 1. Frontend requests a checkout session for an existing pending order. The backend authenticates the customer and verifies order ownership/status from Supabase.
