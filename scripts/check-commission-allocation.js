@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 
-const migrationPath = 'supabase/migrations/20261221000100_seller_net_payable_accounting.sql';
+const migrationPath = 'supabase/migrations/20261221080816_seller_net_payable_accounting.sql';
 const source = fs.readFileSync(migrationPath, 'utf8');
 const start = source.indexOf('create or replace function public.record_verified_order_payment');
 const end = source.indexOf('revoke all on function public.record_verified_order_payment', start);
@@ -52,7 +52,7 @@ if (!fn.includes('base_net + case when remainder_rank<=residual_minor_units then
 if (!fn.includes("raise exception 'Allocated Seller NET exceeds seller gross'")) failures.push('SQL per-seller Seller NET safety guard missing');
 if (fn.includes('if v_seller_index=v_seller_count then')) failures.push('Old last-seller remainder allocation remains');
 if (!fn.includes('values(v_tx_id,v_seller_account,0,v_seller.seller_net_minor)')) failures.push('Seller Payable must be credited with allocated Seller NET');
-if (!fn.includes('values(v_tx_id,v_retained,0,p_amount_minor-p_commission_minor)')) failures.push('Residual must be credited to the unclassified liability account');
+if (!fn.includes('values(v_tx_id,v_retained,0,p_amount_minor-p_commission_minor)')) failures.push('Any future residual must be credited to the unclassified liability account');
 if (fn.includes("where code='4000'")) failures.push('Seller NET migration must not recognize Marketplace commission revenue');
 if (!fn.includes("auth.jwt()->>'role'")) failures.push('Trusted payment RPC must validate the service_role JWT claim');
 
