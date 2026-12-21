@@ -55,18 +55,13 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 ## CI status
 
-- Expanded browser smoke on the current head exposed a test assertion bug: successful password recovery intentionally hides `#recoveryPanel`, while the test incorrectly waited for its success paragraph to be visible. The assertion was corrected to verify the panel becomes hidden after `updateUser`; this is a test correction, not a change to Auth behavior. Re-run CI on the new commit before treating browser smoke as passed.
-
-- CI #886 completed successfully with all six then-existing jobs green on code commit `89044f2e`, including Main-schema refund lifecycle, seller-debt recovery, fractional concurrent multi-seller refund, RLS/RPC and Storage MIME metadata tests.
-- A seventh `browser-smoke` job was added using Playwright on desktop and mobile viewports. The first run failed before test execution because GitHub's `ubuntu-latest` runner had moved to Ubuntu 26.04, unsupported by the pinned Playwright version. The workflow was corrected to `ubuntu-24.04`.
-- Earlier CI run #908 passed all seven jobs on its then-current head; it does not validate the latest changes.
-- CI run #918 on the expanded browser-smoke commit failed only in `browser-smoke`: the application correctly hides the recovery panel after successful `updateUser`, but the test incorrectly waited for hidden success text to be visible. The assertion has been corrected to expect the panel to become hidden.
-- Latest documented branch commit is `3cfcf6b3f1b2d75bb3f63d8854314c2e53f06b2a`. CI run #923 has been queued on this commit; its seven jobs must finish before the current branch can be called green.
-- The prior CI #905 passed six jobs but Browser Smoke failed because the test selected a hidden mobile navigation link. The selector was corrected to target the visible header primary account link; CI #908 then passed.
-- The browser smoke uses a mocked Supabase client and local static server. It now exercises signup, login and password-reset initiation on desktop and mobile, including checking the recovery redirect points back to the app origin. It remains frontend regression coverage, not real hosted Auth/email/session recovery, Storage API or deployed-domain testing.
-- Fresh read-only Live inventory: Marketplace migrations 001–012 are applied; 14 Marketplace public tables all have RLS enabled; both Storage buckets are private. Seller evidence bucket is limited to PDF/JPEG/PNG at 10 MiB. Product-file bucket is private at 50 MiB but its Live `allowed_mime_types` remains NULL; digital-file upload/download stays disabled in the frontend.
-- Fresh read-only function ACL check: 14 authenticated-callable `SECURITY DEFINER` functions are reported by Supabase Security Advisor; none of the reviewed public functions grants EXECUTE to `anon`, all inspected functions have an empty fixed `search_path`, and internal trigger/payment-ledger functions are not callable by `authenticated`. The authenticated-callable RPCs still require external independent review and adversarial JWT tests; do not blanket-revoke them because the app intentionally calls protected RPCs.
-- Supabase Advisor warning `authenticated_security_definer_function_executable` is therefore a review item, not proof of an exploit by itself. Each callable function must retain explicit identity, role, ownership and state checks; external reviewer must confirm.
+- Latest PR-head commit: `8fd7b4c7f0f0e861c5f3520b4ec5deb3156bb7e5`.
+- Latest pull-request CI run #926 completed successfully: **all seven jobs passed** (full-schema PostgreSQL release gate, browser smoke, static checks, Staging payout/refund draft tests, migration release gate, payout maker-checker PostgreSQL tests, and Seller NET payable PostgreSQL tests). Run: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50731889714
+- CI run #923 also completed successfully with all seven jobs on parent code commit `3cfcf6b3f1b2d75bb3f63d8854314c2e53f06b2a`. Run: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50731850235
+- The expanded browser smoke now exercises mocked signup, login, password-reset initiation and password-recovery completion on desktop/mobile viewports. It uses a local static server and mocked Supabase client; it does **not** verify hosted Auth/email delivery, real sessions/JWT, real Storage API behavior or a deployed domain.
+- Earlier CI #918 browser-smoke failure was a test assertion bug: the application correctly hid the recovery panel after successful `updateUser`; the assertion was corrected and the subsequent CI runs above passed.
+- The prior CI #905 mobile-nav selector failure was corrected; #908 passed the seven jobs that existed then.
+- CI success is branch regression evidence only. It does not clear the external/live release blockers below.
 
 ## Remaining release blockers
 
