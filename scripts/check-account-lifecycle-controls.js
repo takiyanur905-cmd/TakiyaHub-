@@ -18,7 +18,7 @@ const required=[
  [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
  [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
  [edge.includes('account_deletion_blockers') && edge.includes('scheduled_for'),'worker must recheck blockers and cooling-off before deletion'],
- [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(fs.readFileSync('config.js','utf8').replace(/\\/\\/[^\\n]*/g,''))),'service-role credentials must not appear in browser config']
+ [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(fs.readFileSync('config.js','utf8').replace(/\/\/[^\n]*/g,''))),'service-role credentials must not appear in browser config']
 ];
 for(const [ok,message] of required)if(!ok)failures.push(message);
 if(failures.length){console.error('Account lifecycle contract failed:\\n- '+failures.join('\\n- '));process.exit(1);}
