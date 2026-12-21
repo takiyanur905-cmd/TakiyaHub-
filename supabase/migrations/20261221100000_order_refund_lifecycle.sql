@@ -149,6 +149,12 @@ begin
   if v_order.status not in ('paid','processing','completed') then
     raise exception 'Only paid orders may be refunded';
   end if;
+  -- The buyer's refund window is inclusive through seven calendar days
+  -- after order creation at the same Asia/Dhaka local wall-clock time.
+  if timezone('Asia/Dhaka', now()) >
+     timezone('Asia/Dhaka', v_order.created_at) + interval '7 days' then
+    raise exception 'Refund request deadline has passed';
+  end if;
   select * into v_item from public.order_items
     where id=p_order_item_id and order_id=p_order_id;
   if not found then raise exception 'Refund product does not belong to this order'; end if;
