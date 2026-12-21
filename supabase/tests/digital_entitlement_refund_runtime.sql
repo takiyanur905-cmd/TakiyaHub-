@@ -77,7 +77,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare v_id uuid; v_retry uuid;
 begin
  v_id := public.request_order_refund(
@@ -118,7 +118,7 @@ begin
     or not exists(select 1 from public.refund_events where refund_request_id=v_id and event_type='cancelled') then
   raise exception 'customer cancellation did not persist state and event';
  end if;
-end $;
+end $$;
 reset role;
 
 set role authenticated;
@@ -230,7 +230,7 @@ select public.admin_complete_refund_request(
 );
 -- Exact replay is idempotent: same provider reference + proof cannot create
 -- a second journal. Changed settlement evidence must fail closed.
-do $
+do $$
 declare v_before integer; v_after integer;
 begin
  select count(*) into v_before from public.ledger_transactions
@@ -254,7 +254,7 @@ begin
    if sqlerrm='completed refund accepted changed settlement evidence' then raise; end if;
    if sqlerrm not like '%already completed with different provider details%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 set role authenticated;
@@ -407,12 +407,12 @@ values ('76000000-0000-0000-0000-000000000007','75000000-0000-0000-0000-00000000
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
  if not public.can_read_digital_product_file('73000000-0000-0000-0000-000000000002') then
    raise exception 'rejected, failed or cancelled refund records must not revoke product B access';
  end if;
-end $;
+end $$;
 reset role;
 
 -- Refund 4: complete product B's line. The whole order is now refunded.
