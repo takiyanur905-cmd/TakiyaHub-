@@ -332,7 +332,7 @@ begin
     raise exception 'Original payment journal contains a retained residual or Marketplace income contrary to 0%% policy';
   end if;
 
-  select coalesce(sum(amount_minor),0)::bigint into v_prior_adjustment_total
+  select coalesce(sum(a.amount_minor),0)::bigint into v_prior_adjustment_total
     from public.refund_seller_adjustments a
     join public.refund_requests r on r.id=a.refund_request_id
    where r.payment_record_id=v_payment.id;
