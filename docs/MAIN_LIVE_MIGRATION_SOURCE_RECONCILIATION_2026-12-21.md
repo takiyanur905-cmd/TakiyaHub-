@@ -52,7 +52,7 @@ The live Main project reports **30 applied migration records**, not merely the c
 
 The repository inventories are also materially different:
 - `main` has only canonical marketplace source files 001–010.
-- `finance-settlement-main-schema` has marketplace 001–010 plus a distinct refund migration named `20261220001100_order_refund_lifecycle.sql`.
+- `finance-settlement-main-schema` has marketplace 001–010 plus a forward-only refund migration now named `20261221100000_order_refund_lifecycle.sql`.
 - `fix/seller-payable-net-earnings` has marketplace 001–010, profile grants as 011, legal documents as 012, the two recovered Main migration sources, and two later live-object guard migrations.
 
 Both exact SQL sources for Main versions `20261221080816` and `20261221080926` have been recovered from `fix/seller-payable-net-earnings`. Do not re-run either migration on Main: both versions are already recorded as applied. The older legacy migration SQL sources are not present in the currently inspected `main` or source-branch migration directories; they must be obtained from trusted history/artifacts before attempting a true full-history replay.
@@ -119,13 +119,13 @@ This reduces the amount of existing business data to reconcile, but does not pro
 
 The active PR branch and the recovered source branch do not have the same migration inventory:
 
-- `finance-settlement-main-schema` contains `20261220001100_order_refund_lifecycle.sql` as its migration 011.
+- The original branch draft `20261220001100_order_refund_lifecycle.sql` was removed and re-versioned as `20261221100000_order_refund_lifecycle.sql`.
 - `fix/seller-payable-net-earnings` contains a different file with the same version, `20261220001100_profiles_self_update_column_grants.sql`, followed by `20261220001200_seller_application_legal_documents.sql`.
 - Main's live history records the latter logical changes under different versions: `20261220230351_profiles_self_update_column_grants` and `20261220233145_seller_application_legal_documents`.
 - Main also contains earlier foundation/legacy migrations absent from the active PR's canonical migration fixture, including `20261220115754` through `20261220122927` and `20261220224745_remove_legacy_game_demo_wallet_tables`.
-- Main's latest recorded migration is `20261221080926`, while the PR refund migration is version `20261220001100`; therefore the PR's migration timestamp is older than already-applied Main history.
+- Main's latest recorded migration is `20261221080926`; the new refund migration version `20261221100000` is strictly later and unique in the inspected Main ledger.
 
-This is a separate hard blocker from SQL-source recovery. The active PR's migration 011 cannot be treated as a directly applicable next migration on Main, and its version collides with a different migration in the recovered source branch. Do not rename/re-version it blindly: first reconcile the canonical migration lineage, dependency order, and Main-only foundation changes, then assign a unique forward-only version for the refund migration and update every CI/script/document reference together.
+The migration-version collision is now resolved: the refund draft uses `20261221100000`, after Main's latest applied version. The first 16 historical Main SQL sources and legacy game-wallet cleanup source remain unavailable, so the fixture is explicitly a current marketplace compatibility test, not a full historical replay. The compatibility fixture applies canonical marketplace 001–010, the four recovered Main-specific compatibility sources, and the forward-only refund migration in CI.
 
 
 ## Additional source-branch search and CI evidence
@@ -136,13 +136,13 @@ The latest fully successful code CI run is `50829780788` on commit `31a54c8c9acb
 
 ## Release-gate decision
 
-**Still blocked — do not apply migration 011 to Main yet.**
+**Release remains gated — do not apply `20261221100000` to Main yet.**
 
-The two SQL sources are recovered and their inspected live effects match, so the original source-recovery gap is closed. The active feature branch now reproduces the current marketplace-relevant Main catalog contract in a disposable compatibility fixture, but not the complete Main history in exact order. The missing first 16 legacy SQL sources and legacy game-wallet cleanup source remain unrecovered; the fixture must not be described as historical replay. In particular, the recovered Seller NET source declares a dependency on canonical migrations 001–012, while the active PR branch's isolated release fixture currently applies only its own canonical migrations 001–011 plus its draft payout layer. Before any production migration:
+The recovered profile-grant, seller-legal, Seller NET, and Storage source effects are represented in the disposable compatibility fixture and the live catalog contracts pass. The missing first 16 legacy SQL sources and legacy game-wallet cleanup source remain unrecovered; the fixture must not be described as historical replay. The fixture now applies canonical migrations 001–010, then the four Main-specific compatibility sources in dependency order, then refund version `20261221100000`. Before any production migration:
 
-1. Reconcile the full Main migration history, including the foundation migrations and both recovered SQL sources, into a disposable PostgreSQL fixture without re-running them on Main.
+1. Complete an independent security review of the refund SECURITY DEFINER RPCs, locking, RLS, and Storage policy.
 2. Resolve the Storage source's `REVIEW DRAFT ONLY` header against the migration commit and live evidence; do not silently remove the warning.
-3. Apply migration 011 to that disposable full-history fixture and run refund, payout-reservation, Storage entitlement, RLS, and concurrency tests.
+3. Run deployed frontend/external-browser smoke tests for customer refund request/cancel, admin review, settlement evidence, item-level digital download access, payout reservation, and auth flows.
 4. Re-check live Main migration history and object definitions immediately before any separately approved rollout.
 
 No live database mutation, PR merge, or deployment is authorized by this report.
