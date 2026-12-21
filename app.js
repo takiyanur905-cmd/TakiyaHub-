@@ -6,6 +6,8 @@ const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
+// Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
+const REFUND_REQUESTS_ENABLED = false;
 // Fail closed: settlement recording stays disabled until the active database schema
 // enforces two-person approval and the isolated release gate has passed.
 const PAYOUT_SETTLEMENT_ENABLED = false;
@@ -56,6 +58,7 @@ async function loadAccountActivity(){
 async function loadCustomerRefunds(orders){
  const panel=$('customerRefundPanel');
  if(!panel)return;
+ if(!REFUND_REQUESTS_ENABLED){panel.classList.add('hidden');return;}
  const enabled=profile?.role==='customer'&&profile?.is_active===true;
  panel.classList.toggle('hidden',!enabled);
  if(!enabled)return;
@@ -206,11 +209,15 @@ async function loadQueues(){
  $('productQueue').innerHTML=p.error?'<p>'+esc(p.error.message)+'</p>':(p.data.length?p.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>'+esc(x.category)+' · '+money(x.price_minor)+'</p><p>'+esc(x.summary)+'</p><input class="field" id="product-review-note-'+x.id+'" maxlength="500" placeholder="পর্যালোচনা নোট; প্রত্যাখ্যানে কারণ আবশ্যক"><div class="row"><button class="btn primary" data-product="'+x.id+'" data-approve="true">প্রকাশ অনুমোদন</button><button class="btn" data-product="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো অপেক্ষমাণ পণ্য নেই।');
  const payouts=await db.from('seller_payout_requests').select('id,seller_id,amount_minor,status,seller_note,admin_note,created_at').in('status',['requested','approved']).order('created_at');
  $('adminPayouts').innerHTML=payouts.error?'<p>'+esc(payouts.error.message)+'</p>':(payouts.data?.length?payouts.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+'</b><p>বিক্রেতা: '+esc(x.seller_id)+' · '+esc(x.status)+'</p>'+(x.seller_note?'<p>'+esc(x.seller_note)+'</p>':'')+'<input class="field" id="payout-note-'+x.id+'" maxlength="500" placeholder="অ্যাডমিন নোট"><div class="row">'+(x.status==='requested'?'<button class="btn primary" data-payout="'+x.id+'" data-action="approve">অনুমোদন</button><button class="btn" data-payout="'+x.id+'" data-action="reject">প্রত্যাখ্যান</button>':(PAYOUT_SETTLEMENT_ENABLED?'<input class="field" id="transfer-ref-'+x.id+'" maxlength="200" placeholder="বাহ্যিক ট্রান্সফার রেফারেন্স"><button class="btn primary" data-payout="'+x.id+'" data-action="mark_paid">বাহ্যিক পেমেন্ট সম্পন্ন—রেকর্ড করুন</button>':'<p class="muted">দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও যাচাই না হওয়া পর্যন্ত পেমেন্ট সম্পন্ন রেকর্ড বন্ধ আছে।</p>'))+'</div></article>').join(''):'কোনো অপেক্ষমাণ পেআউট অনুরোধ নেই।');
+ if(REFUND_REQUESTS_ENABLED){
  const refunds=await db.from('refund_requests').select('id,order_id,customer_id,payment_record_id,amount_minor,status,review_class,customer_reason,review_reason,approved_by,created_at').in('status',['requested','approved']).order('created_at',{ascending:false}).limit(100);
  const refundOrderIds=(refunds.data||[]).map(x=>x.order_id);
  const refundOrders=refundOrderIds.length?await db.from('orders').select('id,order_number').in('id',refundOrderIds):{data:[],error:null};
  const refundOrderMap=new Map((refundOrders.data||[]).map(x=>[x.id,x.order_number]));
  $('adminRefundQueue').innerHTML=refunds.error?'<p>রিফান্ড কিউ লোড হয়নি: '+esc(refunds.error.message)+'</p>':(refunds.data?.length?refunds.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+' · '+esc(refundOrderMap.get(x.order_id)||x.order_id)+'</b><p>গ্রাহক: '+esc(x.customer_id)+' · অবস্থা: '+esc(x.status)+' · '+esc(x.review_class==='exception_review'?'বিশেষ পর্যালোচনা':'সাধারণ পর্যালোচনা')+'</p><p>'+esc(x.customer_reason)+'</p>'+(x.review_reason?'<p>পর্যালোচনা: '+esc(x.review_reason)+'</p>':'')+(x.status==='requested'?'<label class="field">অ্যাডমিনের সিদ্ধান্তের কারণ<input id="refund-review-note-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-refund-review="'+x.id+'" data-decision="approved">অনুমোদন</button><button class="btn" data-refund-review="'+x.id+'" data-decision="rejected">প্রত্যাখ্যান</button></div>':'<p class="notice">অনুমোদিত। বাহ্যিক পেমেন্ট প্রোভাইডার থেকে Refund সম্পন্ন ও প্রমাণ যাচাই না হওয়া পর্যন্ত completion বন্ধ। দ্বিতীয় আলাদা Admin-কে রেকর্ড করতে হবে।</p><label class="field">Provider reference<input disabled placeholder="Provider integration / confirmation pending"></label><label class="field">Refund proof reference<input disabled placeholder="Verified proof required"></label><button class="btn" disabled>বাহ্যিক Refund সম্পন্ন—রেকর্ড (বন্ধ)</button>')+'</article>').join(''):'কোনো অপেক্ষমাণ রিফান্ড নেই।');
+ } else {
+  $('adminRefundQueue').closest('.panel')?.classList.add('hidden');
+ }
  const o=await db.from('orders').select('id,order_number,status,total_minor,created_at').order('created_at',{ascending:false}).limit(50);
  const orderIds=(o.data||[]).map(x=>x.id);
  const events=orderIds.length?await db.from('order_status_events').select('order_id,old_status,new_status,note,changed_at').in('order_id',orderIds).order('changed_at',{ascending:false}).limit(150):{data:[],error:null};
@@ -221,6 +228,7 @@ async function loadQueues(){
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='requestRefundBtn'){
+  if(!REFUND_REQUESTS_ENABLED){say('refundMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund request বন্ধ আছে।');return;}
   const paymentId=$('refundPaymentSelect').value;
   const amount=Number($('refundAmount').value);
   const reason=$('refundReason').value.trim();
@@ -233,6 +241,7 @@ document.addEventListener('click',async e=>{
   return;
  }
  if(b.dataset.refundReview){
+  if(!REFUND_REQUESTS_ENABLED){say('adminMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund review বন্ধ আছে।');return;}
   const reason=$('refund-review-note-'+b.dataset.refundReview)?.value.trim()||'';
   if(reason.length<5||reason.length>500){say('adminMsg','রিফান্ড সিদ্ধান্তের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
   const {error}=await db.rpc('admin_review_order_refund',{p_refund_request_id:b.dataset.refundReview,p_decision:b.dataset.decision,p_reason:reason});
