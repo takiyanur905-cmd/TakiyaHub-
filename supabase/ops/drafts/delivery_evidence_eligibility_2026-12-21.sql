@@ -174,6 +174,7 @@ declare
   v_actor uuid := auth.uid();
   v_item public.order_items%rowtype;
   v_order public.orders%rowtype;
+  v_order_id uuid;
   v_event_id uuid;
   v_started boolean;
   v_completed boolean;
@@ -186,19 +187,23 @@ begin
     raise exception 'Valid service event details are required';
   end if;
 
-  select * into v_item from public.order_items
-   where id=p_order_item_id for update;
-  if not found or v_item.delivery_type_snapshot<>'service' then
-    raise exception 'Service order item not found or delivery type is unknown';
-  end if;
-  select * into v_order from public.orders where id=v_item.order_id for update;
+  select order_id into v_order_id from public.order_items where id=p_order_item_id;
+  if v_order_id is null then raise exception 'Service order item not found'; end if;
+  select * into v_order from public.orders where id=v_order_id for update;
   if not found or v_order.status not in ('paid','processing') then
     raise exception 'Only paid or processing service items can be updated';
   end if;
-  if not exists(select 1 from public.profiles p
-    where p.id=v_actor and p.role='seller' and p.is_active=true)
-     or v_item.seller_id<>v_actor then
-    raise exception 'Only the active seller assigned to this item can record fulfilment';
+  select * into v_item from public.order_items
+   where id=p_order_item_id and order_id=v_order.id for update;
+  if not found or v_item.delivery_type_snapshot<>'service' then
+    raise exception 'Service order item not found or delivery type is unknown';
+  end if;
+  if not public.is_admin() and (
+    not exists(select 1 from public.profiles p
+      where p.id=v_actor and p.role='seller' and p.is_active=true)
+    or v_item.seller_id<>v_actor
+  ) then
+    raise exception 'Only the assigned active seller or an admin can record fulfilment';
   end if;
 
   select exists(select 1 from public.service_delivery_events
@@ -270,6 +275,7 @@ as $$
 declare
   v_item public.order_items%rowtype;
   v_order public.orders%rowtype;
+  v_order_id uuid;
   v_file public.product_files%rowtype;
   v_id uuid;
 begin
@@ -281,14 +287,16 @@ begin
     raise exception 'Trusted request and file version fingerprints are required';
   end if;
 
-  select * into v_item from public.order_items
-   where id=p_order_item_id for update;
-  if not found or v_item.delivery_type_snapshot<>'digital_file' then
-    raise exception 'Digital order item not found or delivery type is unknown';
-  end if;
-  select * into v_order from public.orders where id=v_item.order_id for update;
+  select order_id into v_order_id from public.order_items where id=p_order_item_id;
+  if v_order_id is null then raise exception 'Digital order item not found'; end if;
+  select * into v_order from public.orders where id=v_order_id for update;
   if not found or v_order.status not in ('paid','processing','completed') then
     raise exception 'Paid digital order is required';
+  end if;
+  select * into v_item from public.order_items
+   where id=p_order_item_id and order_id=v_order.id for update;
+  if not found or v_item.delivery_type_snapshot<>'digital_file' then
+    raise exception 'Digital order item not found or delivery type is unknown';
   end if;
   if not exists(select 1 from public.payment_records pr
     where pr.order_id=v_order.id and pr.status='verified'
