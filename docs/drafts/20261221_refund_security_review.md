@@ -1,6 +1,6 @@
 # TakiyaHub refund security review
 
-**Status:** Draft code review completed; release-gate verification is running on the Draft branch. This is not an external penetration test or production approval.
+**Status:** Draft code review completed; full Draft CI passed on commit e2602a26 (static checks, migration gate, full-schema PostgreSQL Refund/Payout tests, payout maker-checker PostgreSQL tests, and Staging payout/refund-delta tests). This is not an external penetration test or production approval.
 
 ## Controls reviewed
 
@@ -22,7 +22,7 @@
 
 ## Release evidence
 
-The Draft CI workflow runs canonical migrations, refund schema/RPC compilation, RLS/grant assertions, payout lifecycle tests, verified-payment ledger tests, digital entitlement tests, request/idempotency/cancellation/failure tests, refund completion and provider-reference races, seller-debt recovery, refund/payout locking, and commission-delta regressions.
+The Draft CI workflow passed canonical migrations, refund schema/RPC compilation, RLS/grant assertions, payout lifecycle tests, verified-payment ledger tests, digital entitlement tests, request/idempotency/cancellation/failure tests, refund completion and provider-reference races, seller-debt recovery, refund/payout locking, commission-delta regressions, and concurrent settlement checks on disposable PostgreSQL. The CI result is not a browser test or production deployment.
 
 ## Remaining launch blockers
 
