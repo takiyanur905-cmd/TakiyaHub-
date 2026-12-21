@@ -26,6 +26,7 @@ requireText('create table if not exists public.digital_access_grants', 'Digital 
 requireText("coalesce(auth.jwt()->>'role','') is distinct from 'service_role'", 'Digital grant RPC must require trusted backend JWT role');
 if (sql.includes("current_setting('request.jwt.claim.role'")) failures.push('Avoid deprecated/manual request JWT claim setting for backend role authorization');
 requireText('delivery_type_snapshot=\'unknown\'', 'Unknown historic delivery must remain ineligible');
+requireText('or v_order.commission_minor<>0 then', 'Refund accounting must enforce the approved zero-commission contract');
 requireText("raise exception 'Refund completion is disabled until a verified provider execution workflow is independently released'", 'Refund completion must hard-fail closed');
 requireText('revoke all on function public.admin_complete_order_refund(uuid,text,text,text)', 'Refund completion EXECUTE must be revoked');
 if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) {
