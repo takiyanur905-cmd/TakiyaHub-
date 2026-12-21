@@ -350,30 +350,72 @@ select public.record_digital_access_grant(
 );
 reset role;
 
--- Item-level API accepts the selected mixed-cart lines, but the accessed
--- digital line forces explicit exception review; it is never auto-approved.
+-- A mixed request must be rejected: the accessed digital line requires
+-- exception review, while the untouched service line remains standard.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $mixed_reject$
+begin
+ begin
+  perform public.request_order_refund_items(
+   (select payment_id from delivery_test_payments where kind='mixed'),
+   jsonb_build_array(
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
+   ),
+   'mixed cart item-level eligibility test'
+  );
+  raise exception 'Mixed standard and exception allocation unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%cannot be mixed%' then raise; end if;
+ end;
+end $mixed_reject$;
+
+-- Separate per-item requests preserve the correct review path for each line.
 select public.request_order_refund_items(
  (select payment_id from delivery_test_payments where kind='mixed'),
- jsonb_build_array(
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
- ),
- 'mixed cart item-level eligibility test'
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),
+  'amount_minor',100
+ )),
+ 'accessed digital item exception review'
+);
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='mixed'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),
+  'amount_minor',100
+ )),
+ 'untouched service item standard review'
 );
 reset role;
 do $mixed_review$
 begin
- if (select review_class from public.refund_requests
-      where order_id='71000000-0000-0000-0000-000000000005')<>'exception_review' then
-   raise exception 'Mixed cart containing an accessed digital line was not routed to exception review';
+ if (select count(*) from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005')<>2 then
+   raise exception 'Expected separate item-level refund requests for mixed cart';
+ end if;
+ if (select count(*) from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005'
+        and review_class='exception_review')<>1
+    or (select count(*) from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005'
+        and review_class='standard')<>1 then
+   raise exception 'Mixed cart items were not routed to their separate review classes';
  end if;
  if (select count(*) from public.refund_request_items rri
       join public.refund_requests rr on rr.id=rri.refund_request_id
-      where rr.order_id='71000000-0000-0000-0000-000000000005')<>2 then
-   raise exception 'Mixed cart refund did not persist both selected item allocations';
+      where rr.order_id='71000000-0000-0000-0000-000000000005'
+        and rri.eligibility_class='exception_review'
+        and rri.delivery_type_snapshot='digital_file')<>1
+    or (select count(*) from public.refund_request_items rri
+      join public.refund_requests rr on rr.id=rri.refund_request_id
+      where rr.order_id='71000000-0000-0000-0000-000000000005'
+        and rri.eligibility_class='standard'
+        and rri.delivery_type_snapshot='service')<>1 then
+   raise exception 'Per-item refund eligibility snapshots are incorrect';
  end if;
 end $mixed_review$;
 
