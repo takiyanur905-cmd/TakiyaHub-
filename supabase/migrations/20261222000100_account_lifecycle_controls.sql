@@ -355,6 +355,30 @@ group by user_id,blocker_type;
 revoke all on public.account_deletion_blockers from public,anon,authenticated;
 grant select on public.account_deletion_blockers to service_role;
 
+create or replace function public.order_item_has_settled_refund(p_order_item_id uuid)
+returns boolean
+language plpgsql
+stable
+set search_path = ''
+as $
+declare
+  v_has_requests boolean := pg_catalog.to_regclass('public.refund_requests') is not null;
+  v_has_items boolean := pg_catalog.to_regclass('public.refund_request_items') is not null;
+  v_refunded boolean := false;
+begin
+  if p_order_item_id is null then return true; end if;
+  if not v_has_requests and not v_has_items then return false; end if;
+  if v_has_requests is distinct from v_has_items then return true; end if;
+  execute 'select exists(
+    select 1 from public.refund_request_items rri
+    join public.refund_requests rr on rr.id=rri.refund_request_id
+    where rri.order_item_id=$1 and rr.status=''completed''
+  )' into v_refunded using p_order_item_id;
+  return coalesce(v_refunded,false);
+end $;
+revoke all on function public.order_item_has_settled_refund(uuid) from public,anon,authenticated;
+grant execute on function public.order_item_has_settled_refund(uuid) to service_role;
+
 create or replace view public.account_deletion_product_files_to_remove
 with (security_invoker=true) as
 select p.seller_id,f.product_id,f.bucket_id,f.object_path
@@ -366,6 +390,7 @@ where not exists (
   join public.order_items oi on oi.order_id=o.id
   where oi.product_id=f.product_id
     and o.status in ('paid','processing','completed')
+    and not public.order_item_has_settled_refund(oi.id)
 );
 revoke all on public.account_deletion_product_files_to_remove from public,anon,authenticated;
 grant select on public.account_deletion_product_files_to_remove to service_role;
@@ -398,7 +423,8 @@ begin
     join public.profiles seller_profile on seller_profile.id=p.seller_id
     where o.customer_id=auth.uid()
       and o.status in ('paid','processing','completed')
-      and pr.status='verified'
+      and pr.status in ('verified','partially_refunded')
+      and not public.order_item_has_settled_refund(oi.id)
       and pr.amount_minor=o.total_minor
       and pr.currency=o.currency
       and p.id=v_product_id
