@@ -547,7 +547,43 @@ begin
       raise exception 'unexpected over-reservation rejection: %',v_message;
     end if;
   end;
-end $$;
+end $;
+reset role;
+
+-- A payout request reserves the seller's remaining 300 paisa. A new refund
+-- commission reversal of 100 paisa must not consume that pending reservation.
+insert into public.refunds(
+ id,payment_id,idempotency_key,amount_paisa,reason,status,requested_by
+) values(
+ '40000000-0000-0000-0000-000000000006',
+ '20000000-0000-0000-0000-000000000001',
+ 'refund-while-payout-pending',1000,'refund while payout is pending','requested',
+ '00000000-0000-0000-0000-000000000001'
+);
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.admin_review_refund(
+ '40000000-0000-0000-0000-000000000006','approved','Approve pending payout reservation regression'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+do $test$
+declare v_message text;
+begin
+ begin
+  perform public.admin_complete_refund(
+   '40000000-0000-0000-0000-000000000006',
+   'provider-ref-pending-payout','https://proof.example/refund-pending-payout',
+   'Refund must preserve pending payout reservation'
+  );
+  raise exception 'TEST FAILED: refund consumed seller payable reserved by a pending payout';
+ exception when others then
+  get stacked diagnostics v_message=message_text;
+  if v_message<>'seller payable balance is reserved for pending payouts' then
+   raise exception 'TEST FAILED: unexpected pending-payout refund rejection: %',v_message;
+  end if;
+ end;
+end
+$test$;
 reset role;
 
 rollback;
