@@ -7,6 +7,7 @@ declare
   v_item_a uuid;
   v_item_b uuid;
   v_item_c uuid;
+  v_item_d uuid;
   v_refund uuid;
   v_payload jsonb;
   v_total bigint;
@@ -25,9 +26,19 @@ begin
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
-  -- Add a second Seller A line so the test can prove the payment-level cap
-  -- independently of per-item caps: cart line gross intentionally exceeds the
-  -- captured payment by 7,501 paisa in this adversarial disposable fixture.
+  -- Add a second Seller A line for the payment-cap adversarial case and a
+  -- separate Seller B line for multi-seller NET coverage. Start the latter
+  -- before any refund request reserves it.
+  insert into public.products(
+    id,seller_id,title,slug,summary,description,category,price_minor,
+    currency,delivery_type,status
+  ) values (
+    '72000000-0000-0000-0000-000000000004',
+    '11000000-0000-0000-0000-000000000002',
+    'Second Seller B service','refund-seller-b-second',
+    'Refund runtime fixture','Refund runtime fixture description',
+    'test',1000,'BDT','service','published'
+  );
   insert into public.order_items(
     order_id,product_id,seller_id,product_title_snapshot,
     unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
@@ -37,6 +48,15 @@ begin
     '11000000-0000-0000-0000-000000000001',
     'Additional adversarial refund-cap line',7501,1,7501,'service'
   ) returning id into v_item_c;
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+  ) values (
+    '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000004',
+    '11000000-0000-0000-0000-000000000002',
+    'Second Seller B service',1000,1,1000,'service'
+  ) returning id into v_item_d;
 
   -- Mark seller A's two services as started. Those items must be exception-review;
   -- seller B's untouched service remains standard-eligible.
@@ -44,6 +64,8 @@ begin
   perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
   perform public.seller_record_service_event(v_item_a,'started','Refund eligibility test start',null);
   perform public.seller_record_service_event(v_item_c,'started','Refund eligibility test start',null);
+  perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',true);
+  perform public.seller_record_service_event(v_item_d,'started','Multi-seller NET test start',null);
 
   perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   begin
@@ -94,16 +116,12 @@ begin
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
 
-  -- A later started-service event moves seller B's item into exception review.
-  -- Both sellers can then appear in one request of the same class; the internal
-  -- Seller NET calculator must aggregate each seller independently.
-  perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',true);
-  perform public.seller_record_service_event(v_item_b,'started','Multi-seller refund test start',null);
-  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
+  -- Both sellers have an independently started service item. The shared
+  -- exception-review request must preserve each seller's NET reversal separately.
   v_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(
       jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000),
-      jsonb_build_object('order_item_id',v_item_b,'amount_minor',1000)
+      jsonb_build_object('order_item_id',v_item_d,'amount_minor',1000)
     ),
     'Multi-seller exception-review allocation test');
   select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
