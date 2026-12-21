@@ -54,9 +54,19 @@ do $$ begin
     or not has_function_privilege('service_role','public.record_verified_order_refund(uuid,text,text,uuid)','EXECUTE') then
   raise exception 'Trusted refund settlement RPC ACL is incorrect';
  end if;
- if has_function_privilege('anon','public.request_order_refund(uuid,bigint,text)','EXECUTE')
-    or not has_function_privilege('authenticated','public.request_order_refund(uuid,bigint,text)','EXECUTE') then
+ if has_function_privilege('anon','public.request_order_refund(uuid,uuid,bigint,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.request_order_refund(uuid,uuid,bigint,text)','EXECUTE') then
   raise exception 'Customer refund request RPC ACL is incorrect';
+ end if;
+ if not exists(select 1 from information_schema.columns
+   where table_schema='public' and table_name='refund_requests' and column_name='order_item_id') then
+  raise exception 'Refund requests must be linked to an individual order item';
+ end if;
+ if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname='get_entitled_product_file'
+   and pg_get_functiondef(p.oid) like '%rr.order_item_id=oi.id%'
+   and pg_get_functiondef(p.oid) like '%rr.status=''settled''%') then
+  raise exception 'Product download entitlement must revoke only a settled refunded order item';
  end if;
  if not exists(select 1 from pg_trigger where tgrelid='public.refund_requests'::regclass
    and tgname='refund_event_capture' and not tgisinternal)
