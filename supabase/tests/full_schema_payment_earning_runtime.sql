@@ -50,7 +50,7 @@ grant select on payment_post_result to service_role;
 
 -- Exact journal conservation and seller-level allocation are checked from ledger rows.
 reset role;
-do $ declare v_tx uuid; v_a bigint; v_b bigint; v_commission bigint; v_retained bigint; v_debit bigint;
+do $$ declare v_tx uuid; v_a bigint; v_b bigint; v_commission bigint; v_retained bigint; v_debit bigint;
 begin
  select id into v_tx from public.ledger_transactions
   where reference_type='order_payment' and reference_id='71000000-0000-0000-0000-000000000001';
