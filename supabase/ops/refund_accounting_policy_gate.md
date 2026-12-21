@@ -1,64 +1,72 @@
-# TakiyaHub refund accounting policy gate
+# TakiyaHub refund accounting and release policy gate
 
-Status: **SELLER NET ALLOCATION AND FUTURE-EARNING RECOVERY APPROVED; OTHER REFUND/PROVIDER RELEASE DECISIONS REMAIN OPEN.**
+Status: **SELLER NET ALLOCATION AND FUTURE-EARNING DEBT RECOVERY APPROVED. Main-schema refund lifecycle is now a branch-only draft with disposable PostgreSQL runtime coverage; provider, eligibility and entitlement decisions remain open.**
 
-This is a policy record and release gate. It does not authorize live migrations, provider calls, money movement, or acceptance of customer funds.
+This is a policy and implementation record. It does not authorize live migrations, provider calls, money movement, or acceptance of customer funds.
 
 ## Owner-approved accounting rules
 
-1. `orders.commission_paisa` is the seller's **NET payable** after Marketplace fees and other approved deductions. It is the seller's liability, not Marketplace revenue. No commission rate is implied by this rule.
-2. For a partial refund, reverse Seller NET proportionally against the original captured gross:
+1. Under the initial owner-approved 0% Marketplace commission policy, total Seller NET equals captured BDT gross for the current order contract. `orders.commission_minor` and the payment RPC's `p_commission_minor` represent total Seller NET payable in branch migration 013; they are not Marketplace revenue.
+2. For multi-seller orders, allocate Seller NET proportionally to each seller's gross line value. Allocate leftover paisa deterministically using Largest Remainder, with seller UUID as tie-break.
+3. For a partial refund, reverse Seller NET proportionally against the original captured gross using the cumulative target:
    `seller_NET_reversal_target = floor(original_seller_NET * cumulative_completed_refunds / captured_gross)`.
-3. For each refund, post only the incremental difference between the new cumulative target and prior Seller NET adjustments. Cap the cumulative reversal at the original Seller NET.
-4. The non-Seller-NET portion of a refund reverses the original `marketplace_retained_clearing` balance. That residual remains a liability/clearing balance until its accounting classification is separately approved; do not call it revenue.
-5. If a Seller has already withdrawn the affected earnings, the full Seller NET reversal becomes a debit balance (seller debt) in Seller Payable. Future Seller NET credits must first offset the entire outstanding debit balance. No further payout may be requested or settled until the debt is fully cleared.
-6. The original payment and journal entries remain immutable. Refunds post new balanced, idempotent reversal journals.
+4. Post only the incremental difference between the new cumulative target and prior Seller NET adjustments. For multi-seller orders, calculate cumulative per-seller targets with Largest Remainder so the seller targets sum exactly to cumulative refund gross.
+5. Seller NET is seller payable, never Marketplace revenue. The initial 0% contract has no retained residual. Do not silently introduce a fee, commission, tax, shipping or discount component.
+6. If a seller has already withdrawn the affected earnings, the Seller Payable ledger may become a debit balance (seller debt). Future Seller NET credits offset the entire debit balance before any further payout request or settlement.
+7. Original payment and journal entries remain immutable. Refunds post new balanced, idempotent reversal journals in integer BDT paisa.
+8. Any future commission rate or accounting formula change requires fresh owner approval.
 
-### Example in integer BDT paisa
+## Main-schema implementation draft
 
-- Captured payment: 10,000 paisa.
-- Seller NET payable: 1,000 paisa.
-- Customer refund: 400 paisa.
-- Seller NET reversal: 40 paisa.
-- Retained-clearing reversal: 360 paisa.
-- Combined refund effect: DR Seller Payable 40; DR Marketplace Retained Clearing 360; CR Cash Clearing 400.
+Branch-only SQL: `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql`.
 
-If the 40 paisa Seller NET was already paid out, Seller Payable becomes 40 paisa debit. The next Seller NET credits offset that 40 paisa before any new payout is allowed.
+The draft adds:
+- `refund_requests`: customer request, review and provider-confirmation state.
+- `refund_events`: actor-attributed audit trail.
+- `refund_seller_adjustments`: per-refund, per-seller incremental Seller NET reversals.
+- `request_order_refund`: customer-owned, payment-locked request creation and amount reservation.
+- `admin_review_order_refund`: active-admin approval/rejection.
+- `admin_complete_order_refund`: distinct-admin completion after an external refund has already been confirmed, evidence/reference checks, cumulative cap, per-seller Largest Remainder deltas, balanced journal and payment/order state update.
+
+The draft is applied only to disposable PostgreSQL in CI after canonical migrations 001–013. It is not a canonical migration and is not applied to either Supabase project. The Main-schema runtime test is `supabase/tests/main_schema_refund_lifecycle_runtime.sql`.
+
+## Current technical safeguards and boundaries
+
+- Refunds apply only to verified BDT captured payments whose original payment journal reconciles to the captured amount and Seller Payable credits.
+- Requested, approved and completed refund amounts reserve against the captured payment, preventing concurrent over-reservation.
+- Completion locks the original payment row; cumulative completed refunds cannot exceed captured gross.
+- Two different active administrators are required for approval and provider-confirmed completion.
+- Provider refund references are unique; completion is status-guarded and journal reference is unique.
+- Every refund journal debits per-seller Seller Payable and credits BDT cash clearing for the same amount.
+- Negative Seller Payable remains a debt; subsequent sale credits offset it before payout becomes available.
+- The draft limits requests to orders in `paid` or `processing` status. Completed-order refund eligibility is deliberately blocked until the owner defines the post-delivery policy.
+- Full refund changes order status to `refunded`; partial refund leaves order status unchanged. The effect on previously downloaded digital content and partial-refund entitlements still needs explicit owner/business approval.
+- No provider is connected. The completion RPC records an externally completed refund; it does not send money or call a provider.
 
 ## Remaining owner/business decisions
 
-The owner-approved rules above do not settle the following separate matters. Do not infer them:
-
-- Refund eligibility, request window, evidence and who may request/approve.
-- Full/partial refund treatment of discounts, tax, shipping/service already delivered, provider fees and chargebacks.
-- Multi-seller order allocation and any non-Seller components beyond the currently recorded retained-clearing residual.
-- Digital product/service entitlement after full or partial refund, including previously downloaded content.
+Do not infer these:
+- Refund eligibility window, customer evidence, exceptions, and whether completed/delivered services may be refunded.
+- Treatment of digital downloads after partial/full refund, including content already downloaded.
+- Provider fees, chargebacks, provider reversals, taxes, shipping, discounts and any non-Seller components if introduced later.
 - Provider choice, contract, supported refund API/webhooks, settlement timing and all BDT costs.
-- Legal/consumer/tax treatment and any seller notice/dispute/write-off process for persistent debt.
+- Seller dispute, notice, debt write-off and persistent negative-balance process.
 
-## Required technical invariants
+## Required release tests
 
-- Refunds apply only to verified captured payments.
-- Cumulative provider-confirmed refunds cannot exceed captured gross, including concurrent attempts.
-- Provider references and webhook event IDs are unique and replay-safe.
-- Refund execution is provider-confirmed, idempotent, audited, and maker-checker controlled.
-- Every journal balances in integer paisa and references its original payment/refund.
-- Seller NET reversal uses cumulative deltas, preventing rounding drift.
-- Negative Seller Payable is carried forward; future NET credits offset it before a new payout request/settlement.
-- No refund or payout can be marked completed/paid without distinct actor controls and evidence.
-- Full/partial refund state and entitlement changes are explicit and tested.
+1. Original payment journal reconciles to captured gross and per-seller Seller NET.
+2. One partial refund and multiple partial refunds produce exact cumulative deltas without rounding drift.
+3. Full refund reverses the complete original Seller NET and updates payment/order state.
+4. Concurrent request/completion attempts cannot over-reserve or over-refund.
+5. Refund completion is idempotent and cannot duplicate provider reference or ledger journal.
+6. Same-admin completion is rejected; a different active admin is required.
+7. Refund after payout creates seller debt; future Seller NET offsets the debt before another payout can be requested.
+8. Cross-customer refund visibility is denied by RLS; anon cannot execute refund RPCs.
+9. Every journal balances; payment/refund subledger reconciles to the general ledger.
+10. Real Auth/JWT, Storage, provider sandbox, browser and independent accounting/security tests pass.
 
-## Implementation and release boundary
+## Release boundary
 
-- Draft-only refund SQL implements the approved proportional Seller NET delta and retained-clearing treatment.
-- Disposable PostgreSQL CI tests validate the refund delta, prior-payout debt recovery, future NET offset, payout blocking, maker-checker and concurrency paths.
-- These tests do not prove the live Staging schema has received the draft.
-- Live schema alignment, provider integration, refund webhooks, business/entitlement decisions, independent accounting/security review and browser tests remain release blockers.
-- Do not accept live customer funds or enable payout settlement until all applicable release gates are evidenced.
-
-## Static release-gate safeguard labels
-
-- seller recovery after payout: any Seller NET reversal already withdrawn becomes a seller debt; future Seller NET credits repay the full debt before payout.
-- cumulative provider-confirmed refunds: the sum of confirmed refunds must never exceed captured gross, including concurrent attempts.
-- balanced reversing journal: each refund creates an idempotent, balanced reversal journal in integer paisa.
-- entitlement: full/partial refund effects on digital product/service entitlement must be explicit before provider-connected release.
+- PR #4 remains Draft/Open. The Main refund SQL and tests are branch-only until CI completes and independent review is done.
+- No live migration, schema, RLS/grant, account, payment, refund, payout, provider or paid-service change is authorized by this draft.
+- Do not accept live customer funds or enable payout settlement until every applicable release gate passes and the owner separately approves Live rollout.
