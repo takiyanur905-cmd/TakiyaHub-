@@ -25,6 +25,7 @@ jobs:
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-digital-refund-entitlement-draft.js
           node --check scripts/check-digital-entitlement-refund-runtime.js
+          bash -n scripts/test-refund-completion-concurrency.sh
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/check-payout-legacy-preflight.js
@@ -195,6 +196,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/digital_entitlement_refund_runtime.sql
+      - name: Prepare concurrent refund completion fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_completion_concurrency_fixture.sql
+      - name: Run concurrent refund completion and cumulative cap race
+        run: bash scripts/test-refund-completion-concurrency.sh
       - name: Run refund-after-withdrawal future-earning debt recovery integration
         env:
           PGPASSWORD: postgres
