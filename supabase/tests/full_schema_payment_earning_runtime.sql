@@ -74,7 +74,7 @@ begin
  if (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'verified payment did not mark order paid';
  end if;
- if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>1001 then
+ if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>10001 then
    raise exception 'commission snapshot missing from order';
  end if;
 end $$;
