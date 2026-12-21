@@ -2,7 +2,7 @@
 -- Full-schema Main refund runtime. Run only after payment earning-recognition fixture.
 -- Uses the paid multi-seller order 7100...001 from full_schema_payment_earning_runtime.sql.
 
-create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,payout_a uuid,payout_b uuid);
+create temporary table refund_test_ids(first_id uuid,second_id uuid,final_id uuid,fourth_id uuid,payout_a uuid,payout_b uuid);
 insert into refund_test_ids default values;
 grant select,insert,update on refund_test_ids to authenticated,service_role;
 
@@ -48,7 +48,8 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 update refund_test_ids set first_id=public.request_order_refund(
- '71000000-0000-0000-0000-000000000001',2000,'First partial refund test'
+ '71000000-0000-0000-0000-000000000001', (select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001' and product_id='72000000-0000-0000-0000-000000000001'),
+ 2000,'First partial refund test'
 );
 do $$ begin
  if has_table_privilege('authenticated','public.refund_requests','INSERT')
@@ -128,7 +129,8 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 update refund_test_ids set second_id=public.request_order_refund(
- '71000000-0000-0000-0000-000000000001',3000,'Second partial refund test'
+ '71000000-0000-0000-0000-000000000001', (select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001' and product_id='72000000-0000-0000-0000-000000000001'),
+ 3000,'Second partial refund test'
 );
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 select public.admin_review_order_refund((select second_id from refund_test_ids),'approve',null);
@@ -182,12 +184,37 @@ begin
  end if;
 end $$;
 
+-- Refund the second product through its own independent request.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+update refund_test_ids set fourth_id=public.request_order_refund(
+ '71000000-0000-0000-0000-000000000001', (select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001' and product_id='72000000-0000-0000-0000-000000000002'),
+ 10000,'Separate seller B product refund'
+);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_order_refund((select fourth_id from refund_test_ids),'approve',null);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.confirm_order_refund_settlement((select fourth_id from refund_test_ids));
+reset role;
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_refund(
+ (select fourth_id from refund_test_ids),'test-provider','REFUND-REF-0004',
+ '22000000-0000-0000-0000-000000000002'
+);
+reset role;
+
 -- Settle the remaining balance as a final full refund and verify the cap.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 update refund_test_ids set final_id=public.request_order_refund(
- '71000000-0000-0000-0000-000000000001',15001,'Final full refund test'
+ '71000000-0000-0000-0000-000000000001', (select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001' and product_id='72000000-0000-0000-0000-000000000001'),
+ 5001,'Final partial refund for seller A item'
 );
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 select public.admin_review_order_refund((select final_id from refund_test_ids),'approve',null);
