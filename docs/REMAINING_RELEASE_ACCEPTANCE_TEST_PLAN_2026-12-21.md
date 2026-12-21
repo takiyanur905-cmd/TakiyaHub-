@@ -75,7 +75,7 @@ The remaining packages below are external/live acceptance work and are **not** s
 No new hosted Auth identities, live Storage uploads, production migration, paid service, provider connection, payment/refund/payout, or deployment is authorized by a generic request to continue repository work. Those steps require the relevant explicit owner approval and, where needed, user-provided controlled test accounts or provider credentials through secure configuration—not chat.
 
 
-## Evidence register — current PR head 65d5738 (2026-12-21)
+## Evidence register — PR head refresh (2026-12-21)
 
 This register is the handoff record for work that cannot be truthfully closed by disposable CI. A row stays **BLOCKED** until its evidence artifact is linked and the named owner/reviewer records the outcome. Do not mark a row PASS from a mock, catalog stub, local browser run, or CI-only result.
 
@@ -101,7 +101,8 @@ This register is the handoff record for work that cannot be truthfully closed by
 For every external check, record: **ID; exact environment/project ref (never secrets); tested commit; UTC timestamp; tester; preconditions; steps; expected result; actual result; PASS/FAIL/BLOCKED; redacted logs/screenshots; defect link; retest commit and outcome.** Keep credentials, service-role keys, OTPs, signed URLs, and personal data out of this repository and chat.
 
 ### Release decision rule
-- Current PR head `65d5738a37f3d4ed1efdc407915ccc2a709162e7` has 8 successful CI jobs across the two runs above.
+- The 8 successful CI jobs listed above ran on parent commit `65d5738a37f3d4ed1efdc407915ccc2a709162e7`.
+- This evidence-register-only update is commit `8b9ba488e271d94ca5b50149676c845b6470c78d`; no CI run was returned for this exact commit at the time of writing. Do not transfer the parent's CI result to this new HEAD; wait for its own checks.
 - This evidence register does not change the release decision: **NOT RELEASED**.
 - EXT-01 through EXT-07 must be closed with evidence before release approval. EXT-08 is a separate production-change authorization gate; a green PR does not grant it.
 - Keep refund completion, payout settlement, and digital file transfer disabled until their relevant external acceptance and separate enablement approval.
