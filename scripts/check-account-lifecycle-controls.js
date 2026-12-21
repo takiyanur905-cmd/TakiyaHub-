@@ -16,6 +16,7 @@ const required=[
  [sql.includes('process_account_lifecycle_request') && sql.includes('revoke all on function public.process_account_lifecycle_request() from public,anon,authenticated'),'status changes must be handled by a trigger-only function with no client EXECUTE and no profile column grant'],
  [!(/security definer/i.test(sql.slice(sql.indexOf('create or replace function public.deactivate_own_account'),sql.indexOf('-- The trusted deletion worker')))),'user-facing lifecycle RPCs must remain invoker-security'],
  [app.includes("db.rpc('deactivate_own_account'") && app.includes("db.rpc('request_account_deletion'"),'account owner controls must be wired in the UI'],
+ [app.includes('verifyAccountLifecyclePassword') && html.includes('accountLifecyclePassword'),'sensitive owner actions must require password reauthentication'],
  [app.includes("admin_review_account_lifecycle_request") && app.includes("admin_set_account_status"),'Admin controls must be wired in the UI'],
  [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
  [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
