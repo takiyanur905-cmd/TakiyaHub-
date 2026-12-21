@@ -202,7 +202,7 @@ as $$
 declare v_refund public.refund_requests%rowtype; v_actor uuid:=auth.uid();
 begin
   if v_actor is null or not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_decision not in ('approve','reject') then raise exception 'Unsupported refund decision'; end if;
+  if p_decision is null or p_decision not in ('approve','reject') then raise exception 'Unsupported refund decision'; end if;
   select * into v_refund from public.refund_requests where id=p_refund_id for update;
   if not found or v_refund.status<>'requested' then raise exception 'Requested refund not found'; end if;
   if v_refund.buyer_id=v_actor then raise exception 'Requester cannot review own refund'; end if;
