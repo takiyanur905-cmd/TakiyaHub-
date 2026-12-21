@@ -216,7 +216,7 @@ do $$ begin
       where refund_request_id=(select refund_id from refund_test_ids where step=2))<>6000 then
    raise exception 'second refund did not post only the incremental 6000-paisa delta';
  end if;
- if (select sum(amount_minor) from public.refund_seller_adjustments a
+ if (select sum(a.amount_minor) from public.refund_seller_adjustments a
       join public.refund_requests r on r.id=a.refund_request_id
       where r.payment_record_id=(select payment_id from refund_test_payment))<>10000 then
    raise exception 'cumulative Seller NET adjustments do not equal cumulative completed refunds';
@@ -251,16 +251,16 @@ do $$ begin
     or (select status from public.orders where id='71000000-0000-0000-0000-000000000001')<>'refunded' then
    raise exception 'full refund did not update payment/order state';
  end if;
- if (select sum(amount_minor) from public.refund_seller_adjustments a
+ if (select sum(a.amount_minor) from public.refund_seller_adjustments a
       join public.refund_requests r on r.id=a.refund_request_id
       where r.payment_record_id=(select payment_id from refund_test_payment))<>20001 then
    raise exception 'final Seller NET reversals do not equal original captured gross';
  end if;
- if (select sum(amount_minor) from public.refund_seller_adjustments a
+ if (select sum(a.amount_minor) from public.refund_seller_adjustments a
       join public.refund_requests r on r.id=a.refund_request_id
       where r.payment_record_id=(select payment_id from refund_test_payment)
         and a.seller_id='11000000-0000-0000-0000-000000000001')<>10001
-    or (select sum(amount_minor) from public.refund_seller_adjustments a
+    or (select sum(a.amount_minor) from public.refund_seller_adjustments a
       join public.refund_requests r on r.id=a.refund_request_id
       where r.payment_record_id=(select payment_id from refund_test_payment)
         and a.seller_id='11000000-0000-0000-0000-000000000002')<>10000 then
