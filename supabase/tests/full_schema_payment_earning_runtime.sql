@@ -113,7 +113,7 @@ do $$ begin
    '71000000-0000-0000-0000-000000000001',
    'test-provider','PAYMENT-EARNING-0001',20001,20000,'BDT'
   );
-  raise exception 'non-zero commission unexpectedly accepted under initial 0% policy';
+  raise exception 'non-zero commission unexpectedly accepted under initial zero-commission policy';
  exception when others then
   if sqlerrm='non-zero commission unexpectedly accepted under initial 0% policy' then raise; end if;
   if sqlerrm not like '%do not match the original%' then raise; end if;
@@ -161,7 +161,7 @@ do $$ begin
    '71000000-0000-0000-0000-000000000002',
    'test-provider','PAYMENT-NONZERO-COMMISSION',5000,250,'BDT'
   );
-  raise exception 'nonzero commission unexpectedly accepted under 0% policy';
+  raise exception 'nonzero commission unexpectedly accepted under zero-commission policy';
  exception when others then
   if sqlerrm='nonzero commission unexpectedly accepted under 0% policy' then raise; end if;
   if sqlerrm not like '%Initial zero-commission policy requires total Seller NET to equal captured amount%' then raise; end if;
