@@ -34,6 +34,23 @@ begin
   if v_bucket_limit is distinct from 52428800::bigint then
     raise exception 'Digital product Storage size limit must be exactly 50 MiB';
   end if;
+  if not exists (
+    select 1 from storage.buckets b
+     where b.id='takiya-product-files'
+       and b.public=false
+       and cardinality(b.allowed_mime_types)=14
+  ) then
+    raise exception 'Product Storage MIME allowlist must contain exactly 14 types on a private bucket';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid='public.product_files'::regclass
+       and conname='product_files_mime_type_allowlist'
+       and convalidated
+  ) then
+    raise exception 'Product-file MIME allowlist constraint is missing or not validated';
+  end if;
 
   if has_function_privilege('anon',
        'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE')
