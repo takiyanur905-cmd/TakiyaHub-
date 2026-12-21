@@ -35,6 +35,9 @@ if (!app.includes("status:deliveryType==='digital_file'?'draft':'pending_review'
 if (!app.includes("update({status:'pending_review',rejection_note:null})")) {
   throw new Error('Digital listings may enter review only after trusted byte validation');
 }
+if (app.indexOf('remove([previous.data.object_path])') > app.indexOf("update({status:'pending_review',rejection_note:null})")) {
+  throw new Error('Prior object cleanup must occur while the listing is still editable');
+}
 if (!app.includes("uploadProductFile(data.id,'productFile')") || !app.includes('id="file-')) {
   throw new Error('Seller form and draft retry path must expose the secure upload flow');
 }
