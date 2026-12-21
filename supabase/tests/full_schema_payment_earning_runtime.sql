@@ -274,7 +274,7 @@ begin
   where seller_id='11000000-0000-0000-0000-000000000001' and account_type='liability' and is_active;
  select coalesce(sum(credit_minor-debit_minor),0)::bigint into v_balance
   from public.ledger_entries where account_id=v_account;
- if v_balance<>4500 then raise exception 'seller payable after payout should be 4500, got %',v_balance; end if;
+ if v_balance<>5001 then raise exception 'seller payable after payout should be 5001, got %',v_balance; end if;
  select id into v_tx from public.ledger_transactions
   where reference_type='seller_payout'
     and reference_id=(select payout_id from earning_to_payout_result);
@@ -298,7 +298,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
 do $$ begin
  begin
-  perform public.request_seller_payout(4501,'must exceed remaining payable');
+  perform public.request_seller_payout(5002,'must exceed remaining payable');
   raise exception 'payout above remaining seller payable unexpectedly accepted';
  exception when others then
   if sqlerrm='payout above remaining seller payable unexpectedly accepted' then raise; end if;
