@@ -42,9 +42,10 @@ on conflict(id) do nothing;
 
 create temporary table delivery_test_orders(kind text primary key,order_id uuid not null);
 create temporary table delivery_test_items(kind text primary key,item_id uuid not null);
+create temporary table delivery_test_payments(kind text primary key,payment_id uuid not null);
 grant select,insert on delivery_test_orders to authenticated;
 grant select,insert on delivery_test_items to authenticated;
-grant select on delivery_test_orders,delivery_test_items to service_role;
+grant select on delivery_test_orders,delivery_test_items,delivery_test_payments to service_role;
 
 -- Customer checkout snapshots the delivery type read from the published product.
 set role authenticated;
@@ -101,11 +102,13 @@ on conflict(product_id) do nothing;
 -- Mark both orders paid through the trusted payment RPC in disposable CI only.
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-select public.record_verified_order_payment(
+insert into delivery_test_payments(kind,payment_id)
+select 'digital',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='digital'),
  'test-provider','DELIVERY-EVIDENCE-DIGITAL-0001',5000,5000,'BDT'
 );
-select public.record_verified_order_payment(
+insert into delivery_test_payments(kind,payment_id)
+select 'service',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='service'),
  'test-provider','DELIVERY-EVIDENCE-SERVICE-0001',6000,6000,'BDT'
 );
@@ -138,7 +141,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 select public.request_order_refund(
  (select pr.id from public.payment_records pr
-   where pr.order_id=(select order_id from delivery_test_orders where kind='digital')),
+   where pr.id=(select payment_id from delivery_test_payments where kind='digital')),
  100,'downloaded product complaint review'
 );
 reset role;
