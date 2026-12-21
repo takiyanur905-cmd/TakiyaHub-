@@ -5,7 +5,7 @@
 insert into auth.users(id,raw_user_meta_data) values
  ('11000000-0000-0000-0000-000000000004','{"display_name":"Storage Seller A"}'),
  ('11000000-0000-0000-0000-000000000005','{"display_name":"Storage Seller B"}'),
- ('21000000-0000-0000-0000-000000000003','{"display_name":"Storage Customer B"}');
+ ('21000000-0000-0000-0000-000000000004','{"display_name":"Storage Customer B"}');
 
 update public.profiles set role='seller'::public.account_role
  where id in ('11000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000005');
@@ -122,7 +122,7 @@ reset role;
 -- A different customer has no access to either seller's private object.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000003',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000004',false);
 do $unentitled_customer$
 begin
  if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>0 then
