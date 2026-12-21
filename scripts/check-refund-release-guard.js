@@ -3,13 +3,13 @@ const app = fs.readFileSync('app.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const migrationsDir = 'supabase/migrations';
 const files = fs.readdirSync(migrationsDir)
-  .filter(x => /^20261220(?:000[1-9]00|001000|001100)_.*\.sql$/.test(x))
+  .filter(x => /^(?:20261220(?:000[1-9]00|001000)|20261221100000)_.*\.sql$/.test(x))
   .sort();
 const sql = files.map(x => fs.readFileSync(migrationsDir + '/' + x, 'utf8')).join('\n');
 const failures = [];
 
 const requiredMigration = '20261221100000_order_refund_lifecycle.sql';
-if (!files.includes(requiredMigration)) failures.push('canonical refund lifecycle migration 011 is missing from the reviewed source set');
+if (!files.includes(requiredMigration)) failures.push('forward-only refund lifecycle migration 20261221100000 is missing from the reviewed source set');
 for (const rpc of ['request_order_refund', 'cancel_order_refund_request', 'admin_review_order_refund', 'confirm_order_refund_settlement', 'record_verified_order_refund']) {
   if (!sql.includes(rpc)) failures.push('refund lifecycle migration is missing RPC: ' + rpc);
 }
