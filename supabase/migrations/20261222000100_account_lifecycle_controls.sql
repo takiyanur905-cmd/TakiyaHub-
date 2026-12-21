@@ -73,7 +73,7 @@ create policy account_lifecycle_owner_cancel
 
 create or replace function public.guard_account_lifecycle_request()
 returns trigger language plpgsql set search_path = ''
-as $
+as $$
 begin
   if tg_op='UPDATE' then
     if new.user_id is distinct from old.user_id
@@ -99,7 +99,7 @@ begin
     end if;
   end if;
   return new;
-end $;
+end $$;
 revoke all on function public.guard_account_lifecycle_request() from public,anon,authenticated;
 drop trigger if exists guard_account_lifecycle_request_takiyahub on public.account_lifecycle_requests;
 create trigger guard_account_lifecycle_request_takiyahub
