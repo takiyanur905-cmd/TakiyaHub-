@@ -159,6 +159,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/release_gate_assertions.sql
+      - name: Run Auth signup profile-trigger runtime checks on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/auth_profile_trigger_runtime.sql
       - name: Run payout lifecycle and RLS checks on full migration schema
         env:
           PGPASSWORD: postgres
