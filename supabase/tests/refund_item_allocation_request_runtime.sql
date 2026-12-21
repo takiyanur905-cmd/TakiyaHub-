@@ -94,6 +94,28 @@ begin
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
 
+  -- A later started-service event moves seller B's item into exception review.
+  -- Both sellers can then appear in one request of the same class; the internal
+  -- Seller NET calculator must aggregate each seller independently.
+  perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',true);
+  perform public.seller_record_service_event(v_item_b,'started','Multi-seller refund test start',null);
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(
+      jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000),
+      jsonb_build_object('order_item_id',v_item_b,'amount_minor',1000)
+    ),
+    'Multi-seller exception-review allocation test');
+  select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
+    into v_seller_count,v_total
+    from public.calculate_refund_item_seller_net_deltas(v_refund);
+  if (select review_class from public.refund_requests where id=v_refund)<>'exception_review'
+     or v_seller_count<>2 or v_total<>2000
+     or (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund)
+          where seller_net_reversal_minor<>1000)<>0 then
+    raise exception 'Multi-seller item-level Seller NET reversal was not allocated exactly';
+  end if;
+
   -- All item lines below have enough remaining value, but the combined
   -- request exceeds the captured payment's remaining balance by one paisa.
   -- The payment-level reservation must reject it before any request is written.
