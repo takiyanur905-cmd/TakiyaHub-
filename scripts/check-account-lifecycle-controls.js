@@ -1,0 +1,24 @@
+const fs = require('node:fs');
+const app = fs.readFileSync('app.js','utf8');
+const html = fs.readFileSync('index.html','utf8');
+const sql = fs.readFileSync('supabase/migrations/20261222000100_account_lifecycle_controls.sql','utf8');
+const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
+const failures=[];
+const required=[
+ [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
+ [sql.includes('deactivate_own_account') && sql.includes('old.is_active is distinct from true'),'self-deactivation must be supported while direct self-reactivation is blocked'],
+ [sql.includes("now()+interval '30 days'"),'deletion approval must enforce a 30-day cooling-off period'],
+ [sql.includes('account_deletion_blockers') && sql.includes('positive_seller_payable'),'deletion must be blocked by unresolved marketplace liabilities'],
+ [sql.includes('The last active Admin account cannot be deactivated'),'the final active Admin must be protected'],
+ [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
+ [!(/language plpgsql security definer/i.test(sql)),'account lifecycle RPCs must not expand the authenticated SECURITY DEFINER surface'],
+ [app.includes("db.rpc('deactivate_own_account'") && app.includes("db.rpc('request_account_deletion'"),'account owner controls must be wired in the UI'],
+ [app.includes("admin_review_account_lifecycle_request") && app.includes("admin_set_account_status"),'Admin controls must be wired in the UI'],
+ [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
+ [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
+ [edge.includes('account_deletion_blockers') && edge.includes('scheduled_for'),'worker must recheck blockers and cooling-off before deletion'],
+ [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(fs.readFileSync('config.js','utf8'))),'service-role credentials must not appear in browser config']
+];
+for(const [ok,message] of required)if(!ok)failures.push(message);
+if(failures.length){console.error('Account lifecycle contract failed:\\n- '+failures.join('\\n- '));process.exit(1);}
+console.log('Account lifecycle source contract passed; hosted Edge Function deployment and Auth deletion remain release-gated.');
