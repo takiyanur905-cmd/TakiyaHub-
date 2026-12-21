@@ -1,7 +1,9 @@
 const fs = require('node:fs');
 
 const path = 'supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql';
+const requestPath = 'supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql';
 const sql = fs.readFileSync(path, 'utf8');
+const requestSql = fs.readFileSync(requestPath, 'utf8');
 const failures = [];
 
 function requireText(value, message) {
@@ -33,8 +35,9 @@ requireText('revoke all on function public.admin_complete_order_refund(uuid,text
 if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) {
   failures.push('Refund completion must not have an EXECUTE grant');
 }
-requireText('grant execute on function public.request_order_refund_items(uuid,jsonb,text)', 'Authenticated customer item-level refund request RPC must remain available');
-if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\\)/i.test(sql)) {
+if (!requestSql.includes('grant execute on function public.request_order_refund_items(uuid,jsonb,text)')) failures.push('Authenticated customer item-level refund request RPC must remain available');
+if (!requestSql.includes('revoke all on function public.request_order_refund(uuid,bigint,text)')) failures.push('Legacy amount-only refund request API must be revoked');
+if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\\)/i.test(requestSql)) {
   failures.push('Legacy amount-only refund request API must not have an EXECUTE grant');
 }
 requireText('grant execute on function public.admin_review_order_refund(uuid,text,text)', 'Admin refund review RPC must remain available for controlled review');
