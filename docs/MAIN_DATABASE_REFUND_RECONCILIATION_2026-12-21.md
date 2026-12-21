@@ -78,19 +78,19 @@ The existing full-schema refund runtime scenario uses a commission/revenue credi
 - Payment status constraint compatibility: **confirmed by catalog**.
 - Payout status and one-open-request index compatibility: **confirmed by catalog**.
 - Exact post-010 migration replay: **blocked pending original migration source recovery or a reviewed fixture**.
-- Live-shaped zero-commission payment/refund runtime: **not yet exercised**.
+- Zero-commission payment/refund runtime on the branch's disposable canonical-migration fixture: **passed in CI run `50826195543`**; this is not a replay of Main's missing historical migration lineage.
 - Live Main remains untouched; no migration, merge, or deployment was performed.
 
 ## Zero-commission payment fixture and entitlement finding — 2026-12-21
 
 - Added a separate third-seller test order to `supabase/tests/full_schema_payment_earning_runtime.sql` that calls the payment RPC with `p_commission_minor = p_amount_minor`, matching the live Main zero-commission guard. It asserts the seller payable receives the full captured amount, retained-liability account `2200` receives zero, the journal balances, and the order becomes paid. This fixture is isolated from the existing two-seller refund/payout debt test data.
-- The live Main `get_entitled_product_file(uuid)` function was inspected. Its entitlement predicate requires `payment_records.status = 'verified'` and order status in `paid/processing/completed`. Migration 011 changes a partially refunded payment to `partially_refunded`; therefore the current entitlement RPC will deny **all digital-file downloads for that order**, not only the refunded item. Full refund also denies access. This is current fail-closed behavior, not an inferred assumption.
+- Historical Main baseline: the live `get_entitled_product_file(uuid)` predicate requires `payment_records.status = 'verified'`, so changing a payment to `partially_refunded` would deny all digital-file downloads for that order unless the forward migration updates both the metadata RPC and Storage helper. The active feature migration now updates both predicates to allow the partially-refunded payment while excluding only order items with a **settled** refund. This was verified by the disposable full-schema runtime test; the live Main function remains unchanged until a reviewed release.
 - The frontend currently keeps digital file upload and download disabled (`DIGITAL_FILE_TRANSFER_ENABLED = false`). No live access behavior is being changed by this work.
-- Product policy remains unresolved: should a partial refund revoke all digital downloads for the order, revoke only refunded item(s), or preserve access to retained items? Do not change entitlement logic until the user chooses.
+- Product policy was subsequently confirmed by the user: request/approval does not revoke access; settlement revokes only the refunded order item; other products in the same order retain access. See the confirmation and runtime coverage below.
 
 ### Verification boundary
 
-The new zero-commission fixture has been committed to the feature branch and requires its newly triggered CI run. It has not yet been reported as passing. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
+The zero-commission fixture and product-level refund entitlement runtime tests passed in CI run `50826195543` on commit `df26725f636308247b6e1bf5baaf855d003f4d97`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
 
 ## User policy confirmation and product-level entitlement runtime coverage — 2026-12-21
 
@@ -106,7 +106,7 @@ This supersedes the earlier “product policy unresolved” wording above.
 
 ### New runtime coverage committed
 
-Commit `931307237c725b83e0cb75b80e08f49149b0aaa3` adds real SQL runtime assertions to `supabase/tests/full_schema_refund_runtime.sql`:
+The final runtime test file, including repaired balanced SQL dollar delimiters, is present at commit `df26725f636308247b6e1bf5baaf855d003f4d97` in `supabase/tests/full_schema_refund_runtime.sql`:
 
 1. Converts the two test products in the paid multi-item order to digital-file products and adds valid test file metadata.
 2. Verifies both products remain downloadable after the first refund is requested and approved but before settlement.
@@ -118,12 +118,12 @@ This closes a test-coverage gap: prior release assertions checked function sourc
 ### Verification state
 
 - The test file was read back from the feature branch after the commit; the new pre-settlement and retained-item assertions are present.
-- PR #5 remains Open, Draft, and Unmerged at the commit above.
-- GitHub Actions run `50825954899` was queued for this exact commit when checked. It has not yet passed; do not treat queued as verified.
+- PR #5 remains Open, Draft, and Unmerged at `df26725f636308247b6e1bf5baaf855d003f4d97`.
+- GitHub Actions PR run `50826195543` completed with all five jobs successful: static checks, migration release gate, full-schema PostgreSQL release gate, payout maker-checker PostgreSQL test, and Staging payout maker-checker draft test.
 - A fresh read-only Main migration ledger contains exactly 30 entries, latest `20261221080926_product_storage_mime_allowlist`.
 - A fresh Main catalog read confirms all 14 public tables have RLS enabled. The live `get_entitled_product_file` still requires payment status `verified`; if the proposed refund migration were applied without the branch's revised entitlement function, partial refunds would deny all downloads in the order. The branch migration explicitly permits `partially_refunded` and excludes only settled refunded order items.
 - No Main SQL/DDL, migration ledger, data, merge, deployment, or provider transfer was changed.
 
 ### Remaining release blocker
 
-The exact first 16 Main historical migration SQL sources remain unavailable. The current connected tool surface exposes no backup/export retrieval operation. A catalog-derived disposable schema fixture may be used only with clear provenance and review; it must not be represented as a historical migration replay. The new entitlement runtime test is useful branch coverage, but does not resolve that migration-lineage blocker.
+The exact first 16 Main historical migration SQL sources remain unavailable. The current connected tool surface exposes no backup/export retrieval operation. A catalog-derived disposable schema fixture may be used only with clear provenance and review; it must not be represented as a historical migration replay. The entitlement runtime test passed on a disposable database built from the branch's canonical migrations 001–011. It does not resolve the missing Main migration-lineage blocker or prove exact replay of Main's historical schema.
