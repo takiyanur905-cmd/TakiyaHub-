@@ -42,6 +42,7 @@ on conflict(id) do nothing;
 
 create temporary table delivery_test_orders(kind text primary key,order_id uuid not null);
 grant select,insert on delivery_test_orders to authenticated;
+grant select on delivery_test_orders to service_role;
 
 -- Customer checkout snapshots the delivery type read from the published product.
 set role authenticated;
