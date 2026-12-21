@@ -22,10 +22,34 @@ insert into public.product_files(
  '11000000-0000-0000-0000-000000000004'
 );
 
+-- Submitted files are immutable while awaiting review, preventing a post-validation replacement race.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+do $
+declare n integer;
+begin
+ update storage.objects set metadata='{"mimetype":"application/pdf","size":2048}'::jsonb
+  where bucket_id='takiya-product-files'
+    and name='72000000-0000-0000-0000-000000000043/content.pdf';
+ get diagnostics n = row_count;
+ if n<>0 then raise exception 'Seller changed a submitted Storage object during review'; end if;
+ update public.product_files set byte_size=2048
+  where product_id='72000000-0000-0000-0000-000000000043';
+ get diagnostics n = row_count;
+ if n<>0 then raise exception 'Seller changed submitted file metadata during review'; end if;
+ delete from storage.objects
+  where bucket_id='takiya-product-files'
+    and name='72000000-0000-0000-0000-000000000043/content.pdf';
+ get diagnostics n = row_count;
+ if n<>0 then raise exception 'Seller deleted a submitted Storage object during review'; end if;
+end $;
+reset role;
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $$
+do $
 begin
  begin
   perform public.review_product_listing(
