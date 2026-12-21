@@ -66,6 +66,12 @@ create index refund_requests_order_status_idx
 create index refund_requests_payment_status_idx
   on public.refund_requests(payment_record_id, status);
 
+-- Prevent one external provider refund reference from settling two different
+-- refund requests. Case/outer whitespace differences must not bypass uniqueness.
+create unique index refund_requests_provider_reference_uq
+  on public.refund_requests (lower(trim(provider_refund_reference)))
+  where provider_refund_reference is not null;
+
 create table public.refund_request_lines (
   id uuid primary key default gen_random_uuid(),
   refund_request_id uuid not null references public.refund_requests(id) on delete restrict,
