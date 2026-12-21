@@ -636,6 +636,21 @@ begin
            or rri.eligibility_class<>v_refund.review_class)) then
     raise exception 'Refund item allocations are missing or inconsistent';
   end if;
+  -- Digital-file requests must meet the seven-day filing deadline even
+  -- when access/delivery evidence routes them to exception review.
+  if exists(
+    select 1 from public.refund_request_items rri
+    join public.order_items oi on oi.id=rri.order_item_id
+    where rri.refund_request_id=v_refund.id
+      and oi.delivery_type_snapshot='digital_file'
+  ) and (
+    v_refund.eligibility_checked_at is null
+    or (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
+       ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
+  ) then
+    raise exception 'Digital product refund request was filed after the seven-day deadline';
+  end if;
+
   if v_refund.review_class='standard' then
     if (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
        ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
