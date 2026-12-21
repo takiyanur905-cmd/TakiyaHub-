@@ -397,6 +397,12 @@ begin
     where id=p_refund_id;
   if v_total_settled+v_refund.requested_amount_minor=v_payment.amount_minor then
     update public.payment_records set status='refunded' where id=v_payment.id;
+    -- Keep the order lifecycle consistent with the fully-refunded payment.
+    -- The existing order status trigger writes an immutable status event.
+    perform set_config('app.order_status_note',
+      'Provider-confirmed full refund '||v_ref,true);
+    update public.orders set status='refunded',updated_at=now()
+      where id=v_order.id;
   else
     update public.payment_records set status='partially_refunded' where id=v_payment.id;
   end if;
