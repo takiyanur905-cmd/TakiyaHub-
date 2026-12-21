@@ -190,6 +190,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_refund_lifecycle_runtime.sql
+      - name: Run item-level refund allocation contract regressions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_contract.sql
       - name: Run delivery snapshot, service evidence and trusted access grant tests
         env:
           PGPASSWORD: postgres
