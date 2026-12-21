@@ -1,7 +1,7 @@
-# Main-schema Refund Lifecycle — Migration 011
+# Proposed Main-schema Refund Lifecycle — forward-only migration draft
 
 ## Scope
-This is the canonical Main-schema refund implementation for migrations 001–010. It is separate from the Staging schema and does not reuse Staging refund tables or RPCs.
+This is the proposed refund lifecycle for the Main marketplace schema, maintained on the feature branch. It is separate from the Staging schema and does not reuse Staging refund tables or RPCs. The current filename/version `20261220001100` is provisional, predates Main's latest applied version `20261221080926`, and collides with another branch migration version. It must be assigned a new unique version strictly greater than Main's latest only after dependency review. It is not applied to Main.
 
 ## Lifecycle
 - A customer requests a full or partial refund for their own paid/processing/completed order.
@@ -24,9 +24,9 @@ This is the canonical Main-schema refund implementation for migrations 001–010
 
 ## Explicit boundaries
 - The migration does not call a bank, MFS, or payment provider. Provider integration, signature verification, merchant identity checks, webhook ingestion, retry policy and reconciliation remain backend/provider work and are not activated by this migration.
-- The current download-entitlement predicate accepts only payment status `verified`. A partial refund changes the payment status to `partially_refunded`, so digital download access is conservatively revoked after any partial refund as well as a full refund. This is fail-closed behavior pending an explicit product policy decision; do not change it implicitly.
+- Download entitlement is product/order-item scoped. A refund request or admin approval does not revoke access. Only a provider-confirmed, settled refund revokes the digital download entitlement for that specific refunded order item. Other non-refunded products in the same order retain access after a partial refund. The metadata RPC and private Storage helper both accept `partially_refunded` payments while excluding only items with a settled refund. This policy was explicitly confirmed by the user and is covered by passing full-schema PostgreSQL runtime tests.
 - Commission is reversed proportionally from the commission amount already recorded on the original payment journal. No commission percentage or new rate is selected here.
 - No live database, merge, deployment or external transfer was performed.
 
 ## Release verification
-The branch CI applies migrations 001–011 to disposable PostgreSQL, checks RLS/ACLs and immutable audit controls, runs a multi-seller sequence of partial then full refunds, exercises refund-after-payout seller debt, checks idempotency and balanced journals, and races two trusted settlement workers against one refund.
+The branch CI applies the branch's canonical marketplace migrations and refund draft to disposable PostgreSQL; it is not an exact replay of Main's 30-entry history. It checks RLS/ACLs and immutable audit controls, runs a multi-seller sequence of partial then full refunds, exercises refund-after-payout seller debt, checks idempotency and balanced journals, verifies pre-settlement access retention and settled item-only download revocation, and races two trusted settlement workers against one refund. The latest code CI run `50826828520` passed all five jobs; this test evidence applies only to the disposable branch fixture.
