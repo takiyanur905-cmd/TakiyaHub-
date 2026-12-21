@@ -94,7 +94,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','32000000-0000-0000-0000-000000000001',false);
-do $
+do $test$
 begin
   if (select count(*) from public.seller_application_documents) <> 2 then
     raise exception 'Admin cannot see the full seller evidence review queue';
@@ -102,7 +102,7 @@ begin
   if (select count(*) from storage.objects where bucket_id='seller-application-documents') <> 2 then
     raise exception 'Admin cannot inspect all private seller evidence objects';
   end if;
-end $;
+end $test$;
 reset role;
 
 -- Seller A deletes the uploaded object while the application is still pending.
@@ -119,7 +119,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','32000000-0000-0000-0000-000000000001',false);
-do $
+do $test$
 declare v_blocked boolean := false;
 begin
   begin
@@ -148,7 +148,7 @@ begin
        where id='31000000-0000-0000-0000-000000000002') <> 'seller' then
     raise exception 'Valid seller application was not promoted';
   end if;
-end $;
+end $test$;
 reset role;
 
 \echo 'Seller evidence owner/admin RLS and live-object approval guard tests passed.'
