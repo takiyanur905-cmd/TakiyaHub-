@@ -75,7 +75,7 @@ select public.admin_review_account_lifecycle_request(
 );
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',false,'Temporary Admin suspension');
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',true,'Suspension review completed');
-do $ begin
+do $$ begin
   begin
     perform public.deactivate_own_account('Try to self-deactivate the final Admin');
     raise exception 'Last active Admin was unexpectedly self-deactivated';
@@ -93,7 +93,7 @@ do $ begin
   if (select is_active from public.profiles where id=auth.uid()) is distinct from true then
     raise exception 'Last active Admin was disabled';
   end if;
-end $;
+end $$;
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
     raise exception 'Admin reactivation failed';
