@@ -21,10 +21,10 @@ alter default privileges for role supabase_admin in schema public
 -- including PostgreSQL's implicit PUBLIC EXECUTE inheritance.
 set role supabase_admin;
 create function public.__takiya_default_acl_probe_unsafe()
-returns boolean language sql security definer as $ select true $;
+returns boolean language sql security definer as $probe$ select true $probe$;
 reset role;
 
-do $
+do $probe$
 declare v_oid oid;
 begin
   select 'public.__takiya_default_acl_probe_unsafe()'::regprocedure into v_oid;
@@ -33,7 +33,7 @@ begin
     raise exception 'Unsafe function probe did not inherit browser EXECUTE';
   end if;
 end
-$;
+$probe$;
 
 drop function public.__takiya_default_acl_probe_unsafe();
 
@@ -68,10 +68,10 @@ alter default privileges for role supabase_admin in schema public
 -- Verify the corrected defaults on a real newly-created SECURITY DEFINER function.
 set role supabase_admin;
 create function public.__takiya_default_acl_probe_safe()
-returns boolean language sql security definer as $ select true $;
+returns boolean language sql security definer as $probe$ select true $probe$;
 reset role;
 
-do $
+do $probe$
 declare v_oid oid;
 begin
   select 'public.__takiya_default_acl_probe_safe()'::regprocedure into v_oid;
@@ -81,7 +81,7 @@ begin
     raise exception 'Corrected function still grants EXECUTE to browser/service roles';
   end if;
 end
-$;
+$probe$;
 
 drop function public.__takiya_default_acl_probe_safe();
 
