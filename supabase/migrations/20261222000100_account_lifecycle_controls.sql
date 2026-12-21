@@ -83,7 +83,13 @@ begin
       if old.user_id is distinct from auth.uid()
         or old.request_type<>'deletion'
         or old.status not in ('requested','approved')
-        or new.status<>'cancelled' then
+        or new.status<>'cancelled'
+        or new.admin_note is distinct from old.admin_note
+        or new.target_active is distinct from old.target_active
+        or new.scheduled_for is distinct from old.scheduled_for
+        or new.reviewed_by is distinct from old.reviewed_by
+        or new.reviewed_at is distinct from old.reviewed_at
+        or new.completed_at is distinct from old.completed_at then
         raise exception 'Only an owner may cancel their own pending deletion request';
       end if;
     end if;
@@ -195,7 +201,7 @@ as $$
 declare v_request public.account_lifecycle_requests%rowtype;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_decision not in ('approve','reject') then raise exception 'Unsupported account request decision'; end if;
+  if p_decision is null or p_decision not in ('approve','reject') then raise exception 'Unsupported account request decision'; end if;
   if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
     raise exception 'An Admin decision reason between 5 and 500 characters is required';
   end if;
@@ -239,6 +245,7 @@ begin
   if length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
     raise exception 'An Admin reason between 5 and 500 characters is required';
   end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('takiya-admin-account-status',0));
   select role,is_active into v_target_role,v_target_active
     from public.profiles where id=p_user_id for update;
   if not found then raise exception 'Target account not found'; end if;
