@@ -51,9 +51,10 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 
 ## CI status
 
-- The last known fully green six-job run is #830 on the pre-refund commit `8efccfcb`.
-- Subsequent runs exposed a stale assertion, a missing temporary-fixture grant, a missing policy-gate label, and an ambiguous refund adjustment aggregate. Those issues were corrected in later branch commits.
-- The current head's CI is still being re-run after the Main refund/RLS/Storage additions. Do not treat queued or in-progress jobs as passing. Check the latest Actions run and all six jobs before closing this gate.
+- CI run **#877 completed successfully with all six jobs green** on commit `f29012fb`.
+- Its Full-schema PostgreSQL job passed the full migration release assertions, seller-evidence RLS, payout lifecycle/RLS, verified payment earning, adversarial Main-schema RLS/RPC tests, Main-schema refund lifecycle and seller-debt recovery, concurrent refund completion, product Storage MIME checks, partial-refund delta regression, and concurrent payout settlement.
+- During development, CI caught and we corrected the stale payment assertion, refund RPC percent-literal formatting, temporary fixture grants, stale policy-gate labels, ambiguous adjustment aggregation, seller-order projection count, and an RLS-protected payment lookup in the concurrency fixture.
+- After #877, the concurrent refund test was strengthened to use fractional 3333/6667-paisa refunds and assert exact 5000-paisa reversal per seller, which catches per-seller rounding drift if the payment lock is bypassed. Latest head commit `e9bf8c0b` has fresh CI runs queued/in progress; do not treat them as passing until all six jobs complete.
 
 ## Remaining release blockers
 
