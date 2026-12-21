@@ -286,6 +286,11 @@ insert into public.order_items(
  ('71000000-0000-0000-0000-000000000005','72000000-0000-0000-0000-000000000022',
   '11000000-0000-0000-0000-000000000001','Mixed service line',6000,1,6000,'service');
 
+insert into delivery_test_items(kind,item_id)
+select 'mixed_digital',id from public.order_items
+where order_id='71000000-0000-0000-0000-000000000005'
+  and delivery_type_snapshot='digital_file';
+
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
@@ -293,9 +298,7 @@ select public.record_verified_order_payment(
  'test-provider','DELIVERY-EVIDENCE-MIXED-0001',11000,11000,'BDT'
 );
 select public.record_digital_access_grant(
- (select id from public.order_items
-   where order_id='71000000-0000-0000-0000-000000000005'
-     and delivery_type_snapshot='digital_file'),
+ (select item_id from delivery_test_items where kind='mixed_digital'),
  'backend-request-mixed-cart-0001','file-version-sha256-mixed-0001'
 );
 reset role;
