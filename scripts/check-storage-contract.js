@@ -2,9 +2,10 @@ const fs = require('node:fs');
 
 const migrationPath = 'supabase/migrations/20261220000300_orders_delivery_ledger.sql';
 const approvalPath = 'supabase/migrations/20261220000700_storage_object_approval_guard.sql';
+const refundPath = 'supabase/migrations/20261220001100_order_refund_lifecycle.sql';
 const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
 
-for (const file of [migrationPath, approvalPath, matrixPath]) {
+for (const file of [migrationPath, approvalPath, refundPath, matrixPath]) {
   if (!fs.existsSync(file)) {
     console.error('Storage contract check: required file missing:', file);
     process.exit(1);
@@ -13,6 +14,7 @@ for (const file of [migrationPath, approvalPath, matrixPath]) {
 
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const approval = fs.readFileSync(approvalPath, 'utf8');
+const refundMigration = fs.readFileSync(refundPath, 'utf8');
 const matrix = fs.readFileSync(matrixPath, 'utf8');
 
 function section(source, start, end) {
@@ -26,8 +28,8 @@ const readPolicy = section(migration, 'create policy takiyah_private_read', 'dro
 const uploadPolicy = section(migration, 'create policy takiyah_private_upload', 'drop policy if exists takiyah_private_read');
 const updatePolicy = section(migration, 'create policy takiyah_private_update', 'drop policy if exists takiyah_private_delete');
 const deletePolicy = section(migration, 'create policy takiyah_private_delete', 'create or replace function public.get_entitled_product_file');
-const entitlement = section(migration, 'create or replace function public.get_entitled_product_file', '-- Listing approval');
-const readHelper = section(migration, 'create or replace function public.can_read_digital_product_file', 'revoke all on function public.can_read_digital_product_file');
+const entitlement = section(refundMigration, 'create or replace function public.get_entitled_product_file', 'revoke all on function public.get_entitled_product_file');
+const readHelper = section(refundMigration, 'create or replace function public.can_read_digital_product_file', 'revoke all on function public.can_read_digital_product_file');
 
 const failures = [];
 const dollarQuoteCount = (migration.match(/\$\$/g) || []).length;
@@ -43,17 +45,17 @@ for (const status of ["'paid'", "'processing'", "'completed'"]) {
   if (!readHelper.includes(status)) failures.push('Storage entitlement helper missing eligible order state ' + status);
   if (!entitlement.includes(status)) failures.push('download entitlement missing eligible order state ' + status);
 }
-if (!readHelper.includes('o.customer_id=auth.uid()') || !readHelper.includes('p.id=v_product_id')) {
+if (!readHelper.includes('o.customer_id=auth.uid()') || !readHelper.includes('p.id=v_product_id') || !readHelper.includes('rr.order_item_id=oi.id') || !readHelper.includes("rr.status='settled'")) {
   failures.push('Storage entitlement helper is not tied to authenticated customer and requested product');
 }
-if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
+if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id') || !entitlement.includes('rr.order_item_id=oi.id') || !entitlement.includes("rr.status='settled'")) {
   failures.push('download RPC is not tied to authenticated customer and requested product');
 }
 if (!readPolicy.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
   failures.push('Storage buyer read policy must call the scoped current-entitlement helper');
 }
 for (const [source, label] of [[readHelper, 'Storage entitlement helper'], [entitlement, 'download entitlement RPC']]) {
-  for (const phrase of ["join public.payment_records pr", "pr.status='verified'", 'pr.amount_minor=o.total_minor', 'pr.currency=o.currency', "p.status='published'", "p.delivery_type='digital_file'", "seller_profile.role='seller'", 'seller_profile.is_active=true']) {
+  for (const phrase of ["join public.payment_records pr", "pr.status in ('verified','partially_refunded')", 'pr.amount_minor=o.total_minor', 'pr.currency=o.currency', "p.status='published'", "p.delivery_type='digital_file'", "seller_profile.role='seller'", 'seller_profile.is_active=true', 'rr.order_item_id=oi.id', "rr.status='settled'"]) {
     if (!source.includes(phrase)) failures.push(label + ' must revalidate ' + phrase);
   }
 }
