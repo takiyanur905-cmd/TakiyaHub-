@@ -26,6 +26,18 @@ if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('header
 if (!app.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})")) {
   throw new Error('Digital upload must invoke trusted byte validation before it can be accepted');
 }
+if (!app.includes('const DIGITAL_FILE_UPLOAD_ENABLED = true;') || !app.includes('const DIGITAL_FILE_TRANSFER_ENABLED = false;')) {
+  throw new Error('Draft upload enablement must not enable buyer downloads');
+}
+if (!app.includes("status:deliveryType==='digital_file'?'draft':'pending_review'")) {
+  throw new Error('Digital listings must begin as unpublished drafts');
+}
+if (!app.includes("update({status:'pending_review',rejection_note:null})")) {
+  throw new Error('Digital listings may enter review only after trusted byte validation');
+}
+if (!app.includes("uploadProductFile(data.id,'productFile')") || !app.includes("id='file-")) {
+  throw new Error('Seller form and draft retry path must expose the secure upload flow');
+}
 if (!app.includes("const rollback=previous.data") || !app.includes("db.from('product_files').upsert(previous.data,{onConflict:'product_id'})")) {
   throw new Error('Failed validation must restore the previous product-file metadata');
 }
