@@ -430,7 +430,7 @@ grant execute on function public.record_verified_order_refund(uuid,text,text,uui
 create or replace function public.get_entitled_product_file(p_product_id uuid)
 returns table(bucket_id text,object_path text,original_name text,mime_type text,byte_size bigint)
 language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   return query
@@ -454,7 +454,7 @@ begin
         )
     );
   if not found then raise exception 'No current product-level paid entitlement or file available'; end if;
-end $;
+end $$;
 revoke all on function public.get_entitled_product_file(uuid) from public,anon;
 grant execute on function public.get_entitled_product_file(uuid) to authenticated;
 
