@@ -441,6 +441,21 @@ begin
     ) then raise exception 'Refund SECURITY DEFINER function missing or search_path not fixed: %',v_routine; end if;
   end loop;
 
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.refund_requests'::regclass
+      and conname='refund_requests_completed_requires_proof'
+      and convalidated
+      and pg_get_constraintdef(oid) like '%reviewed_by <> completed_by%'
+  ) or not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='admin_complete_refund_request'
+      and pg_get_functiondef(p.oid) like '%v_refund.reviewed_by = v_actor%'
+      and pg_get_functiondef(p.oid) like '%A different administrator must complete refund settlement%'
+  ) then
+    raise exception 'Refund maker-checker separation is missing';
+  end if;
+
   if not has_function_privilege('authenticated','public.request_order_refund(uuid,jsonb,text,text)','EXECUTE')
      or has_function_privilege('anon','public.request_order_refund(uuid,jsonb,text,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.admin_review_refund_request(uuid,text,text)','EXECUTE')
