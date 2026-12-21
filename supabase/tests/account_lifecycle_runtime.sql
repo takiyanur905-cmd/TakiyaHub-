@@ -138,6 +138,30 @@ end $$;
 
 reset role;
 select set_config('request.jwt.claim.role','service_role',true);
+insert into public.account_lifecycle_requests(
+ user_id,request_type,status,reason,reviewed_by,reviewed_at,scheduled_for
+) values (
+ '81000000-0000-0000-0000-000000000001','deletion','approved',
+ 'Missing refund schema must block deletion','82000000-0000-0000-0000-000000000001',
+ now(),now()-interval '31 days'
+);
+do $ begin
+  begin
+    perform public.prepare_account_deletion(
+      (select id from public.account_lifecycle_requests
+        where user_id='81000000-0000-0000-0000-000000000001'
+          and request_type='deletion' and status='approved'
+        order by requested_at desc limit 1)
+    );
+    raise exception 'Deletion unexpectedly proceeded without the refund schema';
+  exception when others then
+    if sqlerrm='Deletion unexpectedly proceeded without the refund schema' then raise; end if;
+    if sqlerrm not like '%Refund schema is unavailable%' then raise; end if;
+  end;
+  if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
+    raise exception 'Deletion changed account status before refund schema validation';
+  end if;
+end $;
 insert into auth.users(id,raw_user_meta_data) values
  ('83000000-0000-0000-0000-000000000001','{"display_name":"Deleted Digital Seller"}')
 on conflict(id) do nothing;
