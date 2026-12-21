@@ -1,13 +1,15 @@
 const fs = require('node:fs');
 const edgePath = 'supabase/functions/validate-product-file/index.ts';
 const appPath = 'app.js';
+const htmlPath = 'index.html';
 const draftPath = 'supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql';
 const runtimePath = 'supabase/tests/product_file_byte_validation_runtime.sql';
-for (const p of [edgePath,appPath,draftPath,runtimePath]) {
+for (const p of [edgePath,appPath,htmlPath,draftPath,runtimePath]) {
   if (!fs.existsSync(p)) throw new Error('Missing byte-validation asset: '+p);
 }
 const edge = fs.readFileSync(edgePath,'utf8');
 const app = fs.readFileSync(appPath,'utf8');
+const html = fs.readFileSync(htmlPath,'utf8');
 const sql = fs.readFileSync(draftPath,'utf8');
 const contentTypeGuard = edge.split('\n').find(line => line.includes('Content-Type') && line.includes('application'));
 if (!contentTypeGuard || !contentTypeGuard.includes('/^application\\/json(?:\\s*;|$)/i.test')) {
@@ -40,6 +42,9 @@ if (app.indexOf('remove([previous.data.object_path])') > app.indexOf("update({st
 }
 if (!app.includes("uploadProductFile(data.id,'productFile')") || !app.includes('id="file-')) {
   throw new Error('Seller form and draft retry path must expose the secure upload flow');
+}
+if (!html.includes('id="productFile"') || !html.includes('value="digital_file">ডিজিটাল ফাইল</option>')) {
+  throw new Error('Seller form must expose the draft-only digital product upload option');
 }
 if (!app.includes("const rollback=previous.data") || !app.includes("db.from('product_files').upsert(previous.data,{onConflict:'product_id'})")) {
   throw new Error('Failed validation must restore the previous product-file metadata');
