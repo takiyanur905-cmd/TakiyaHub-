@@ -200,7 +200,7 @@ create or replace function public.deactivate_own_account(p_reason text)
 returns uuid
 language plpgsql
 set search_path = ''
-as $
+as $$
 declare
   v_user uuid := auth.uid();
   v_id uuid;
@@ -216,7 +216,7 @@ begin
   values(v_user,'self_deactivation','requested',trim(p_reason),false)
   returning id into v_id;
   return v_id;
-end $;
+end $$;
 revoke all on function public.deactivate_own_account(text) from public,anon;
 grant execute on function public.deactivate_own_account(text) to authenticated;
 
