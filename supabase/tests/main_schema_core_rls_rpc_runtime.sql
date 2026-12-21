@@ -68,14 +68,38 @@ do $$ begin
   if sqlerrm not like '%Admin permission required%' then raise; end if;
  end;
  begin
+  if public.cancel_unpaid_order((select order_id from customer_b_order)) then
+   raise exception 'Customer A cancelled Customer B unpaid order';
+  end if;
   perform public.request_seller_payout(1,'customer must not request seller payout');
   raise exception 'customer invoked seller payout request';
  exception when others then
   if sqlerrm='customer invoked seller payout request' then raise; end if;
   if sqlerrm not like '%Active seller account required%' then raise; end if;
  end;
-end $$;
+end $;
 reset role;
+do $ begin
+ if (select status from public.orders where id=(select order_id from customer_b_order))<>'pending_payment' then
+   raise exception 'cross-customer cancellation changed order status';
+ end if;
+end $;
+
+-- Customer B may cancel their own unpaid order.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000002',false);
+do $ begin
+ if not public.cancel_unpaid_order((select order_id from customer_b_order)) then
+   raise exception 'Customer could not cancel own unpaid order';
+ end if;
+end $;
+reset role;
+do $ begin
+ if (select status from public.orders where id=(select order_id from customer_b_order))<>'cancelled' then
+   raise exception 'own unpaid order cancellation was not persisted';
+ end if;
+end $;
 
 -- Customer B cannot read Customer A's records and sees only their own RPC-created order.
 set role authenticated;
