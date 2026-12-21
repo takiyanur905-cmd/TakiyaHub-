@@ -458,4 +458,50 @@ end $$;
 revoke all on function public.get_entitled_product_file(uuid) from public,anon;
 grant execute on function public.get_entitled_product_file(uuid) to authenticated;
 
+
+-- Storage's scoped SECURITY DEFINER helper must enforce the same product-level
+-- refund rule as the metadata RPC. A settled refund blocks only that order item.
+create or replace function public.can_read_digital_product_file(p_product_folder text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+declare
+  v_product_id uuid;
+begin
+  if auth.uid() is null or p_product_folder is null then return false; end if;
+  begin
+    v_product_id := p_product_folder::uuid;
+  exception when invalid_text_representation then
+    return false;
+  end;
+
+  return exists (
+    select 1
+    from public.orders o
+    join public.order_items oi on oi.order_id=o.id
+    join public.payment_records pr on pr.order_id=o.id
+    join public.products p on p.id=oi.product_id
+    join public.profiles seller_profile on seller_profile.id=p.seller_id
+    where o.customer_id=auth.uid()
+      and o.status in ('paid','processing','completed')
+      and pr.status in ('verified','partially_refunded')
+      and pr.amount_minor=o.total_minor
+      and pr.currency=o.currency
+      and p.id=v_product_id
+      and p.delivery_type='digital_file'
+      and p.status='published'
+      and seller_profile.role='seller'
+      and seller_profile.is_active=true
+      and not exists (
+        select 1 from public.refund_requests rr
+        where rr.order_item_id=oi.id and rr.status='settled'
+      )
+  );
+end $;
+revoke all on function public.can_read_digital_product_file(text) from public,anon;
+grant execute on function public.can_read_digital_product_file(text) to authenticated;
+
 commit;
