@@ -55,7 +55,7 @@ All refund and Storage SQL drafts are under `supabase/ops/drafts/`, not `supabas
 - Its Full-schema PostgreSQL job passed the complete sequence: canonical migrations 001–013 in disposable PostgreSQL, full database release assertions, seller-evidence RLS, payout lifecycle/RLS, verified payment earning, adversarial Main-schema RLS/RPC, Main-schema refund lifecycle and seller-debt recovery, fractional concurrent refund completion, product Storage MIME allowlist, cumulative partial-refund regression, and concurrent payout settlement.
 - The fractional concurrent refund test used 3333/6667-paisa requests and confirmed exact 5000-paisa reversal for each seller, detecting per-seller rounding drift.
 - All six jobs on #881 passed: static checks, migration release gate, Seller NET test, payout maker-checker test, Staging payout/refund test, and full-schema PostgreSQL release gate.
-- After #881, only release-status documentation and PR text were updated; no application or SQL code changed. The documentation-only head is being revalidated by a fresh CI run. Do not treat queued/in-progress documentation-head jobs as passed until they finish.
+- The current branch head contains the payment-state revalidation plus release-status documentation updates. The six-job run #881 validates the preceding code; run #886 validates the final refund guard. Do not treat queued/in-progress jobs as passed until they finish.
 
 ## Remaining release blockers
 
