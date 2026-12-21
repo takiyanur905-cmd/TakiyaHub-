@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Regression gate for the 15 authenticated-callable SECURITY DEFINER RPCs.
+-- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -25,7 +25,8 @@ declare
   ];
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
-    to_regprocedure('public.record_digital_access_grant(uuid,text,text)')
+    to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
+    to_regprocedure('public.order_item_has_settled_refund(uuid)')
   ];
   actual_count integer;
   bad record;
@@ -97,7 +98,8 @@ declare
   ];
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
-    to_regprocedure('public.record_digital_access_grant(uuid,text,text)')
+    to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
+    to_regprocedure('public.order_item_has_settled_refund(uuid)')
   ];
   bad record;
 begin
