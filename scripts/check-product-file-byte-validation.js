@@ -1,13 +1,15 @@
 const fs = require('node:fs');
 const edgePath = 'supabase/functions/validate-product-file/index.ts';
+const validationPath = 'supabase/functions/validate-product-file/validation.mjs';
 const appPath = 'app.js';
 const htmlPath = 'index.html';
 const draftPath = 'supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql';
 const runtimePath = 'supabase/tests/product_file_byte_validation_runtime.sql';
-for (const p of [edgePath,appPath,htmlPath,draftPath,runtimePath]) {
+for (const p of [edgePath,validationPath,appPath,htmlPath,draftPath,runtimePath]) {
   if (!fs.existsSync(p)) throw new Error('Missing byte-validation asset: '+p);
 }
 const edge = fs.readFileSync(edgePath,'utf8');
+const validation = fs.readFileSync(validationPath,'utf8');
 const app = fs.readFileSync(appPath,'utf8');
 const html = fs.readFileSync(htmlPath,'utf8');
 const sql = fs.readFileSync(draftPath,'utf8');
@@ -65,9 +67,14 @@ const requiredEdge = [
   'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
   'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
-  'ZIP-based office/EPUB containers require archive-entry inspection; fail closed',
 ];
 for (const x of requiredEdge) if (!edge.includes(x)) throw new Error('Edge validation missing: '+x);
+for (const x of [
+  'export function sniff(bytes, declared)',
+  'bytes.length === 0',
+  'ZIP-based office/EPUB containers require archive-entry inspection; fail closed',
+  'new TextDecoder("utf-8", { fatal: true })',
+]) if (!validation.includes(x)) throw new Error('Byte signature validator missing: '+x);
 for (const x of [
   "auth.role() is distinct from 'service_role'",
   'product_file_content_validations',
