@@ -41,7 +41,7 @@ begin
     select p.oid::regprocedure as signature,
            p.prosecdef,
            p.proconfig,
-           has_function_privilege('public',p.oid,'EXECUTE') as public_exec,
+           exists (select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as public_exec,
            has_function_privilege('anon',p.oid,'EXECUTE') as anon_exec,
            has_function_privilege('authenticated',p.oid,'EXECUTE') as auth_exec
       from pg_proc p
@@ -52,7 +52,7 @@ begin
          not p.prosecdef
          or p.proconfig is null
          or not ('search_path=""' = any(p.proconfig))
-         or has_function_privilege('public',p.oid,'EXECUTE')
+         or exists (select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE')
          or has_function_privilege('anon',p.oid,'EXECUTE')
          or not has_function_privilege('authenticated',p.oid,'EXECUTE')
        )
