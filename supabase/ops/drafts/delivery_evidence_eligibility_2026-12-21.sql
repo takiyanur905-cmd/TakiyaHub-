@@ -181,7 +181,7 @@ declare
   v_completed boolean;
 begin
   if v_actor is null then raise exception 'Authentication required'; end if;
-  if p_event_type not in ('started','completed')
+  if p_event_type is null or p_event_type not in ('started','completed')
      or length(trim(coalesce(p_note,''))) not between 5 and 500
      or (p_evidence_reference is not null
          and length(trim(p_evidence_reference)) not between 8 and 500) then
