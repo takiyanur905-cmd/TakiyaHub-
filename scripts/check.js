@@ -131,7 +131,7 @@ if (!sql[3].includes('new.status is distinct from old.status') ||
   console.error('Order status changes must create immutable audit-history events.');
   process.exit(1);
 }
-if (!sql[15].includes('join storage.objects o') || !sql[15].includes('o.name=v_file.object_path') || !sql[15].includes('Required private product file is missing or does not match its listing')) {
+if (!sql[15].includes('from storage.objects o') || !sql[15].includes('o.name=v_file.object_path') || !sql[15].includes('Required private product file is missing or does not match its listing')) {
   console.error('Digital listing approval must verify the actual private Storage object.');
   process.exit(1);
 }
