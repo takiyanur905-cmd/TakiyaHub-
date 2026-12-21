@@ -397,12 +397,12 @@ begin
     where n.nspname='public' and p.proname='get_entitled_product_file'
       and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
       and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
-      and pg_get_functiondef(p.oid) like '%p.status=''published''%'
-      and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
-      and pg_get_functiondef(p.oid) like '%seller_profile.is_active=true%'
-      and pg_get_functiondef(p.oid) like '%pr.amount_minor=o.total_minor%'
-      and pg_get_functiondef(p.oid) like '%pr.currency=o.currency%'
-      and pg_get_functiondef(p.oid) like '%p.delivery_type=''digital_file''%'
+      and pg_get_functiondef(p.oid) like '%p.status = ''published''%'
+      and pg_get_functiondef(p.oid) like '%seller_profile.role = ''seller''%'
+      and pg_get_functiondef(p.oid) like '%seller_profile.is_active = true%'
+      and pg_get_functiondef(p.oid) like '%pr.amount_minor = o.total_minor%'
+      and pg_get_functiondef(p.oid) like '%pr.currency = o.currency%'
+      and pg_get_functiondef(p.oid) like '%p.delivery_type = ''digital_file''%'
   ) then raise exception 'Digital download entitlement is not revalidated against current payment and listing state'; end if;
 
 
@@ -415,7 +415,7 @@ begin
          and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting) where s.setting like 'search_path=%')
          and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
          and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
-         and pg_get_functiondef(p.oid) like '%seller_profile.is_active=true%'
+         and pg_get_functiondef(p.oid) like '%seller_profile.is_active = true%'
          and pg_get_functiondef(p.oid) like '%refund_request_lines%'
          and pg_get_functiondef(p.oid) like '%rr.status = ''completed''%'
      ) then
