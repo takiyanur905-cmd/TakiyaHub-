@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Behavioral regression for the draft Seller Payable Summary on the full
 -- disposable Marketplace schema, after full_schema_payment_earning_runtime.sql.
 -- Seller A has a real BDT liability balance of 5,001 after a 5,000 payout.
@@ -38,4 +38,4 @@ end
 $seller_payable_scope$;
 
 reset role;
-\\echo 'Seller Payable Summary behavioral account-scope test passed.'
+\echo 'Seller Payable Summary behavioral account-scope test passed.'
