@@ -24,6 +24,7 @@ jobs:
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-staging-refund-draft.js
+          node --check scripts/check-combined-refund-delivery-draft.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-main-refund-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
@@ -53,6 +54,8 @@ jobs:
         run: node scripts/check-refund-release-guard.js
       - name: Check digital transfer release boundary
         run: node scripts/check-digital-transfer-release-guard.js
+      - name: Check combined delivery and refund draft release boundary
+        run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
