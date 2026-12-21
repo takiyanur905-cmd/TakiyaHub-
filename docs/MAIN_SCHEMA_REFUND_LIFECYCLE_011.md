@@ -10,7 +10,7 @@ This is the canonical Main-schema refund implementation for migrations 001–010
 - An active admin other than the requester approves or rejects the request.
 - A trusted service-role backend records settlement only after the provider has independently confirmed the exact refund. It must provide a second active finance admin as settlement confirmer, different from the approver and requester.
 - Provider refund references are unique. Replays of the same completed refund are idempotent; a different reference cannot settle the same request twice.
-- Refund allocations are computed from the original payment journal credits using cumulative largest-remainder arithmetic. Only the incremental delta is posted for each partial refund. Seller payable and commission reversal components sum exactly to the refund amount.
+- Refund allocations are computed from every positive credit component in the original payment journal using cumulative largest-remainder arithmetic. This includes seller payable and any retained-liability/commission components; no credited portion of the captured payment is silently omitted. Only the incremental delta is posted for each partial refund, and all component deltas sum exactly to the refund amount.
 - The journal debits the original seller payable and commission revenue components and credits payment clearing. Original journals remain immutable.
 - If the seller has already been paid, the seller payable may become negative; future sales credit the same liability account and first offset that debt.
 - Refund settlement locks seller payable accounts and refuses to consume funds reserved by a still-open seller payout. The unpaid payout must be resolved first.
