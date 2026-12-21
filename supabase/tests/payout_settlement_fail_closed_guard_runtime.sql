@@ -6,18 +6,36 @@ begin;
 do $test$
 declare
   v_request_id uuid;
-  v_blocked boolean := false;
+  v_seller_id uuid;
+  v_insert_blocked boolean := false;
+  v_update_blocked boolean := false;
 begin
-  insert into public.seller_payout_requests(seller_id, amount_minor, currency, status)
-  select id, 1, 'BDT', 'requested'
+  select id into v_seller_id
     from public.profiles
    where role='seller' and is_active=true
-   limit 1
-  returning id into v_request_id;
+   limit 1;
 
-  if v_request_id is null then
+  if v_seller_id is null then
     raise exception 'Test fixture missing: expected an active seller profile';
   end if;
+
+  begin
+    insert into public.seller_payout_requests(seller_id, amount_minor, currency, status)
+    values (v_seller_id, 1, 'BDT', 'paid');
+  exception when sqlstate '55000' then
+    if sqlerrm <> 'Payout settlement is disabled until the release gate is approved' then
+      raise;
+    end if;
+    v_insert_blocked := true;
+  end;
+
+  if not v_insert_blocked then
+    raise exception 'Fail-closed payout settlement guard did not block direct paid insert';
+  end if;
+
+  insert into public.seller_payout_requests(seller_id, amount_minor, currency, status)
+  values (v_seller_id, 1, 'BDT', 'requested')
+  returning id into v_request_id;
 
   begin
     update public.seller_payout_requests
@@ -27,14 +45,14 @@ begin
     if sqlerrm <> 'Payout settlement is disabled until the release gate is approved' then
       raise;
     end if;
-    v_blocked := true;
+    v_update_blocked := true;
   end;
 
-  if not v_blocked then
+  if not v_update_blocked then
     raise exception 'Fail-closed payout settlement guard did not block paid transition';
   end if;
 end
 $test$;
 
 rollback;
-select 'Payout settlement fail-closed transition regression passed' as result;
+select 'Payout settlement fail-closed INSERT and UPDATE regressions passed' as result;
