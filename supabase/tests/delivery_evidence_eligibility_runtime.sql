@@ -1,0 +1,212 @@
+\set ON_ERROR_STOP on
+-- Delivery evidence runtime tests. Disposable PostgreSQL CI only.
+-- Requires canonical migrations 001-013, payment earning fixtures, refund lifecycle
+-- draft, and delivery evidence draft. Never run against a hosted project.
+
+do $$
+begin
+  if not exists(select 1 from auth.users where id='21000000-0000-0000-0000-000000000001')
+     or not exists(select 1 from auth.users where id='11000000-0000-0000-0000-000000000001')
+     or not exists(select 1 from auth.users where id='22000000-0000-0000-0000-000000000001') then
+    raise exception 'Expected customer, seller and admin fixtures are missing';
+  end if;
+  if has_table_privilege('anon','public.digital_access_grants','select')
+     or has_table_privilege('anon','public.digital_access_grants','insert')
+     or has_table_privilege('authenticated','public.digital_access_grants','insert')
+     or has_table_privilege('authenticated','public.digital_access_grants','update')
+     or has_table_privilege('authenticated','public.digital_access_grants','delete')
+     or has_table_privilege('authenticated','public.service_delivery_events','insert')
+     or has_table_privilege('authenticated','public.service_delivery_events','update')
+     or has_table_privilege('authenticated','public.service_delivery_events','delete') then
+    raise exception 'Delivery evidence tables expose direct client writes';
+  end if;
+  if has_function_privilege('anon','public.record_digital_access_grant(uuid,text,text)','execute')
+     or has_function_privilege('authenticated','public.record_digital_access_grant(uuid,text,text)','execute') then
+    raise exception 'Browser role can execute trusted digital access grant RPC';
+  end if;
+  if not has_function_privilege('service_role','public.record_digital_access_grant(uuid,text,text)','execute') then
+    raise exception 'Trusted backend role cannot execute digital access grant RPC';
+  end if;
+end $$;
+
+insert into public.products(
+ id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
+) values
+ ('72000000-0000-0000-0000-000000000021','11000000-0000-0000-0000-000000000001',
+  'Evidence digital item','evidence-digital-item','Digital evidence fixture summary',
+  'Digital evidence fixture description','test',5000,'BDT','digital_file','published'),
+ ('72000000-0000-0000-0000-000000000022','11000000-0000-0000-0000-000000000001',
+  'Evidence service item','evidence-service-item','Service evidence fixture summary',
+  'Service evidence fixture description','test',6000,'BDT','service','published')
+on conflict(id) do nothing;
+
+create temporary table delivery_test_orders(kind text primary key,order_id uuid not null);
+grant select,insert on delivery_test_orders to authenticated;
+
+-- Customer checkout snapshots the delivery type read from the published product.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into delivery_test_orders(kind,order_id)
+values('digital',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1}]'::jsonb));
+insert into delivery_test_orders(kind,order_id)
+values('service',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000022","quantity":1}]'::jsonb));
+reset role;
+
+do $$
+begin
+ if (select oi.delivery_type_snapshot from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='digital'))<>'digital_file'
+    or (select oi.delivery_type_snapshot from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='service'))<>'service' then
+   raise exception 'Checkout did not snapshot delivery types';
+ end if;
+end $$;
+
+-- Later seller product edits must not rewrite the historical order item snapshot.
+update public.products set delivery_type='service'
+ where id='72000000-0000-0000-0000-000000000021';
+do $$
+begin
+ if (select oi.delivery_type_snapshot from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='digital'))<>'digital_file' then
+   raise exception 'Product edit rewrote historical order-item delivery snapshot';
+ end if;
+ begin
+   update public.order_items set delivery_type_snapshot='service'
+    where order_id=(select order_id from delivery_test_orders where kind='digital');
+   raise exception 'Order-item delivery snapshot update unexpectedly succeeded';
+ exception when others then
+   if sqlerrm='Order-item delivery snapshot update unexpectedly succeeded' then raise; end if;
+   if sqlerrm not like '%snapshots are immutable%' then raise; end if;
+ end;
+end $$;
+
+-- Attach private file metadata for the historical digital-file order.
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values('72000000-0000-0000-0000-000000000021','takiya-product-files',
+       '72000000-0000-0000-0000-000000000021/evidence.pdf','evidence.pdf',
+       'application/pdf',1024,'11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+
+-- Mark both orders paid through the trusted payment RPC in disposable CI only.
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_verified_order_payment(
+ (select order_id from delivery_test_orders where kind='digital'),
+ 'test-provider','DELIVERY-EVIDENCE-DIGITAL-0001',5000,0,'BDT'
+);
+select public.record_verified_order_payment(
+ (select order_id from delivery_test_orders where kind='service'),
+ 'test-provider','DELIVERY-EVIDENCE-SERVICE-0001',6000,0,'BDT'
+);
+-- The access-grant RPC must accept only the trusted backend role and persist the
+-- immutable event before the application returns a signed URL.
+select public.record_digital_access_grant(
+ (select oi.id from public.order_items oi
+   where oi.order_id=(select order_id from delivery_test_orders where kind='digital')),
+ 'backend-request-delivery-0001','file-version-sha256-00000001'
+);
+reset role;
+
+do $$
+begin
+ if (select count(*) from public.digital_access_grants
+      where order_item_id=(select oi.id from public.order_items oi
+       where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))<>1 then
+   raise exception 'Trusted backend access grant was not recorded';
+ end if;
+ if (select customer_id from public.digital_access_grants
+      where order_item_id=(select oi.id from public.order_items oi
+       where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))
+      <>'21000000-0000-0000-0000-000000000001' then
+   raise exception 'Digital access grant customer attribution is incorrect';
+ end if;
+end $$;
+
+-- Service fulfilment: only assigned active seller may start, then complete once.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
+select public.seller_record_service_event(
+ (select oi.id from public.order_items oi
+   where oi.order_id=(select order_id from delivery_test_orders where kind='service')),
+ 'started','Seller began service delivery'
+);
+do $$
+begin
+ begin
+   perform public.seller_record_service_event(
+    (select oi.id from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='service')),
+    'started','Duplicate service start attempt');
+   raise exception 'Duplicate service start unexpectedly succeeded';
+ exception when others then
+   if sqlerrm='Duplicate service start unexpectedly succeeded' then raise; end if;
+   if sqlerrm not like '%already been started%' then raise; end if;
+ end;
+end $$;
+select public.seller_record_service_event(
+ (select oi.id from public.order_items oi
+   where oi.order_id=(select order_id from delivery_test_orders where kind='service')),
+ 'completed','Seller completed service delivery','evidence:service-completion-0001'
+);
+reset role;
+
+do $$
+begin
+ if (select count(*) from public.service_delivery_events e
+      join public.order_items oi on oi.id=e.order_item_id
+     where oi.order_id=(select order_id from delivery_test_orders where kind='service'))<>2 then
+   raise exception 'Service start/completion audit events are missing';
+ end if;
+ begin
+   update public.service_delivery_events set note='tampered'
+    where order_item_id=(select oi.id from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='service'));
+   raise exception 'Service audit event mutation unexpectedly succeeded';
+ exception when others then
+   if sqlerrm='Service audit event mutation unexpectedly succeeded' then raise; end if;
+   if sqlerrm not like '%permission denied%' then raise; end if;
+ end;
+end $$;
+
+-- Legacy order items default to unknown and must not be accepted as service evidence.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
+do $$
+begin
+ begin
+   perform public.seller_record_service_event(
+    (select id from public.order_items
+      where order_id='71000000-0000-0000-0000-000000000001' limit 1),
+    'started','Legacy unknown delivery must fail');
+   raise exception 'Unknown legacy delivery type unexpectedly accepted';
+ exception when others then
+   if sqlerrm='Unknown legacy delivery type unexpectedly accepted' then raise; end if;
+   if sqlerrm not like '%delivery type is unknown%' then raise; end if;
+ end;
+end $$;
+reset role;
+
+-- Customers cannot write audit rows or mint access grants through the RPC.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $$
+begin
+ begin
+   perform public.record_digital_access_grant(
+    (select oi.id from public.order_items oi
+      where oi.order_id=(select order_id from delivery_test_orders where kind='digital')),
+    'forged-browser-request-0001','file-version-sha256-00000002');
+   raise exception 'Customer invoked trusted access grant RPC';
+ exception when others then
+   if sqlerrm='Customer invoked trusted access grant RPC' then raise; end if;
+   if sqlerrm not like '%permission denied%' then raise; end if;
+ end;
+end $$;
+reset role;
+
+select 'delivery evidence runtime checks passed' as result;
