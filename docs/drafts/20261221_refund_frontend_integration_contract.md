@@ -28,6 +28,7 @@
 - Partial monetary refunds below an order-item's full line value retain that item's digital-file entitlement. A fully refunded line loses access; other separately purchased lines remain available.
 - For quantity greater than one, entitlement is all-or-none at the order-item level. Partial-quantity refunds/download rights are not supported until quantity-aware refund tracking exists.
 - This baseline preserves the existing runtime-test contract. It is a Draft product policy and must be disclosed in the customer UI before enabling live Refunds; it does not authorize applying the SQL or enabling the feature by itself.
+- Refund settlement uses maker-checker: the administrator who approves a request cannot record its external settlement; a different active administrator must complete it. This mirrors the payout separation control.
 - No automatic provider payout/refund is assumed. An admin records completion only after external provider settlement and evidence are independently checked.
 
 ## UI requirements
