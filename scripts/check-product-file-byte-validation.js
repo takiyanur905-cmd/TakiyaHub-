@@ -37,6 +37,12 @@ if (!app.includes("status:deliveryType==='digital_file'?'draft':'pending_review'
 if (!app.includes("update({status:'pending_review',rejection_note:null})")) {
   throw new Error('Digital listings may enter review only after trusted byte validation');
 }
+if (!app.includes("if(previous.error){say('productMsg'")) {
+  throw new Error('Upload must stop when the previous file record cannot be read safely');
+}
+if (!app.includes(".select('id,status').maybeSingle()") || !app.includes("submission.data?.status!=='pending_review'")) {
+  throw new Error('Submission must verify that exactly the intended listing entered pending review');
+}
 if (app.indexOf('remove([previous.data.object_path])') > app.indexOf("update({status:'pending_review',rejection_note:null})")) {
   throw new Error('Prior object cleanup must occur while the listing is still editable');
 }
