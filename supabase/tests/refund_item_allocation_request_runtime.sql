@@ -10,6 +10,7 @@ declare
   v_item_d uuid;
   v_item_e uuid;
   v_refund uuid;
+  v_refund_b uuid;
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
@@ -97,7 +98,7 @@ begin
     raise exception 'Mixed standard and exception allocation unexpectedly succeeded';
   exception when others then
     if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
-    if sqlerrm not like '%cannot be mixed%' then raise; end if;
+    if sqlerrm not like '%exactly one order item%' then raise; end if;
   end;
 
   -- Separate requests preserve the per-item eligibility class.
@@ -167,34 +168,41 @@ begin
    where refund_request_id=v_refund;
   alter table public.refund_request_items enable trigger refund_request_items_immutable;
 
-  -- Both sellers have an independently started service item. The shared
-  -- exception-review request must preserve each seller's NET reversal separately.
+  -- Each seller's product requires its own refund request. The independent
+  -- per-request Seller NET calculations must still preserve both seller balances.
   v_refund:=public.request_order_refund_items(v_payment,
-    jsonb_build_array(
-      jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000),
-      jsonb_build_object('order_item_id',v_item_d,'amount_minor',1000)
-    ),
-    'Multi-seller exception-review allocation test');
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000)),
+    'Seller A separate product refund');
+  v_refund_b:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_d,'amount_minor',1000)),
+    'Seller B separate product refund');
   select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
     into v_seller_count,v_total
-    from public.calculate_refund_item_seller_net_deltas(v_refund);
+    from (
+      select * from public.calculate_refund_item_seller_net_deltas(v_refund)
+      union all
+      select * from public.calculate_refund_item_seller_net_deltas(v_refund_b)
+    ) per_request;
   if (select review_class from public.refund_requests where id=v_refund)<>'exception_review'
+     or (select review_class from public.refund_requests where id=v_refund_b)<>'exception_review'
      or v_seller_count<>2 or v_total<>2000
-     or (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund)
-          where seller_net_reversal_minor<>1000)<>0 then
-    raise exception 'Multi-seller item-level Seller NET reversal was not allocated exactly';
+     or (select count(*) from (
+          select * from public.calculate_refund_item_seller_net_deltas(v_refund)
+          union all
+          select * from public.calculate_refund_item_seller_net_deltas(v_refund_b)
+        ) per_request where seller_net_reversal_minor<>1000)<>0 then
+    raise exception 'Separate product refund requests did not preserve each seller NET reversal';
   end if;
 
-  -- These two fresh item lines each have enough value, but their combined
-  -- request exceeds the captured payment's remaining balance.
-  -- The payment-level reservation must reject it before any request is written.
+  -- Each product is requested separately. The first reservation fits, but the
+  -- second would exceed the captured payment's remaining balance.
+  perform public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_c,'amount_minor',7501)),
+    'First product within remaining captured balance');
   begin
     perform public.request_order_refund_items(v_payment,
-      jsonb_build_array(
-        jsonb_build_object('order_item_id',v_item_c,'amount_minor',7501),
-        jsonb_build_object('order_item_id',v_item_e,'amount_minor',7501)
-      ),
-      'Exceed remaining captured payment balance');
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',7501)),
+      'Second product exceeds remaining captured payment balance');
     raise exception 'Captured payment over-refund unexpectedly succeeded';
   exception when others then
     if sqlerrm='Captured payment over-refund unexpectedly succeeded' then raise; end if;
