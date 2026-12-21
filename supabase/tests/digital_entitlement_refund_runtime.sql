@@ -72,6 +72,100 @@ begin
 end $$;
 reset role;
 
+-- Customer request/idempotency/cancellation, admin review/cancellation,
+-- and provider-failure lifecycle are exercised before the accounting entitlement cases.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $
+declare v_id uuid; v_retry uuid;
+begin
+ v_id := public.request_order_refund(
+  '74000000-0000-0000-0000-000000000001',
+  jsonb_build_array(jsonb_build_object(
+   'order_item_id','75000000-0000-0000-0000-000000000001',
+   'gross_refund_minor',1000
+  )),
+  'Customer test cancellation request',
+  'digital-refund-request-01'
+ );
+ v_retry := public.request_order_refund(
+  '74000000-0000-0000-0000-000000000001',
+  jsonb_build_array(jsonb_build_object(
+   'order_item_id','75000000-0000-0000-0000-000000000001',
+   'gross_refund_minor',1000
+  )),
+  'Customer test cancellation request',
+  'digital-refund-request-01'
+ );
+ if v_retry <> v_id then raise exception 'exact refund request retry did not return original id'; end if;
+ begin
+  perform public.request_order_refund(
+   '74000000-0000-0000-0000-000000000001',
+   jsonb_build_array(jsonb_build_object(
+    'order_item_id','75000000-0000-0000-0000-000000000001',
+    'gross_refund_minor',1200
+   )),
+   'Customer test cancellation request',
+   'digital-refund-request-01'
+  );
+  raise exception 'changed refund payload reused an idempotency key';
+ exception when others then
+  if sqlerrm not like '%Idempotency key was already used for a different refund request%' then raise; end if;
+ end;
+ perform public.customer_cancel_refund_request(v_id,'Customer withdrew request before review');
+ if (select status from public.refund_requests where id=v_id) <> 'cancelled'
+    or not exists(select 1 from public.refund_events where refund_request_id=v_id and event_type='cancelled') then
+  raise exception 'customer cancellation did not persist state and event';
+ end if;
+end $;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $
+declare v_id uuid;
+begin
+ v_id := public.request_order_refund(
+  '74000000-0000-0000-0000-000000000001',
+  jsonb_build_array(jsonb_build_object(
+   'order_item_id','75000000-0000-0000-0000-000000000001',
+   'gross_refund_minor',1000
+  )),
+  'Admin cancellation lifecycle test',
+  'digital-refund-request-02'
+ );
+ perform public.admin_review_refund_request(v_id,'approve','Reviewed and approved');
+ perform public.admin_cancel_refund_request(v_id,'Confirmed provider settlement has not started');
+ if (select status from public.refund_requests where id=v_id) <> 'cancelled' then
+  raise exception 'admin cancellation did not release approved request';
+ end if;
+
+ v_id := public.request_order_refund(
+  '74000000-0000-0000-0000-000000000001',
+  jsonb_build_array(jsonb_build_object(
+   'order_item_id','75000000-0000-0000-0000-000000000001',
+   'gross_refund_minor',1000
+  )),
+  'Provider failure lifecycle test',
+  'digital-refund-request-03'
+ );
+ perform public.admin_review_refund_request(v_id,'approve','Approved for provider processing');
+ perform public.admin_mark_refund_processing(v_id,'Provider attempt started in test');
+ perform public.admin_mark_refund_failed(v_id,'Provider declined test settlement');
+ if (select status from public.refund_requests where id=v_id) <> 'failed'
+    or not exists(select 1 from public.refund_events where refund_request_id=v_id and event_type='failed') then
+  raise exception 'provider failure transition or event was not persisted';
+ end if;
+ if (select status from public.payment_records where order_id='74000000-0000-0000-0000-000000000001') <> 'verified' then
+  raise exception 'failed refund unexpectedly changed payment status';
+ end if;
+ if exists(select 1 from public.ledger_transactions where reference_type='customer_refund') then
+  raise exception 'failed/cancelled refund unexpectedly posted a ledger journal';
+ end if;
+end $;
+reset role;
+
 -- Refund 1: partial amount against A's first line. Approved/processing states
 -- must not revoke access; completed partial amount must not revoke the line.
 insert into public.refund_requests(
