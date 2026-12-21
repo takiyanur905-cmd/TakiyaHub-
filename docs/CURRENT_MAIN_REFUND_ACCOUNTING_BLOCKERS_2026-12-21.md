@@ -53,6 +53,17 @@ Read-only inspection of the current Live project's `pg_proc`, function definitio
 
 A separate catalog query found only two non-SECURITY-DEFINER public functions with authenticated execute privilege: `guard_profile_update()` and `set_updated_at()`. Both are trigger-returning functions, not callable RPCs; `guard_profile_update()` is attached to the profiles table trigger, while `set_updated_at()` currently has no attached trigger. Both also have an empty `search_path`. The trigger-only classification was confirmed through `pg_trigger`.
 
+### Future SECURITY DEFINER function default-privilege finding (read-only, 2026-12-22)
+
+A fresh `pg_default_acl` and role-capability inspection found a separate future-exposure risk:
+- Current public functions (23 total, including 19 SECURITY DEFINER) are all owned by `postgres`.
+- The `postgres` role's public-schema default function ACL grants EXECUTE only to `postgres`.
+- The `supabase_admin` role has a public-schema default function ACL that grants EXECUTE to `anon`, `authenticated`, and `service_role` (as well as the owner).
+- `supabase_admin` is superuser and can CREATE in `public`; `postgres` is not a member of `supabase_admin`, so the ordinary `postgres` migration role cannot alter that role's default ACL through normal role membership.
+- This does not show a currently exposed `supabase_admin`-owned function: none of the current public functions is owned by that role. It means a future function created under that role could inherit browser EXECUTE grants unless its ACL is explicitly narrowed.
+
+**Release action:** Keep future public SECURITY DEFINER function creation under the reviewed `postgres` migration owner, or have a suitably privileged database administrator explicitly correct and verify `supabase_admin` default function privileges before using that role to create API-schema functions. Do not attempt a Live privilege change through the current workflow: this review was read-only, and the available `postgres` role lacks membership in `supabase_admin`. CI should continue checking effective ACLs on every created function. This finding is not a reason to revoke EXECUTE from the 14 intentionally user-facing RPCs; those need per-function authorization tests.
+
 The 14 authenticated-callable functions reviewed were: `admin_advance_order`, `admin_review_seller_payout`, `apply_as_seller`, `can_read_digital_product_file`, `cancel_seller_payout_request`, `cancel_unpaid_order`, `create_order`, `get_entitled_product_file`, `get_seller_order_items`, `get_seller_payable_summary`, `is_admin`, `request_seller_payout`, `review_product_listing`, and `review_seller_application`.
 
 ### Findings and draft remediations
