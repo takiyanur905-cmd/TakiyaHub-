@@ -17,13 +17,13 @@ returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create or replace function auth.role()
 returns text language sql stable
-as $ select nullif(current_setting('request.jwt.claim.role',true),'') $;
+as $$ select nullif(current_setting('request.jwt.claim.role',true),'') $$;
 create or replace function auth.jwt()
 returns jsonb language sql stable
-as $ select jsonb_build_object(
+as $$ select jsonb_build_object(
   'role',auth.role(),
   'sub',auth.uid()
-) $;
+) $$;
 create table storage.buckets(
  id text primary key,
  name text not null,
