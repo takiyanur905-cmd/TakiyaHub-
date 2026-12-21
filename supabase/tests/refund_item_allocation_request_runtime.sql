@@ -6,6 +6,7 @@ declare
   v_payment uuid;
   v_item_a uuid;
   v_item_b uuid;
+  v_item_c uuid;
   v_refund uuid;
   v_payload jsonb;
   v_total bigint;
@@ -22,11 +23,25 @@ begin
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
-  -- Mark only seller A's service as started. That item must be exception-review;
+  -- Add a second Seller A line so the test can prove the payment-level cap
+  -- independently of per-item caps: cart line gross intentionally exceeds the
+  -- captured payment by 7,501 paisa in this adversarial disposable fixture.
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+  ) values(
+    '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000003',
+    '11000000-0000-0000-0000-000000000001',
+    'Additional adversarial refund-cap line',7501,1,7501,'service'
+  ) returning id into v_item_c;
+
+  -- Mark seller A's two services as started. Those items must be exception-review;
   -- seller B's untouched service remains standard-eligible.
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
   perform public.seller_record_service_event(v_item_a,'started','Refund eligibility test start',null);
+  perform public.seller_record_service_event(v_item_c,'started','Refund eligibility test start',null);
 
   perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   begin
@@ -76,6 +91,22 @@ begin
          where seller_net_reversal_minor<>2500)<>0 then
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
+
+  -- All item lines below have enough remaining value, but the combined
+  -- request exceeds the captured payment's remaining balance by one paisa.
+  -- The payment-level reservation must reject it before any request is written.
+  begin
+    perform public.request_order_refund_items(v_payment,
+      jsonb_build_array(
+        jsonb_build_object('order_item_id',v_item_a,'amount_minor',7501),
+        jsonb_build_object('order_item_id',v_item_c,'amount_minor',7501)
+      ),
+      'Exceed remaining captured payment balance');
+    raise exception 'Captured payment over-refund unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Captured payment over-refund unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%remaining captured payment balance%' then raise; end if;
+  end;
 
   begin
     perform public.request_order_refund_items(v_payment,
