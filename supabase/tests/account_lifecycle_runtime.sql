@@ -149,36 +149,75 @@ insert into public.account_lifecycle_requests(
  '83000000-0000-0000-0000-000000000001','deletion','completed',
  'Seller deletion completed','82000000-0000-0000-0000-000000000001',now(),now()-interval '30 days',now()
 );
+create table if not exists public.refund_requests (
+ id uuid primary key, payment_record_id uuid not null, order_id uuid not null,
+ customer_id uuid not null, amount_minor bigint not null, status text not null,
+ review_class text not null, customer_reason text not null, created_at timestamptz default now()
+);
+create table if not exists public.refund_request_items (
+ id uuid primary key, refund_request_id uuid not null, order_item_id uuid not null,
+ seller_id uuid not null, delivery_type_snapshot text not null,
+ eligibility_class text not null, amount_minor bigint not null
+);
 insert into public.products(
  id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
 ) values
  ('84000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000001',
-  'Archived paid ebook','archived-paid-ebook','A test digital product summary',
+  'Archived refunded ebook','archived-refunded-ebook','A test digital product summary',
   'A test product description','ebooks',1000,'BDT','digital_file','archived'),
+ ('84000000-0000-0000-0000-000000000003','83000000-0000-0000-0000-000000000001',
+  'Archived unrefunded ebook','archived-unrefunded-ebook','A second test product summary',
+  'A second test product description','ebooks',1000,'BDT','digital_file','archived'),
  ('84000000-0000-0000-0000-000000000002','83000000-0000-0000-0000-000000000001',
-  'Unused digital file','unused-digital-file','A second test product summary',
-  'A second test product description','ebooks',1000,'BDT','digital_file','archived');
+  'Unused digital file','unused-digital-file','A third test product summary',
+  'A third test product description','ebooks',1000,'BDT','digital_file','archived');
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,total_minor)
 values('85000000-0000-0000-0000-000000000001',
- '81000000-0000-0000-0000-000000000001','completed','BDT',1000,1000);
-insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
-values('85000000-0000-0000-0000-000000000001',
- '84000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000001',
- 'Archived paid ebook',1000,1,1000);
+ '81000000-0000-0000-0000-000000000001','completed','BDT',2000,2000);
+insert into public.order_items(id,order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+values
+ ('86000000-0000-0000-0000-000000000001','85000000-0000-0000-0000-000000000001',
+  '84000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000001',
+  'Archived refunded ebook',1000,1,1000),
+ ('86000000-0000-0000-0000-000000000002','85000000-0000-0000-0000-000000000001',
+  '84000000-0000-0000-0000-000000000003','83000000-0000-0000-0000-000000000001',
+  'Archived unrefunded ebook',1000,1,1000);
 insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
-values('85000000-0000-0000-0000-000000000001','test','account-lifecycle-entitlement',1000,'BDT','verified');
+values('85000000-0000-0000-0000-000000000001','test','account-lifecycle-entitlement',2000,'BDT','partially_refunded');
+insert into public.refund_requests(
+ id,payment_record_id,order_id,customer_id,amount_minor,status,review_class,customer_reason
+) values (
+ '87000000-0000-0000-0000-000000000001',
+ (select id from public.payment_records where order_id='85000000-0000-0000-0000-000000000001'),
+ '85000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001',
+ 1000,'completed','standard','Approved item-level partial refund'
+);
+insert into public.refund_request_items(
+ id,refund_request_id,order_item_id,seller_id,delivery_type_snapshot,eligibility_class,amount_minor
+) values (
+ '88000000-0000-0000-0000-000000000001','87000000-0000-0000-0000-000000000001',
+ '86000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000001',
+ 'digital_file','standard',1000
+);
 insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
 values
  ('84000000-0000-0000-0000-000000000001','takiya-product-files',
-  '84000000-0000-0000-0000-000000000001/paid.pdf','paid.pdf','application/pdf',100,
+  '84000000-0000-0000-0000-000000000001/refunded.pdf','refunded.pdf','application/pdf',100,
+  '83000000-0000-0000-0000-000000000001'),
+ ('84000000-0000-0000-0000-000000000003','takiya-product-files',
+  '84000000-0000-0000-0000-000000000003/unrefunded.pdf','unrefunded.pdf','application/pdf',100,
   '83000000-0000-0000-0000-000000000001'),
  ('84000000-0000-0000-0000-000000000002','takiya-product-files',
   '84000000-0000-0000-0000-000000000002/unused.pdf','unused.pdf','application/pdf',100,
   '83000000-0000-0000-0000-000000000001');
 do $$ begin
-  if exists(select 1 from public.account_deletion_product_files_to_remove
+  if not exists(select 1 from public.account_deletion_product_files_to_remove
     where product_id='84000000-0000-0000-0000-000000000001') then
-    raise exception 'Deletion cleanup selected a file with a completed buyer order';
+    raise exception 'Deletion cleanup did not select the fully refunded item file';
+  end if;
+  if exists(select 1 from public.account_deletion_product_files_to_remove
+    where product_id='84000000-0000-0000-0000-000000000003') then
+    raise exception 'Deletion cleanup selected a file with an unrefunded buyer entitlement';
   end if;
   if not exists(select 1 from public.account_deletion_product_files_to_remove
     where product_id='84000000-0000-0000-0000-000000000002') then
@@ -189,13 +228,24 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
 do $$ begin
-  if not public.can_read_digital_product_file('84000000-0000-0000-0000-000000000001') then
-    raise exception 'Buyer lost storage read entitlement after seller deletion';
+  if public.can_read_digital_product_file('84000000-0000-0000-0000-000000000001') then
+    raise exception 'A refunded item retained digital download access';
   end if;
-  if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000001')) then
-    raise exception 'Buyer lost download file entitlement after seller deletion';
+  if not public.can_read_digital_product_file('84000000-0000-0000-0000-000000000003') then
+    raise exception 'A non-refunded item lost digital download access';
+  end if;
+  begin
+    perform * from public.get_entitled_product_file('84000000-0000-0000-0000-000000000001');
+    raise exception 'A refunded item retained download file entitlement';
+  exception when others then
+    if sqlerrm='A refunded item retained download file entitlement' then raise; end if;
+    if sqlerrm not like '%No paid entitlement%' then raise; end if;
+  end;
+  if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003')) then
+    raise exception 'A non-refunded item lost download file entitlement';
   end if;
 end $$;
+
 reset role;
 
 rollback;
