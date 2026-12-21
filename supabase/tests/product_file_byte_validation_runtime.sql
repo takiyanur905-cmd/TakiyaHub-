@@ -26,7 +26,7 @@ insert into public.product_files(
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
-do $
+do $$
 declare n integer;
 begin
  update storage.objects set metadata='{"mimetype":"application/pdf","size":2048}'::jsonb
@@ -43,13 +43,13 @@ begin
     and name='72000000-0000-0000-0000-000000000043/content.pdf';
  get diagnostics n = row_count;
  if n<>0 then raise exception 'Seller deleted a submitted Storage object during review'; end if;
-end $;
+end $$;
 reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
  begin
   perform public.review_product_listing(
