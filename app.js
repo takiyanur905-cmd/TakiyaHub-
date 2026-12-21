@@ -13,7 +13,8 @@ const REFUND_REQUESTS_ENABLED = false;
 const PAYOUT_SETTLEMENT_ENABLED = false;
 // Digital file transfers remain fail-closed until server-side type/content validation,
 // current-state entitlement revocation, and isolated runtime tests pass.
-const DIGITAL_FILE_TRANSFER_ENABLED = false;
+const DIGITAL_FILE_UPLOAD_ENABLED = true; // Upload is available only in this unmerged draft workflow.
+const DIGITAL_FILE_TRANSFER_ENABLED = false; // Buyer downloads remain disabled.
 const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -46,7 +47,7 @@ async function loadAccountActivity(){
   $('sellerOrders').innerHTML=sellerOrders.error?'<p>বিক্রেতার অর্ডার লোড হয়নি: '+esc(sellerOrders.error.message)+'</p>':(sellerOrders.data?.length?sellerOrders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>'+esc(x.product_title)+' · '+x.quantity+' টি · '+money(x.line_total_minor)+'</p><p>অর্ডারের অবস্থা: '+esc(x.status)+'</p></article>').join(''):'আপনার পণ্যের কোনো অর্ডার নেই।');
  } else {$('sellerOrders').replaceChildren();$('sellerPayable').textContent='বিক্রেতা অ্যাকাউন্টে এই হিসাব দেখা যাবে।';$('sellerPayoutHistory').replaceChildren();}
 
- $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?(uploaded.has(x.id)?'<p>ফাইল সংযুক্ত: '+esc(uploaded.get(x.id))+'</p>':'<p class="small">ডিজিটাল ফাইল আপলোড নিরাপত্তা যাচাই শেষ না হওয়া পর্যন্ত বন্ধ আছে।</p>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
+ $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?'<p>'+(uploaded.has(x.id)?'ফাইল সংযুক্ত: '+esc(uploaded.get(x.id)):'ফাইল এখনো সংযুক্ত হয়নি।')+'</p>'+(['draft','rejected'].includes(x.status)?'<label class="field">ডিজিটাল ফাইল (সর্বোচ্চ ৫০ MB)<input id="file-'+x.id+'" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.mp3,.m4a,.mp4,.txt,.csv,application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,video/mp4,text/plain,text/csv"></label><button class="btn" data-upload-product="'+x.id+'">ফাইল যাচাই করে পর্যালোচনায় পাঠান</button>':'<p class="small">পর্যালোচনায় জমা হয়েছে; এই অবস্থায় ফাইল পরিবর্তন বন্ধ।</p>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
  let itemRows=[];
  const paidIds=(orders.data||[]).filter(x=>['paid','processing','completed'].includes(x.status)).map(x=>x.id);
  if(paidIds.length){const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot').in('order_id',paidIds);if(!q.error)itemRows=q.data||[];}
@@ -90,9 +91,9 @@ async function loadCustomerRefunds(orders){
  else{$('myRefundRequests').innerHTML=refunds.data.map(r=>'<article class="tile"><b>'+money(r.amount_minor)+'</b><p>অবস্থা: '+esc(r.status)+' · '+esc(r.review_class==='exception_review'?'বিশেষ পর্যালোচনা':'সাধারণ পর্যালোচনা')+'</p><p>'+esc(r.customer_reason)+'</p>'+(r.review_reason?'<p>অ্যাডমিনের নোট: '+esc(r.review_reason)+'</p>':'')+'<p class="small">'+esc(new Date(r.created_at).toLocaleString('bn-BD'))+'</p></article>').join('');}
 }
 
-async function uploadProductFile(productId){
- if(!DIGITAL_FILE_TRANSFER_ENABLED){say('productMsg','নিরাপত্তা যাচাই সম্পূর্ণ না হওয়া পর্যন্ত ডিজিটাল ফাইল আপলোড বন্ধ আছে।');return;}
- const input=$('file-'+productId),file=input?.files?.[0];
+async function uploadProductFile(productId,inputId='file-'+productId){
+ if(!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল আপলোড এখনো চালু নয়।');return;}
+ const input=$(inputId),file=input?.files?.[0];
  if(!file){say('productMsg','আপলোডের জন্য ফাইল নির্বাচন করুন।');return;}
  if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'digital-file';
@@ -116,8 +117,11 @@ async function uploadProductFile(productId){
   say('productMsg',cleanup.error
    ?'ফাইল যাচাই হয়নি; আগের রেকর্ড ফিরেছে, তবে নতুন আপলোড পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন।'
    :'ফাইলের সার্ভার-সাইড যাচাই হয়নি; আগের ফাইলের রেকর্ড অক্ষত রাখা হয়েছে। '+(validation.error?.message||'ফাইলের ধরন বা কনটেন্ট সমর্থিত নয়।'));
+  await loadAccountActivity();
   return;
  }
+ const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']);
+ if(submission.error){say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পর্যালোচনায় জমা হয়নি: '+submission.error.message+'। পণ্য Draft অবস্থায় থাকবে।');await loadAccountActivity();return;}
  if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যুক্ত হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। অ্যাডমিনকে জানাতে হবে।');await loadAccountActivity();return;}}
  say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে। অ্যাডমিন এখন পণ্য অনুমোদন করতে পারবেন।');
  await loadAccountActivity();
@@ -206,10 +210,24 @@ async function applySeller(){
 async function submitProduct(){
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
  const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),price=Number($('productPrice').value),deliveryType=$('deliveryType').value;
- if(deliveryType==='digital_file'){say('productMsg','ডিজিটাল ফাইল পণ্য জমা আপাতত বন্ধ। ফাইল আপলোড ও ডেলিভারি নিরাপত্তা পরীক্ষা শেষ হলে চালু হবে।');return;}
+ const file=$('productFile')?.files?.[0];
  if(title.length<3||summary.length<10||!Number.isFinite(price)||price<0){say('productMsg','নাম, ১০ অক্ষরের বিবরণ এবং সঠিক মূল্য দিন।');return;}
- const payload={seller_id:user.id,title,slug:slug(title),summary,description:$('productDescription').value,category:$('productCategory').value.trim(),price_minor:Math.round(price*100),delivery_type:deliveryType,status:'pending_review'};
- const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
+ if(deliveryType==='digital_file'){
+  const allowed=['application/pdf','image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','video/mp4','text/plain','text/csv'];
+  if(!file){say('productMsg','ডিজিটাল পণ্যের ফাইল নির্বাচন করুন।');return;}
+  if(file.size<1||file.size>52428800||!allowed.includes(file.type)){say('productMsg','সমর্থিত PDF, JPG, PNG, WEBP, MP3, MP4, TXT বা CSV ফাইল দিন; সর্বোচ্চ ৫০ MB।');return;}
+ }
+ const payload={seller_id:user.id,title,slug:slug(title),summary,description:$('productDescription').value,category:$('productCategory').value.trim(),price_minor:Math.round(price*100),delivery_type:deliveryType,status:deliveryType==='digital_file'?'draft':'pending_review'};
+ if(deliveryType==='digital_file'){
+  const {data,error}=await db.from('products').insert(payload).select('id').single();
+  if(error){say('productMsg','ডিজিটাল পণ্যের Draft তৈরি হয়নি: '+error.message);return;}
+  say('productMsg','Draft তৈরি হয়েছে। ফাইল এখন সার্ভারে যাচাই হচ্ছে; সফল হলে Admin পর্যালোচনায় যাবে।');
+  await uploadProductFile(data.id,'productFile');
+  return;
+ }
+ const {error}=await db.from('products').insert(payload);
+ say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
+ if(!error)await loadAccountActivity();
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
