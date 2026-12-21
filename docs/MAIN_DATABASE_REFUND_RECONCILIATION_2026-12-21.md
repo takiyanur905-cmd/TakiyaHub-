@@ -90,7 +90,7 @@ The existing full-schema refund runtime scenario uses a commission/revenue credi
 
 ### Verification boundary
 
-The zero-commission fixture and product-level refund entitlement runtime tests passed in CI run `50826195543` on commit `df26725f636308247b6e1bf5baaf855d003f4d97`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
+The Main catalog compatibility fixture, Seller NET payment runtime, product-level refund entitlement tests, payout lifecycle, and concurrent refund/payout tests all passed in CI run `50829780788` on commit `31a54c8c9acb83a4d3fb7c0655aacda79c7f2f4d`. Main database remains read-only; no production migration, merge, deploy, payment, or payout was performed.
 
 ## User policy confirmation and product-level entitlement runtime coverage — 2026-12-21
 
@@ -126,7 +126,7 @@ This closes a test-coverage gap: prior release assertions checked function sourc
 
 ### Remaining release blocker
 
-The exact first 16 Main historical migration SQL sources remain unavailable. The current connected tool surface exposes no backup/export retrieval operation. A read-only catalog fingerprint query and snapshot have now been captured and run against Main; the reviewed disposable schema fixture is still pending. It must preserve provenance and must not be represented as a historical migration replay. The entitlement runtime test passed on a disposable database built from the branch's canonical migrations 001–011. It does not resolve the missing Main migration-lineage blocker or prove exact replay of Main's historical schema.
+The exact first 16 Main historical migration SQL sources and the legacy game-wallet cleanup SQL remain unavailable. The connected tool surface exposes no backup/export retrieval operation. The disposable marketplace compatibility fixture passed CI, but it is not a full historical replay and does not remove the provenance blocker. It must remain clearly labelled as a catalog-derived compatibility fixture. The entitlement runtime test passed on a disposable database built from the branch's canonical migrations 001–011. It does not resolve the missing Main migration-lineage blocker or prove exact replay of Main's historical schema.
 
 
 ## Invalid admin refund decision guard — 2026-12-21
