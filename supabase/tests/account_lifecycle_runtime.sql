@@ -18,7 +18,7 @@ update public.profiles set is_active=false
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $ begin
+do $lifecycle$ begin
   begin
     update public.profiles set is_active=true where id=auth.uid();
     raise exception 'Customer unexpectedly changed their own account status';
@@ -28,7 +28,7 @@ do $ begin
   if (select is_active from public.profiles where id=auth.uid()) is distinct from false then
     raise exception 'Customer account status changed without Admin approval';
   end if;
-end $;
+end $lifecycle$;
 select public.request_account_reactivation('Please restore my account access');
 
 -- A customer cannot perform Admin actions.
