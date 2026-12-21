@@ -99,3 +99,27 @@ Production may be considered only after all are true:
 - [ ] Legal, privacy, consumer, tax, and payment-provider requirements for the operating jurisdiction are reviewed.
 
 Until every applicable box has evidence, status remains **NOT RELEASED**. Do not advertise the marketplace as payment-ready or accept real customer funds.
+
+
+## 8. Canonical primary-project catch-up (read-only inventory 2026-12-21)
+
+The canonical primary project is `botosranvfrifjfudbtc`. Its live migration history already contains Marketplace migrations 001–012. **Do not re-run migrations 001–012** and do not reset, drop, or recreate the project. The separate legacy Staging project (`gfayftyjrbpxnajxtcve`) is not schema-compatible with this Main-schema release and must not be treated as the staging target.
+
+Current branch artifacts and order:
+1. `supabase/migrations/20261221000100_seller_net_payable_accounting.sql` — migration 013; forward-only Seller NET posting correction. It must be applied after live migrations 001–012.
+2. `supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql` — refund request/review/completion ledger lifecycle draft. It targets the schema after migration 013 and remains a draft, not an active migration.
+3. `supabase/ops/drafts/product_storage_mime_allowlist_2026-12-21.sql` — private product bucket MIME metadata and product-file row constraint. It remains a draft.
+4. `supabase/ops/drafts/delivery_evidence_eligibility_2026-12-21.sql` — order-item delivery snapshot and evidence design. It remains a draft and needs a separate policy/security review before any activation. Digital delivery stays disabled.
+
+Before any production execution:
+- Obtain a dedicated, schema-compatible staging project; the currently known legacy Staging project is not suitable.
+- Apply the exact branch commit to staging in a disposable/recoverable environment, then run all SQL runtime, concurrency, RLS and Storage tests against that database.
+- Inspect the complete SQL diff and verify every referenced table, constraint, policy, RPC signature, grant and dependency against the live schema inventory.
+- Take a fresh recoverable production backup/export and verify a restore procedure before changing production. Record backup time, target project ref, migration checksums, operator, and rollback decision owner.
+- Confirm the active project ref in the SQL session immediately before execution. Stop if it is not exactly `botosranvfrifjfudbtc`.
+- Apply only the reviewed forward migration/drafts in the agreed order, one transaction/file at a time where supported. Stop on any error; never mark a migration applied manually to bypass an error.
+- Run database Release Gate assertions, inspect migration history, table/column/index/constraint/function/grant/RLS inventories, and compare before/after row counts. Do not proceed if unexpected rows or objects change.
+- The MIME metadata change alone does not validate uploaded file bytes. Keep digital upload/download disabled until server-side content-signature validation and private Storage API tests pass.
+- Keep refund UI disabled until the refund schema is present, RPC authorization is reviewed, and real authenticated customer/Admin tests pass. Keep refund completion disabled until provider execution, evidence verification, second-admin controls, and accounting reconciliation are independently approved.
+
+**Authorization boundary:** Prior permission to continue repository work or merge/deploy does not authorize production database DDL. No production migration, Auth-user creation, provider connection, payment/refund/payout, paid service, or production deployment may be initiated without the corresponding explicit approval. A generic “continue” is not approval to alter the canonical production database.
