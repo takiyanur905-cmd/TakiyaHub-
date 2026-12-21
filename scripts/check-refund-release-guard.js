@@ -40,6 +40,11 @@ if (!/update\s+public\.orders\s+set\s+status\s*=\s*'refunded'/i.test(sql)) {
   failures.push('full refund must move the order to refunded and preserve lifecycle consistency');
 }
 
+if (!/timezone\('Asia\/Dhaka',\s*now\(\)\)[\s\S]*?interval '7 days'/i.test(sql) ||
+    !/Refund request deadline has passed/.test(sql)) {
+  failures.push('refund requests must enforce the inclusive seven-calendar-day Asia/Dhaka deadline');
+}
+
 if (!/order_item_id\s+uuid\s+not null/i.test(sql) ||
     !/p_order_item_id\s+uuid/i.test(sql) ||
     !/rr\.order_item_id\s*=\s*oi\.id/i.test(sql)) {
