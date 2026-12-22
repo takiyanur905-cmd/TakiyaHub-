@@ -51,6 +51,7 @@ do $rpc_security_contract$
 declare
   v_signature text;
   v_oid oid;
+  v_is_definer boolean;
   v_config text[];
 begin
   foreach v_signature in array array[
@@ -60,9 +61,9 @@ begin
     'public.complete_account_deletion(uuid,uuid)'
   ] loop
     v_oid := v_signature::regprocedure;
-    select prosecdef,proconfig into strict v_config
+    select prosecdef,proconfig into strict v_is_definer,v_config
       from pg_catalog.pg_proc where oid=v_oid;
-    if (select prosecdef from pg_catalog.pg_proc where oid=v_oid) then
+    if v_is_definer then
       raise exception 'Worker RPC must remain SECURITY INVOKER: %',v_signature;
     end if;
     if not coalesce(v_config,'{}') @> array['search_path=""'] then
