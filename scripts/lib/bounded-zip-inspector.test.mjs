@@ -282,6 +282,10 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     "<document>text</document>trailing",
     "<document><!-- invalid -- comment --></document>",
     "<document><![CDATA[unterminated</document>",
+    "<?xml?><document/>",
+    "<?xml version=\"1.1\"?><document/>",
+    "<?XML version=\"1.0\"?><document/>",
+    "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><document/>",
   ];
   for (const xml of malformed) {
     const archive=zip([
@@ -291,7 +295,7 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     ]);
     await assert.rejects(
       ()=>inspectZipContainer(archive,"docx"),
-      /malformed|mismatched|multiple XML root|unquoted|unterminated XML attribute|invalid less-than in XML attribute|duplicate XML attribute|undeclared XML entity|invalid XML character|text outside|CDATA|incomplete XML/
+      /malformed|mismatched|multiple XML root|unquoted|unterminated XML attribute|invalid less-than in XML attribute|duplicate XML attribute|undeclared XML entity|invalid XML character|text outside|CDATA|incomplete XML|invalid XML declaration/
     );
   }
 });
