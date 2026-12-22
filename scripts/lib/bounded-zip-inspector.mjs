@@ -9,6 +9,7 @@ const LIMITS = Object.freeze({
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const encoder = new TextEncoder();
+const MAX_XML_DEPTH = 256;
 const SIG = Object.freeze({ local: 0x04034b50, central: 0x02014b50, eocd: 0x06054b50 });
 
 function fail(message) { throw new Error(`ZIP rejected: ${message}`); }
@@ -210,7 +211,10 @@ function assertWellFormedXml(xml) {
       }
       if (!selfClosing && xml[i - 1] !== ">") fail("unterminated XML start element");
       if (!stack.length && ++roots > 1) fail("multiple XML root elements");
-      if (!selfClosing) stack.push(opening);
+      if (!selfClosing) {
+        if (stack.length >= MAX_XML_DEPTH) fail("XML nesting depth exceeds limit");
+        stack.push(opening);
+      }
       continue;
     }
     const start = i;
