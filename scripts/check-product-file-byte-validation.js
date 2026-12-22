@@ -103,6 +103,10 @@ if (!parser.includes('export async function inspectZipContainer') ||
     !parser.includes('maxArchiveBytes: 50 * 1024 * 1024')) {
   throw new Error('Shared ZIP inspector export or hard archive limit is missing');
 }
+if (!parser.includes('const namePattern = /[A-Za-z_][A-Za-z0-9_.:-]*/y;') ||
+    parser.includes('namePattern.exec(xml.slice(i))')) {
+  throw new Error('XML name scanner must avoid copying the remaining XML for every token');
+}
 if (edge.includes('await inspectZipContainer(bytes, archiveKind, {\\\\n')) {
   throw new Error('Edge ZIP parser invocation contains a literal escaped newline');
 }
