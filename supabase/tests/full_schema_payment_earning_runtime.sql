@@ -79,6 +79,35 @@ begin
  if (select commission_minor from public.orders where id='71000000-0000-0000-0000-000000000001')<>20001 then
    raise exception 'commission snapshot missing from order';
  end if;
+
+ -- Per-item Seller NET snapshots must equal each item line under the initial 0% policy.
+ if exists (
+   select 1 from public.order_items
+    where order_id='71000000-0000-0000-0000-000000000001'
+      and seller_net_minor is distinct from line_total_minor
+ ) then
+   raise exception 'paid order item Seller NET snapshot does not equal its line total';
+ end if;
+ if exists (
+   select 1 from public.order_items
+    where order_id='71000000-0000-0000-0000-000000000002'
+      and seller_net_minor is not null
+ ) then
+   raise exception 'pending order unexpectedly has a Seller NET snapshot';
+ end if;
+ if exists (
+   select 1
+     from public.order_items oi
+     left join public.ledger_accounts la
+       on la.seller_id=oi.seller_id and la.account_type='liability'
+     left join public.ledger_entries le
+       on le.account_id=la.id and le.transaction_id=v_tx
+    where oi.order_id='71000000-0000-0000-0000-000000000001'
+    group by oi.seller_id
+   having coalesce(sum(le.credit_minor-le.debit_minor),0)<>sum(oi.seller_net_minor)
+ ) then
+   raise exception 'item Seller NET snapshots do not reconcile to seller ledger credits';
+ end if;
 end $$;
 
 -- Exact retry returns the original payment ID and cannot duplicate the journal.
@@ -92,7 +121,31 @@ begin
   'test-provider','PAYMENT-EARNING-0001',20001,20001,'BDT'
  );
  if v_retry is distinct from v_original then raise exception 'idempotent retry returned a different payment ID'; end if;
+ if exists (
+   select 1 from public.order_items
+    where order_id='71000000-0000-0000-0000-000000000001'
+      and seller_net_minor is distinct from line_total_minor
+ ) then
+   raise exception 'idempotent payment retry changed item Seller NET snapshots';
+ end if;
 end $$;
+
+-- A paid order's item Seller NET snapshots cannot be rewritten, even by service_role.
+do $ declare v_message text;
+begin
+ begin
+  update public.order_items
+     set seller_net_minor=seller_net_minor-1
+   where order_id='71000000-0000-0000-0000-000000000001'
+     and seller_net_minor>0;
+  raise exception 'TEST FAILED: paid item Seller NET snapshot was mutable';
+ exception when others then
+  get stacked diagnostics v_message=message_text;
+  if v_message <> 'Order item Seller NET snapshot is immutable' then
+    raise exception 'TEST FAILED: unexpected snapshot immutability error: %',v_message;
+  end if;
+ end;
+end $;
 
 -- Same provider reference with different amount must fail closed.
 do $$ begin
