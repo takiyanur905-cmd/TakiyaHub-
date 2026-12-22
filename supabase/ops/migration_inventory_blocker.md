@@ -1,6 +1,6 @@
 # TakiyaHub live Marketplace schema and migration reconciliation
 
-**Status: Historical inventory only; not a valid current-project migration baseline.** The 2026-12-21 inventory below references project `botosranvfrifjfudbtc`, which was not present in the connected TakiyaHub organization inventory checked on 2026-12-22. The connected organization instead listed active project `sgtxegownblxckdxlmbs` in `ap-southeast-1`. Do not assume migrations 001–014 are applied to that project. Re-read its migration history and schema before any future change. No production DDL is authorized by this document.
+**Status: Historical inventory only; not a valid current-project migration baseline.** The 2026-12-21 inventory below references project `botosranvfrifjfudbtc`, which was not present in the connected TakiyaHub organization inventory checked on 2026-12-22. The connected organization instead listed active project `sgtxegownblxckdxlmbs` in `ap-southeast-1`. Do not assume migrations 001–014 are applied to that project. A fresh read-only `list_migrations` on the current project on 2026-12-22 returned 16 versions (listed below). Re-read migration history and schema again before any future change. No production DDL is authorized by this document.
 
 ## Canonical project identity
 - Project: TakiyaHub
@@ -18,6 +18,29 @@ The historical project ref `botosranvfrifjfudbtc` was recorded as containing Mar
 - Seller NET payable accounting (013), product Storage MIME metadata allowlist (014)
 
 **Do not replay any migration already recorded on the current project's migration history.** The prior 001–014 observation belongs to the historical project ref above. Reconcile the current project's exact migration history and schema first. Branch migrations 015–016 and the Main-schema refund lifecycle remain unapproved drafts; do not apply them to Live.
+
+## Current connected-project migration inventory (read-only, 2026-12-22)
+The connected project `sgtxegownblxckdxlmbs` returned these 16 applied migration records:
+- `20261221230508` core_marketplace
+- `20261221230510` security_hardening
+- `20261221230512` orders_delivery_ledger
+- `20261221230514` admin_order_operations
+- `20261221230516` seller_order_view
+- `20261221230518` admin_bootstrap_guard
+- `20261221230520` storage_object_approval_guard
+- `20261221230522` seller_payable_summary
+- `20261221230524` seller_payout_requests
+- `20261221230534` seller_payout_maker_checker
+- `20261221230536` profiles_self_update_column_grants
+- `20261221230538` seller_application_legal_documents
+- `20261221230542` seller_net_payable_accounting
+- `20261221230544` product_storage_mime_allowlist
+- `20261221230546` seller_application_live_object_guard
+- `20261221230549` product_listing_live_object_guard
+
+This is a point-in-time migration ledger observation, not proof that every current schema object matches the repository. Do not replay these versions or infer that draft migrations are applied. A current catalog/policy comparison remains required before any schema operation.
+
+A current Storage policy inspection also found that `takiyah_private_read` calls the one-argument folder-level `can_read_digital_product_file(text)` predicate. It does not bind buyer read authorization to the exact `product_files.object_path`. The exact-object and item-refund-aware replacement is still a review draft in PR #40; it has not been applied to Live. Keep buyer digital-file transfer disabled.
 
 ## Live schema inventory
 The historical read-only catalog inspection of `botosranvfrifjfudbtc` recorded 14 Marketplace tables in `public`:
