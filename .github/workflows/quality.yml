@@ -34,6 +34,7 @@ jobs:
           node --check scripts/check-combined-refund-delivery-draft.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
+          bash -n scripts/test-account-deletion-worker-lease.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/browser-smoke.js
           node --check scripts/check-payout-legacy-preflight.js
@@ -182,6 +183,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
+      - name: Apply account deletion worker lease draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/account_deletion_worker_lease_2026-12-22.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -220,6 +225,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_lifecycle_runtime.sql
+      - name: Run concurrent account deletion worker lease regression
+        run: bash scripts/test-account-deletion-worker-lease.sh
+      - name: Run account deletion worker lease renewal runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_lease_renewal_runtime.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
