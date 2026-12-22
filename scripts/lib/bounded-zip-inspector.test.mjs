@@ -79,6 +79,14 @@ test("requires the main content type override to name the actual main part", asy
     await assert.rejects(()=>inspectZipContainer(archive,"docx"),/unexpected Office package content type or main part name/);
   }
 });
+test("rejects duplicate Office main-part content type overrides", async()=>{
+  const archive=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/document.xml" ContentType="application/xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(archive,"docx"),/exactly one main-part content type override/);
+});
 test("requires one internal root officeDocument relationship to the actual main part", async()=>{
   const base=[
     {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
