@@ -160,7 +160,7 @@ test("rejects directory entries carrying non-empty data", async()=>{
   const archive = zip([{name:"folder/",data:"not a directory"}]);
   await assert.rejects(
     ()=>inspectZipContainer(archive,"docx"),
-    /directory entry contains file data/
+    /directory entry must not contain compressed data/
   );
 });
 test("rejects deflate-only option flags on stored entries", async()=>{
