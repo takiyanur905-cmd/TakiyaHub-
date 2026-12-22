@@ -96,7 +96,7 @@ for (const x of [
 if (!edge.includes('readBodyBounded(req.body, 1024)') ||
     !validation.includes('export async function readBodyBounded') ||
     !validation.includes('reader.cancel()') || !validation.includes('total > maxBytes') ||
-    edge.includes('await req.text()')) {
+    edge.includes('await req.text()') || !edge.includes('Request body too large\", 413, allowedOrigin')) {
   throw new Error('Edge validator must use the shared streaming reader and cancel oversized request bodies before buffering');
 }
 const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
