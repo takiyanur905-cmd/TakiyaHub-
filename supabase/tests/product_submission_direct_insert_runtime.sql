@@ -5,8 +5,27 @@
 
 do $acl$
 begin
-  if not has_table_privilege('authenticated','public.products','INSERT') then
-    raise exception 'authenticated lacks INSERT privilege required by the seller product form';
+  if has_table_privilege('authenticated','public.products','INSERT') then
+    raise exception 'authenticated unexpectedly has broad table-level INSERT on products';
+  end if;
+  if not has_column_privilege('authenticated','public.products','seller_id','INSERT')
+     or not has_column_privilege('authenticated','public.products','title','INSERT')
+     or not has_column_privilege('authenticated','public.products','slug','INSERT')
+     or not has_column_privilege('authenticated','public.products','summary','INSERT')
+     or not has_column_privilege('authenticated','public.products','description','INSERT')
+     or not has_column_privilege('authenticated','public.products','category','INSERT')
+     or not has_column_privilege('authenticated','public.products','price_minor','INSERT')
+     or not has_column_privilege('authenticated','public.products','delivery_type','INSERT')
+     or not has_column_privilege('authenticated','public.products','status','INSERT') then
+    raise exception 'authenticated lacks a required product-submission column privilege';
+  end if;
+  if has_column_privilege('authenticated','public.products','id','INSERT')
+     or has_column_privilege('authenticated','public.products','currency','INSERT')
+     or has_column_privilege('authenticated','public.products','rejection_note','INSERT')
+     or has_column_privilege('authenticated','public.products','published_at','INSERT')
+     or has_column_privilege('authenticated','public.products','created_at','INSERT')
+     or has_column_privilege('authenticated','public.products','updated_at','INSERT') then
+    raise exception 'authenticated has an unexpected server-managed product INSERT column privilege';
   end if;
   if has_table_privilege('authenticated','public.products','UPDATE') then
     raise exception 'authenticated unexpectedly has table-level UPDATE on products';
