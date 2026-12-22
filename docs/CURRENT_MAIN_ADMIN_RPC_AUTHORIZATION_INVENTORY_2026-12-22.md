@@ -12,7 +12,7 @@ The inventory below is based on `app.js` RPC call sites and the current migratio
 
 | RPC | Frontend purpose | Authorization boundary evidenced in source | Role-model implication |
 |---|---|---|---|
-| `apply_as_seller(text,text,text,text)` | Submit seller application | Authenticated caller; function derives applicant identity from session | Customer self-service; no admin privilege |
+| `apply_as_seller(text,text,text,text,text,text)` | Submit seller application | Authenticated caller; function derives applicant identity from session | Customer self-service; no admin privilege |
 | `review_seller_application(uuid,boolean,text)` | Approve/reject seller application | `is_admin()` in privileged function | Seller-operations/admin permission |
 | `review_product_listing(uuid,boolean,text)` | Approve/reject product listing | `is_admin()` in privileged function | Content/catalog moderation permission |
 | `admin_advance_order(uuid,order_status,text)` | Advance order status | `is_admin()`; constrained transition and actor-attributed status event | Order-operations permission |
