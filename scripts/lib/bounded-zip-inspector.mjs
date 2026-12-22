@@ -363,6 +363,11 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     if (((unixMode & 0xf000) === 0xa000) || ((unixMode & 0xf000) !== 0 && (unixMode & 0xf000) !== 0x8000 && (unixMode & 0xf000) !== 0x4000)) {
       fail("symlink or special file entry is forbidden");
     }
+    const unixType = unixMode & 0xf000;
+    const directoryName = name.endsWith("/");
+    if ((unixType === 0x4000 && !directoryName) || (unixType === 0x8000 && directoryName)) {
+      fail("ZIP filename and Unix file type disagree");
+    }
     if (size > limits.maxEntryBytes || compressed > limits.maxArchiveBytes) fail("entry exceeds size limit");
     if (size > 0 && (compressed === 0 || size / compressed > limits.maxCompressionRatio)) fail("compression ratio exceeds limit");
     total += size;
