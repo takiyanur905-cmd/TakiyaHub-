@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { AccountDeletionLeaseLostError, isAlreadyAbsentAuthUserError, removeAccountStorageFiles } from "./cleanup.ts";
+import { AccountDeletionLeaseLostError, ensureAuthUserSoftDeleted, removeAccountStorageFiles } from "./cleanup.ts";
 
 function corsFor(req: Request): Record<string, string> | null {
   const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/, "");
@@ -161,17 +161,16 @@ Deno.serve(async (req: Request) => {
     }
 
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-    const existing = await admin.auth.admin.getUserById(request.user_id);
-    // The Auth lookup is asynchronous; re-check ownership before the destructive Auth delete.
+    // The Auth lookup is asynchronous; re-check ownership before destructive deletion.
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-    const authUserDeletedAt = (existing.data?.user as ({ deleted_at?: string | null } | undefined))?.deleted_at;
-    if (existing.data?.user && !authUserDeletedAt) {
-      const removed = await admin.auth.admin.deleteUser(request.user_id, true);
-      if (removed.error && !isAlreadyAbsentAuthUserError(removed.error)) {
-        return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
-      }
-    } else if (existing.error && existing.error.status !== 404) {
-      return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
+    try {
+      await ensureAuthUserSoftDeleted(
+        () => admin.auth.admin.getUserById(request.user_id),
+        () => admin.auth.admin.deleteUser(request.user_id, true),
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Auth deletion must be retried";
+      return Response.json({ error: message }, { status: 503, headers: cors });
     }
 
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
