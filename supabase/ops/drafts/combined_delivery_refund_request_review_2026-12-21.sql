@@ -748,7 +748,7 @@ revoke all on function public.admin_review_order_refund(uuid,text,text)
 grant execute on function public.admin_review_order_refund(uuid,text,text)
   to authenticated;
 revoke all on function public.admin_complete_order_refund(uuid,text,text,text)
-  from public,anon,authenticated;
+  from public,anon,authenticated,service_role;
 -- Intentionally no EXECUTE grant for admin_complete_order_refund. The function body also fails closed.
 
 commit;
