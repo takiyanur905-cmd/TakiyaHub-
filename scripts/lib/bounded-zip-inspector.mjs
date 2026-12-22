@@ -40,7 +40,7 @@ function safePath(name) {
       /^[a-zA-Z]:/.test(name) || parts.some((part, index) =>
         part === "." || part === ".." || (part === "" && index !== parts.length - 1) ||
         part.includes(":") || /[. ]$/.test(part) ||
-        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(part))) {
+        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(part.normalize("NFKC")))) {
     fail("unsafe archive path");
   }
   if (name.normalize("NFC") !== name) fail("non-canonical Unicode path");
