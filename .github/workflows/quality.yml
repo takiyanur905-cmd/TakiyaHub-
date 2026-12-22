@@ -17,6 +17,7 @@ jobs:
           node --check app.js
           node --check config.js
           node --check scripts/check.js
+          node --check scripts/check-pages-artifact.js
           node --check scripts/check-storage-contract.js
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
@@ -34,6 +35,12 @@ jobs:
           node --check scripts/check-payout-runtime-coverage.js
       - name: Check frontend DOM references
         run: node scripts/check.js
+      - name: Check GitHub Pages public artifact
+        run: |
+          mkdir -p _site
+          cp index.html app.js config.js _site/
+          node scripts/check-pages-artifact.js
+          rm -rf _site
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
       - name: Check payout maker-checker draft contract
