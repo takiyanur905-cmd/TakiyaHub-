@@ -33,9 +33,9 @@ insert into storage.objects(id,bucket_id,name,metadata) values
   '72000000-0000-0000-0000-000000000041/storage-a.pdf',
   '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
- product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+ product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
- '72000000-0000-0000-0000-000000000041',
+ '72000000-0000-0000-0000-000000000041','takiya-product-files',
  '72000000-0000-0000-0000-000000000041/storage-a.pdf',
  'storage-a.pdf','application/pdf',1024,'11000000-0000-0000-0000-000000000004'
 );
@@ -62,9 +62,9 @@ insert into storage.objects(id,bucket_id,name,metadata) values
   '72000000-0000-0000-0000-000000000042/storage-b.pdf',
   '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
- product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+ product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
- '72000000-0000-0000-0000-000000000042',
+ '72000000-0000-0000-0000-000000000042','takiya-product-files',
  '72000000-0000-0000-0000-000000000042/storage-b.pdf',
  'storage-b.pdf','application/pdf',1024,'11000000-0000-0000-0000-000000000005'
 );
