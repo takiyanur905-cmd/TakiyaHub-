@@ -36,11 +36,11 @@ const malformedSql = actual.filter(name => {
 
 if (missing.length || extra.length || malformedSql.length) {
   console.error('MIGRATION RELEASE GATE: BLOCKED');
-  if (missing.length) console.error('Missing reviewed migrations:', missing.join(', '));
-  if (extra.length) console.error('Unreviewed/legacy SQL migrations:', extra.join(', '));
+  if (missing.length) console.error('Missing expected migrations:', missing.join(', '));
+  if (extra.length) console.error('Unexpected SQL migrations outside the expected inventory:', extra.join(', '));
   if (malformedSql.length) console.error('Malformed or unbalanced SQL function delimiters:', malformedSql.join(', '));
   console.error('Do not apply migrations until Supabase migration history and live schema are reconciled.');
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed twenty-file allowlist.');
+console.log('Migration inventory matches the expected twenty-file list. This check does not establish independent review or hosted migration reconciliation.');
