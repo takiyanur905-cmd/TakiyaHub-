@@ -68,7 +68,7 @@ for (const x of [
 // Edge runtime adversarial evidence is available.
 for (const x of [
   'import { inspectZipContainer } from "../_shared/bounded-zip-inspector.mjs";',
-  'await inspectZipContainer(bytes, archiveKind)',
+  'await inspectZipContainer(bytes, archiveKind, {',\n  'maxArchiveBytes: 20 * 1024 * 1024',\n  'maxEntries: 128',\n  'maxEntryBytes: 8 * 1024 * 1024',\n  'maxTotalBytes: 20 * 1024 * 1024',\n  'maxCompressionRatio: 50',
   'Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true"',
   '"application/vnd.openxmlformats-officedocument.wordprocessingml.document"',
   '"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"',
