@@ -1,10 +1,10 @@
 const fs = require('node:fs');
 const app = fs.readFileSync('app.js','utf8');
 const html = fs.readFileSync('index.html','utf8');
-const sql = fs.readFileSync('supabase/migrations/20261222000100_account_lifecycle_controls.sql','utf8');
+const sql = fs.readFileSync('supabase/ops/drafts/20261222000100_account_lifecycle_controls.sql.draft','utf8');
 const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
-const leaseSql = fs.readFileSync('supabase/migrations/20261222000200_account_deletion_worker_lease.sql','utf8');
-const clientWriteSql = fs.readFileSync('supabase/migrations/20261222000500_account_lifecycle_client_write_privileges.sql','utf8');
+const leaseSql = fs.readFileSync('supabase/ops/drafts/20261222000200_account_deletion_worker_lease.sql.draft','utf8');
+const clientWriteSql = fs.readFileSync('supabase/ops/drafts/20261222000500_account_lifecycle_client_write_privileges.sql.draft','utf8');
 const clientWriteTest = fs.readFileSync('supabase/tests/account_lifecycle_client_write_privileges_runtime.sql','utf8');
 const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const requestRpcSection=sql.slice(sql.indexOf('create or replace function public.request_account_reactivation'),sql.indexOf('create or replace function public.cancel_account_deletion'));
