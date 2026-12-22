@@ -101,15 +101,20 @@ begin
    raise exception 'migration did not backfill historical paid order item Seller NET snapshot';
  end if;
  if exists (
+   with item_totals as (
+     select seller_id,sum(seller_net_minor)::bigint as seller_net
+       from public.order_items
+      where order_id='71000000-0000-0000-0000-000000000001'
+      group by seller_id
+   )
    select 1
-     from public.order_items oi
+     from item_totals it
      left join public.ledger_accounts la
-       on la.seller_id=oi.seller_id and la.account_type='liability'
+       on la.seller_id=it.seller_id and la.account_type='liability'
      left join public.ledger_entries le
        on le.account_id=la.id and le.transaction_id=v_tx
-    where oi.order_id='71000000-0000-0000-0000-000000000001'
-    group by oi.seller_id
-   having coalesce(sum(le.credit_minor-le.debit_minor),0)<>sum(oi.seller_net_minor)
+    group by it.seller_id,it.seller_net
+   having coalesce(sum(le.credit_minor-le.debit_minor),0)<>it.seller_net
  ) then
    raise exception 'item Seller NET snapshots do not reconcile to seller ledger credits';
  end if;
