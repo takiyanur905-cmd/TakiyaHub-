@@ -6,7 +6,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration template: `config.js`.
 - Active Marketplace migrations are in `supabase/migrations/`. Historical game/demo-wallet migrations are preserved under `supabase/legacy_migrations/` and are not part of the active Marketplace chain.
 - Core schema, RLS, orders, private delivery, ledger, admin operations, seller views, bootstrap guard, storage approval, seller payable, payout requests, maker-checker, profile grants, seller legal documents, Seller NET accounting, and product Storage MIME metadata are represented by migrations 001–014.
-- Migration 015 and 016 add live private-object guards for seller applications and product listings. They remain branch-only and are **not applied to the canonical primary project**.
+- Migrations 015–016 add live private-object guards for seller applications and product listings; migration 017 adds audited account lifecycle controls. These migrations are present on Main but remain **not applied to the canonical primary project**.
 - First-admin runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (read-only).
 - SQL verification and release assertions: `supabase/tests/`; CI definitions: `.github/workflows/` and `scripts/check.js`.
@@ -27,28 +27,30 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Refund requests apply to individual order items. Settled refund revokes entitlement only for the refunded item; other products in the same order retain access.
 - These approved policies do not mean provider-connected refund execution is ready. Refund completion, payout settlement execution, and digital-file transfer remain disabled/fail-closed until all relevant release gates pass.
 
-## Canonical project and migration state (verified 2026-12-21)
+## Canonical project and migration state (last inventory dated 2026-12-21)
 - Canonical primary Supabase project: `botosranvfrifjfudbtc` (TakiyaHub). Do not use Takiya Win resources.
-- The primary project's migration history contains Marketplace migrations 001–014. **Do not replay migrations 001–014.**
-- Branch migrations 015–016 are not applied to primary Live.
+- The last recorded primary-project migration history contains Marketplace migrations 001–014. **Do not replay migrations 001–014.** Reconfirm live history before any future operation.
+- Main migrations 015–017 are repository code only and are not approved/applied to the canonical primary project.
 - The older project `gfayftyjrbpxnajxtcve` is a legacy schema generation and is not a compatible staging target.
-- The primary project's schema inventory and limitations are documented in `supabase/ops/migration_inventory_blocker.md`. This is a read-only inventory, not proof of hosted Auth, Storage, or browser journeys.
+- The primary project's schema inventory and limitations are documented in `supabase/ops/migration_inventory_blocker.md`. This is a dated read-only inventory, not proof of current hosted Auth, Storage, or browser journeys.
 
-## CI and pull request status (2026-12-21)
-- PR #4, Seller NET accounting and release gates, was merged to Main (merge commit `b9adac7cb26389e5362400e8e2f8176ba4321af5`). Main push workflow #1563 passed all 7 jobs.
-- PR #6, post-merge release status documentation, remains Draft/Open and unmerged. Its recorded CI completed 8/8 checks successfully.
+## CI and pull request status (2026-12-22)
+- Account lifecycle controls PR #34 is merged to Main as `fa4cf87c94ac428941d69ae5ed2c151106b93024`.
+- Exact-main workflow run [50976723862](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50976723862) passed all 7 jobs for that code merge, including full-schema PostgreSQL Release Gate and browser smoke.
+- The later post-merge checkpoint documentation is commit `989ce7801dc6c7ffb825d05ed278160fc4635a51`; it is documentation-only and no CI run is claimed for that commit.
 - Local browser smoke uses a mocked Supabase client. Disposable PostgreSQL tests use temporary databases. Neither proves hosted Auth/email/JWT, real Storage API behavior, deployed-domain browser behavior, provider transactions, backup restore, or independent external review.
 - Do not report TakiyaHub as released or 100% complete until every applicable Release Gate has evidence.
 
 ## Release blockers
-1. Dedicated schema-compatible hosted staging project. The known legacy staging project is incompatible. Do not create a new project or incur costs without explicit approval and cost disclosure.
-2. Hosted Auth lifecycle: signup, confirmation email, login/logout/session refresh, password recovery, and customer/seller/admin isolation with authorized synthetic accounts.
-3. Private Storage runtime: upload/download, cross-seller denial, content-signature validation, MIME/size restrictions, signed URL expiry/revocation.
-4. Deployed desktop/mobile browser smoke, including direct-route refresh, against a verified public deployment URL.
-5. Provider selection and written marketplace eligibility, BDT fees, refund/dispute/settlement terms; sandbox webhook, idempotency, refund and reconciliation tests.
-6. Full off-site backup and verified restore. A schema dump or targeted snapshot is not a full backup.
-7. Independent security and accounting review, including SECURITY DEFINER authorization paths and Seller NET/refund/payout reconciliation.
-8. Production deployment, migrations and activation only after separate explicit approval and a documented rollback plan.
+The external acceptance register is EXT-01 through EXT-08 in `docs/POST_MERGE_RELEASE_CHECKPOINT_2026-12-22.md`. In summary:
+1. Dedicated schema-compatible hosted staging project and migration/schema crosswalk.
+2. Hosted Auth lifecycle, real email delivery, and role-isolation evidence.
+3. Real private Storage API and byte-signature validation.
+4. Verified non-production deployment URL and desktop/mobile browser journeys.
+5. Provider eligibility, sandbox webhooks, refund/payout lifecycle, and ledger reconciliation.
+6. Encrypted off-site backup and verified restore.
+7. Independent security/accounting review against the exact release commit.
+8. Production migration plan, backup/rollback, maintenance window, and separate explicit approval.
 
 ## Operational safety
 - No real funds, provider connection, Auth-user creation, production DDL, paid service, deployment, refund completion, payout execution, or digital-file transfer without the corresponding separate approval.
