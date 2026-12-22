@@ -327,7 +327,16 @@ function validateEpub(entries, records, methodByName) {
   if (rootElementLocalName(container) !== "container") fail("invalid EPUB container root");
   const match = xmlWithoutTrivia(container).match(/<rootfile\b[^>]*\bfull-path=["']([^"']+)["']/i);
   if (!match) fail("EPUB package document is missing");
-  const packagePath = safePath(match[1]);
+  // EPUB full-path is a URI path, not a raw ZIP member name. Decode it
+  // before path validation and lookup so percent-encoded traversal, separators,
+  // or platform-specific path characters cannot bypass safePath().
+  let decodedPackagePath;
+  try { decodedPackagePath = decodeURIComponent(match[1]); }
+  catch { fail("invalid EPUB package document URI"); }
+  if (decodedPackagePath.includes("?") || decodedPackagePath.includes("#")) {
+    fail("EPUB package document URI must not contain query or fragment");
+  }
+  const packagePath = safePath(decodedPackagePath);
   const pkg = xmlText(requireEntry(entries, packagePath));
   if (rootElementLocalName(pkg) !== "package") fail("invalid EPUB package document");
   for (const name of entries.keys()) {
