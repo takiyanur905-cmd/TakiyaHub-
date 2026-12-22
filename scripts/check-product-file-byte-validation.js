@@ -107,8 +107,8 @@ for (const x of [
   'macro-enabled', 'nested archives', 'malformed or overlapping central directories',
   'No malware-free claim',
 ]) if (!archivePolicy.includes(x)) throw new Error('Archive acceptance policy missing: '+x);
-const allowedBlock = validation.match(/export const ALLOWED = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
-if (!allowedBlock) throw new Error('Cannot locate trusted MIME allowlist');
+const allowedBlock = validation.split('export const ALLOWED = new Set([')[1]?.split(']);')[0];
+if (typeof allowedBlock !== 'string') throw new Error('Cannot locate trusted MIME allowlist');
 for (const forbidden of [
   'application/zip',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
