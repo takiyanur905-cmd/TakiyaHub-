@@ -79,6 +79,19 @@ test("rejects Windows device names, alternate streams, and trailing dot or space
     );
   }
 });
+test("rejects Unicode case-folding path collisions", async()=>{
+  for (const names of [
+    ["Stra\\u00dfe.txt", "STRASSE.txt"],
+    ["\\u03a3igma.txt", "\\u03c2igma.txt"],
+    ["folder/\\ufb03le.txt", "folder/FFIle.txt"],
+  ]) {
+    await assert.rejects(
+      ()=>inspectZipContainer(zip(names.map(name=>({name,data:"x"}))),"docx"),
+      /duplicate normalized or case-colliding path|case-colliding ZIP path component/
+    );
+  }
+});
+
 test("rejects case-colliding duplicate names", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([
     {name:"[Content_Types].xml",data:"x"},{name:"[content_types].xml",data:"y"}
