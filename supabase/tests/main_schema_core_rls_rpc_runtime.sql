@@ -162,6 +162,24 @@ do $$ begin
  if (select count(*) from public.payment_records)<>1 then
    raise exception 'admin cannot inspect verified payment records';
  end if;
+ if has_column_privilege('authenticated','public.profiles','role','UPDATE')
+    or has_column_privilege('authenticated','public.profiles','is_active','UPDATE') then
+   raise exception 'Admin retains direct UPDATE privilege for privileged profile fields';
+ end if;
+ begin
+   update public.profiles set role='seller'::public.account_role
+    where id='21000000-0000-0000-0000-000000000001';
+   raise exception 'Admin directly changed profile role outside approved seller-review RPC';
+ exception when insufficient_privilege then
+   null;
+ end;
+ begin
+   update public.profiles set is_active=false
+    where id='21000000-0000-0000-0000-000000000001';
+   raise exception 'Admin directly changed account status outside lifecycle RPC';
+ exception when insufficient_privilege then
+   null;
+ end;
 end $$;
 reset role;
 

@@ -497,7 +497,7 @@ begin
 
   -- Global SECURITY DEFINER boundary: every public function must pin search_path,
   -- anon must have no effective EXECUTE (including inherited PUBLIC grants), and
-  -- the reviewed authenticated RPC surface includes the new seller service-event writer (15 total).
+  -- the reviewed authenticated RPC surface includes lifecycle review and cancellation RPCs (17 total).
   if exists (
     select 1
       from pg_proc p
@@ -530,8 +530,8 @@ begin
    where n.nspname='public'
      and p.prosecdef
      and has_function_privilege('authenticated',p.oid,'EXECUTE');
-  if v_count <> 15 then
-    raise exception 'Expected exactly 15 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  if v_count <> 17 then
+    raise exception 'Expected exactly 17 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
   end if;
 
   if not has_function_privilege('authenticated',
