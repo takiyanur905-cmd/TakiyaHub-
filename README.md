@@ -14,7 +14,11 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 ## Implemented in code (hosted runtime still requires verification)
 - Public email/password customer signup; new profiles default to active `customer`. Seller privileges require separate Admin approval; Admin cannot be assigned through public signup.
 - Profile self-service updates are restricted to approved fields; role and activation state are not client-updatable.
-- Published product catalog, seller applications, product metadata submission, Admin listing moderation and order operations.
+- Published product catalog with Bengali search across title/summary/details, category filtering, price/name/newest sorting, paginated loading, product-detail dialog, and a session-persisted multi-item cart (quantity capped to the database limit).
+- Customer profile self-service for display name and phone, itemized order history, unpaid-order cancellation, seller application status, and refund-request UI guarded by the release flag.
+- Seller workspace for application evidence upload, service listing submission, own order/payable/payout views, and draft/rejected listing edit-and-resubmit UI (the latter still needs its database write contract verified against the canonical schema before it can be called operational).
+- Admin workspace for seller evidence review, full product listing context and moderation, itemized order review/status history, account lifecycle review, payout request review, and guarded refund controls.
+- Public Help Centre explains customer checkout, seller approval, refund review, payout boundaries, and disabled digital-file transfer.
 - Customers can create unpaid order requests and cancel their own pending unpaid orders.
 - Paid customers can request entitlement-checked short-lived download URLs. Actual private Storage upload/download and byte-signature validation remain release blockers; digital transfer remains fail-closed.
 - Sellers can view only their own order items and accrued payable summary, request payouts within available payable balance, and cancel pending requests. Admin approval/rejection and externally verified settlement accounting exist; the application does not initiate bank/MFS transfers.
