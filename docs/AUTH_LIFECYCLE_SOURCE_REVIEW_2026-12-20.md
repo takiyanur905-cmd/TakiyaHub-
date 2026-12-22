@@ -12,7 +12,7 @@
 - Password recovery uses `updateUser({ password })`.
 - Logout calls `signOut()`.
 - The app stops before creating a Supabase client if URL or public anon/publishable key is absent.
-- The browser config currently has both values empty and contains no service-role credential.
+- The default branch browser config was found pointing to a different Supabase project than the connected canonical TakiyaHub project. This PR updates it to the canonical project URL and its public publishable key; no service-role credential is included.
 - The core migration creates a profile on Auth signup; role defaults to `customer`. The profile trigger uses signup display-name metadata.
 
 ## Static regression protection
