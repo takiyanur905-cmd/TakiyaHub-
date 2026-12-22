@@ -319,6 +319,15 @@ begin
     raise exception 'Repeated partial refunds did not reconcile to the cumulative nearest-paisa Seller NET target';
   end if;
 
+  -- Keep this arithmetic-only fixture from consuming captured-payment
+  -- reservations used by the independent concurrency test below.
+  delete from public.refund_seller_adjustments where refund_request_id=v_prior_refund;
+  update public.refund_requests
+     set status='rejected',review_reason='Cumulative test fixture cleanup',
+         approved_by=null,reviewed_at=now(),completed_by=null,completed_at=null,
+         completion_reason=null,provider_reference=null,proof_reference=null
+   where id in (v_prior_refund,v_next_refund);
+
   if has_function_privilege('anon',
        'public.request_order_refund(uuid,bigint,text)','execute')
      or has_function_privilege('authenticated',
