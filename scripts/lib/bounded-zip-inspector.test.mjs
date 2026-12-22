@@ -228,3 +228,29 @@ test("rejects unsupported archive input types and package kinds", async()=>{
   await assert.rejects(()=>inspectZipContainer("not bytes","docx"),/invalid archive input/);
   await assert.rejects(()=>inspectZipContainer(docx(),"zip"),/unsupported container family/);
 });
+
+
+test("rejects unreferenced prefix bytes before the first local ZIP record", async()=>{
+  const original=docx();
+  const prefix=encoder.encode("untrusted-prefix");
+  const archive=new Uint8Array(prefix.length+original.length);
+  archive.set(prefix,0);
+  archive.set(original,prefix.length);
+  const view=new DataView(archive.buffer);
+  const eocd=archive.length-22;
+  const oldCentralOffset=view.getUint32(eocd+16,true);
+  const count=view.getUint16(eocd+10,true);
+  view.setUint32(eocd+16,oldCentralOffset+prefix.length,true);
+  let pos=oldCentralOffset+prefix.length;
+  for(let i=0;i<count;i++){
+    const nameLen=view.getUint16(pos+28,true);
+    const extraLen=view.getUint16(pos+30,true);
+    const commentLen=view.getUint16(pos+32,true);
+    view.setUint32(pos+42,view.getUint32(pos+42,true)+prefix.length,true);
+    pos+=46+nameLen+extraLen+commentLen;
+  }
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /unreferenced data before local entries/
+  );
+});
