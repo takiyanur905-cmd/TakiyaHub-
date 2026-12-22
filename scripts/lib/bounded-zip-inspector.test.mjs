@@ -56,7 +56,7 @@ test("validates CRC32 against the standard known-answer vector", async()=>{
   // CRC-32/ISO-HDLC for ASCII "123456789" is 0xcbf43926.
   const archive=zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
     {name:"known-vector.bin",data:"123456789",crc:0xcbf43926},
   ]);
@@ -129,7 +129,7 @@ test("rejects Unicode case-folding path collisions", async()=>{
 test("requires the UTF-8 flag for non-ASCII ZIP filenames", async()=>{
   const entries = [
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
   ];
   await assert.rejects(
@@ -171,7 +171,7 @@ test("accepts explicit empty directories with consistent child paths", async()=>
     {name:"folder/",data:""},
     {name:"folder/child.txt",data:"x"},
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
   ]);
   const result = await inspectZipContainer(archive,"docx");
@@ -217,7 +217,7 @@ test("rejects DOS/NTFS directory attributes on file paths", async()=>{
   }
   const accepted = await inspectZipContainer(zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
     {name:"folder/",data:"",madeBy:20,external:0x10},
   ]),"docx");
@@ -246,7 +246,7 @@ test("rejects unsupported compression and ZIP64 markers", async()=>{
 test("rejects DTD, external relationships, and macro payloads", async()=>{
   const dtd=zip([
     {name:"[Content_Types].xml",data:'<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><Types/>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},{name:"word/document.xml",data:"<document/>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},{name:"word/document.xml",data:"<document/>"},
   ]);
   await assert.rejects(()=>inspectZipContainer(dtd,"docx"),/DTD or external/);
   const external=zip([
@@ -269,7 +269,7 @@ test("rejects DTD, external relationships, and macro payloads", async()=>{
   await assert.rejects(()=>inspectZipContainer(encodedExternal,"docx"),/external package/);
   const macro=zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},{name:"word/document.xml",data:"<document/>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},{name:"word/document.xml",data:"<document/>"},
     {name:"word/vbaProject.bin",data:"macro"},
   ]);
   await assert.rejects(()=>inspectZipContainer(macro,"docx"),/macro/);
@@ -362,7 +362,7 @@ async function deflateRaw(value) {
 test("accepts valid deflate entries without chunk-copy reconstruction", async()=>{
   const items=[
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document><body/></document>"},
   ];
   for (const item of items) {
@@ -378,7 +378,7 @@ test("cancels deflate output immediately when it exceeds the declared size", asy
   const compressed=await deflateRaw(noisy);
   const archive=zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
     {name:"payload.bin",data:noisy,method:8,compressed,declaredSize:1},
   ]);
@@ -445,7 +445,7 @@ test("rejects malformed or non-well-formed package XML", async()=>{
   for (const xml of malformed) {
     const archive=zip([
       {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-      {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+      {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
       {name:"word/document.xml",data:xml},
     ]);
     await assert.rejects(
@@ -459,7 +459,7 @@ test("accepts XML at the exact maximum nesting depth", async()=>{
   const atLimit = "<document>" + "<node>".repeat(255) + "</node>".repeat(255) + "</document>";
   const archive=zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:atLimit},
   ]);
   const result=await inspectZipContainer(archive,"docx");
@@ -470,7 +470,7 @@ test("rejects XML nesting deeper than the fixed parser limit", async()=>{
   const tooDeep = "<document>" + "<node>".repeat(256) + "</node>".repeat(256) + "</document>";
   const archive=zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:tooDeep},
   ]);
   await assert.rejects(
@@ -492,7 +492,7 @@ test("accepts valid XML 1.0 declarations and processing instructions", async()=>
 test("rejects package markers that appear only in XML comments or CDATA", async()=>{
   const fakeTypes=zip([
     {name:"[Content_Types].xml",data:'<Types><!-- <Override ContentType="wordprocessingml.document.main+xml"/> --></Types>'},
-    {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
   ]);
   await assert.rejects(()=>inspectZipContainer(fakeTypes,"docx"),/unexpected Office package content type/);
@@ -527,7 +527,7 @@ test("rejects malformed QName local-name starts", async()=>{
   for (const badName of ["ns:1root", "ns:-root", "ns:.root"]) {
     const archive=zip([
       {name:"[Content_Types].xml",data:"<" + badName + "/>"},
-      {name:"_rels/.rels",data:"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"},
+      {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
       {name:"word/document.xml",data:"<document/>"},
     ]);
     await assert.rejects(()=>inspectZipContainer(archive,"docx"),/malformed XML name/);
