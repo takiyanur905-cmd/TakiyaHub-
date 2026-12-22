@@ -5,7 +5,13 @@
 create extension if not exists pgcrypto;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
-do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
+do $ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $;
+
+-- Mirror hosted Supabase public-schema function defaults for the postgres owner.
+-- Migrations must explicitly revoke PUBLIC/anon/authenticated where appropriate;
+-- service_role remains a trusted server-side execution role.
+alter default privileges for role postgres in schema public
+  grant execute on functions to anon, authenticated, service_role;
 create schema if not exists auth;
 create schema if not exists storage;
 create table auth.users(

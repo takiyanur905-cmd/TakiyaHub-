@@ -76,8 +76,10 @@ end
 $rpc_acl$;
 
 -- Also inventory EVERY public SECURITY DEFINER function, not only the
--- expected browser RPC names. This prevents a newly added helper/trigger
--- function from silently inheriting PUBLIC, anon, or authenticated access.
+-- expected browser RPC names. Supabase grants service_role EXECUTE by default
+-- in the exposed schema; service_role is a trusted server-side key role, not
+-- a browser identity. This CI bootstrap mirrors that platform default. The
+-- gate rejects PUBLIC/anon and unexpected authenticated exposure.
 do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
@@ -134,10 +136,7 @@ begin
          or has_function_privilege('anon',p.oid,'EXECUTE')
          or (has_function_privilege('authenticated',p.oid,'EXECUTE')
              and not (p.oid=any(expected_signatures)))
-         or (p.oid=any(expected_backend_signatures)
-             and not has_function_privilege('service_role',p.oid,'EXECUTE'))
-         or (p.oid<>all(expected_backend_signatures)
-             and has_function_privilege('service_role',p.oid,'EXECUTE'))
+         or not has_function_privilege('service_role',p.oid,'EXECUTE')
        )
   loop
     raise exception 'Unexpected public SECURITY DEFINER exposure: %, PUBLIC=%, anon=%, authenticated=%, service_role=%, settings=%',

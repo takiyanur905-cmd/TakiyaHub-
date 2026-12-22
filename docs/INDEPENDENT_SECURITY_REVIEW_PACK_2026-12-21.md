@@ -202,3 +202,10 @@ Project `sgtxegownblxckdxlmbs` was `ACTIVE_HEALTHY` at inspection. The recorded 
 Remediation reference for the authenticated SECURITY DEFINER Advisor finding: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
 
 Reviewer must compare this hosted snapshot to the exact candidate source and record any differences. This read-only snapshot is not independent sign-off or permission to apply candidate migrations.
+
+
+### CI parity correction — Supabase function default privileges
+
+A read-only catalog comparison found that the hosted Supabase project's `ALTER DEFAULT PRIVILEGES` for `postgres` in `public` grants function EXECUTE to `anon`, `authenticated` and `service_role`. Existing migrations correctly revoke PUBLIC/anon and explicitly grant authenticated only to intended browser RPCs, but the trusted `service_role` grant remains on public functions. The disposable CI bootstrap previously omitted this platform default, so its SECURITY DEFINER ACL regression incorrectly expected `service_role` to lack EXECUTE on browser RPCs and did not model the hosted ACL shape.
+
+The test fixture now mirrors the hosted `service_role` function default. The ACL regression continues to reject PUBLIC/anon and unexpected authenticated execution, requires the intended browser RPC allowlist, and treats `service_role` as a trusted server-side role. This is CI fixture/test parity only; it does not alter hosted grants, application migrations, or production privileges. The independent reviewer must still verify the service-role key boundary and each SECURITY DEFINER function's internal authorization.
