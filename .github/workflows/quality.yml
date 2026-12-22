@@ -210,6 +210,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Apply Seller Payable Summary scope draft to disposable full schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/seller_payable_summary_liability_filter_2026-12-21.sql
+      - name: Run Seller Payable Summary behavioral account-scope test
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_payable_summary_scope_runtime.sql
       - name: Run Main-schema adversarial JWT/RLS/RPC runtime tests
         env:
           PGPASSWORD: postgres
