@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings]
+    branches: [main, fix/seller-payable-net-earnings, security/bounded-zip-inspector-draft, security/zip-inspector-edge-integration-draft]
   pull_request:
     branches: [main]
 jobs:
@@ -33,12 +33,16 @@ jobs:
           node --check scripts/check-payout-legacy-attribution.js
           node --check scripts/check-payout-runtime-coverage.js
           node --check scripts/check-product-file-byte-validation.js
+          node --check scripts/lib/bounded-zip-inspector.mjs
+          node --check scripts/lib/bounded-zip-inspector.test.mjs
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
       - name: Check trusted product-file byte-validation contract
         run: node scripts/check-product-file-byte-validation.js
+      - name: Test bounded ZIP package inspector
+        run: node --test scripts/lib/bounded-zip-inspector.test.mjs
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight

@@ -1,0 +1,203 @@
+const LIMITS = Object.freeze({
+  maxArchiveBytes: 50 * 1024 * 1024,
+  maxEntries: 256,
+  maxNameBytes: 240,
+  maxEntryBytes: 20 * 1024 * 1024,
+  maxTotalBytes: 80 * 1024 * 1024,
+  maxCompressionRatio: 100,
+});
+
+const decoder = new TextDecoder("utf-8", { fatal: true });
+const encoder = new TextEncoder();
+const SIG = Object.freeze({ local: 0x04034b50, central: 0x02014b50, eocd: 0x06054b50 });
+
+function fail(message) { throw new Error(`ZIP rejected: ${message}`); }
+function u16(v, o) { if (o < 0 || o + 2 > v.byteLength) fail("truncated 16-bit field"); return v.getUint16(o, true); }
+function u32(v, o) { if (o < 0 || o + 4 > v.byteLength) fail("truncated 32-bit field"); return v.getUint32(o, true); }
+function eq(a, b) { return a.length === b.length && a.every((x, i) => x === b[i]); }
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function safePath(name) {
+  if (!name || name.includes("\\") || name.includes("\0") || name.startsWith("/") ||
+      /^[a-zA-Z]:/.test(name) || name.split("/").some(p => p === "." || p === "..")) {
+    fail("unsafe archive path");
+  }
+  if (name.normalize("NFC") !== name) fail("non-canonical Unicode path");
+  return name;
+}
+async function inflateRaw(bytes, expectedSize) {
+  if (typeof DecompressionStream !== "function") fail("deflate decompressor unavailable");
+  let stream;
+  try { stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")); }
+  catch { fail("unsupported or invalid deflate stream"); }
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > expectedSize || total > LIMITS.maxEntryBytes) {
+        await reader.cancel();
+        fail("decompressed entry exceeds declared or configured size");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) { out.set(chunk, at); at += chunk.byteLength; }
+  if (out.byteLength !== expectedSize) fail("decompressed size mismatch");
+  return out;
+}
+function xmlText(bytes) {
+  let value;
+  try { value = decoder.decode(bytes); } catch { fail("invalid UTF-8 XML"); }
+  if (/<!DOCTYPE|<!ENTITY/i.test(value) || /(?:SYSTEM|PUBLIC)\s+["']/i.test(value)) fail("DTD or external entity is forbidden");
+  if (/<(?:script|iframe|object|embed)\b/i.test(value)) fail("active XML payload is forbidden");
+  return value;
+}
+function requireEntry(entries, name) {
+  const value = entries.get(name);
+  if (!value) fail(`required entry missing: ${name}`);
+  return value;
+}
+function requireNoExternalRelationships(xml) {
+  if (/<Relationship\b[^>]*\bTargetMode\s*=\s*["']External["']/i.test(xml)) {
+    fail("external package relationship is forbidden");
+  }
+}
+function validateOffice(entries, kind) {
+  const types = xmlText(requireEntry(entries, "[Content_Types].xml"));
+  const rels = xmlText(requireEntry(entries, "_rels/.rels"));
+  requireNoExternalRelationships(rels);
+  requireNoExternalRelationships(types);
+  const main = kind === "docx" ? "word/document.xml" : kind === "xlsx" ? "xl/workbook.xml" : "ppt/presentation.xml";
+  xmlText(requireEntry(entries, main));
+  const expected = kind === "docx" ? /wordprocessingml\.document\.main\+xml/i :
+    kind === "xlsx" ? /spreadsheetml\.sheet\.main\+xml/i : /presentationml\.presentation\.main\+xml/i;
+  if (!expected.test(types)) fail("unexpected Office package content type");
+  if (/macroEnabled|vbaProject|activeX|oleObject/i.test(types) ||
+      [...entries.keys()].some(n => /(^|\/)(vbaProject\.bin|activeX\/|embeddings\/)/i.test(n))) {
+    fail("macro, ActiveX, or embedded OLE content is forbidden");
+  }
+  for (const [name, bytes] of entries) {
+    if (name.endsWith(".rels")) requireNoExternalRelationships(xmlText(bytes));
+  }
+}
+function validateEpub(entries, records, methodByName) {
+  // Central-directory order is attacker-controlled metadata and is not the
+  // physical order of local file records. EPUB requires mimetype to be first
+  // in the local-file sequence, so compare validated local-header offsets.
+  const firstLocal = [...records].sort((a, b) => a.localOffset - b.localOffset)[0];
+  if (!firstLocal || firstLocal.name !== "mimetype" ||
+      methodByName.get("mimetype") !== 0) {
+    fail("EPUB mimetype must be the first stored entry");
+  }
+  if (decoder.decode(requireEntry(entries, "mimetype")) !== "application/epub+zip") fail("invalid EPUB mimetype");
+  const container = xmlText(requireEntry(entries, "META-INF/container.xml"));
+  const match = container.match(/<rootfile\b[^>]*\bfull-path=["']([^"']+)["']/i);
+  if (!match) fail("EPUB package document is missing");
+  const packagePath = safePath(match[1]);
+  const pkg = xmlText(requireEntry(entries, packagePath));
+  if (!/<package\b/i.test(pkg)) fail("invalid EPUB package document");
+  for (const name of entries.keys()) {
+    if (/META-INF\/encryption\.xml$/i.test(name)) fail("encrypted EPUB resources are forbidden");
+  }
+}
+
+export async function inspectZipContainer(input, kind, customLimits = {}) {
+  const limits = { ...LIMITS, ...customLimits };
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.byteLength < 22 || bytes.byteLength > limits.maxArchiveBytes) fail("archive size outside limits");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = Math.max(0, bytes.byteLength - 22 - 65535);
+  let eocd = -1;
+  for (let p = bytes.byteLength - 22; p >= start; p--) {
+    if (u32(view, p) === SIG.eocd && p + 22 + u16(view, p + 20) === bytes.byteLength) { eocd = p; break; }
+  }
+  if (eocd < 0) fail("end-of-central-directory not found");
+  const disk = u16(view, eocd + 4), cdDisk = u16(view, eocd + 6);
+  const diskCount = u16(view, eocd + 8), count = u16(view, eocd + 10);
+  const cdSize = u32(view, eocd + 12), cdOffset = u32(view, eocd + 16);
+  if (disk || cdDisk || diskCount !== count || count < 1 || count > limits.maxEntries) fail("multi-disk or excessive entry count");
+  if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) fail("ZIP64 is not supported");
+  if (cdOffset + cdSize !== eocd) fail("central directory bounds are inconsistent");
+
+  const records = [];
+  const names = new Set();
+  let pos = cdOffset, total = 0;
+  for (let i = 0; i < count; i++) {
+    if (u32(view, pos) !== SIG.central) fail("invalid central-directory record");
+    const flags = u16(view, pos + 8), method = u16(view, pos + 10);
+    const crc = u32(view, pos + 16), compressed = u32(view, pos + 20), size = u32(view, pos + 24);
+    const nameLen = u16(view, pos + 28), extraLen = u16(view, pos + 30), commentLen = u16(view, pos + 32);
+    const diskStart = u16(view, pos + 34), external = u32(view, pos + 38), localOffset = u32(view, pos + 42);
+    const end = pos + 46 + nameLen + extraLen + commentLen;
+    if (end > eocd || !nameLen || nameLen > limits.maxNameBytes) fail("invalid central-directory lengths");
+    if (extraLen !== 0) fail("ZIP extra fields are not accepted");
+    if (flags & 1 || flags & 0x40 || flags & 0x2000) fail("encrypted entries are forbidden");
+    if (flags & 8) fail("data descriptors are forbidden");
+    if (flags & ~0x0806) fail("unsupported general-purpose ZIP flags");
+    if (method !== 0 && method !== 8) fail("unsupported compression method");
+    if (diskStart !== 0 || compressed === 0xffffffff || size === 0xffffffff || localOffset === 0xffffffff) fail("split or ZIP64 entry");
+    const nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
+    let name;
+    try { name = decoder.decode(nameBytes); } catch { fail("invalid UTF-8 filename"); }
+    name = safePath(name);
+    const folded = name.toLocaleLowerCase("en-US");
+    if (names.has(folded)) fail("duplicate normalized or case-colliding path");
+    names.add(folded);
+    const unixMode = external >>> 16;
+    if (((unixMode & 0xf000) === 0xa000) || ((unixMode & 0xf000) !== 0 && (unixMode & 0xf000) !== 0x8000 && (unixMode & 0xf000) !== 0x4000)) {
+      fail("symlink or special file entry is forbidden");
+    }
+    if (size > limits.maxEntryBytes || compressed > limits.maxArchiveBytes) fail("entry exceeds size limit");
+    if (size > 0 && (compressed === 0 || size / compressed > limits.maxCompressionRatio)) fail("compression ratio exceeds limit");
+    total += size;
+    if (total > limits.maxTotalBytes) fail("total decompressed size exceeds limit");
+    records.push({ name, flags, method, crc, compressed, size, localOffset, nameBytes });
+    pos = end;
+  }
+  if (pos !== eocd) fail("central-directory entry count or size mismatch");
+
+  const ranges = [];
+  for (const r of records) {
+    const p = r.localOffset;
+    if (u32(view, p) !== SIG.local) fail("invalid local file header");
+    const flags = u16(view, p + 6), method = u16(view, p + 8);
+    const crc = u32(view, p + 14), compressed = u32(view, p + 18), size = u32(view, p + 22);
+    const nameLen = u16(view, p + 26), extraLen = u16(view, p + 28);
+    const dataStart = p + 30 + nameLen + extraLen, dataEnd = dataStart + r.compressed;
+    if (extraLen !== 0) fail("local ZIP extra fields are not accepted");
+    if (flags !== r.flags || method !== r.method || crc !== r.crc || compressed !== r.compressed || size !== r.size) fail("local and central headers disagree");
+    if (nameLen !== r.nameBytes.length || !eq(bytes.subarray(p + 30, p + 30 + nameLen), r.nameBytes)) fail("local and central names disagree");
+    if (dataStart < 0 || dataEnd > cdOffset) fail("entry data overlaps central directory");
+    ranges.push([p, dataEnd]);
+    r.dataStart = dataStart;
+  }
+  ranges.sort((a,b) => a[0]-b[0]);
+  for (let i=1;i<ranges.length;i++) if (ranges[i][0] < ranges[i-1][1]) fail("overlapping local entries");
+
+  const entries = new Map(), methodByName = new Map();
+  for (const r of records) {
+    const compressedBytes = bytes.subarray(r.dataStart, r.dataStart + r.compressed);
+    const plain = r.method === 0 ? compressedBytes.slice() : await inflateRaw(compressedBytes, r.size);
+    if (plain.byteLength !== r.size || crc32(plain) !== r.crc) fail("entry CRC or uncompressed size mismatch");
+    entries.set(r.name, plain);
+    methodByName.set(r.name, r.method);
+  }
+  if (kind === "docx" || kind === "xlsx" || kind === "pptx") validateOffice(entries, kind);
+  else if (kind === "epub") validateEpub(entries, records, methodByName);
+  else fail("unsupported container family");
+  return { kind, entries: entries.size, uncompressedBytes: total };
+}
+
+export { LIMITS as ZIP_INSPECTOR_LIMITS };
