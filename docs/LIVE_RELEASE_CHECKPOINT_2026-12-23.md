@@ -4,7 +4,7 @@
 
 **Website deployed; transaction release remains blocked.**
 
-- Public website: https://takiyanur905-cmd.github.io/TakiyaHub/
+- Public website: https://takiyanur905-cmd.github.io/TakiyaHub-/
 - Hosting: GitHub Pages, deployed from `main`.
 - Canonical Supabase project: `sgtxegownblxckdxlmbs`.
 - Database: Postgres 17, region `ap-southeast-1`, project status ACTIVE_HEALTHY.
