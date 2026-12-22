@@ -31,6 +31,7 @@ jobs:
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
+          node --check scripts/check-refund-aware-digital-entitlement.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
@@ -64,6 +65,8 @@ jobs:
         run: node scripts/check-digital-transfer-release-guard.js
       - name: Check combined delivery and refund draft release boundary
         run: node scripts/check-combined-refund-delivery-draft.js
+      - name: Check refund-aware digital entitlement contract
+        run: node scripts/check-refund-aware-digital-entitlement.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
@@ -232,6 +235,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_schema_2026-12-21.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
       - name: Run item-level refund allocation contract regressions
         env:
           PGPASSWORD: postgres
