@@ -49,7 +49,9 @@ function validatePathTopology(records) {
     let folded = "";
     for (let i = 0; i < parts.length; i++) {
       original = original ? `${original}/${parts[i]}` : parts[i];
-      const keyPart = parts[i].toLocaleLowerCase("en-US");
+      // Compatibility normalization plus upper/lower conversion catches multi-character
+      // Unicode folds (for example sharp-s) missed by simple lowercase comparison.
+      const keyPart = parts[i].normalize("NFKC").toUpperCase().toLowerCase().normalize("NFKC");
       folded = folded ? `${folded}/${keyPart}` : keyPart;
       const final = i === parts.length - 1;
       const kind = final && !directory ? "file" : "directory";
