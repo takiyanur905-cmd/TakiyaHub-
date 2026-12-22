@@ -72,7 +72,7 @@ function requireEntry(entries, name) {
   return value;
 }
 function requireNoExternalRelationships(xml) {
-  if (/<Relationship\b[^>]*\bTargetMode\s*=\s*["']External["']/i.test(xml)) {
+  if (/<(?:[A-Za-z_][\w.-]*:)?Relationship\b[^>]*\bTargetMode\s*=\s*["']External["']/i.test(xml)) {
     fail("external package relationship is forbidden");
   }
 }
