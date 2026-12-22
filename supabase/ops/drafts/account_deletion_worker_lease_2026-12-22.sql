@@ -26,6 +26,21 @@ begin
 end $$;
 revoke all on function public.claim_account_deletion(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.claim_account_deletion(uuid,uuid) to service_role;
+
+create or replace function public.renew_account_deletion_claim(p_request_id uuid,p_claim_token uuid)
+returns boolean language plpgsql set search_path = ''
+as $
+begin
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
+  if p_claim_token is null then raise exception 'A worker claim token is required'; end if;
+  update public.account_lifecycle_requests
+     set worker_claimed_until=now()+interval '10 minutes'
+   where id=p_request_id and request_type='deletion' and status='processing'
+     and worker_claim_token=p_claim_token and worker_claimed_until>now();
+  return found;
+end $;
+revoke all on function public.renew_account_deletion_claim(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.renew_account_deletion_claim(uuid,uuid) to service_role;
 drop function if exists public.prepare_account_deletion(uuid);
 create or replace function public.prepare_account_deletion(p_request_id uuid,p_claim_token uuid)
 returns uuid language plpgsql set search_path = ''
