@@ -2,7 +2,14 @@
 -- Runs only against the disposable full-schema PostgreSQL CI database.
 do $$
 begin
-  if has_table_privilege('anon','public.payment_records','select')\n     or has_table_privilege('authenticated','public.payment_records','insert')\n     or has_table_privilege('authenticated','public.payment_records','update')\n     or has_table_privilege('authenticated','public.payment_records','delete')\n     or not has_table_privilege('authenticated','public.payment_records','select') then\n    raise exception 'payment_records must be authenticated-read-only and never anonymous';\n  end if;\n  if has_table_privilege('anon','public.profiles','select')
+  if has_table_privilege('anon','public.payment_records','select')
+     or has_table_privilege('authenticated','public.payment_records','insert')
+     or has_table_privilege('authenticated','public.payment_records','update')
+     or has_table_privilege('authenticated','public.payment_records','delete')
+     or not has_table_privilege('authenticated','public.payment_records','select') then
+    raise exception 'payment_records must be authenticated-read-only and never anonymous';
+  end if;
+  if has_table_privilege('anon','public.profiles','select')
      or has_table_privilege('anon','public.profiles','insert')
      or has_table_privilege('anon','public.profiles','update')
      or has_table_privilege('anon','public.profiles','delete') then
