@@ -134,6 +134,8 @@ async function placeOrder(productId){
  if(!error){await loadAccountActivity();location.hash='#account';}
 }
 let catalogProducts=[];
+let catalogHasMore=false,catalogLoading=false;
+const CATALOG_PAGE_SIZE=100;
 const cart=new Map();
 function renderCart(){
  const host=$('cartItems');let total=0,quantity=0;
@@ -172,25 +174,41 @@ function renderCatalog(){
  const category=$('catalogCategory')?.value||'';
  const sort=$('catalogSort')?.value||'newest';
  let rows=catalogProducts.filter(p=>{
-  const haystack=[p.title,p.summary,p.category].join(' ').toLocaleLowerCase('bn-BD');
+  const haystack=[p.title,p.summary,p.description,p.category].join(' ').toLocaleLowerCase('bn-BD');
   return (!term||haystack.includes(term))&&(!category||p.category===category);
  });
  if(sort==='price-low')rows.sort((a,b)=>Number(a.price_minor)-Number(b.price_minor));
  else if(sort==='price-high')rows.sort((a,b)=>Number(b.price_minor)-Number(a.price_minor));
  else if(sort==='name')rows.sort((a,b)=>String(a.title).localeCompare(String(b.title),'bn'));
  else rows.sort((a,b)=>new Date(b.published_at||0)-new Date(a.published_at||0));
- $('catalogCount').textContent=rows.length+'টি পণ্য পাওয়া গেছে';
+ $('catalogCount').textContent=rows.length+'টি পণ্য পাওয়া গেছে · '+catalogProducts.length+'টি লোড করা হয়েছে';
+ $('catalogMoreBtn')?.classList.toggle('hidden',!catalogHasMore||Boolean(term)||Boolean(category));
  if(!rows.length){host.innerHTML='<div class="tile muted">এই অনুসন্ধান বা ক্যাটাগরিতে কোনো প্রকাশিত পণ্য পাওয়া যায়নি। ফিল্টার পরিবর্তন করে দেখুন।</div>';return;}
  host.innerHTML=rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><div class="row"><button class="btn" data-product-details="'+esc(p.id)+'">বিস্তারিত</button><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></div></article>').join('');
 }
 async function loadCatalog(){
  const host=$('catalog');
- const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).limit(100);
+ const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).range(0,CATALOG_PAGE_SIZE-1);
  if(error){host.innerHTML='<div class="tile">ক্যাটালগ লোড হয়নি। ডেটাবেস migration ও RLS যাচাই করুন।</div>';say('catalogMsg',error.message);$('catalogCount').textContent='ক্যাটালগ লোড করা যায়নি';return;}
- catalogProducts=data||[];
+ catalogProducts=data||[];catalogHasMore=catalogProducts.length===CATALOG_PAGE_SIZE;
  const categories=[...new Set(catalogProducts.map(p=>(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bn'));
  $('catalogCategory').innerHTML='<option value="">সব ক্যাটাগরি</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
  renderCatalog();
+}
+async function loadMoreCatalog(){
+ if(catalogLoading||!catalogHasMore)return;
+ catalogLoading=true;const button=$('catalogMoreBtn');button.disabled=true;button.textContent='লোড হচ্ছে…';
+ const from=catalogProducts.length;
+ const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).range(from,from+CATALOG_PAGE_SIZE-1);
+ catalogLoading=false;button.disabled=false;button.textContent='আরও পণ্য দেখুন';
+ if(error){say('catalogMsg','আরও পণ্য লোড হয়নি: '+error.message);return;}
+ const seen=new Set(catalogProducts.map(p=>p.id));
+ catalogProducts.push(...(data||[]).filter(p=>!seen.has(p.id)));
+ catalogHasMore=(data||[]).length===CATALOG_PAGE_SIZE;
+ const categories=[...new Set(catalogProducts.map(p=>(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bn'));
+ $('catalogCategory').innerHTML='<option value="">সব ক্যাটাগরি</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+ renderCatalog();
+
 }
 
 async function completePasswordRecovery(){
@@ -365,6 +383,7 @@ $('catalogSearch')?.addEventListener('input',renderCatalog);
 $('catalogCategory')?.addEventListener('change',renderCatalog);
 $('catalogSort')?.addEventListener('change',renderCatalog);
 $('catalogClear')?.addEventListener('click',()=>{$('catalogSearch').value='';$('catalogCategory').value='';$('catalogSort').value='newest';renderCatalog();});
+$('catalogMoreBtn')?.addEventListener('click',loadMoreCatalog);
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='requestReactivationBtn'){
