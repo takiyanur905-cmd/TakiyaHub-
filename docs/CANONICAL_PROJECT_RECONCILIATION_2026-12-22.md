@@ -45,3 +45,21 @@ Not yet verified for sgtxegownblxckdxlmbs:
 ## Release status
 
 NOT RELEASED. The passing GitHub CI run uses disposable PostgreSQL fixtures and local browser smoke. It does not establish the hosted state of this selected Supabase project or prove that it is safe to migrate or use for live customer data.
+
+## Read-only database inventory observed on 2026-12-22
+
+Project ref: sgtxegownblxckdxlmbs.
+
+- Migration history contains 16 entries. Their names correspond to the first 16 Marketplace migration names in the repository, ending with seller_application_live_object_guard and product_listing_live_object_guard.
+- Important discrepancy: the stored migration version values are 20261221230508 through 20261221230549, while repository migration filenames use different version prefixes (for example 20261220000100, 20261221081000, and 20261221081100). Matching names do not prove exact migration-version/checksum equivalence. Reconcile the exact applied SQL/checksums before any migration decision; do not repair the history table manually.
+- The repository also contains account lifecycle migration 20261222000100_account_lifecycle_controls.sql, but no matching account_lifecycle_controls entry appears in the selected project's migration history.
+- Fourteen public Marketplace tables were returned; all fourteen had RLS enabled. The catalog reported six rows in ledger_accounts and zero rows in the other thirteen public tables.
+- Twenty-nine RLS policies were listed across public and storage schemas.
+- Two Storage buckets exist and both are private: seller-application-documents (10 MiB; PDF/JPEG/PNG) and takiya-product-files (50 MiB; documented MIME allowlist). Both buckets currently have zero objects.
+- Auth user count returned zero.
+- Nineteen public SECURITY DEFINER functions were listed. Fourteen are executable by authenticated; none of the listed SECURITY DEFINER functions is executable by anon or PUBLIC. The authenticated-callable functions use an empty search_path and their source includes role/identity checks for intended operations. This is a source/ACL observation, not a substitute for adversarial role tests.
+- Supabase Security Advisor reports 14 warnings for authenticated-callable SECURITY DEFINER functions. These appear to be intended RPCs (for example order creation, seller application, seller payout request, admin review, and entitlement checks), but each authorization path must be independently reviewed. Do not blindly revoke EXECUTE: that can break intended user flows. CI and a source review are not proof of hosted JWT/RLS behavior.
+
+## Interpretation and next action
+
+The selected project's schema is not empty: its 16 recorded migrations and 14 Marketplace tables show a substantial schema is present. However, exact migration version values do not match the current repository filename versions, and account lifecycle migration is absent. This is a migration-history reconciliation blocker, not permission to apply or replay migrations. Preserve the current database and its migration table. Prepare a read-only crosswalk by comparing the SQL definitions and catalog state; stop on any divergence. No DDL, migration, Auth identity, email, Storage object, or data mutation was performed.
