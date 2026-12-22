@@ -141,7 +141,7 @@ begin
 end $$;
 
 -- A paid order's item Seller NET snapshots cannot be rewritten, even by service_role.
-do $ declare v_message text;
+do $$ declare v_message text;
 begin
  begin
   update public.order_items
@@ -155,10 +155,10 @@ begin
     raise exception 'TEST FAILED: unexpected snapshot immutability error: %',v_message;
   end if;
  end;
-end $;
+end $$;
 
 -- Neither direct INSERT nor changing the gross line after snapshot may bypass the guard.
-do $ declare v_message text;
+do $$ declare v_message text;
 begin
  begin
   insert into public.order_items(
@@ -188,7 +188,7 @@ begin
     raise exception 'TEST FAILED: unexpected line-value immutability error: %',v_message;
   end if;
  end;
-end $;
+end $$;
 
 -- Same provider reference with different amount must fail closed.
 do $$ begin
