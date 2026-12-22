@@ -182,7 +182,7 @@ test("rejects invalid or unbounded custom parser limits", async()=>{
   ]) {
     await assert.rejects(
       ()=>inspectZipContainer(archive,"docx",limits),
-      /invalid custom limits|unknown custom limit|invalid limit|invalid compression ratio/
+      /invalid custom limits|unknown custom limit|invalid limit|invalid or excessive compression ratio/
     );
   }
 });
