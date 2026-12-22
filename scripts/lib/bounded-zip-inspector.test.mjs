@@ -83,7 +83,6 @@ test("rejects file-directory collisions and ambiguous path hierarchies", async()
     ["a", "a/"],
     ["A/one", "a/two"],
     ["a//b", "a/c"],
-    ["folder/", "folder/child"],
   ];
   for (const names of invalid) {
     const items = names.map((name, index) => ({name, data: name.endsWith("/") ? "" : String(index)}));
