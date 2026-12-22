@@ -109,6 +109,12 @@ test("rejects DTD, external relationships, and macro payloads", async()=>{
     {name:"word/document.xml",data:"<document/>"},
   ]);
   await assert.rejects(()=>inspectZipContainer(namespacedExternal,"docx"),/external package/);
+  const encodedExternal=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship TargetMode="Exter&#x6e;al" Target="https://example.com"/></Relationships>'},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(encodedExternal,"docx"),/external package/);
   const macro=zip([
     {name:"[Content_Types].xml",data:'<Types><Override ContentType="wordprocessingml.document.main+xml"/></Types>'},
     {name:"_rels/.rels",data:"<Relationships/>"},{name:"word/document.xml",data:"<document/>"},
