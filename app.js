@@ -140,11 +140,8 @@ let catalogHasMore=false,catalogLoading=false;
 const CATALOG_PAGE_SIZE=100;
 const CART_STORAGE_KEY='takiyahub_cart_v1';
 const cart=new Map();
-try{
- const saved=JSON.parse(sessionStorage.getItem(CART_STORAGE_KEY)||'[]');
- if(Array.isArray(saved))for(const item of saved){if(Array.isArray(item)&&typeof item[0]==='string'&&Number.isInteger(item[1])&&item[1]>=1&&item[1]<=20)cart.set(item[0],item[1]);}
-}catch(_){/* Cart persistence is optional; continue with an empty in-memory cart. */}
-function persistCart(){try{sessionStorage.setItem(CART_STORAGE_KEY,JSON.stringify([...cart.entries()]));}catch(_){/* Storage may be unavailable in private browsing. */}}
+try{const saved=JSON.parse(sessionStorage.getItem(CART_STORAGE_KEY)||'[]');if(Array.isArray(saved))for(const item of saved){if(Array.isArray(item)&&typeof item[0]==='string'&&Number.isInteger(item[1])&&item[1]>=1&&item[1]<=20)cart.set(item[0],item[1]);}}catch(_){/* optional persistence */}
+function persistCart(){try{sessionStorage.setItem(CART_STORAGE_KEY,JSON.stringify([...cart.entries()]));}catch(_){/* optional persistence */}}
 function renderCart(){
  const host=$('cartItems');let total=0,quantity=0;
  const rows=[...cart.entries()].map(([id,count])=>({product:catalogProducts.find(p=>p.id===id),count})).filter(x=>x.product);
@@ -516,4 +513,18 @@ document.addEventListener('click',async e=>{
  if(b.dataset.editProduct){
   const id=b.dataset.editProduct,title=$('edit-title-'+id)?.value.trim()||'',category=$('edit-category-'+id)?.value.trim()||'',summary=$('edit-summary-'+id)?.value.trim()||'',description=$('edit-description-'+id)?.value.trim()||'',price=Number($('edit-price-'+id)?.value);
   const priceMinor=Math.round(price*100);
-   if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;};
+  if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;}
+  const {error}=await db.from('products').update({title,category,summary,description,price_minor:priceMinor,status:'pending_review',rejection_note:null}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']);
+  say('productMsg',error?'পণ্য পুনরায় জমা হয়নি: '+error.message:'সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
+  if(!error)await loadAccountActivity();return;
+ }
+ if(b.dataset.product){const approve=b.dataset.approve==='true';const note=document.getElementById('product-review-note-'+b.dataset.product)?.value.trim()||null;if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {error}=await db.rpc('review_product_listing',{p_product_id:b.dataset.product,p_approve:approve,p_note:note});say('adminMsg',error?'পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'পণ্যের সিদ্ধান্ত সংরক্ষিত।');await loadQueues();return loadCatalog();}
+});
+async function start(){
+ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$('configNotice').classList.remove('hidden');$('configNotice').textContent='সংযোগ সেটআপ বাকি: config.js-এ সঠিক Supabase Project URL ও public anon/publishable key দিতে হবে। Service-role key কখনো এখানে দেবেন না।';$('catalog').innerHTML='<div class="tile">Supabase সংযোগ কনফিগার না হওয়া পর্যন্ত বাস্তব ক্যাটালগ বন্ধ।</div>';return;}
+ if(!window.supabase?.createClient){$('configNotice').classList.remove('hidden');$('configNotice').textContent='Supabase client library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';return;}
+ db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+ db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}setTimeout(refresh,0);});await refresh();
+}
+start().catch(e=>{say('authMsg','অ্যাপ চালু হয়নি: '+e.message);});
+})();
