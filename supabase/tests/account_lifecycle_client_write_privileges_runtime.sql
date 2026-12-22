@@ -63,6 +63,8 @@ end $owner_identity$;
 update public.account_lifecycle_requests set status='cancelled'
  where id='89500000-0000-0000-0000-000000000001';
 do $owner_cancel$
+declare
+ v_affected bigint;
 begin
  if not exists(select 1 from public.account_lifecycle_requests
    where id='89500000-0000-0000-0000-000000000001' and status='cancelled') then
@@ -71,8 +73,6 @@ begin
  -- Owner cannot approve their own deletion by changing status. RLS must
  -- affect zero rows; verify the persisted row rather than treating a test sentinel
  -- exception as proof of a denied write.
- declare
-   v_affected bigint;
  begin
    update public.account_lifecycle_requests set status='approved'
     where id='89500000-0000-0000-0000-000000000001';
