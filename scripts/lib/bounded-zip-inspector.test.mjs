@@ -76,7 +76,7 @@ test("requires the main content type override to name the actual main part", asy
       {name:"_rels/.rels",data:rels},
       {name:"word/document.xml",data:"<document/>"},
     ]);
-    await assert.rejects(()=>inspectZipContainer(archive,"docx"),/unexpected Office package content type or main part name/);
+    await assert.rejects(()=>inspectZipContainer(archive,"docx"),/unexpected Office package content type or main part name|exactly one main-part content type override/);
   }
 });
 test("rejects duplicate Office main-part content type overrides", async()=>{
@@ -514,7 +514,7 @@ test("rejects package markers that appear only in XML comments or CDATA", async(
     {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:"<document/>"},
   ]);
-  await assert.rejects(()=>inspectZipContainer(fakeTypes,"docx"),/unexpected Office package content type/);
+  await assert.rejects(()=>inspectZipContainer(fakeTypes,"docx"),/unexpected Office package content type|exactly one main-part content type override/);
 
   const fakeEpub=zip([
     {name:"mimetype",data:"application/epub+zip"},
