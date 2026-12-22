@@ -27,11 +27,11 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Refund requests apply to individual order items. Settled refund revokes entitlement only for the refunded item; other products in the same order retain access.
 - These approved policies do not mean provider-connected refund execution is ready. Refund completion, payout settlement execution, and digital-file transfer remain disabled/fail-closed until all relevant release gates pass.
 
-## Canonical project and migration state (verified 2026-12-21)
-- Canonical primary Supabase project: `botosranvfrifjfudbtc` (TakiyaHub). Do not use Takiya Win resources.
-- The primary project's migration history contains Marketplace migrations 001–014. **Do not replay migrations 001–014.**
-- Branch migrations 015–016 are not applied to primary Live.
-- The older project `gfayftyjrbpxnajxtcve` is a legacy schema generation and is not a compatible staging target.
+## Canonical project and migration state (verified 2026-12-22)
+- The connected TakiyaHub Supabase organization currently lists one project: `sgtxegownblxckdxlmbs` (project name: TakiyaHub; status: ACTIVE_HEALTHY; region: ap-southeast-1). The browser config change in PR #38 points to this project and uses its public publishable key only.
+- The live migration history currently contains Marketplace migrations 001–016. **Do not replay migrations 001–016.**
+- The previously documented project ref `botosranvfrifjfudbtc` is not present in the currently connected TakiyaHub organization listing. Treat the earlier reference as stale until independently reconciled; do not run migrations or change configuration against it.
+- No separate schema-compatible non-production staging project is currently listed. Do not create one or incur cost without explicit approval and upfront cost disclosure.
 - The primary project's schema inventory and limitations are documented in `supabase/ops/migration_inventory_blocker.md`. This is a read-only inventory, not proof of hosted Auth, Storage, or browser journeys.
 
 ## CI and pull request status (2026-12-21)
