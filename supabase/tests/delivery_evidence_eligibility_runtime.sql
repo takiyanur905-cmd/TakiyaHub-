@@ -365,30 +365,69 @@ select public.record_digital_access_grant(
 );
 reset role;
 
--- Item-level API accepts the selected mixed-cart lines, but the accessed
--- digital line forces explicit exception review; it is never auto-approved.
+-- One request may cover exactly one order item. A mixed-cart request is
+-- rejected, then the buyer can submit separate requests for each product.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $single_item_request$
+begin
+ begin
+  perform public.request_order_refund_items(
+   (select payment_id from delivery_test_payments where kind='mixed'),
+   jsonb_build_array(
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
+   ),
+   'multi-item request must be rejected'
+  );
+  raise exception 'One refund request containing two products unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='One refund request containing two products unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+ end;
+end $single_item_request$;
 select public.request_order_refund_items(
  (select payment_id from delivery_test_payments where kind='mixed'),
- jsonb_build_array(
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
- ),
- 'mixed cart item-level eligibility test'
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),
+  'amount_minor',100
+ )),
+ 'downloaded digital item exception review'
+);
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='mixed'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),
+  'amount_minor',100
+ )),
+ 'separate service item refund request'
 );
 reset role;
 do $mixed_review$
+declare
+ v_digital_refund uuid;
+ v_service_refund uuid;
 begin
- if (select review_class from public.refund_requests
-      where order_id='71000000-0000-0000-0000-000000000005')<>'exception_review' then
-   raise exception 'Mixed cart containing an accessed digital line was not routed to exception review';
+ select id into v_digital_refund from public.refund_requests
+  where order_id='71000000-0000-0000-0000-000000000005'
+    and customer_reason='downloaded digital item exception review';
+ select id into v_service_refund from public.refund_requests
+  where order_id='71000000-0000-0000-0000-000000000005'
+    and customer_reason='separate service item refund request';
+ if v_digital_refund is null or v_service_refund is null
+    or v_digital_refund=v_service_refund then
+   raise exception 'Separate product refund requests were not persisted independently';
  end if;
- if (select count(*) from public.refund_request_items rri
-      join public.refund_requests rr on rr.id=rri.refund_request_id
-      where rr.order_id='71000000-0000-0000-0000-000000000005')<>2 then
-   raise exception 'Mixed cart refund did not persist both selected item allocations';
+ if (select review_class from public.refund_requests where id=v_digital_refund)<>'exception_review'
+    or (select review_class from public.refund_requests where id=v_service_refund)<>'standard' then
+   raise exception 'Per-item eligibility was not independently classified';
+ end if;
+ if (select count(*) from public.refund_request_items where refund_request_id=v_digital_refund)<>1
+    or (select count(*) from public.refund_request_items where refund_request_id=v_service_refund)<>1
+    or (select order_item_id from public.refund_request_items where refund_request_id=v_digital_refund)
+       =(select order_item_id from public.refund_request_items where refund_request_id=v_service_refund) then
+   raise exception 'Each refund request must contain exactly its own distinct order item';
  end if;
 end $mixed_review$;
 
