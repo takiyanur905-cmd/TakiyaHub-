@@ -1,0 +1,56 @@
+import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { inspectZipContainer } from "./bounded-zip-inspector.mjs";
+
+const encoder = new TextEncoder();
+function crc32(bytes: Uint8Array) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function put16(v: DataView, o: number, n: number) { v.setUint16(o, n, true); }
+function put32(v: DataView, o: number, n: number) { v.setUint32(o, n >>> 0, true); }
+function makeZip(items: Array<{name:string;data:string}>) {
+  const locals: Uint8Array[] = [], centrals: Uint8Array[] = [];
+  let offset = 0;
+  for (const item of items) {
+    const name = encoder.encode(item.name), data = encoder.encode(item.data), crc = crc32(data);
+    const local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
+    put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,8,0); put16(lv,26,name.length);
+    put32(lv,14,crc); put32(lv,18,data.length); put32(lv,22,data.length);
+    local.set(name,30); local.set(data,30+name.length); locals.push(local);
+    const central = new Uint8Array(46+name.length), cv = new DataView(central.buffer);
+    put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,28,name.length);
+    put32(cv,16,crc); put32(cv,20,data.length); put32(cv,24,data.length); put32(cv,42,offset);
+    central.set(name,46); centrals.push(central); offset += local.length;
+  }
+  const cdSize = centrals.reduce((n,b)=>n+b.length,0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+  put32(ev,0,0x06054b50); put16(ev,8,items.length); put16(ev,10,items.length);
+  put32(ev,12,cdSize); put32(ev,16,offset);
+  const parts = [...locals,...centrals,end], out = new Uint8Array(parts.reduce((n,b)=>n+b.length,0));
+  let at=0; for (const part of parts) { out.set(part,at); at+=part.length; }
+  return out;
+}
+const minimalDocx = () => makeZip([
+  {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+  {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+  {name:"word/document.xml",data:"<document/>"},
+]);
+
+Deno.test("Edge runtime accepts a minimal DOCX within tightened memory limits", async () => {
+  const result = await inspectZipContainer(minimalDocx(), "docx", {
+    maxArchiveBytes: 20 * 1024 * 1024, maxEntries: 128, maxNameBytes: 240,
+    maxEntryBytes: 8 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024,
+    maxCompressionRatio: 50,
+  });
+  assertEquals(result.kind, "docx");
+  assertEquals(result.entries, 3);
+});
+Deno.test("Edge runtime rejects malformed archive bytes", async () => {
+  await assertRejects(() => inspectZipContainer(new Uint8Array([1,2,3]), "docx"));
+});
+Deno.test("Edge runtime refuses attempts to raise parser hard ceilings", async () => {
+  await assertRejects(() => inspectZipContainer(minimalDocx(), "docx", {maxTotalBytes: 81 * 1024 * 1024}));
+});
