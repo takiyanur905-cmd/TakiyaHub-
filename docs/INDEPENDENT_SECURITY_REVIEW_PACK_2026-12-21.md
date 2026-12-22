@@ -79,3 +79,15 @@ Until an independent reviewer completes and signs this pack, the Independent Sec
 The latest fully green application-code regression baseline before the current documentation-only refresh is commit `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`: Quality run [50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150) passed all seven jobs and Combined run [50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467) passed. The documentation refresh commit `d09fe8d9d814a54a9d5f1be11685a8ade273520e` also passed Quality [50789607070](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607070) and Combined [50789607182](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607182). Newer documentation-only commits are subject to their own CI; do not treat earlier results as validation of a later commit SHA.
 
 Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses mocked Supabase Auth and local serving. These checks do not substitute for real hosted JWT/session, Auth email, Storage HTTP/file-byte signature, deployed-domain browser, provider sandbox, backup/restore, or independent reviewer evidence. No reviewer has signed this pack. No live test users, provider, real Storage objects, or production migrations 015–016 have been created/applied by this work.
+
+## Security default-ACL regression evidence — 2026-12-22
+
+The future-function default-ACL guard is proposed in Draft PR [#18](https://github.com/takiyanur905-cmd/TakiyaHub-/pull/18), based on Main commit `a2aacc17f4b3dc83368fc1d6c3b8378a86561ebc` and tested at PR head `854f0fdea89bb08bf4b39b813e2ba321d476df37`.
+
+- The disposable PostgreSQL regression creates a temporary Supabase-admin-style role, proves that unsafe default EXECUTE privileges become effective on a newly created SECURITY DEFINER probe, removes the unsafe defaults in the fixture, and verifies a subsequent probe has no browser/service-role EXECUTE.
+- The full-schema Release Gate rejects global or public-schema default function ACL entries granting EXECUTE to PUBLIC, anon, or authenticated.
+- Exact-head Quality workflow [50865804836](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50865804836) passed 7/7 jobs; Combined refund/delivery workflow [50865804797](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50865804797) passed.
+- This is disposable-CI evidence only. It does **not** change existing Live default privileges or prove hosted Auth, Storage HTTP, deployed browser, provider, backup/restore, or third-party review.
+- PR #18 remains Draft/Open and unmerged. No Live ACL change, migration, deployment, provider connection, payment, refund, payout, or money movement was performed.
+
+The Independent Security/Accounting Release Gate remains **BLOCKED** until an independent reviewer signs off against the exact release commit and external acceptance evidence is complete.
