@@ -70,6 +70,15 @@ test("rejects traversal and absolute paths", async()=>{
     await assert.rejects(()=>inspectZipContainer(zip([{name,data:"x"}]),"docx"),/unsafe archive path/);
   }
 });
+
+test("rejects Windows device names, alternate streams, and trailing dot or space", async()=>{
+  for (const name of ["CON", "folder/NUL.txt", "AUX.xml", "folder/file:stream", "folder/trailing.", "folder/trailing "]) {
+    await assert.rejects(
+      ()=>inspectZipContainer(zip([{name,data:"x"}]),"docx"),
+      /unsafe archive path/
+    );
+  }
+});
 test("rejects case-colliding duplicate names", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([
     {name:"[Content_Types].xml",data:"x"},{name:"[content_types].xml",data:"y"}
