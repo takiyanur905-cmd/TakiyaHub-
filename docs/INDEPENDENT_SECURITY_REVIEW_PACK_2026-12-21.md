@@ -188,3 +188,17 @@ This is a candidate migration and must be independently reviewed with migrations
 ### Test assertion hardening — Admin direct-write regression
 
 The Admin direct-update runtime assertion now switches to the service-role test context before inspecting the persisted fixture. This prevents an RLS-filtered empty result from becoming SQL NULL and accidentally passing a `<>` comparison. The regression requires the original `requested` status row to exist after the Admin browser update attempt. This is a test-only correction; no application grants or RLS policies were weakened.
+
+
+### Hosted Supabase advisor and catalog snapshot — 2026-12-22 (read-only)
+
+Project `sgtxegownblxckdxlmbs` was `ACTIVE_HEALTHY` at inspection. The recorded migration history still contains 16 entries; the five account-lifecycle candidate files 001–005 are not applied. The lifecycle table and lease-aware worker RPC signatures remain absent. No hosted mutation was performed.
+
+- All 14 inspected ordinary tables in the exposed `public` schema have RLS enabled. The snapshot does not establish that every policy is correct; inspect the exact policies and grants in the independent review.
+- The Supabase Security Advisor reports 14 `authenticated_security_definer_function_executable` warnings. Catalog inspection found 18 public SECURITY DEFINER functions: all had `search_path=""`, none were executable by `anon`, 14 were intentionally callable by `authenticated`, and four were backend/trigger-only from the authenticated role's perspective. The current hosted ACL also explicitly grants `service_role` EXECUTE on these functions. These findings are not automatically a vulnerability, but the independent reviewer must verify every function body, authorization guard, owner, call graph and least-privilege service-role grant. The Advisor warning must not be dismissed without that review.
+- Security Advisor health returned no health lints.
+- Performance Advisor reported 17 foreign keys without covering indexes and 8 indexes unused at snapshot time. No indexes were added or removed: unused-index telemetry on a young/low-traffic project is not sufficient evidence to drop indexes, and adding indexes requires workload/plan review plus an approved migration.
+
+Remediation reference for the authenticated SECURITY DEFINER Advisor finding: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+
+Reviewer must compare this hosted snapshot to the exact candidate source and record any differences. This read-only snapshot is not independent sign-off or permission to apply candidate migrations.
