@@ -148,6 +148,21 @@ begin
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
 
+  -- Simulate a future non-zero-commission snapshot whose proportional
+  -- partial refund would be fractional in minor units. The helper must fail
+  -- closed rather than silently rounding a seller liability.
+  alter table public.order_items disable trigger order_item_seller_net_snapshot_guard;
+  update public.order_items set seller_net_minor=10000 where id=v_item_a;
+  begin
+    perform public.calculate_refund_item_seller_net_deltas(v_refund);
+    raise exception 'Seller NET helper silently rounded a fractional minor-unit reversal';
+  exception when others then
+    if sqlerrm='Seller NET helper silently rounded a fractional minor-unit reversal' then raise; end if;
+    if sqlerrm not like '%not an exact minor-unit amount%' then raise; end if;
+  end;
+  update public.order_items set seller_net_minor=10001 where id=v_item_a;
+  alter table public.order_items enable trigger order_item_seller_net_snapshot_guard;
+
   -- Adversarially bypass the append-only trigger in this disposable test
   -- schema to prove the internal calculator independently rejects tampering.
   alter table public.refund_request_items disable trigger refund_request_items_immutable;
