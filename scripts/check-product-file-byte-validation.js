@@ -93,9 +93,11 @@ for (const x of [
   'Same-path Storage replacement retained stale validation',
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
-if (!edge.includes('async function readBodyBounded') || !edge.includes('readBodyBounded(req, 1024)') ||
-    !edge.includes('reader.cancel()') || !edge.includes('total > maxBytes') || edge.includes('await req.text()')) {
-  throw new Error('Edge validator must stream and cancel oversized request bodies before buffering');
+if (!edge.includes('readBodyBounded(req.body, 1024)') ||
+    !validation.includes('export async function readBodyBounded') ||
+    !validation.includes('reader.cancel()') || !validation.includes('total > maxBytes') ||
+    edge.includes('await req.text()')) {
+  throw new Error('Edge validator must use the shared streaming reader and cancel oversized request bodies before buffering');
 }
 const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
 if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
