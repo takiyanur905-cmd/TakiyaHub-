@@ -136,6 +136,7 @@ async function placeOrder(productId){
  if(!error){await loadAccountActivity();location.hash='#account';}
 }
 let catalogProducts=[];
+const cartProducts=new Map();
 let catalogHasMore=false,catalogLoading=false;
 const CATALOG_PAGE_SIZE=100;
 const CART_STORAGE_KEY='takiyahub_cart_v1';
@@ -144,7 +145,7 @@ try{const saved=JSON.parse(sessionStorage.getItem(CART_STORAGE_KEY)||'[]');if(Ar
 function persistCart(){try{sessionStorage.setItem(CART_STORAGE_KEY,JSON.stringify([...cart.entries()]));}catch(_){/* optional persistence */}}
 function renderCart(){
  const host=$('cartItems');let total=0,quantity=0;
- const rows=[...cart.entries()].map(([id,count])=>({product:catalogProducts.find(p=>p.id===id),count})).filter(x=>x.product);
+ const rows=[...cart.entries()].map(([id,count])=>({product:catalogProducts.find(p=>p.id===id)||cartProducts.get(id),count})).filter(x=>x.product);
  if(!rows.length)host.innerHTML='<p class="small muted">এখনো Cart-এ কোনো পণ্য নেই।</p>';
  else host.innerHTML=rows.map(({product,count})=>{const line=Number(product.price_minor)*count;total+=line;quantity+=count;return '<article class="cart-line"><div><div class="cart-line-title">'+esc(product.title)+'</div><div class="cart-line-price">'+money(product.price_minor)+' × '+count+' = '+money(line)+'</div></div><div class="cart-controls"><button class="btn" type="button" data-cart-dec="'+esc(product.id)+'" aria-label="একটি কমান">−</button><b>'+count+'</b><button class="btn" type="button" data-cart-inc="'+esc(product.id)+'" aria-label="একটি বাড়ান">+</button><button class="btn" type="button" data-cart-remove="'+esc(product.id)+'">বাদ</button></div></article>';}).join('');
  $('cartTotal').textContent=money(total);$('checkoutBtn').disabled=!rows.length;$('clearCartBtn').disabled=!rows.length;
@@ -197,6 +198,17 @@ async function loadCatalog(){
  const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).range(0,CATALOG_PAGE_SIZE-1);
  if(error){host.innerHTML='<div class="tile">ক্যাটালগ লোড হয়নি। ডেটাবেস migration ও RLS যাচাই করুন।</div>';say('catalogMsg',error.message);$('catalogCount').textContent='ক্যাটালগ লোড করা যায়নি';return;}
  catalogProducts=data||[];catalogHasMore=catalogProducts.length===CATALOG_PAGE_SIZE;
+ const loadedIds=new Set(catalogProducts.map(p=>p.id));
+ const missingCartIds=[...cart.keys()].filter(id=>!loadedIds.has(id));
+ if(missingCartIds.length){
+  const savedProducts=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').in('id',missingCartIds).eq('status','published');
+  if(savedProducts.error){say('cartMsg','সংরক্ষিত Cart-এর কিছু পণ্য যাচাই করা যায়নি। আবার পৃষ্ঠা লোড করুন।');}
+  else{
+   const available=new Set((savedProducts.data||[]).map(p=>p.id));
+   for(const id of missingCartIds){if(!available.has(id))cart.delete(id);}
+   for(const p of savedProducts.data||[])cartProducts.set(p.id,p);
+  }
+ }
  renderCart();
  const categories=[...new Set(catalogProducts.map(p=>(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bn'));
  $('catalogCategory').innerHTML='<option value="">সব ক্যাটাগরি</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
