@@ -137,7 +137,6 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
   if (!["docx", "xlsx", "pptx", "epub"].includes(kind)) fail("unsupported container family");
   if (!(input instanceof Uint8Array) && !(input instanceof ArrayBuffer)) fail("invalid archive input");
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.byteLength < 22 || bytes.byteLength > limits.maxArchiveBytes) fail("archive size outside limits");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = Math.max(0, bytes.byteLength - 22 - 65535);
