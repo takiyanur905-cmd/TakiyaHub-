@@ -218,3 +218,22 @@ The test fixture now mirrors the hosted `service_role` function default. The ACL
 - In this PR branch, lifecycle migrations `20261222000100`, `20261222000200`, `20261222000400` and `20261222000500` are in the active migration directory; `20261222000300_client_table_privilege_hardening.sql` is parked under `supabase/ops/drafts/` as a draft and is not in the active migration chain. Review the exact branch files and do not infer approval from the inventory allowlist.
 - PR #66 remains Draft/Open and unmerged. No independent review submissions or inline review threads are recorded. No hosted migration, live database change, deployment or production user deletion was performed by these CI runs.
 - The last recorded read-only hosted cross-check documented elsewhere in this pack found the hosted migration history at 16 entries and the lifecycle table/worker RPCs absent. That is a historical snapshot, not a fresh 2026-12-23 hosted query; reconcile the actual hosted project immediately before any release decision.
+
+
+### Implementer source review — lifecycle Admin SECURITY DEFINER RPC (PR #66 candidate)
+
+Exact source reviewed: `supabase/migrations/20261222000400_account_lifecycle_worker_token_privacy.sql`, function `public.admin_review_account_lifecycle_request(uuid,text,text)`. This is candidate-branch static review only, not independent approval and not evidence that the migration exists on Live.
+
+| Review area | Source observation | Remaining proof |
+|---|---|---|
+| Execution boundary | Function is explicitly `SECURITY DEFINER`, pins `search_path = ''`, revokes EXECUTE from `PUBLIC` and `anon`, and grants EXECUTE to `authenticated`. | Confirm deployed function owner is the intended trusted migration owner and verify effective ACLs on the isolated Supabase target. |
+| Caller identity | Rejects null `auth.uid()` and requires `public.is_admin()` before reading or changing a request. | Exercise real JWTs for active Admin, inactive Admin, customer, seller and anon; inspect the exact `is_admin()` implementation and its owner/ACL in the target environment. |
+| Request selection | Selects only `reactivation` or `deletion` rows still in `requested` state, locks the selected row `FOR UPDATE`, and raises if no row matches. | Verify RLS/table-owner behavior and concurrent Admin decisions with real concurrent sessions. |
+| Decision validation | Accepts only `approve` / `reject`; requires a trimmed reason of 5–500 characters. | Add/retain adversarial tests for null, whitespace-only, too-short, too-long and invalid decisions. |
+| Audit trail | Writes `admin_note`, `reviewed_by = auth.uid()`, and `reviewed_at = now()` for both approval and rejection. | Verify audit fields are immutable to browser roles and correct under concurrent review. |
+| Reactivation safety | Before approval, rejects if the same user has a deletion request in `approved`, `processing`, or `completed` state. | Test race between reactivation approval and deletion approval/claim; verify the unique-open-request index and locking prevent conflicting transitions. |
+| Deletion timing | Approval sets `scheduled_for = now() + interval '30 days'`; the Worker claim and prepare functions independently enforce the schedule. | Real JWT/Admin workflow and boundary tests remain required; no hosted lifecycle migration is applied. |
+
+**Inventory correction:** the canonical Live Marketplace review remains a 14-authenticated-RPC snapshot. The disposable full-schema ACL allowlist on this candidate branch contains 16 authenticated-callable SECURITY DEFINER RPCs: the 14-function base inventory plus the delivery-evidence draft RPC `seller_record_service_event(...)` and this lifecycle Admin review RPC. The latter two are candidate/disposable-schema additions, not evidence of Live deployment. The ACL regression explicitly includes the lifecycle function and verifies pinned empty search_path, authenticated EXECUTE, and no PUBLIC/anon EXECUTE; its separate token-privacy test checks the function's SECURITY DEFINER setting and grant boundary. These structural tests do not prove role behavior with real JWTs.
+
+**Implementer conclusion:** source-level authorization and state-transition guards are present. No definite exploitable bypass was established by this static inspection. Independent review must still verify function ownership, the `is_admin()` helper call graph, active/inactive role behavior, real JWT grants, concurrent decisions and the exact target catalog. Do not mark this RPC independently reviewed or release-ready.
