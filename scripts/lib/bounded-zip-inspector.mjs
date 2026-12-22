@@ -252,6 +252,21 @@ function requireNoExternalRelationships(xml) {
     fail("external package relationship is forbidden");
   }
 }
+function validateOfficeRootRelationship(xml, main) {
+  // The package root must point to the actual main part. Merely having the
+  // part in the ZIP is insufficient: consumers resolve it through this OPC
+  // relationship. Match the exact relationship type and canonical target.
+  const clean = xmlWithoutTrivia(xml);
+  const officeType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+  const relationships = [...clean.matchAll(/<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?Relationship\\b([^>]*)\\/?\\s*>/g)];
+  const office = relationships.filter(([, attrs]) => {
+    const type = /(?:^|\\s)Type\\s*=\\s*(["'])(.*?)\\1/.exec(attrs);
+    return type?.[2] === officeType;
+  });
+  if (office.length !== 1) fail("Office package must have exactly one officeDocument relationship");
+  const target = /(?:^|\\s)Target\\s*=\\s*(["'])(.*?)\\1/.exec(office[0][1]);
+  if (!target || target[2] !== main) fail("Office package relationship does not target its main document");
+}
 function validateOffice(entries, kind) {
   const types = xmlText(requireEntry(entries, "[Content_Types].xml"));
   const rels = xmlText(requireEntry(entries, "_rels/.rels"));
@@ -261,6 +276,7 @@ function validateOffice(entries, kind) {
     fail("invalid Office package root element");
   }
   const main = kind === "docx" ? "word/document.xml" : kind === "xlsx" ? "xl/workbook.xml" : "ppt/presentation.xml";
+  validateOfficeRootRelationship(rels, main);
   const mainXml = xmlText(requireEntry(entries, main));
   const expectedRoot = kind === "docx" ? "document" : kind === "xlsx" ? "workbook" : "presentation";
   if (rootElementLocalName(mainXml) !== expectedRoot) fail("invalid Office main document root");
