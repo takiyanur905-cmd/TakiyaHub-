@@ -159,3 +159,13 @@ Deno.test("Edge runtime rejects truncated raw-DEFLATE streams", async () => {
   ]);
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
+
+Deno.test("Edge runtime enforces aggregate uncompressed bytes before member inflation", async () => {
+  const archive = makeZip([
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:"<document/>"},
+    {name:"custom/extra.xml",data:"X".repeat(128)},
+  ]);
+  await assertRejects(() => inspectZipContainer(archive, "docx", {maxTotalBytes:400}));
+});
