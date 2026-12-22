@@ -175,6 +175,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
+      - name: Seed legacy paid order before item Seller NET snapshot migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/order_item_seller_net_backfill_fixture.sql
+      - name: Apply per-order-item Seller NET snapshot migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_order_item_seller_net_snapshot.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres

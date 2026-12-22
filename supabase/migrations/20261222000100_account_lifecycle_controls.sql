@@ -368,7 +368,9 @@ declare
   v_refunded boolean := false;
 begin
   if p_order_item_id is null then return true; end if;
-  if not v_has_requests and not v_has_items then return false; end if;
+  -- If refund state cannot be inspected, deny entitlement and preserve files.
+  -- The helper means 'refund blocks access'; missing schema must fail closed.
+  if not v_has_requests and not v_has_items then return true; end if;
   if v_has_requests is distinct from v_has_items then return true; end if;
   execute 'select
     exists(
