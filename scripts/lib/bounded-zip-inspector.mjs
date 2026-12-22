@@ -235,7 +235,7 @@ function validateEpub(entries, records, methodByName) {
   if (decoder.decode(requireEntry(entries, "mimetype")) !== "application/epub+zip") fail("invalid EPUB mimetype");
   const container = xmlText(requireEntry(entries, "META-INF/container.xml"));
   if (rootElementLocalName(container) !== "container") fail("invalid EPUB container root");
-  const match = xmlWithoutTrivia(container).match(/<rootfile\\b[^>]*\\bfull-path=["']([^"']+)["']/i);
+  const match = xmlWithoutTrivia(container).match(/<rootfile\b[^>]*\bfull-path=["']([^"']+)["']/i);
   if (!match) fail("EPUB package document is missing");
   const packagePath = safePath(match[1]);
   const pkg = xmlText(requireEntry(entries, packagePath));
