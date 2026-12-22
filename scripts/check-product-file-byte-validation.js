@@ -93,4 +93,27 @@ for (const x of [
   'Same-path Storage replacement retained stale validation',
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
+if (!edge.includes('async function readBodyBounded') || !edge.includes('readBodyBounded(req, 1024)') ||
+    !edge.includes('reader.cancel()') || !edge.includes('total > maxBytes') || edge.includes('await req.text()')) {
+  throw new Error('Edge validator must stream and cancel oversized request bodies before buffering');
+}
+const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
+if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
+const archivePolicy = fs.readFileSync(archivePolicyPath, 'utf8');
+for (const x of [
+  'ZIP64', 'encrypted entries', 'path traversal', 'symbolic links',
+  'duplicate normalized paths', 'decompression ratio', 'aggregate uncompressed',
+  'DOCX', 'XLSX', 'PPTX', 'EPUB', 'external relationships',
+  'macro-enabled', 'nested archives', 'malformed or overlapping central directories',
+  'No malware-free claim',
+]) if (!archivePolicy.includes(x)) throw new Error('Archive acceptance policy missing: '+x);
+for (const forbidden of [
+  'application/zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/epub+zip',
+]) {
+  if (ALLOWED.has(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
+}
 console.log('Trusted product-file byte-validation source contract passed.');
