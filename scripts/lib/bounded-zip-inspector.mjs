@@ -92,8 +92,15 @@ function validateOffice(entries, kind) {
     if (name.endsWith(".rels")) requireNoExternalRelationships(xmlText(bytes));
   }
 }
-function validateEpub(entries, order, methodByName) {
-  if (order[0] !== "mimetype" || methodByName.get("mimetype") !== 0) fail("EPUB mimetype must be the first stored entry");
+function validateEpub(entries, records, methodByName) {
+  // Central-directory order is attacker-controlled metadata and is not the
+  // physical order of local file records. EPUB requires mimetype to be first
+  // in the local-file sequence, so compare validated local-header offsets.
+  const firstLocal = [...records].sort((a, b) => a.localOffset - b.localOffset)[0];
+  if (!firstLocal || firstLocal.name !== "mimetype" ||
+      methodByName.get("mimetype") !== 0) {
+    fail("EPUB mimetype must be the first stored entry");
+  }
   if (decoder.decode(requireEntry(entries, "mimetype")) !== "application/epub+zip") fail("invalid EPUB mimetype");
   const container = xmlText(requireEntry(entries, "META-INF/container.xml"));
   const match = container.match(/<rootfile\b[^>]*\bfull-path=["']([^"']+)["']/i);
@@ -188,7 +195,7 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     methodByName.set(r.name, r.method);
   }
   if (kind === "docx" || kind === "xlsx" || kind === "pptx") validateOffice(entries, kind);
-  else if (kind === "epub") validateEpub(entries, records.map(r=>r.name), methodByName);
+  else if (kind === "epub") validateEpub(entries, records, methodByName);
   else fail("unsupported container family");
   return { kind, entries: entries.size, uncompressedBytes: total };
 }
