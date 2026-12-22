@@ -548,11 +548,16 @@ end $expired_boundary$;
 reset role;
 commit;
 
+-- Isolated buyer avoids entitlements from earlier fixtures using the same products.
+insert into auth.users(id,raw_user_meta_data)
+values ('21000000-0000-0000-0000-000000000099','{"display_name":"Refund Isolation Customer"}')
+on conflict(id) do nothing;
+
 -- Real Storage RLS regression: settle a refund for one of two digital
 -- order items. Only the refunded item's object must disappear for the buyer.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
 insert into delivery_test_orders(kind,order_id)
 values('two_digital',public.create_order(
  '[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1},
@@ -589,7 +594,7 @@ reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
 do $storage_before_refund$
 begin
  if (select count(*) from storage.objects
@@ -642,7 +647,7 @@ end $refund_entitlement_diagnostic$;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
 do $storage_after_refund$
 begin
  if exists(select 1 from storage.objects
