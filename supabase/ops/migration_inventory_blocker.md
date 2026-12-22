@@ -1,6 +1,6 @@
 # TakiyaHub live Marketplace schema and migration reconciliation
 
-**Status: Canonical primary project has Marketplace migrations 001–014 applied. Branch migrations 015–016 and the newer refund lifecycle draft are not applied to Live. No production DDL is authorized by this document.**
+**Status: Last recorded canonical primary inventory showed Marketplace migrations 001–014 applied. Main migrations 015–017 (private-object guards and account lifecycle controls) and the newer refund lifecycle draft are not applied to Live. No production DDL is authorized by this document.**
 
 ## Canonical project identity
 - Project: TakiyaHub
@@ -17,7 +17,7 @@ The canonical primary project's migration history contains Marketplace migration
 - Payout maker-checker (010), profile self-update grants (011), seller legal documents (012)
 - Seller NET payable accounting (013), product Storage MIME metadata allowlist (014)
 
-**Do not replay migrations 001–014.** Branch migrations 015–016 are not applied to Live. The Main-schema refund lifecycle remains a branch-only draft and must not be applied to Live.
+**Do not replay migrations 001–014.** Main migrations 015–017 are not applied to Live. The refund lifecycle remains a separate draft and must not be applied to Live.
 
 ## Live schema inventory
 The read-only catalog inspection recorded 14 Marketplace tables in `public`:
@@ -55,7 +55,7 @@ The known legacy project `gfayftyjrbpxnajxtcve` is not schema-compatible with th
 
 ## Release boundary
 - Never replay migrations 001–014 on the canonical primary project.
-- Do not apply migrations 015–016 or the refund draft to Live without separate review and explicit approval.
+- Do not apply migrations 015–017 or the refund draft to Live without separate review and explicit approval.
 - Do not enable payment, refund completion, payout execution, or digital-file transfer.
 - Do not create Auth users, send emails, connect providers, incur paid costs, deploy, or move funds without separate approval.
 - Preserve existing data and migration history. No reset/drop/recreate of Live is authorized.
