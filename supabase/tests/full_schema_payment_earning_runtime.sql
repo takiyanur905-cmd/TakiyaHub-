@@ -140,6 +140,7 @@ begin
  end if;
 end $$;
 
+reset role;
 -- A paid order's item Seller NET snapshots cannot be rewritten, even by service_role.
 do $$ declare v_message text;
 begin
@@ -190,6 +191,7 @@ begin
  end;
 end $$;
 
+set role service_role;
 -- Same provider reference with different amount must fail closed.
 do $$ begin
  begin
