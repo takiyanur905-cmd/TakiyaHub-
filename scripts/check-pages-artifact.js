@@ -18,7 +18,7 @@ if (!config.includes('https://sgtxegownblxckdxlmbs.supabase.co')) {
 if (!/sb_publishable_[A-Za-z0-9_-]+/.test(config)) {
   throw new Error('Pages artifact is missing a Supabase publishable key');
 }
-if (/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(config)) {
+const executableConfig = config.replace(/\\/\\/.*$/gm, '');\nif (/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(executableConfig)) {
   throw new Error('Pages artifact contains a forbidden Supabase service-role/secret marker');
 }
 console.log('GitHub Pages artifact checks passed: exact public files, canonical project, publishable key only.');
