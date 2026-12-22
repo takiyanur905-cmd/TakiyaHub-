@@ -113,8 +113,30 @@ function validateEpub(entries, records, methodByName) {
   }
 }
 
-export async function inspectZipContainer(input, kind, customLimits = {}) {
+function normalizeLimits(customLimits) {
+  if (customLimits === null || typeof customLimits !== "object" || Array.isArray(customLimits)) {
+    fail("invalid custom limits");
+  }
+  const allowed = new Set(Object.keys(LIMITS));
+  for (const key of Object.keys(customLimits)) {
+    if (!allowed.has(key)) fail("unknown custom limit");
+  }
   const limits = { ...LIMITS, ...customLimits };
+  for (const key of ["maxArchiveBytes", "maxEntries", "maxNameBytes", "maxEntryBytes", "maxTotalBytes"]) {
+    if (!Number.isSafeInteger(limits[key]) || limits[key] < 1) fail(`invalid limit: ${key}`);
+  }
+  if (limits.maxEntries > 0xffff || limits.maxNameBytes > 0xffff ||
+      !Number.isFinite(limits.maxCompressionRatio) || limits.maxCompressionRatio <= 0) {
+    fail("invalid compression ratio or ZIP count/name limit");
+  }
+  return limits;
+}
+
+export async function inspectZipContainer(input, kind, customLimits = {}) {
+  const limits = normalizeLimits(customLimits);
+  if (!["docx", "xlsx", "pptx", "epub"].includes(kind)) fail("unsupported container family");
+  if (!(input instanceof Uint8Array) && !(input instanceof ArrayBuffer)) fail("invalid archive input");
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.byteLength < 22 || bytes.byteLength > limits.maxArchiveBytes) fail("archive size outside limits");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
