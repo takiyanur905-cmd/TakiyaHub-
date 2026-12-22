@@ -388,13 +388,53 @@ alter table public.refund_requests
   add column if not exists review_class text not null default 'standard';
 alter table public.refund_requests
   add column if not exists eligibility_checked_at timestamptz not null default now();
-do $$ begin
+do $ begin
   if not exists(select 1 from pg_constraint where conname='refund_requests_review_class_check'
     and conrelid='public.refund_requests'::regclass) then
     alter table public.refund_requests add constraint refund_requests_review_class_check
       check (review_class in ('standard','exception_review'));
   end if;
-end $$;
+end $;
+
+-- Keep lifecycle attribution internally consistent even if a future trusted
+-- worker is changed incorrectly. Completion metadata is mandatory only for
+-- completed rows; approval/rejection must retain reviewer attribution.
+do $
+begin
+  if not exists(select 1 from pg_constraint
+    where conname='refund_requests_review_metadata_check'
+      and conrelid='public.refund_requests'::regclass) then
+    alter table public.refund_requests
+      add constraint refund_requests_review_metadata_check check (
+        status not in ('approved','rejected')
+        or (
+          reviewed_at is not null
+          and review_reason is not null
+          and (
+            (status='approved' and approved_by is not null)
+            or (status='rejected' and approved_by is null)
+          )
+        )
+      );
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_requests_completion_metadata_check'
+      and conrelid='public.refund_requests'::regclass) then
+    alter table public.refund_requests
+      add constraint refund_requests_completion_metadata_check check (
+        status<>'completed'
+        or (
+          approved_by is not null
+          and reviewed_at is not null
+          and completed_by is not null
+          and completed_at is not null
+          and completion_reason is not null
+          and provider_reference is not null
+          and proof_reference is not null
+        )
+      );
+  end if;
+end $;
 
 create unique index if not exists refund_requests_provider_reference_uq
   on public.refund_requests(provider_reference)
