@@ -227,7 +227,7 @@ function assertWellFormedXml(xml) {
     }
     const text = xml.slice(start, i);
     if (text.includes("]]>")) fail("invalid XML text terminator");
-    if (!stack.length && text.trim() !== "") fail("text outside XML root");
+    if (!stack.length && ![...text].every(isSpace)) fail("text outside XML root");
   }
   if (stack.length || roots !== 1) fail("incomplete XML document");
 }
