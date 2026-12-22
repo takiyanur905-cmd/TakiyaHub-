@@ -10,7 +10,21 @@ grant update (display_name, phone) on table public.profiles to authenticated;
 
 -- Payment records are admin-readable through the existing admin-only RLS policy; never anonymous or client-writable.
 revoke all on table public.payment_records from public, anon, authenticated;
-grant select on table public.payment_records to authenticated;
+-- The customer refund panel reads only these fields for the customer's own orders.
+-- Keep provider references and other internal payment metadata unavailable to clients.
+grant select (id, order_id, amount_minor, status, currency, created_at)
+  on table public.payment_records to authenticated;
+
+drop policy if exists payment_records_customer_read on public.payment_records;
+create policy payment_records_customer_read on public.payment_records
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.orders o
+      where o.id=payment_records.order_id
+        and o.customer_id=(select auth.uid())
+    )
+  );
 
 -- Seller applications are created and reviewed only through SECURITY DEFINER RPCs.
 revoke all on table public.seller_applications from public, anon, authenticated;

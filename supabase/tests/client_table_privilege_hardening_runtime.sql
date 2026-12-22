@@ -3,11 +3,30 @@
 do $$
 begin
   if has_table_privilege('anon','public.payment_records','select')
+     or has_table_privilege('anon','public.payment_records','insert')
+     or has_table_privilege('anon','public.payment_records','update')
+     or has_table_privilege('anon','public.payment_records','delete')
      or has_table_privilege('authenticated','public.payment_records','insert')
      or has_table_privilege('authenticated','public.payment_records','update')
      or has_table_privilege('authenticated','public.payment_records','delete')
-     or not has_table_privilege('authenticated','public.payment_records','select') then
-    raise exception 'payment_records must be authenticated-read-only and never anonymous';
+     or not has_column_privilege('authenticated','public.payment_records','id','select')
+     or not has_column_privilege('authenticated','public.payment_records','order_id','select')
+     or not has_column_privilege('authenticated','public.payment_records','amount_minor','select')
+     or not has_column_privilege('authenticated','public.payment_records','status','select')
+     or not has_column_privilege('authenticated','public.payment_records','currency','select')
+     or not has_column_privilege('authenticated','public.payment_records','created_at','select')
+     or has_column_privilege('authenticated','public.payment_records','provider_reference','select') then
+    raise exception 'payment_records client column grants are too broad or incomplete';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='payment_records'
+      and policyname='payment_records_customer_read'
+      and 'authenticated'=any(roles)
+      and qual ilike '%customer_id%'
+      and qual ilike '%auth.uid%'
+  ) then
+    raise exception 'customer-owned payment-record read policy is missing';
   end if;
   if has_table_privilege('anon','public.profiles','select')
      or has_table_privilege('anon','public.profiles','insert')
