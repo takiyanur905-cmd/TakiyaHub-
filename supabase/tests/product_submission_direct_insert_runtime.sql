@@ -118,6 +118,19 @@ begin
     raise exception 'seller published a product directly at submission';
   exception when insufficient_privilege then null;
   end;
+
+  begin
+    insert into public.products(
+      seller_id,title,slug,summary,description,category,price_minor,delivery_type,status,published_at
+    ) values (
+      '11000000-0000-0000-0000-000000000001',
+      'Server Timestamp Insert Attempt','ci-server-timestamp-insert-attempt',
+      'Seller cannot set server-managed timestamp','Negative column privilege test.',
+      'services',500,'service','pending_review',now()
+    );
+    raise exception 'seller set server-managed published_at during submission';
+  exception when insufficient_privilege then null;
+  end;
 end
 $seller$;
 reset role;
