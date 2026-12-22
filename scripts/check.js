@@ -74,7 +74,7 @@ const clientPrivilegeMigration = sql[sql.length-2];
 if (!clientPrivilegeMigration.includes('revoke all on table public.profiles') ||
     !clientPrivilegeMigration.includes('grant update (display_name, phone)') ||
     !clientPrivilegeMigration.includes('revoke all on table public.orders, public.order_items') ||
-    !clientPrivilegeMigration.includes('grant select, insert, update on public.product_files')) {
+    !clientPrivilegeMigration.includes('grant select, insert, update on table public.product_files')) {
   console.error('Client table privileges must remain least-privilege and match the browser UI contract.');
   process.exit(1);
 }
