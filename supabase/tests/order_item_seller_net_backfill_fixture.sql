@@ -30,12 +30,12 @@ insert into public.orders(
 );
 
 insert into public.order_items(
- order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+ order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor
 ) values (
  '34000000-0000-0000-0000-000000000001',
  '33000000-0000-0000-0000-000000000001',
  '31000000-0000-0000-0000-000000000001',
- 'Backfill item',1501,1,1501,'service'
+ 'Backfill item',1501,1,1501
 );
 
 set role service_role;
