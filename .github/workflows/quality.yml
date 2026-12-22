@@ -17,6 +17,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check account deletion Edge Function
         run: deno check supabase/functions/process-account-deletion/index.ts
+      - name: Test account deletion Storage and Auth cleanup retry behavior
+        run: deno test supabase/functions/process-account-deletion/cleanup_test.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
