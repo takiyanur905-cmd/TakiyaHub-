@@ -42,6 +42,18 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081000_seller_application_live_object_guard.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+      - name: Apply account lifecycle controls migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
+      - name: Seed legacy paid order before item Seller NET snapshot migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/order_item_seller_net_backfill_fixture.sql
+      - name: Apply per-order-item Seller NET snapshot migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_order_item_seller_net_snapshot.sql
       - name: Apply combined delivery and refund review draft to disposable database
         env:
           PGPASSWORD: postgres
