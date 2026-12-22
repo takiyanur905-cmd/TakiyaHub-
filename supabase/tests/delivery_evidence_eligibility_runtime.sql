@@ -624,6 +624,7 @@ create temporary table refund_entitlement_payment(payment_id uuid not null);
 grant select,insert on refund_entitlement_order,refund_entitlement_items to authenticated;
 grant select on refund_entitlement_order,refund_entitlement_items,refund_entitlement_payment to service_role;
 grant select,insert on refund_entitlement_payment to service_role;
+grant select on refund_entitlement_payment to authenticated;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
