@@ -125,3 +125,34 @@ Deno.test("Previously soft-deleted Auth user does not receive a second delete ca
   );
   if (deleteCalls !== 0) throw new Error("Already soft-deleted Auth user was deleted again");
 });
+
+
+Deno.test("Auth lookup that outlives the lease cannot trigger destructive deletion", async () => {
+  let leaseOwned = true;
+  let deleteCalls = 0;
+  let leaseError: unknown;
+
+  try {
+    await ensureAuthUserSoftDeleted(
+      async () => {
+        // Simulate the heartbeat detecting lease loss while Auth lookup is pending.
+        leaseOwned = false;
+        return { data: { user: { deleted_at: null } }, error: null };
+      },
+      async () => {
+        deleteCalls++;
+        return { error: null };
+      },
+      () => leaseOwned,
+    );
+  } catch (error) {
+    leaseError = error;
+  }
+
+  if (!(leaseError instanceof AccountDeletionLeaseLostError)) {
+    throw new Error("Expected Auth cleanup to stop after lease loss during lookup");
+  }
+  if (deleteCalls !== 0) {
+    throw new Error("Auth deletion ran after the worker lost its lease");
+  }
+});
