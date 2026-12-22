@@ -84,7 +84,7 @@ test("rejects traversal and absolute paths", async()=>{
 });
 
 test("rejects Windows device names, alternate streams, and trailing dot or space", async()=>{
-  for (const name of ["CON", "folder/NUL.txt", "AUX.xml", "folder/file:stream", "folder/trailing.", "folder/trailing "]) {
+  for (const name of ["CON", "folder/NUL.txt", "AUX.xml", "COM¹.txt", "folder/LPT²", "folder/file:stream", "folder/trailing.", "folder/trailing "]) {
     await assert.rejects(
       ()=>inspectZipContainer(zip([{name,data:"x"}]),"docx"),
       /unsafe archive path/
