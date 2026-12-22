@@ -112,7 +112,17 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
   }
 
-  const prepared = await admin.rpc("prepare_account_deletion", { p_request_id: request.id });
+  // The database lease is the cross-instance mutex; only one Worker can claim.
+  const claimToken = crypto.randomUUID();
+  const claimed = await admin.rpc("claim_account_deletion", {
+    p_request_id: request.id, p_claim_token: claimToken,
+  });
+  if (claimed.error || claimed.data !== request.user_id) {
+    return Response.json({ error: claimed.error?.message || "Deletion request is already claimed or not eligible" }, { status: 409, headers: cors });
+  }
+  const prepared = await admin.rpc("prepare_account_deletion", {
+    p_request_id: request.id, p_claim_token: claimToken,
+  });
   if (prepared.error || prepared.data !== request.user_id) {
     return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
   }
@@ -144,7 +154,9 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
   }
 
-  const completed = await admin.rpc("complete_account_deletion", { p_request_id: request.id });
+  const completed = await admin.rpc("complete_account_deletion", {
+    p_request_id: request.id, p_claim_token: claimToken,
+  });
   if (completed.error) {
     return Response.json({ error: "Auth soft deletion completed; lifecycle record finalization must be retried" }, { status: 503, headers: cors });
   }
