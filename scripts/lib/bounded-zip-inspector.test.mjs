@@ -158,3 +158,30 @@ test("rejects a central-directory entry pointing outside the archive", async()=>
     /truncated 32-bit field|invalid local file header/
   );
 });
+
+
+test("rejects invalid or unbounded custom parser limits", async()=>{
+  const archive=docx();
+  for(const limits of [
+    {maxEntryBytes:0},
+    {maxTotalBytes:-1},
+    {maxEntries:1.5},
+    {maxArchiveBytes:Infinity},
+    {maxCompressionRatio:0},
+    {maxCompressionRatio:NaN},
+    {maxNameBytes:65536},
+    {unknownLimit:10},
+    null,
+    [],
+  ]) {
+    await assert.rejects(
+      ()=>inspectZipContainer(archive,"docx",limits),
+      /invalid custom limits|unknown custom limit|invalid limit|invalid compression ratio/
+    );
+  }
+});
+
+test("rejects unsupported archive input types and package kinds", async()=>{
+  await assert.rejects(()=>inspectZipContainer("not bytes","docx"),/invalid archive input/);
+  await assert.rejects(()=>inspectZipContainer(docx(),"zip"),/unsupported container family/);
+});
