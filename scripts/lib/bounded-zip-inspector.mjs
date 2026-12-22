@@ -117,8 +117,11 @@ function assertWellFormedXml(xml) {
   const namePattern = /^[A-Za-z_][A-Za-z0-9_.:-]*/;
   function name() {
     const match = namePattern.exec(xml.slice(i));
-    if (!match || (match[0].match(/:/g) || []).length > 1 ||
-        match[0].startsWith(":") || match[0].endsWith(":")) {
+    if (!match) fail("malformed XML name");
+    const parts = match[0].split(":");
+    // Validate both QName components; a namespace separator must not make an
+    // invalid local-name start such as ns:1root appear valid.
+    if (parts.length > 2 || parts.some(part => !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(part))) {
       fail("malformed XML name");
     }
     i += match[0].length;
