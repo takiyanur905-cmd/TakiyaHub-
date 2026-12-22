@@ -118,6 +118,6 @@ for (const forbidden of [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/epub+zip',
 ]) {
-  if (allowedBlock[1].includes(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
+  if (allowedBlock.includes(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
 }
 console.log('Trusted product-file byte-validation source contract passed.');
