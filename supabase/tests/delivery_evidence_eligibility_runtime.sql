@@ -660,9 +660,13 @@ begin
       and name='72000000-0000-0000-0000-000000000023/sibling.pdf') then
    raise exception 'Non-refunded sibling digital item lost Storage access';
  end if;
- if exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000021')) then
-   raise exception 'Entitlement RPC still returns the settled-refunded product file';
- end if;
+ begin
+   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000021');
+   raise exception 'Entitlement RPC unexpectedly returned a settled-refunded product file';
+ exception when others then
+   if sqlerrm='Entitlement RPC unexpectedly returned a settled-refunded product file' then raise; end if;
+   if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000023')) then
    raise exception 'Entitlement RPC failed to retain the sibling product file';
  end if;
