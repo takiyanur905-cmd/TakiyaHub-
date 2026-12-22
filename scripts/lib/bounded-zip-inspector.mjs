@@ -124,10 +124,13 @@ function normalizeLimits(customLimits) {
   const limits = { ...LIMITS, ...customLimits };
   for (const key of ["maxArchiveBytes", "maxEntries", "maxNameBytes", "maxEntryBytes", "maxTotalBytes"]) {
     if (!Number.isSafeInteger(limits[key]) || limits[key] < 1) fail(`invalid limit: ${key}`);
+    // Callers may tighten a parser bound, but must never raise the compiled
+    // security ceiling for untrusted archive processing.
+    if (limits[key] > LIMITS[key]) fail(`limit exceeds hard ceiling: ${key}`);
   }
-  if (limits.maxEntries > 0xffff || limits.maxNameBytes > 0xffff ||
-      !Number.isFinite(limits.maxCompressionRatio) || limits.maxCompressionRatio <= 0) {
-    fail("invalid compression ratio or ZIP count/name limit");
+  if (!Number.isFinite(limits.maxCompressionRatio) || limits.maxCompressionRatio <= 0 ||
+      limits.maxCompressionRatio > LIMITS.maxCompressionRatio) {
+    fail("invalid or excessive compression ratio limit");
   }
   return limits;
 }
