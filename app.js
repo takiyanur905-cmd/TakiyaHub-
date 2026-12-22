@@ -132,6 +132,16 @@ function renderCart(){
  $('cartTotal').textContent=money(total);$('checkoutBtn').disabled=!rows.length;$('clearCartBtn').disabled=!rows.length;
  $('checkoutBtn').textContent=quantity?'অর্ডার তৈরি করুন ('+quantity+'টি)':'অর্ডার তৈরি করুন';
 }
+let selectedDialogProductId=null;
+function openProductDetails(productId){
+ const p=catalogProducts.find(x=>x.id===productId);if(!p)return;
+ selectedDialogProductId=productId;
+ $('dialogProductTitle').textContent=p.title;
+ $('dialogProductCategory').textContent=(p.category||'অন্যান্য')+' · '+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য');
+ $('dialogProductDescription').textContent=p.description||p.summary||'বিস্তারিত বিবরণ দেওয়া হয়নি।';
+ $('dialogProductPrice').textContent=money(p.price_minor);
+ $('productDialog').showModal();
+}
 function addToCart(productId){const p=catalogProducts.find(x=>x.id===productId);if(!p)return;cart.set(productId,Math.min(99,(cart.get(productId)||0)+1));renderCart();say('cartMsg',p.title+' Cart-এ যোগ হয়েছে।');}
 async function checkoutCart(){
  if(!user){say('cartMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
@@ -160,11 +170,11 @@ function renderCatalog(){
  else rows.sort((a,b)=>new Date(b.published_at||0)-new Date(a.published_at||0));
  $('catalogCount').textContent=rows.length+'টি পণ্য পাওয়া গেছে';
  if(!rows.length){host.innerHTML='<div class="tile muted">এই অনুসন্ধান বা ক্যাটাগরিতে কোনো প্রকাশিত পণ্য পাওয়া যায়নি। ফিল্টার পরিবর্তন করে দেখুন।</div>';return;}
- host.innerHTML=rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></article>').join('');
+ host.innerHTML=rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><div class="row"><button class="btn" data-product-details="'+esc(p.id)+'">বিস্তারিত</button><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></div></article>').join('');
 }
 async function loadCatalog(){
  const host=$('catalog');
- const {data,error}=await db.from('products').select('id,title,summary,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).limit(100);
+ const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).limit(100);
  if(error){host.innerHTML='<div class="tile">ক্যাটালগ লোড হয়নি। ডেটাবেস migration ও RLS যাচাই করুন।</div>';say('catalogMsg',error.message);$('catalogCount').textContent='ক্যাটালগ লোড করা যায়নি';return;}
  catalogProducts=data||[];
  const categories=[...new Set(catalogProducts.map(p=>(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bn'));
@@ -432,6 +442,9 @@ document.addEventListener('click',async e=>{
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
  if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
+ if(b.dataset.productDetails){openProductDetails(b.dataset.productDetails);return;}
+ if(b.id==='closeProductDialog'){$('productDialog').close();return;}
+ if(b.id==='dialogAddToCart'&&selectedDialogProductId){addToCart(selectedDialogProductId);$('productDialog').close();return;}
  if(b.dataset.cartAdd){addToCart(b.dataset.cartAdd);return;}
  if(b.dataset.cartInc){cart.set(b.dataset.cartInc,Math.min(99,(cart.get(b.dataset.cartInc)||0)+1));renderCart();return;}
  if(b.dataset.cartDec){const n=(cart.get(b.dataset.cartDec)||0)-1;if(n<=0)cart.delete(b.dataset.cartDec);else cart.set(b.dataset.cartDec,n);renderCart();return;}
