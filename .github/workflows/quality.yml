@@ -170,6 +170,14 @@ jobs:
           done
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081000_seller_application_live_object_guard.sql
+      - name: Apply public-schema least-privilege grants draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/order_write_privilege_hardening.sql
+      - name: Verify browser grants and future-object default privileges
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/least_privilege_grants_runtime.sql
       - name: Apply profile-state concurrency hardening draft to disposable database
         env:
           PGPASSWORD: postgres
