@@ -231,6 +231,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_lease_renewal_runtime.sql
+      - name: Run account deletion finalization retry runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_finalization_retry_runtime.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
