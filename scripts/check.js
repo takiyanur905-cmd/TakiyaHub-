@@ -318,6 +318,12 @@ if (!filePolicySection.includes("s.role='seller'") || !filePolicySection.include
   console.error('Inactive or non-seller accounts must not update or delete private product file metadata or Storage objects.');
   process.exit(1);
 }
+if (!js.includes('cart.size>=20') ||
+    !js.includes('items.length>20') ||
+    !js.includes('একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে')) {
+  console.error('Cart UI must enforce the database limit of 20 distinct products per order.');
+  process.exit(1);
+}
 const sellerWriteRuntimePath = 'supabase/tests/seller_product_client_write_grants_runtime.sql';
 const qualityWorkflowPath = '.github/workflows/quality.yml';
 if (!fs.existsSync(sellerWriteRuntimePath) || !fs.existsSync(qualityWorkflowPath)) {
