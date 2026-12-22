@@ -92,3 +92,20 @@ The selected project's migration-history table was inspected directly. Its colum
 **Remaining migration gap:** the repository's `20261222000100_account_lifecycle_controls.sql` has no corresponding applied history row. It remains unapplied on this project. This finding is not authorization to apply it. Review its dependencies, compatibility with the selected live schema, backup/restore evidence, and a separate non-production test before any release decision.
 
 The crosswalk was read-only. No migration, DDL, history-table update, data, Auth, Storage, deployment, payment, refund, or payout mutation was performed.
+
+
+## Revision 2 — account lifecycle dependency crosswalk and CI result (read-only, 2026-12-22)
+
+The unapplied `20261222000100_account_lifecycle_controls.sql` was compared with the selected hosted catalog without executing the migration.
+
+- All 52 required pre-existing column references across profiles, orders, order_items, seller_payout_requests, products, seller_applications, ledger_accounts, ledger_entries, product_files, seller_application_documents, and payment_records were present.
+- Hosted enum catalog confirms the expected `order_status` labels (`paid`, `processing`, `completed`, `cancelled`, `refunded`), `listing_status` includes `archived`, and `seller_application_status` includes `rejected`.
+- The existing `guard_profile_update_takiyahub` trigger invokes `public.guard_profile_update()`. The current function prevents unprivileged role/status changes; the lifecycle migration replaces its function body with an expanded audited-status guard while preserving that trigger name and event.
+- The two refund relations `public.refund_requests` and `public.refund_request_items` are absent from the selected hosted project. The migration's refund helper is designed to fail closed for partial/missing refund schema, and the deletion finalizer explicitly blocks if the refund schema is unavailable. This remains a hard activation dependency, not a reason to bypass the check.
+- The repository contains `supabase/functions/process-account-deletion/index.ts`, but the selected hosted project returned Function not found for that exact slug. The deletion worker is therefore not deployed there. The Edge Function source is not proof of hosted operation.
+
+The latest CI for commit `7e7dd093b2e474fd3c45cc63d38fb2ae6bbd2f94` completed successfully:
+- Quality workflow run `51025322204`: 7/7 jobs successful, including full-schema PostgreSQL Release Gate and desktop/mobile browser smoke.
+- Combined refund/delivery workflow run `51025322228`: 1/1 job successful, including item-level refund allocation, concurrent reservation, delivery evidence and trusted-access grant tests.
+
+These CI runs used disposable test databases. They do not prove hosted Auth/Storage behavior or authorize production migration/deployment. The account lifecycle migration remains unapplied; the deletion Edge Function remains undeployed; no live mutation was performed during this revision.
