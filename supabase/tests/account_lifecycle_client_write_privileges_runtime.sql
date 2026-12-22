@@ -68,13 +68,22 @@ begin
    where id='89500000-0000-0000-0000-000000000001' and status='cancelled') then
    raise exception 'Owner could not cancel own pending deletion';
  end if;
- -- Owner cannot approve their own deletion by changing status.
+ -- Owner cannot approve their own deletion by changing status. RLS must
+ -- affect zero rows; verify the persisted row rather than treating a test sentinel
+ -- exception as proof of a denied write.
+ declare
+   v_affected bigint;
  begin
    update public.account_lifecycle_requests set status='approved'
     where id='89500000-0000-0000-0000-000000000001';
-   raise exception 'Owner unexpectedly changed cancelled request to approved';
- exception when others then
-   if sqlerrm='Owner unexpectedly changed cancelled request to approved' then raise; end if;
+   get diagnostics v_affected = row_count;
+   if v_affected <> 0 then
+     raise exception 'Owner unexpectedly changed cancelled request to approved';
+   end if;
+   if (select status from public.account_lifecycle_requests
+       where id='89500000-0000-0000-0000-000000000001') <> 'cancelled' then
+     raise exception 'Cancelled owner request status was not preserved';
+   end if;
  end;
 end $owner_cancel$;
 
