@@ -37,7 +37,10 @@ insert into public.products(
   'Digital evidence fixture description','test',5000,'BDT','digital_file','published'),
  ('72000000-0000-0000-0000-000000000022','11000000-0000-0000-0000-000000000001',
   'Evidence service item','evidence-service-item','Service evidence fixture summary',
-  'Service evidence fixture description','test',6000,'BDT','service','published')
+  'Service evidence fixture description','test',6000,'BDT','service','published'),
+ ('72000000-0000-0000-0000-000000000023','11000000-0000-0000-0000-000000000001',
+  'Evidence sibling digital item','evidence-sibling-digital-item','Sibling digital fixture summary',
+  'Sibling digital fixture description','test',5000,'BDT','digital_file','published')
 on conflict(id) do nothing;
 
 create temporary table delivery_test_orders(kind text primary key,order_id uuid not null);
@@ -100,6 +103,16 @@ values('72000000-0000-0000-0000-000000000021','takiya-product-files',
        '72000000-0000-0000-0000-000000000021/evidence.pdf','evidence.pdf',
        'application/pdf',1024,'11000000-0000-0000-0000-000000000001')
 on conflict(product_id) do nothing;
+
+-- Restore current listing type after testing immutable historical snapshots.
+update public.products set delivery_type='digital_file'
+ where id='72000000-0000-0000-0000-000000000021';
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values('72000000-0000-0000-0000-000000000023','takiya-product-files',
+       '72000000-0000-0000-0000-000000000023/sibling.pdf','sibling.pdf',
+       'application/pdf',2048,'11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+
 
 -- Mark both orders paid through the trusted payment RPC in disposable CI only.
 set role service_role;
@@ -534,5 +547,94 @@ begin
 end $expired_boundary$;
 reset role;
 commit;
+
+-- Real Storage RLS regression: settle a refund for one of two digital
+-- order items. Only the refunded item's object must disappear for the buyer.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into delivery_test_orders(kind,order_id)
+values('two_digital',public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1},
+   {"product_id":"72000000-0000-0000-0000-000000000023","quantity":1}]'::jsonb
+));
+insert into delivery_test_items(kind,item_id)
+select 'two_digital_first',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='two_digital')
+  and oi.product_id='72000000-0000-0000-0000-000000000021';
+insert into delivery_test_items(kind,item_id)
+select 'two_digital_sibling',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='two_digital')
+  and oi.product_id='72000000-0000-0000-0000-000000000023';
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into delivery_test_payments(kind,payment_id)
+select 'two_digital',public.record_verified_order_payment(
+ (select order_id from delivery_test_orders where kind='two_digital'),
+ 'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,10000,'BDT'
+);
+insert into storage.objects(bucket_id,name,metadata)
+values
+ ('takiya-product-files','72000000-0000-0000-0000-000000000021/evidence.pdf','{"mimetype":"application/pdf"}'::jsonb),
+ ('takiya-product-files','72000000-0000-0000-0000-000000000023/sibling.pdf','{"mimetype":"application/pdf"}'::jsonb)
+on conflict(bucket_id,name) do nothing;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $storage_before_refund$
+begin
+ if (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name in (
+          '72000000-0000-0000-0000-000000000021/evidence.pdf',
+          '72000000-0000-0000-0000-000000000023/sibling.pdf'
+        ))<>2 then
+   raise exception 'Buyer must see both digital files before item refund settlement';
+ end if;
+end $storage_before_refund$;
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='two_digital'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='two_digital_first'),
+  'amount_minor',5000
+ )),
+ 'refund first digital product only'
+);
+reset role;
+
+-- Simulate an externally settled refund in disposable CI only; no provider call.
+update public.refund_requests
+ set status='completed',completed_at=now(),completion_reason='CI simulated settlement',
+     provider_reference='CI-STORAGE-REFUND-0001',proof_reference='CI-proof-storage-refund-0001'
+ where order_id=(select order_id from delivery_test_orders where kind='two_digital')
+   and customer_reason='refund first digital product only';
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $storage_after_refund$
+begin
+ if exists(select 1 from storage.objects
+    where bucket_id='takiya-product-files'
+      and name='72000000-0000-0000-0000-000000000021/evidence.pdf') then
+   raise exception 'Settled-refunded digital item remains readable through Storage RLS';
+ end if;
+ if not exists(select 1 from storage.objects
+    where bucket_id='takiya-product-files'
+      and name='72000000-0000-0000-0000-000000000023/sibling.pdf') then
+   raise exception 'Non-refunded sibling digital item lost Storage access';
+ end if;
+ if exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000021')) then
+   raise exception 'Entitlement RPC still returns the settled-refunded product file';
+ end if;
+ if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000023')) then
+   raise exception 'Entitlement RPC failed to retain the sibling product file';
+ end if;
+end $storage_after_refund$;
+reset role;
 
 select 'delivery evidence runtime checks passed' as result;
