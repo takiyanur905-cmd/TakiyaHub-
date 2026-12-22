@@ -75,6 +75,44 @@ test("rejects case-colliding duplicate names", async()=>{
     {name:"[Content_Types].xml",data:"x"},{name:"[content_types].xml",data:"y"}
   ]),"docx"),/duplicate normalized/);
 });
+
+test("rejects file-directory collisions and ambiguous path hierarchies", async()=>{
+  const invalid = [
+    ["a", "a/b"],
+    ["a/b", "a"],
+    ["a", "a/"],
+    ["A/one", "a/two"],
+    ["a//b", "a/c"],
+    ["folder/", "folder/child"],
+  ];
+  for (const names of invalid) {
+    const items = names.map((name, index) => ({name, data: name.endsWith("/") ? "" : String(index)}));
+    await assert.rejects(
+      ()=>inspectZipContainer(zip(items),"docx"),
+      /empty ZIP path component|file and directory ZIP paths conflict|case-colliding ZIP path component/
+    );
+  }
+});
+
+test("accepts explicit empty directories with consistent child paths", async()=>{
+  const archive = zip([
+    {name:"folder/",data:""},
+    {name:"folder/child.txt",data:"x"},
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  const result = await inspectZipContainer(archive,"docx");
+  assert.equal(result.entries,5);
+});
+
+test("rejects directory entries carrying non-empty data", async()=>{
+  const archive = zip([{name:"folder/",data:"not a directory"}]);
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /directory entry contains file data/
+  );
+});
 test("rejects encrypted entries and data descriptors", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",flags:1}]),"docx"),/encrypted/);
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",flags:8}]),"docx"),/data descriptors/);
