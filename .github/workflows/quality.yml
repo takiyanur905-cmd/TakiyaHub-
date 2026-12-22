@@ -261,6 +261,14 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
       - name: Run concurrent settlement race on full migration schema
         run: bash scripts/test-payout-concurrency.sh
+      - name: Apply NULL moderation-decision guards to disposable full schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/review_rpc_null_decision_guards_2026-12-21.sql
+      - name: Run NULL moderation-decision regression tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/review_rpc_null_decision_guard_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
