@@ -16,8 +16,9 @@ begin
      set status='processing',worker_claim_token=p_claim_token,
          worker_claimed_until=now()+interval '10 minutes'
    where id=p_request_id and request_type='deletion'
+     and scheduled_for is not null and scheduled_for<=now()
      and (
-       (status='approved' and scheduled_for is not null and scheduled_for<=now())
+       status='approved'
        or (status='processing' and
            (worker_claim_token is null or worker_claimed_until is null or worker_claimed_until<=now()))
      )
@@ -55,6 +56,9 @@ begin
      or v_claim_token is distinct from p_claim_token
      or v_claim_until is null or v_claim_until<=now() then
     raise exception 'A valid active deletion worker claim is required';
+  end if;
+  if v_due is null or v_due>now() then
+    raise exception 'Account deletion cooling-off period has not elapsed';
   end if;
   if pg_catalog.to_regclass('public.refund_requests') is null
      or pg_catalog.to_regclass('public.refund_request_items') is null then

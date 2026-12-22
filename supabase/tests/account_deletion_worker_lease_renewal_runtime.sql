@@ -16,6 +16,7 @@ declare
  v_request uuid:='89500000-0000-0000-0000-000000000001';
  v_token_a uuid:='89600000-0000-0000-0000-000000000001';
  v_token_b uuid:='89700000-0000-0000-0000-000000000001';
+ v_token_c uuid:='89800000-0000-0000-0000-000000000001';
  v_status text;
  v_claim uuid;
  v_active boolean;
@@ -45,6 +46,35 @@ begin
  end if;
  if public.renew_account_deletion_claim(v_request,v_token_b) is distinct from true then
    raise exception 'New owner could not renew reclaimed lease';
+ end if;
+
+ -- A processing request must never bypass the 30-day cooling-off period,
+ -- including after its lease expires and another Worker tries to reclaim it.
+ update public.account_lifecycle_requests
+    set scheduled_for=now()+interval '31 days'
+  where id=v_request;
+ begin
+   perform public.prepare_account_deletion(v_request,v_token_b);
+   raise exception 'Processing request bypassed the cooling-off period';
+ exception when others then
+   if sqlerrm='Processing request bypassed the cooling-off period' then raise; end if;
+   if sqlerrm not like '%cooling-off period has not elapsed%' then raise; end if;
+ end;
+ update public.account_lifecycle_requests
+    set worker_claimed_until=now()-interval '1 second'
+  where id=v_request;
+ if public.claim_account_deletion(v_request,v_token_c) is not null then
+   raise exception 'Expired processing request bypassed the cooling-off period during reclaim';
+ end if;
+ update public.account_lifecycle_requests
+    set scheduled_for=now()-interval '31 days'
+  where id=v_request;
+ if public.claim_account_deletion(v_request,v_token_b)
+    is distinct from '89400000-0000-0000-0000-000000000001'::uuid then
+   raise exception 'Eligible processing request could not be reclaimed after cooling-off';
+ end if;
+ if public.renew_account_deletion_claim(v_request,v_token_b) is distinct from true then
+   raise exception 'Reclaimed worker could not renew its lease';
  end if;
 
  -- A stale token must not prepare/anonymize the account.
