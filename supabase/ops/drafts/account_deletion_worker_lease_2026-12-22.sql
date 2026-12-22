@@ -1,5 +1,6 @@
--- Atomic lease-based claims prevent overlapping account deletion Workers.
--- Draft only: apply after review; no hosted schema is changed by this file.
+-- SUPERSEDED DRAFT — do not apply this file.
+-- The reviewed forward-migration candidate is supabase/migrations/20261222000200_account_deletion_worker_lease.sql.
+-- Retained temporarily as historical review material; no hosted schema is changed by this file.
 begin;
 alter table public.account_lifecycle_requests
   add column if not exists worker_claim_token uuid,
