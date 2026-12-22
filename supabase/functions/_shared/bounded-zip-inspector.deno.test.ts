@@ -55,3 +55,30 @@ Deno.test("Edge runtime rejects malformed archive bytes", async () => {
 Deno.test("Edge runtime refuses attempts to raise parser hard ceilings", async () => {
   await assertRejects(() => inspectZipContainer(minimalDocx(), "docx", {maxTotalBytes: 81 * 1024 * 1024}));
 });
+
+Deno.test("Edge runtime rejects path traversal entries", async () => {
+  const archive = makeZip([
+    {name:"../escape.txt",data:"x"},
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  await assertRejects(() => inspectZipContainer(archive, "docx"));
+});
+Deno.test("Edge runtime rejects encrypted ZIP entries", async () => {
+  const archive = minimalDocx();
+  const view = new DataView(archive.buffer);
+  const eocd = archive.length - 22;
+  const central = view.getUint32(eocd + 16, true);
+  // Set encryption bit in both local and central headers for first entry.
+  view.setUint16(6, 1, true);
+  view.setUint16(central + 8, 1, true);
+  await assertRejects(() => inspectZipContainer(archive, "docx"));
+});
+Deno.test("Edge runtime rejects ZIP64 sentinel metadata", async () => {
+  const archive = minimalDocx();
+  const view = new DataView(archive.buffer);
+  const eocd = archive.length - 22;
+  view.setUint16(eocd + 10, 0xffff, true);
+  await assertRejects(() => inspectZipContainer(archive, "docx"));
+});
