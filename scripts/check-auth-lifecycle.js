@@ -11,6 +11,8 @@ const required = [
   [app.includes("db.auth.signInWithPassword({email,password})"), 'password login must use Supabase Auth'],
   [app.includes("db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname})"), 'password reset must return to the current app origin/path'],
   [app.includes("db.auth.updateUser({password})"), 'password recovery must update the authenticated user password'],
+  [app.includes("if(!recoveryMode||!recoveryUserId)") && app.includes("session.user.id!==recoveryUserId"), 'password changes must require the same active recovery session that received PASSWORD_RECOVERY'],
+  [app.includes("event==='PASSWORD_RECOVERY'&&session?.user?.id") && app.includes("event==='SIGNED_OUT'"), 'recovery state must be bound to the Auth event session and cleared on sign-out'],
   [app.includes("event==='PASSWORD_RECOVERY'"), 'Auth state listener must enter password recovery mode'],
   [app.includes("db.auth.onAuthStateChange"), 'Auth state changes must refresh the visible session state'],
   [app.includes("db.auth.signOut()"), 'logout must call Supabase Auth signOut'],
