@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Prepare public site files
         run: |
           mkdir -p _site
