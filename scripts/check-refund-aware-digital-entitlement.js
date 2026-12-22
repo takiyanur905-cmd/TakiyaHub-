@@ -4,6 +4,10 @@ const sql = fs.readFileSync(path, 'utf8');
 const required = [
   "rr.status='completed'",
   'rri.order_item_id=oi.id',
+  'f.object_path=p_object_name',
+  'can_read_digital_product_file(p_product_folder text,p_object_name text)',
+  'CREATE POLICY takiyah_private_read ON storage.objects',
+  'public.can_read_digital_product_file((storage.foldername(name))[1],name)',
   'buyer_profile.is_active=true',
   'p.delivery_type=\'digital_file\'',
   "raise exception 'No paid entitlement or file available'",
