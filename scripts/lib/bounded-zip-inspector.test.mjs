@@ -52,6 +52,18 @@ const docx = () => zip([
   {name:"word/document.xml",data:'<document><body/></document>'},
 ]);
 
+test("validates CRC32 against the standard known-answer vector", async()=>{
+  // CRC-32/ISO-HDLC for ASCII "123456789" is 0xcbf43926.
+  const archive=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},
+    {name:"word/document.xml",data:"<document/>"},
+    {name:"known-vector.bin",data:"123456789",crc:0xcbf43926},
+  ]);
+  const result=await inspectZipContainer(archive,"docx");
+  assert.equal(result.entries,4);
+});
+
 test("accepts a minimal structurally valid DOCX package", async()=>{
   const result=await inspectZipContainer(docx(),"docx");
   assert.equal(result.kind,"docx"); assert.equal(result.entries,3);
