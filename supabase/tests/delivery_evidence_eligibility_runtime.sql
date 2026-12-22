@@ -618,6 +618,28 @@ update public.refund_requests
  where order_id=(select order_id from delivery_test_orders where kind='two_digital')
    and customer_reason='refund first digital product only';
 
+
+-- Assert the refund-to-order-item relation and exact predicate independently
+-- before exercising Storage RLS; distinguish predicate bugs from policy bypass.
+do $refund_entitlement_diagnostic$
+declare v_item uuid; v_status text;
+begin
+  select item_id into v_item from delivery_test_items where kind='two_digital_first';
+  select rr.status into v_status
+  from public.refund_request_items rri
+  join public.refund_requests rr on rr.id=rri.refund_request_id
+  where rri.order_item_id=v_item;
+  if v_status is distinct from 'completed' then
+    raise exception 'CI refund fixture did not settle exact item: item %, status %',v_item,v_status;
+  end if;
+  if public.can_read_digital_product_file(
+    '72000000-0000-0000-0000-000000000021',
+    '72000000-0000-0000-0000-000000000021/evidence.pdf'
+  ) then
+    raise exception 'Refund-aware predicate still grants refunded item: item %, status %',v_item,v_status;
+  end if;
+end $refund_entitlement_diagnostic$;
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
