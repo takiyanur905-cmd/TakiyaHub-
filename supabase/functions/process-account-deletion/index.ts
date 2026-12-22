@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { isAlreadyAbsentAuthUserError, removeAccountStorageFiles } from "./cleanup.ts";
+import { AccountDeletionLeaseLostError, isAlreadyAbsentAuthUserError, removeAccountStorageFiles } from "./cleanup.ts";
 
 function corsFor(req: Request): Record<string, string> | null {
   const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/, "");
@@ -148,10 +148,15 @@ Deno.serve(async (req: Request) => {
 
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
     try {
-      await removeAccountStorageFiles(files, async (bucket, paths) =>
-        await admin.storage.from(bucket).remove(paths)
+      await removeAccountStorageFiles(
+        files,
+        async (bucket, paths) => await admin.storage.from(bucket).remove(paths),
+        () => !leaseLost,
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof AccountDeletionLeaseLostError || leaseLost) {
+        return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+      }
       return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
     }
 
