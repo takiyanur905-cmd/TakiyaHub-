@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { inspectZipContainer } from "../_shared/bounded-zip-inspector.mjs";
 
 const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const ALLOWED = new Set([
   "application/pdf", "image/jpeg", "image/png", "image/webp",
   "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",
@@ -147,12 +148,23 @@ Deno.serve(async (req) => {
     return response(req, "Active owner of an editable digital listing required", 403, allowedOrigin);
   }
 
+  const archiveKind = file.mime_type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "docx" :
+    file.mime_type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ? "xlsx" :
+    file.mime_type === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ? "pptx" :
+    file.mime_type === "application/epub+zip" ? "epub" : null;
+  // ZIP packages have a stricter 20 MiB budget than other supported files.
+  // Reject using trusted file metadata before downloading the object or allocating
+  // its ArrayBuffer; verify the actual Blob size again after download.
+  if (archiveKind && Number(file.byte_size) > MAX_ZIP_BYTES) {
+    return response(req, "ZIP package exceeds the 20 MiB validation limit", 422, allowedOrigin);
+  }
+
   const { data: before, error: beforeError } = await admin.schema("storage").from("objects")
     .select("updated_at,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
   if (beforeError || !before?.updated_at) return response(req, "Storage object version unavailable", 409, allowedOrigin);
   const { data: blob, error: downloadError } = await admin.storage.from(file.bucket_id).download(file.object_path);
   if (downloadError || !blob) return response(req, "Private object unavailable", 404, allowedOrigin);
-  if (blob.size < 1 || blob.size > MAX_BYTES || blob.size !== Number(file.byte_size)) {
+  if (blob.size < 1 || blob.size > (archiveKind ? MAX_ZIP_BYTES : MAX_BYTES) || blob.size !== Number(file.byte_size)) {
     return response(req, "Stored file size mismatch or limit exceeded", 422, allowedOrigin);
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -167,10 +179,6 @@ Deno.serve(async (req) => {
     return response(req, "File content does not match a supported safe format", 422, allowedOrigin);
   }
 
-  const archiveKind = detected === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "docx" :
-    detected === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ? "xlsx" :
-    detected === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ? "pptx" :
-    detected === "application/epub+zip" ? "epub" : null;
   if (archiveKind) {
     if (Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true") {
       return response(req, "ZIP package validation is not enabled pending Edge runtime security evidence", 422, allowedOrigin);
