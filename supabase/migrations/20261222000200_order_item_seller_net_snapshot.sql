@@ -82,16 +82,21 @@ as $$
 declare
   v_order_status public.order_status;
 begin
-  if tg_op='INSERT' and new.seller_net_minor is not null then
-    raise exception 'Seller NET snapshots are written only by trusted payment posting';
+  if tg_op='INSERT' then
+    if new.seller_net_minor is not null then
+      raise exception 'Seller NET snapshots are written only by trusted payment posting';
+    end if;
+    return new;
   end if;
 
-  if tg_op='UPDATE'
-     and new.seller_net_minor is distinct from old.seller_net_minor then
-    if old.seller_net_minor is not null then
+  if old.seller_net_minor is not null then
+    if new.seller_net_minor is distinct from old.seller_net_minor
+       or new.order_id is distinct from old.order_id
+       or new.seller_id is distinct from old.seller_id
+       or new.line_total_minor is distinct from old.line_total_minor then
       raise exception 'Order item Seller NET snapshot is immutable';
     end if;
-
+  elsif new.seller_net_minor is not null then
     select status into v_order_status
       from public.orders
      where id=new.order_id
@@ -114,7 +119,7 @@ revoke all on function public.guard_order_item_seller_net_snapshot()
   from public,anon,authenticated;
 drop trigger if exists order_item_seller_net_snapshot_guard on public.order_items;
 create trigger order_item_seller_net_snapshot_guard
-before insert or update of seller_net_minor on public.order_items
+before insert or update on public.order_items
 for each row execute function public.guard_order_item_seller_net_snapshot();
 
 create or replace function public.record_verified_order_payment(
