@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { inspectZipContainer } from "./bounded-zip-inspector.mjs";
+
+const encoder = new TextEncoder();
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let i=0;i<8;i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function put16(v,o,n){v.setUint16(o,n,true);}
+function put32(v,o,n){v.setUint32(o,n>>>0,true);}
+function zip(items, opts={}) {
+  const locals=[], centrals=[];
+  let offset=0;
+  for (const item of items) {
+    const name=encoder.encode(item.name), data=encoder.encode(item.data);
+    const flags=item.flags??0, method=item.method??0, crc=crc32(data);
+    const compressed=item.compressed??data;
+    const local=new Uint8Array(30+name.length+compressed.length);
+    const lv=new DataView(local.buffer);
+    put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,6,flags); put16(lv,8,method);
+    put32(lv,14,item.crc??crc); put32(lv,18,compressed.length); put32(lv,22,data.length);
+    put16(lv,26,name.length); local.set(name,30); local.set(compressed,30+name.length);
+    locals.push(local);
+    const central=new Uint8Array(46+name.length);
+    const cv=new DataView(central.buffer);
+    put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,8,flags); put16(cv,10,method);
+    put32(cv,16,item.crc??crc); put32(cv,20,compressed.length); put32(cv,24,data.length);
+    put16(cv,28,name.length); put32(cv,38,item.external??0); put32(cv,42,offset);
+    central.set(name,46); centrals.push(central); offset+=local.length;
+  }
+  const cdSize=centrals.reduce((n,b)=>n+b.length,0);
+  const end=new Uint8Array(22);
+  const ev=new DataView(end.buffer);
+  put32(ev,0,0x06054b50); put16(ev,8,opts.diskCount??items.length);
+  put16(ev,10,opts.count??items.length); put32(ev,12,cdSize); put32(ev,16,offset);
+  const parts=[...locals,...centrals,end];
+  const out=new Uint8Array(parts.reduce((n,b)=>n+b.length,0));
+  let at=0; for(const part of parts){out.set(part,at);at+=part.length;}
+  if(opts.mutate) opts.mutate(out);
+  return out;
+}
+const docx = () => zip([
+  {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+  {name:"_rels/.rels",data:'<Relationships></Relationships>'},
+  {name:"word/document.xml",data:'<document><body/></document>'},
+]);
+
+test("accepts a minimal structurally valid DOCX package", async()=>{
+  const result=await inspectZipContainer(docx(),"docx");
+  assert.equal(result.kind,"docx"); assert.equal(result.entries,3);
+});
+test("accepts a minimal EPUB with first stored mimetype", async()=>{
+  const archive=zip([
+    {name:"mimetype",data:"application/epub+zip"},
+    {name:"META-INF/container.xml",data:'<container><rootfiles><rootfile full-path="EPUB/package.opf"/></rootfiles></container>'},
+    {name:"EPUB/package.opf",data:'<package version="3.0"></package>'},
+  ]);
+  const result=await inspectZipContainer(archive,"epub");
+  assert.equal(result.entries,3);
+});
+test("rejects traversal and absolute paths", async()=>{
+  for(const name of ["../escape","/absolute","C:/drive","a/../b","a\\b"]) {
+    await assert.rejects(()=>inspectZipContainer(zip([{name,data:"x"}]),"docx"),/unsafe archive path/);
+  }
+});
+test("rejects case-colliding duplicate names", async()=>{
+  await assert.rejects(()=>inspectZipContainer(zip([
+    {name:"[Content_Types].xml",data:"x"},{name:"[content_types].xml",data:"y"}
+  ]),"docx"),/duplicate normalized/);
+});
+test("rejects encrypted entries and data descriptors", async()=>{
+  await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",flags:1}]),"docx"),/encrypted/);
+  await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",flags:8}]),"docx"),/data descriptors/);
+});
+test("rejects symlink and special-file metadata", async()=>{
+  await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",external:(0xa000<<16)}]),"docx"),/symlink or special/);
+});
+test("rejects CRC mismatch", async()=>{
+  await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",crc:0}]),"docx"),/CRC/);
+});
+test("rejects unsupported compression and ZIP64 markers", async()=>{
+  await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",method:99}]),"docx"),/compression method/);
+  const archive=zip([{name:"a",data:"x"}]);
+  const view=new DataView(archive.buffer); put16(view,archive.length-12,0xffff); put16(view,archive.length-10,0xffff);
+  await assert.rejects(()=>inspectZipContainer(archive,"docx"),/ZIP64|entry count/);
+});
+test("rejects DTD, external relationships, and macro payloads", async()=>{
+  const dtd=zip([
+    {name:"[Content_Types].xml",data:'<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><Types/>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},{name:"word/document.xml",data:"<document/>"},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(dtd,"docx"),/DTD or external/);
+  const external=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship TargetMode="External" Target="https://example.com"/></Relationships>'},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(external,"docx"),/external package/);
+  const macro=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},{name:"word/document.xml",data:"<document/>"},
+    {name:"word/vbaProject.bin",data:"macro"},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(macro,"docx"),/macro/);
+});
+test("rejects malformed archive limits and missing required package entries", async()=>{
+  await assert.rejects(()=>inspectZipContainer(docx(),"docx",{maxEntries:2}),/entry count/);
+  await assert.rejects(()=>inspectZipContainer(zip([{name:"mimetype",data:"application/epub+zip"}]),"epub"),/required entry missing/);
+});
