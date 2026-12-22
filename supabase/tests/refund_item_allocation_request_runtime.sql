@@ -14,6 +14,8 @@ declare
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
+  v_expected_reversal bigint;
+  v_line_total bigint;
 begin
   select id into v_payment from public.payment_records
    where order_id='71000000-0000-0000-0000-000000000001';
@@ -148,18 +150,21 @@ begin
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
 
-  -- Simulate a future non-zero-commission snapshot whose proportional
-  -- partial refund would be fractional in minor units. The helper must fail
-  -- closed rather than silently rounding a seller liability.
+  -- A fractional proportional reversal rounds to the nearest whole paisa.
+  -- The expected value is computed independently from the immutable item snapshot.
   alter table public.order_items disable trigger order_item_seller_net_snapshot_guard;
   update public.order_items set seller_net_minor=10000 where id=v_item_a;
-  begin
-    perform public.calculate_refund_item_seller_net_deltas(v_refund);
-    raise exception 'Seller NET helper silently rounded a fractional minor-unit reversal';
-  exception when others then
-    if sqlerrm='Seller NET helper silently rounded a fractional minor-unit reversal' then raise; end if;
-    if sqlerrm not like '%not an exact minor-unit amount%' then raise; end if;
-  end;
+  select line_total_minor into v_line_total from public.order_items where id=v_item_a;
+  select round(10000::numeric*2500::numeric/v_line_total)::bigint
+    into v_expected_reversal;
+  if mod(10000::numeric*2500::numeric,v_line_total::numeric)=0 then
+    raise exception 'Fractional rounding fixture unexpectedly became an exact minor-unit amount';
+  end if;
+  select seller_net_reversal_minor into v_total
+    from public.calculate_refund_item_seller_net_deltas(v_refund);
+  if v_total<>v_expected_reversal then
+    raise exception 'Seller NET reversal did not round to the nearest whole paisa';
+  end if;
   update public.order_items set seller_net_minor=10001 where id=v_item_a;
   alter table public.order_items enable trigger order_item_seller_net_snapshot_guard;
 
