@@ -20,7 +20,9 @@
 - A later push at `3556a0e46812d654e35460b4cdd532418b628f66` deployed the GitHub Pages artifact successfully, but Quality workflow run `51130864720` failed only at the migration inventory gate.
 - The gate correctly rejected `20261222000300_client_table_privilege_hardening.sql` because it was not in the reviewed active migration allowlist. The full-schema PostgreSQL Release Gate, static checks, browser smoke, and other database jobs passed in that run.
 - The grant SQL is a draft, not an approved migration. It revokes/regrants table privileges and needs separate role-by-role compatibility review before it can enter the active migration chain.
-- Follow-up branch `fix/park-unreviewed-client-grants` moves that file to `supabase/drafts/20261222000300_client_table_privilege_hardening.sql.draft`, outside the active migration directory. This preserves the proposal without silently approving or applying it. The branch CI result must be checked before considering the correction verified.
+- Follow-up branch `fix/park-unreviewed-client-grants` moves that file to `supabase/drafts/20261222000300_client_table_privilege_hardening.sql.draft`, outside the active migration directory. This preserves the proposal without silently approving or applying it.
+- A further review found the previous inventory script only compared filenames and could label unreviewed account-lifecycle candidate migrations as an approved 17-file inventory. The branch now limits the active hosted baseline to the 16 migration bodies already cross-checked against hosted history and explicitly blocks candidate migrations 001–005 until independent review and hosted reconciliation are recorded.
+- Candidate migration `20261222000100_account_lifecycle_controls.sql` is still in the active directory on this branch, so the migration-release-gate is expected to fail closed. This is an intentional release blocker, not a failed application regression. Static checks passed; the remaining PostgreSQL/browser jobs are being checked against the exact latest head.
 
 ## Scope and release decision
 
