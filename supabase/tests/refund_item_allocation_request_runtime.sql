@@ -16,6 +16,9 @@ declare
   v_seller_count integer;
   v_expected_reversal bigint;
   v_line_total bigint;
+  v_prior_refund uuid;
+  v_next_refund uuid;
+  v_admin uuid;
 begin
   select id into v_payment from public.payment_records
    where order_id='71000000-0000-0000-0000-000000000001';
@@ -275,6 +278,43 @@ begin
     if sqlerrm='Duplicate item allocation unexpectedly succeeded' then raise; end if;
     if sqlerrm not like '%Duplicate order item allocations%' then raise; end if;
   end;
+
+  -- Cumulative rounding prevents repeated partial refunds from
+  -- over- or under-reversing the immutable item Seller NET snapshot.
+  select id into v_prior_refund from public.refund_requests
+   where customer_reason='Exception item partial refund test'
+     and order_id='71000000-0000-0000-0000-000000000001';
+  select id into v_admin from public.profiles
+   where role='admin' and is_active=true order by id limit 1;
+  if v_prior_refund is null or v_admin is null then
+    raise exception 'Cumulative rounding fixtures are incomplete';
+  end if;
+  update public.refund_requests
+     set status='completed',
+         review_reason='Cumulative rounding test approval',
+         approved_by=v_admin,
+         reviewed_at=now(),
+         completed_by=v_admin,
+         completed_at=now(),
+         completion_reason='Cumulative rounding test completion',
+         provider_reference='cum-'||v_prior_refund::text,
+         proof_reference='test-proof-'||v_prior_refund::text
+   where id=v_prior_refund;
+  insert into public.refund_seller_adjustments(refund_request_id,seller_id,amount_minor)
+  values(v_prior_refund,'11000000-0000-0000-0000-000000000001',
+    round(10001::numeric*2500::numeric/7501::numeric)::bigint);
+
+  v_next_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000)),
+    'Cumulative nearest-paisa rounding follow-up');
+  select round(10001::numeric*3500::numeric/7501::numeric)::bigint
+       - round(10001::numeric*2500::numeric/7501::numeric)::bigint
+    into v_expected_reversal;
+  select seller_net_reversal_minor into v_total
+    from public.calculate_refund_item_seller_net_deltas(v_next_refund);
+  if v_total<>v_expected_reversal or v_total<>1334 then
+    raise exception 'Repeated partial refunds did not reconcile to the cumulative nearest-paisa Seller NET target';
+  end if;
 
   if has_function_privilege('anon',
        'public.request_order_refund(uuid,bigint,text)','execute')
