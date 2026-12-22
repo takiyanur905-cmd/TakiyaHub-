@@ -135,6 +135,7 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     const diskStart = u16(view, pos + 34), external = u32(view, pos + 38), localOffset = u32(view, pos + 42);
     const end = pos + 46 + nameLen + extraLen + commentLen;
     if (end > eocd || !nameLen || nameLen > limits.maxNameBytes) fail("invalid central-directory lengths");
+    if (extraLen !== 0) fail("ZIP extra fields are not accepted");
     if (flags & 1 || flags & 0x40 || flags & 0x2000) fail("encrypted entries are forbidden");
     if (flags & 8) fail("data descriptors are forbidden");
     if (flags & ~0x0806) fail("unsupported general-purpose ZIP flags");
@@ -168,6 +169,7 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     const crc = u32(view, p + 14), compressed = u32(view, p + 18), size = u32(view, p + 22);
     const nameLen = u16(view, p + 26), extraLen = u16(view, p + 28);
     const dataStart = p + 30 + nameLen + extraLen, dataEnd = dataStart + r.compressed;
+    if (extraLen !== 0) fail("local ZIP extra fields are not accepted");
     if (flags !== r.flags || method !== r.method || crc !== r.crc || compressed !== r.compressed || size !== r.size) fail("local and central headers disagree");
     if (nameLen !== r.nameBytes.length || !eq(bytes.subarray(p + 30, p + 30 + nameLen), r.nameBytes)) fail("local and central names disagree");
     if (dataStart < 0 || dataEnd > cdOffset) fail("entry data overlaps central directory");
