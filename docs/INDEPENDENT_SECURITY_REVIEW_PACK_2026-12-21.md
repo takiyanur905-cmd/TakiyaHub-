@@ -35,7 +35,7 @@ This pack is intended for a qualified reviewer who is not the implementer. It is
 ## Artifacts to inspect
 
 - Canonical migration chain `supabase/migrations/20261220000100_core_marketplace.sql` through migration 016 `20261221081100_product_listing_live_object_guard.sql` (inspect each file; 015 and 016 are branch-only and are not applied to primary Live).
-- `supabase/tests/security_definer_rpc_acl_runtime.sql` — exact `regprocedure` allowlists for 15 authenticated browser RPCs and two service-role-only backend RPCs, plus PUBLIC/anon/authenticated/service_role exposure checks and fixed `search_path` checks.
+- `supabase/tests/security_definer_rpc_acl_runtime.sql` — exact `regprocedure` allowlists for 16 authenticated browser RPCs and two service-role-only backend RPCs, plus PUBLIC/anon/authenticated/service_role exposure checks and fixed `search_path` checks.
 - `supabase/tests/main_schema_core_rls_rpc_runtime.sql` — hostile user metadata, cross-account RLS, profile role escalation, inactive-account and stale-admin-token authorization regressions.
 - `supabase/tests/main_schema_refund_lifecycle_runtime.sql` and `supabase/tests/refund_item_allocation_contract.sql` — disposable refund/accounting contracts; refund completion remains disabled.
 - `supabase/tests/product_storage_mime_allowlist_runtime.sql` and `supabase/tests/product_storage_access_runtime.sql` — MIME metadata, private bucket and buyer/seller isolation checks using disposable Storage catalog stubs (not real HTTP/file-byte validation).
@@ -85,7 +85,7 @@ Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses 
 
 **Status: candidate code only; independent review and release approval are still outstanding.** The following material was prepared by the implementer to make an independent review reproducible. It is not a sign-off.
 
-Exact candidate head at preparation: `1e1e869068b18b1919c169031d36bc5249bc744a` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
+Exact candidate head at the previous review-pack update: `8ae38c594532f598e78ed6ad9d34ab72ca513933` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
 
 ### Required source set
 
@@ -93,10 +93,12 @@ Exact candidate head at preparation: `1e1e869068b18b1919c169031d36bc5249bc744a` 
 - `supabase/migrations/20261222000200_account_deletion_worker_lease.sql`
 - `supabase/migrations/20261222000300_client_table_privilege_hardening.sql`
 - `supabase/migrations/20261222000400_account_lifecycle_worker_token_privacy.sql`
+- `supabase/migrations/20261222000500_account_lifecycle_client_write_privileges.sql`
 - `supabase/functions/process-account-deletion/index.ts`
 - `supabase/tests/account_lifecycle_runtime.sql`
 - `supabase/tests/account_deletion_worker_lease_renewal_runtime.sql`
 - `supabase/tests/account_lifecycle_worker_token_privacy_runtime.sql`
+- `supabase/tests/account_lifecycle_client_write_privileges_runtime.sql`
 - `supabase/tests/client_table_privilege_hardening_runtime.sql`
 - `supabase/tests/security_definer_rpc_acl_runtime.sql`
 - `scripts/test-account-deletion-worker-lease.sh`
@@ -140,6 +142,10 @@ Exact candidate head at preparation: `1e1e869068b18b1919c169031d36bc5249bc744a` 
 
 On the previous candidate head `5c5822ec6481601166da50af97c7a4f4b2c5bdf6`, Quality run [51115824094](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51115824094) completed the full-schema PostgreSQL, static, browser, Seller NET and payout checks successfully; its migration allowlist job intentionally blocked migrations 002–005. On candidate head `1e1e869068b18b1919c169031d36bc5249bc744a`, Combined run [51116697458](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116697458) passed. Quality run [51116696651](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116696651) has passed static checks, full-schema PostgreSQL, Seller NET and payout jobs; browser smoke was still installing Chromium at the time this section was prepared. Re-check the latest run and exact head before relying on this evidence.
 
+
+
+On the exact candidate head `8ae38c594532f598e78ed6ad9d34ab72ca513933`, Quality run [51118908850](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51118908850) completed successfully for full-schema PostgreSQL, static checks, Seller NET, payout maker-checker, staging payout draft and desktop/mobile browser smoke. The separate migration-release-gate job correctly remained blocked because migrations 002–005 are not independently reviewed. Combined delivery/refund run [51118908733](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51118908733) passed. This evidence is specific to that SHA; later commits require fresh CI.
+
 These are disposable PostgreSQL tests and local browser smoke only. They do not establish hosted Supabase Auth/Storage behavior, actual object deletion, email delivery, live user lifecycle, or deployed browser acceptance.
 
 ### Reviewer-specific release decision
@@ -167,7 +173,7 @@ Reviewed exact commit SHA: ____________________
 Date: ____________________
 Report URL and findings: ____________________
 
-**Do not add migrations 002–004 to the reviewed-migration allowlist based on this implementer-prepared checklist. Only the independent reviewer may supply the required sign-off.**
+**Do not add migrations 002–005 to the reviewed-migration allowlist based on this implementer-prepared checklist. Only the independent reviewer may supply the required sign-off.**
 
 
 ### Additional client-write hardening — Migration 005
@@ -180,4 +186,4 @@ Migration `20261222000500_account_lifecycle_client_write_privileges.sql` closes 
 - The broad Admin direct-update RLS policy is removed. Admin review and status changes use the authorization-checked RPCs.
 - A dedicated disposable PostgreSQL regression checks table-level grants, per-column grants, worker-token/expiry write denial and removal of the direct Admin update policy.
 
-This is a candidate migration and must be independently reviewed with migrations 002–004. Its passing disposable test does not authorize hosted application.
+This is a candidate migration and must be independently reviewed with migrations 002–004, as one coherent lifecycle security change. Its passing disposable test does not authorize hosted application.
