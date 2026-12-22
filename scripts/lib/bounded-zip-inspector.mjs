@@ -72,11 +72,11 @@ function requireEntry(entries, name) {
   return value;
 }
 function requireNoExternalRelationships(xml) {
-  // External relationship mode is unnecessary for accepted package families.
-  // Fail closed on every non-literal Internal value, including character refs.
-  if (/<(?:[A-Za-z_][\\w.-]*:)?Relationship\\b[^>]*\\bTargetMode\\s*=/i.test(xml) &&
-      !/<(?:[A-Za-z_][\\w.-]*:)?Relationship\\b[^>]*\\bTargetMode\\s*=\\s*["']Internal["']/i.test(xml)) {
-    fail("external package relationship is forbidden or ambiguous");
+  // External relationships are forbidden. Reject TargetMode attributes
+  // altogether so entity references, mixed relationships, or unusual casing
+  // cannot disguise an external target from this bounded lexical check.
+  if (/<(?:[A-Za-z_][\\w.-]*:)?Relationship\\b[^>]*\\bTargetMode\\s*=/i.test(xml)) {
+    fail("external package relationship is forbidden");
   }
 }
 function validateOffice(entries, kind) {
