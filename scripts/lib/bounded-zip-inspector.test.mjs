@@ -288,7 +288,7 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     ]);
     await assert.rejects(
       ()=>inspectZipContainer(archive,"docx"),
-      /malformed|mismatched|multiple XML root|unquoted|duplicate XML attribute|undeclared XML entity|text outside|CDATA|incomplete XML/
+      /malformed|mismatched|multiple XML root|unquoted|unterminated XML attribute|duplicate XML attribute|undeclared XML entity|text outside|CDATA|incomplete XML/
     );
   }
 });
