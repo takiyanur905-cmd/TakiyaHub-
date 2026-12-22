@@ -9,7 +9,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Migrations 015–016 add live private-object guards for seller applications and product listings; migration 017 adds audited account lifecycle controls; migration 018 hardens client table privileges; migration 019 adds least-privilege authenticated seller listing write grants while retaining the existing RLS owner/status checks. These migrations are present on this work branch and remain **not applied to the canonical primary project**.
 - First-admin runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (read-only).
-- SQL verification and release assertions: `supabase/tests/`; CI definitions: `.github/workflows/` and `scripts/check.js`. Migration 018 has a dedicated disposable-PostgreSQL runtime test at `supabase/tests/seller_product_client_write_grants_runtime.sql`, wired into the full-schema quality workflow.
+- SQL verification and release assertions: `supabase/tests/`; CI definitions: `.github/workflows/` and `scripts/check.js`. Migration 018 has a dedicated disposable-PostgreSQL runtime test at `supabase/tests/client_table_privilege_hardening_runtime.sql`, and migration 019 has `supabase/tests/seller_product_client_write_grants_runtime.sql`; both are wired into the full-schema quality workflow.
 
 ## Implemented in code (hosted runtime still requires verification)
 - Public email/password customer signup; new profiles default to active `customer`. Seller privileges require separate Admin approval; Admin cannot be assigned through public signup.
