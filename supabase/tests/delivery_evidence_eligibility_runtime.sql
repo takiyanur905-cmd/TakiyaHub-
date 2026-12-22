@@ -648,15 +648,18 @@ select public.record_verified_order_payment(
 );
 reset role;
 
--- Before refund settlement both line items remain entitled.
+-- Before refund settlement, only the exact product_files object path is readable.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 do $before_item_refund$
 begin
- if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031')
-    or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032') then
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/refund-a.pdf')
+    or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032','72000000-0000-0000-0000-000000000032/refund-b.pdf') then
   raise exception 'Paid multi-product order did not grant both digital entitlements';
+ end if;
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/unlisted-extra.pdf') then
+  raise exception 'Buyer could read an unregistered extra object inside an entitled product folder';
  end if;
 end $before_item_refund$;
 
@@ -683,10 +686,10 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 do $after_item_refund$
 begin
- if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031') then
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/refund-a.pdf') then
   raise exception 'Settled refund did not revoke refunded product Storage predicate';
  end if;
- if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032') then
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032','72000000-0000-0000-0000-000000000032/refund-b.pdf') then
   raise exception 'Settled refund incorrectly revoked another product in the same order';
  end if;
  begin
