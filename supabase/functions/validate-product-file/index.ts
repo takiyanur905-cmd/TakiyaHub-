@@ -1,6 +1,35 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { ALLOWED, MAX_BYTES, sniff } from "./validation.mjs";
+
+async function readBodyBounded(req: Request, maxBytes: number): Promise<string> {
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Request body too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 function response(req: Request, body: string, status: number, allowedOrigin: string | null) {
   const headers = new Headers({ "Content-Type": "text/plain; charset=utf-8", "Vary": "Origin" });
   if (allowedOrigin && req.headers.get("Origin") === allowedOrigin) {
@@ -46,10 +75,7 @@ Deno.serve(async (req) => {
 
   let body: { product_id?: string };
   try {
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 1024) {
-      return response(req, "Request body too large", 413, allowedOrigin);
-    }
+    const rawBody = await readBodyBounded(req, 1024);
     const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return response(req, "Invalid request body", 400, allowedOrigin);
