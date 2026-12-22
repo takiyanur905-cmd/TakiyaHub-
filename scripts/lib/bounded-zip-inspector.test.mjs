@@ -86,10 +86,27 @@ test("rejects Unicode case-folding path collisions", async()=>{
     ["folder/\ufb03le.txt", "folder/FFIle.txt"],
   ]) {
     await assert.rejects(
-      ()=>inspectZipContainer(zip(names.map(name=>({name,data:"x"}))),"docx"),
+      ()=>inspectZipContainer(zip(names.map(name=>({name,data:"x",flags:0x0800}))),"docx"),
       /duplicate normalized or case-colliding path|case-colliding ZIP path component/
     );
   }
+});
+
+test("requires the UTF-8 flag for non-ASCII ZIP filenames", async()=>{
+  const entries = [
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},
+    {name:"word/document.xml",data:"<document/>"},
+  ];
+  await assert.rejects(
+    ()=>inspectZipContainer(zip([...entries,{name:"café.txt",data:"x"}]),"docx"),
+    /non-ASCII ZIP filename is missing the UTF-8 flag/
+  );
+  const accepted = await inspectZipContainer(
+    zip([...entries,{name:"café.txt",data:"x",flags:0x0800}]),
+    "docx"
+  );
+  assert.equal(accepted.entries,4);
 });
 
 test("rejects case-colliding duplicate names", async()=>{
