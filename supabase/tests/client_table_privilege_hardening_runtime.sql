@@ -22,8 +22,23 @@ begin
     raise exception 'anon retains seller application access';
   end if;
   if has_table_privilege('anon','public.orders','select')
-     or has_table_privilege('anon','public.order_items','select') then
-    raise exception 'anon can read private order records';
+     or has_table_privilege('anon','public.orders','insert')
+     or has_table_privilege('anon','public.orders','update')
+     or has_table_privilege('anon','public.orders','delete')
+     or has_table_privilege('anon','public.order_items','select')
+     or has_table_privilege('anon','public.order_items','insert')
+     or has_table_privilege('anon','public.order_items','update')
+     or has_table_privilege('anon','public.order_items','delete') then
+    raise exception 'anon retains order or order-item table privileges';
+  end if;
+  if has_table_privilege('anon','public.payment_records','insert')
+     or has_table_privilege('anon','public.payment_records','update')
+     or has_table_privilege('anon','public.payment_records','delete')
+     or has_table_privilege('anon','public.product_files','select')
+     or has_table_privilege('anon','public.product_files','insert')
+     or has_table_privilege('anon','public.product_files','update')
+     or has_table_privilege('anon','public.product_files','delete') then
+    raise exception 'anon retains payment-record write or product-file access';
   end if;
   if has_table_privilege('authenticated','public.profiles','insert')
      or has_table_privilege('authenticated','public.profiles','delete')
@@ -57,6 +72,7 @@ begin
      or not (select relrowsecurity from pg_class where oid='public.seller_applications'::regclass)
      or not (select relrowsecurity from pg_class where oid='public.orders'::regclass)
      or not (select relrowsecurity from pg_class where oid='public.order_items'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.payment_records'::regclass)
      or not (select relrowsecurity from pg_class where oid='public.product_files'::regclass) then
     raise exception 'RLS must remain enabled on every hardened table';
   end if;
