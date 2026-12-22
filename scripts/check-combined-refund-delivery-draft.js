@@ -77,6 +77,8 @@ if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\
   failures.push('Legacy amount-only refund request API must not have an EXECUTE grant');
 }
 requireText('grant execute on function public.admin_review_order_refund(uuid,text,text)', 'Admin refund review RPC must remain available for controlled review');
+requireText('refund_requests_review_metadata_check', 'Refund approval/rejection attribution constraint is missing');
+requireText('refund_requests_completion_metadata_check', 'Refund completion evidence and attribution constraint is missing');
 
 if (failures.length) {
   console.error('Combined refund/delivery release guard failed:');
