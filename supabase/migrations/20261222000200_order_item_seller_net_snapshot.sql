@@ -39,22 +39,27 @@ begin
            select 1 from public.order_items oi where oi.order_id=o.id
          )
          or exists (
+           with item_totals as (
+             select seller_id,sum(line_total_minor)::bigint as seller_gross
+               from public.order_items
+              where order_id=o.id
+              group by seller_id
+           )
            select 1
-             from public.order_items oi
+             from item_totals it
              left join public.ledger_transactions lt
                on lt.reference_type='order_payment'
-              and lt.reference_id=oi.order_id
+              and lt.reference_id=o.id
              left join public.ledger_accounts la
-               on la.seller_id=oi.seller_id
+               on la.seller_id=it.seller_id
               and la.account_type='liability'
               and la.currency='BDT'
              left join public.ledger_entries le
                on le.transaction_id=lt.id
               and le.account_id=la.id
-            where oi.order_id=o.id
-            group by oi.seller_id
+            group by it.seller_id,it.seller_gross
            having coalesce(sum(le.credit_minor-le.debit_minor),0)
-                  <> sum(oi.line_total_minor)
+                  <> it.seller_gross
          )
        )
   ) then
@@ -329,19 +334,24 @@ begin
   end if;
 
   if exists (
+    with item_totals as (
+      select seller_id,sum(line_total_minor)::bigint as seller_gross
+        from public.order_items
+       where order_id=p_order_id
+       group by seller_id
+    )
     select 1
-      from public.order_items oi
+      from item_totals it
       left join public.ledger_accounts la
-        on la.seller_id=oi.seller_id
+        on la.seller_id=it.seller_id
        and la.account_type='liability'
        and la.currency='BDT'
       left join public.ledger_entries le
         on le.account_id=la.id
        and le.transaction_id=v_tx_id
-     where oi.order_id=p_order_id
-     group by oi.seller_id
+     group by it.seller_id,it.seller_gross
     having coalesce(sum(le.credit_minor-le.debit_minor),0)
-           <> sum(oi.line_total_minor)
+           <> it.seller_gross
   ) then
     raise exception 'Per-seller ledger does not reconcile to item Seller NET snapshots';
   end if;
