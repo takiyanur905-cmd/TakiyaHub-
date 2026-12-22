@@ -38,7 +38,9 @@ function zip(items, opts={}) {
   const ev=new DataView(end.buffer);
   put32(ev,0,0x06054b50); put16(ev,8,opts.diskCount??items.length);
   put16(ev,10,opts.count??items.length); put32(ev,12,cdSize); put32(ev,16,offset);
-  const parts=[...locals,...centrals,end];
+  const centralOrder=opts.centralOrder ?? centrals.map((_,i)=>i);
+  const orderedCentrals=centralOrder.map(i=>centrals[i]);
+  const parts=[...locals,...orderedCentrals,end];
   const out=new Uint8Array(parts.reduce((n,b)=>n+b.length,0));
   let at=0; for(const part of parts){out.set(part,at);at+=part.length;}
   if(opts.mutate) opts.mutate(out);
@@ -111,4 +113,17 @@ test("rejects DTD, external relationships, and macro payloads", async()=>{
 test("rejects malformed archive limits and missing required package entries", async()=>{
   await assert.rejects(()=>inspectZipContainer(docx(),"docx",{maxEntries:2}),/entry count/);
   await assert.rejects(()=>inspectZipContainer(zip([{name:"mimetype",data:"application/epub+zip"}]),"epub"),/required entry missing/);
+});
+
+
+test("rejects EPUB when central-directory order disguises a non-first physical mimetype", async()=>{
+  const archive=zip([
+    {name:"META-INF/container.xml",data:'<container><rootfiles><rootfile full-path="EPUB/package.opf"/></rootfiles></container>'},
+    {name:"mimetype",data:"application/epub+zip"},
+    {name:"EPUB/package.opf",data:'<package version="3.0"></package>'},
+  ],{centralOrder:[1,0,2]});
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"epub"),
+    /mimetype must be the first stored entry/
+  );
 });
