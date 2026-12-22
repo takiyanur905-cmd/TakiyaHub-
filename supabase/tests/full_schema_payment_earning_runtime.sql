@@ -185,7 +185,10 @@ begin
   raise exception 'TEST FAILED: paid order item line value changed after snapshot';
  exception when others then
   get stacked diagnostics v_message=message_text;
-  if v_message <> 'Order item Seller NET snapshot is immutable' then
+  if v_message not in (
+       'Order item Seller NET snapshot is immutable',
+       'Order item purchase snapshots are immutable'
+     ) then
     raise exception 'TEST FAILED: unexpected line-value immutability error: %',v_message;
   end if;
  end;
