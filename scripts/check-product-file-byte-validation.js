@@ -107,6 +107,8 @@ for (const x of [
   'macro-enabled', 'nested archives', 'malformed or overlapping central directories',
   'No malware-free claim',
 ]) if (!archivePolicy.includes(x)) throw new Error('Archive acceptance policy missing: '+x);
+const allowedBlock = validation.match(/export const ALLOWED = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+if (!allowedBlock) throw new Error('Cannot locate trusted MIME allowlist');
 for (const forbidden of [
   'application/zip',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -114,6 +116,6 @@ for (const forbidden of [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/epub+zip',
 ]) {
-  if (ALLOWED.has(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
+  if (allowedBlock[1].includes(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
 }
 console.log('Trusted product-file byte-validation source contract passed.');
