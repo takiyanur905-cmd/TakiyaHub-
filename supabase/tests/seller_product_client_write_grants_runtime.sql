@@ -5,8 +5,10 @@
 do $$
 begin
   if has_table_privilege('authenticated','public.products','INSERT')
-     or has_table_privilege('authenticated','public.products','UPDATE') then
-    raise exception 'authenticated must not retain table-wide product write privileges';
+     or has_table_privilege('authenticated','public.products','UPDATE')
+     or has_table_privilege('anon','public.products','INSERT')
+     or has_table_privilege('anon','public.products','UPDATE') then
+    raise exception 'browser roles must not retain table-wide product write privileges';
   end if;
 
   if not has_column_privilege('authenticated','public.products','seller_id','INSERT')
