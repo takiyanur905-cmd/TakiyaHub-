@@ -95,6 +95,11 @@ begin
  ) then
    raise exception 'pending order unexpectedly has a Seller NET snapshot';
  end if;
+ if (select seller_net_minor
+       from public.order_items
+      where order_id='34000000-0000-0000-0000-000000000001')<>1501 then
+   raise exception 'migration did not backfill historical paid order item Seller NET snapshot';
+ end if;
  if exists (
    select 1
      from public.order_items oi
