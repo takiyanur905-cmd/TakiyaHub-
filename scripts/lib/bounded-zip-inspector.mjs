@@ -31,7 +31,7 @@ function safePath(name) {
   if (name.normalize("NFC") !== name) fail("non-canonical Unicode path");
   return name;
 }
-async function inflateRaw(bytes, expectedSize) {
+async function inflateRaw(bytes, expectedSize, maxEntryBytes) {
   if (typeof DecompressionStream !== "function") fail("deflate decompressor unavailable");
   let stream;
   try { stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")); }
@@ -44,7 +44,7 @@ async function inflateRaw(bytes, expectedSize) {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > expectedSize || total > LIMITS.maxEntryBytes) {
+      if (total > expectedSize || total > maxEntryBytes) {
         await reader.cancel();
         fail("decompressed entry exceeds declared or configured size");
       }
@@ -189,7 +189,7 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
   const entries = new Map(), methodByName = new Map();
   for (const r of records) {
     const compressedBytes = bytes.subarray(r.dataStart, r.dataStart + r.compressed);
-    const plain = r.method === 0 ? compressedBytes.slice() : await inflateRaw(compressedBytes, r.size);
+    const plain = r.method === 0 ? compressedBytes.slice() : await inflateRaw(compressedBytes, r.size, limits.maxEntryBytes);
     if (plain.byteLength !== r.size || crc32(plain) !== r.crc) fail("entry CRC or uncompressed size mismatch");
     entries.set(r.name, plain);
     methodByName.set(r.name, r.method);
