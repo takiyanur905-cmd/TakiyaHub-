@@ -393,6 +393,10 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     }
     const unixType = unixMode & 0xf000;
     const directoryName = name.endsWith("/");
+    // Directory records are metadata only; reject extractor-specific payload ambiguity.
+    if (directoryName && (method !== 0 || compressed !== 0 || size !== 0 || crc !== 0)) {
+      fail("directory entry must not contain compressed data");
+    }
     if ((unixType === 0x4000 && !directoryName) || (unixType === 0x8000 && directoryName)) {
       fail("ZIP filename and Unix file type disagree");
     }
