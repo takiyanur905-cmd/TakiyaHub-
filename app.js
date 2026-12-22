@@ -3,7 +3,7 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null;
+let db=null, user=null, profile=null, recoveryMode=false, recoveryUserId=null, pendingSellerApplicationId=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -146,9 +146,12 @@ async function saveOwnProfile(){
 async function completePasswordRecovery(){
  const password=$('newPassword').value;
  if(password.length<8){say('recoveryMsg','নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
+ if(!recoveryMode||!recoveryUserId){say('recoveryMsg','বৈধ Password Recovery session পাওয়া যায়নি। ইমেইলের নতুন রিসেট লিংক ব্যবহার করুন।');return;}
+ const {data:{session},error:sessionError}=await db.auth.getSession();
+ if(sessionError||!session?.user?.id||session.user.id!==recoveryUserId){say('recoveryMsg','Recovery session মেয়াদোত্তীর্ণ বা পরিবর্তিত হয়েছে। নতুন রিসেট লিংক ব্যবহার করুন।');recoveryMode=false;recoveryUserId=null;$('newPassword').value='';$('recoveryPanel').classList.add('hidden');return;}
  const {error}=await db.auth.updateUser({password});
- say('recoveryMsg',error?'পাসওয়ার্ড পরিবর্তন হয়নি: '+error.message:'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।');
- if(!error){recoveryMode=false;$('recoveryPanel').classList.add('hidden');$('newPassword').value='';}
+ say('recoveryMsg',error?'পাসওয়ার্ড পরিবর্তন হয়নি: '+error.message:'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে।');
+ if(!error){recoveryMode=false;recoveryUserId=null;$('recoveryPanel').classList.add('hidden');$('newPassword').value='';$('authPassword').value='';}
 }
 async function auth(action){
  const email=$('authEmail').value.trim(),password=$('authPassword').value,name=$('authName').value.trim();
@@ -395,7 +398,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='saveProfileBtn')return saveOwnProfile();
- if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
+ if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট হয়নি: '+error.message);return;}$('authPassword').value='';$('newPassword').value='';recoveryMode=false;recoveryUserId=null;return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
  if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
@@ -409,7 +412,7 @@ async function start(){
  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$('configNotice').classList.remove('hidden');$('configNotice').textContent='সংযোগ সেটআপ বাকি: config.js-এ সঠিক Supabase Project URL ও public anon/publishable key দিতে হবে। Service-role key কখনো এখানে দেবেন না।';$('catalog').innerHTML='<div class="tile">Supabase সংযোগ কনফিগার না হওয়া পর্যন্ত বাস্তব ক্যাটালগ বন্ধ।</div>';return;}
  if(!window.supabase?.createClient){$('configNotice').classList.remove('hidden');$('configNotice').textContent='Supabase client library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';return;}
  db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
- db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}setTimeout(refresh,0);});await refresh();
+ db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user?.id){recoveryMode=true;recoveryUserId=session.user.id;$('recoveryPanel').classList.remove('hidden');}else if(event==='SIGNED_OUT'){recoveryMode=false;recoveryUserId=null;$('newPassword').value='';$('recoveryPanel').classList.add('hidden');}setTimeout(refresh,0);});await refresh();
 }
 start().catch(e=>{say('authMsg','অ্যাপ চালু হয়নি: '+e.message);});
 })();
