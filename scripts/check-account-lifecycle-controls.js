@@ -23,6 +23,7 @@ const required=[
  [!requestRpcSection.toLowerCase().includes('security definer'),'user-facing account request RPCs must remain invoker-security'],
  [app.includes("db.rpc('request_account_deletion'") && app.includes("db.rpc('request_account_reactivation'"),'account owner request controls must be wired in the UI'],
  [app.includes('verifyAccountLifecyclePassword') && html.includes('accountLifecyclePassword'),'sensitive owner actions must require password reauthentication'],
+ [app.includes('const expectedUserId=user?.id') && app.includes('data.user.id!==expectedUserId') && app.includes("await db.auth.signOut()"),'password reauthentication must verify the returned Auth identity matches the current account and fail closed on mismatch'],
  [app.includes("admin_review_account_lifecycle_request") && app.includes("admin_set_account_status"),'Admin controls must be wired in the UI'],
  [html.includes('accountLifecyclePanel') && html.includes('adminLifecycleRequests'),'owner and Admin lifecycle panels must exist'],
  [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
