@@ -46,6 +46,19 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','82000000-0000-0000-0000-000000000001',true);
+-- Direct table UPDATE must be unavailable even to Admin; lifecycle mutations use guarded RPCs.
+do $direct_update_guard$ begin
+  if has_table_privilege('authenticated','public.account_lifecycle_requests','UPDATE') then
+    raise exception 'Authenticated role still has direct UPDATE on account lifecycle requests';
+  end if;
+  begin
+    update public.account_lifecycle_requests set status='approved'
+     where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='requested';
+    raise exception 'Admin unexpectedly performed direct lifecycle UPDATE';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $direct_update_guard$;
 select public.admin_review_account_lifecycle_request(
  (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='reactivation' and status='requested'),
  'approve','Identity and ownership verified'
