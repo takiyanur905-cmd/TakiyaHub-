@@ -60,6 +60,7 @@ type AuthOperation = { error?: { status?: number; message?: string } | null };
 export async function ensureAuthUserSoftDeleted(
   getUserById: () => Promise<AuthUserLookup>,
   deleteUser: () => Promise<AuthOperation>,
+  ownsLease: () => boolean = () => true,
 ): Promise<void> {
   const existing = await getUserById();
   if (existing.error && existing.error.status !== 404) {
@@ -68,6 +69,10 @@ export async function ensureAuthUserSoftDeleted(
 
   const user = existing.data?.user;
   if (!user || user.deleted_at) return;
+
+  // The Auth lookup can take long enough for another worker to reclaim the
+  // expired lease. Re-check immediately before the destructive Auth request.
+  if (!ownsLease()) throw new AccountDeletionLeaseLostError();
 
   const removed = await deleteUser();
   if (removed.error && !isAlreadyAbsentAuthUserError(removed.error)) {
