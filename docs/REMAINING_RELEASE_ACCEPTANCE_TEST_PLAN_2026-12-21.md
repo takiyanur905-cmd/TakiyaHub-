@@ -107,3 +107,19 @@ For every external check, record: **ID; exact environment/project ref (never sec
 - EXT-01 through EXT-07 must be closed with evidence before release approval. EXT-08 is a separate production-change authorization gate; a green PR does not grant it.
 - Keep refund completion, payout settlement, and digital file transfer disabled until their relevant external acceptance and separate enablement approval.
 - No staging project, paid service, provider, production migration, deployment, merge, or money movement is initiated by this documentation change.
+
+
+## CI evidence refresh — account deletion finalization retry (2026-12-22)
+
+PR #66 head `2bc229153c7308f1d458a4d032ba06d71f779db7` adds a disposable PostgreSQL regression that proves:
+- an expired worker lease cannot finalize a deletion request;
+- a second worker can reclaim the expired lease and complete the same request;
+- successful finalization consumes the claim, preventing duplicate completion.
+
+Evidence:
+- [Quality workflow 51102773735](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51102773735): completed successfully; full-schema PostgreSQL Release Gate, including the new finalization retry test, passed; static checks, migration gate, browser smoke, seller NET and payout tests passed.
+- [Combined refund/delivery workflow 51102773801](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51102773801): passed.
+
+**Scope limitation:** these checks exercise PostgreSQL lease/finalization behavior only. They do not inject HTTP failures into the Supabase Storage or hosted Auth APIs. Storage partial-removal retry and hosted Auth deletion failure remain BLOCKED pending an isolated Supabase test environment and controlled test identities. Do not infer idempotent missing-object behavior from the SQL tests.
+
+The external acceptance register remains authoritative: EXT-01 through EXT-08 are not closed by these CI runs. No live Supabase project was accessed or changed, and no deployment, merge, provider setup, or money movement occurred.
