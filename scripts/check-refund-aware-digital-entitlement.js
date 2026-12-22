@@ -16,9 +16,20 @@ const required = [
 const failures = required.filter((item) => !sql.toLowerCase().includes(item.toLowerCase()));
 // Require the disposable PostgreSQL runtime suite to prove item-level revocation
 // and sibling-product retention through the actual Storage RLS policy.
-if (!runtime.includes('A pending refund reserves the order') ||
-    !runtime.includes('record_digital_access_grant')) {
-  console.error('Existing delivery/refund reservation runtime coverage is missing.');
+const runtimeRequired = [
+  'A pending refund reserves the order',
+  'record_digital_access_grant',
+  "values('two_digital',public.create_order(",
+  "set status='completed',completed_at=now()",
+  'storage_before_refund',
+  'storage_after_refund',
+  'Settled-refunded digital item remains readable through Storage RLS',
+  'Non-refunded sibling digital item lost Storage access',
+  'Refund-aware predicate still grants refunded item',
+];
+const runtimeFailures = runtimeRequired.filter((item) => !runtime.includes(item));
+if (runtimeFailures.length) {
+  console.error('Settled-refund Storage RLS runtime coverage is incomplete:', runtimeFailures.join('; '));
   process.exit(1);
 }
 if (failures.length) {
