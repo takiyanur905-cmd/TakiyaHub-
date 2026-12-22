@@ -151,6 +151,20 @@ test("rejects directory entries carrying non-empty data", async()=>{
     /directory entry contains file data/
   );
 });
+test("rejects deflate-only option flags on stored entries", async()=>{
+  await assert.rejects(
+    ()=>inspectZipContainer(zip([{name:"payload",data:"x",flags:0x0002,method:0}]),"docx"),
+    /deflate compression options are invalid for stored entries/
+  );
+  const validDeflate = zip([{name:"payload",data:"x",flags:0x0002,method:8}]);
+  // This archive is structurally valid at the flag layer; package checks still
+  // reject it later because it is not a complete DOCX.
+  await assert.rejects(
+    ()=>inspectZipContainer(validDeflate,"docx"),
+    /required entry missing/
+  );
+});
+
 test("rejects encrypted entries and data descriptors", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",flags:1}]),"docx"),/encrypted/);
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",flags:8}]),"docx"),/data descriptors/);
