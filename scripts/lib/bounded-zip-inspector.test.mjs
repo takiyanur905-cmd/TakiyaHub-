@@ -81,9 +81,9 @@ test("rejects Windows device names, alternate streams, and trailing dot or space
 });
 test("rejects Unicode case-folding path collisions", async()=>{
   for (const names of [
-    ["Stra\\u00dfe.txt", "STRASSE.txt"],
-    ["\\u03a3igma.txt", "\\u03c2igma.txt"],
-    ["folder/\\ufb03le.txt", "folder/FFIle.txt"],
+    ["Stra\u00dfe.txt", "STRASSE.txt"],
+    ["\u03a3igma.txt", "\u03c2igma.txt"],
+    ["folder/\ufb03le.txt", "folder/FFIle.txt"],
   ]) {
     await assert.rejects(
       ()=>inspectZipContainer(zip(names.map(name=>({name,data:"x"}))),"docx"),
