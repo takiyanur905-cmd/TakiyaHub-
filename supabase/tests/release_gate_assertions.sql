@@ -495,6 +495,24 @@ begin
   end if;
 
 
+  -- Future-function boundary: no global or public-schema default function ACL
+  -- may grant browser execution directly or through PUBLIC inheritance.
+  if exists (
+    select 1
+      from pg_default_acl d
+      cross join lateral aclexplode(d.defaclacl) a
+     where d.defaclnamespace in (0,'public'::regnamespace)
+       and d.defaclobjtype='f'
+       and (
+         a.grantee=0
+         or a.grantee=(select oid from pg_roles where rolname='anon')
+         or a.grantee=(select oid from pg_roles where rolname='authenticated')
+       )
+       and a.privilege_type='EXECUTE'
+  ) then
+    raise exception 'Global/public default function ACL exposes future functions to anon, authenticated, or PUBLIC';
+  end if;
+
   -- Global SECURITY DEFINER boundary: every public function must pin search_path,
   -- anon must have no effective EXECUTE (including inherited PUBLIC grants), and
   -- the reviewed authenticated RPC surface includes the new seller service-event writer (15 total).
