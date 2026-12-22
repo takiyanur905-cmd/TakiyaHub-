@@ -26,6 +26,28 @@ begin
     end if;
   end loop;
 
+  -- Global exposed-schema invariant: every ordinary or partitioned table in
+  -- public must have RLS enabled, including tables added after this allowlist.
+  -- Keep the explicit list above for critical-table presence; this dynamic
+  -- inventory prevents a newly introduced public table from escaping RLS checks.
+  if exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind in ('r','p')
+       and not c.relrowsecurity
+  ) then
+    select string_agg(format('%I',c.relname), ', ' order by c.relname)
+      into v_table
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind in ('r','p')
+       and not c.relrowsecurity;
+    raise exception 'RLS is not enabled on every public table; missing: %',v_table;
+  end if;
+
   select b.public,b.file_size_limit into v_bucket_public,v_bucket_limit
   from storage.buckets b where b.id='takiya-product-files';
   if not found or v_bucket_public is distinct from false then
@@ -565,6 +587,36 @@ begin
      or has_function_privilege('anon',
        'public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)','EXECUTE') then
     raise exception 'Trusted payment posting RPC must be service_role-only';
+  end if;
+
+
+  -- Public views run with the view owner's privileges by default and can
+  -- bypass underlying table RLS. Require SECURITY INVOKER on every view
+  -- readable by browser roles; materialized views cannot enforce RLS, so
+  -- keep them inaccessible to anon/authenticated.
+  if exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind='v'
+       and (has_table_privilege('anon',c.oid,'SELECT')
+         or has_table_privilege('authenticated',c.oid,'SELECT'))
+       and not coalesce(c.reloptions,array[]::text[]) @> array['security_invoker=true']::text[]
+  ) then
+    raise exception 'An API-accessible public view is missing security_invoker=true';
+  end if;
+
+  if exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public'
+       and c.relkind='m'
+       and (has_table_privilege('anon',c.oid,'SELECT')
+         or has_table_privilege('authenticated',c.oid,'SELECT'))
+  ) then
+    raise exception 'A public materialized view is directly readable by browser roles; expose only reviewed alternatives';
   end if;
 
 end $$;
