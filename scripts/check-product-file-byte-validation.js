@@ -64,9 +64,13 @@ for (const x of [
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
 
+const zipFeatureGate = edge.indexOf('if (archiveKind && Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true")');
 const zipMetadataGuard = edge.indexOf('if (archiveKind && Number(file.byte_size) > MAX_ZIP_BYTES)');
 const storageDownload = edge.indexOf('admin.storage.from(file.bucket_id).download(file.object_path)');
-if (zipMetadataGuard < 0 || storageDownload < 0 || zipMetadataGuard > storageDownload) {
+if (zipFeatureGate < 0 || storageDownload < 0 || zipFeatureGate > storageDownload) {
+  throw new Error('Disabled ZIP validation must reject before any Storage download');
+}
+if (zipMetadataGuard < 0 || zipMetadataGuard > storageDownload) {
   throw new Error('Oversized ZIP files must be rejected from trusted metadata before Storage download');
 }
 
