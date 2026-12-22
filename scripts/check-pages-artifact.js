@@ -18,7 +18,7 @@ if (!config.includes('https://sgtxegownblxckdxlmbs.supabase.co')) {
 if (!/sb_publishable_[A-Za-z0-9_-]+/.test(config)) {
   throw new Error('Pages artifact is missing a Supabase publishable key');
 }
-const executableConfig = config.replace(/\\/\\/.*$/gm, '');
+const executableConfig = config.split('\\n').filter((line) => !line.trimStart().startsWith('//')).join('\\n');
 if (/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(executableConfig)) {
   throw new Error('Pages artifact contains a forbidden Supabase service-role/secret marker');
 }
