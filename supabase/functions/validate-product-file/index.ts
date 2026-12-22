@@ -176,7 +176,14 @@ Deno.serve(async (req) => {
       return response(req, "ZIP package validation is not enabled pending Edge runtime security evidence", 422, allowedOrigin);
     }
     try {
-      await inspectZipContainer(bytes, archiveKind, {\n        maxArchiveBytes: 20 * 1024 * 1024,\n        maxEntries: 128,\n        maxNameBytes: 240,\n        maxEntryBytes: 8 * 1024 * 1024,\n        maxTotalBytes: 20 * 1024 * 1024,\n        maxCompressionRatio: 50,\n      });
+      await inspectZipContainer(bytes, archiveKind, {
+        maxArchiveBytes: 20 * 1024 * 1024,
+        maxEntries: 128,
+        maxNameBytes: 240,
+        maxEntryBytes: 8 * 1024 * 1024,
+        maxTotalBytes: 20 * 1024 * 1024,
+        maxCompressionRatio: 50,
+      });
     } catch {
       return response(req, "ZIP package failed bounded structural and format validation", 422, allowedOrigin);
     }
