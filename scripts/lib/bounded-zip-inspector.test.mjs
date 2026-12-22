@@ -493,7 +493,7 @@ test("rejects XML nesting deeper than the fixed parser limit", async()=>{
 test("accepts valid XML 1.0 declarations and processing instructions", async()=>{
   const archive=zip([
     {name:"[Content_Types].xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:'<?xml version="1.0" standalone="no"?><Relationships><?package metadata?><Relationship Id="r1" Target="doc.xml"/></Relationships><?after-root allowed?>'},
+    {name:"_rels/.rels",data:'<?xml version="1.0" standalone="no"?><Relationships><?package metadata?><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships><?after-root allowed?>'},
     {name:"word/document.xml",data:'<?xml version="1.0" encoding="UTF-8"?><document/> <?post-root allowed?>'},
   ]);
   const result=await inspectZipContainer(archive,"docx");
@@ -526,7 +526,7 @@ test("rejects package markers that appear only in XML comments or CDATA", async(
 test("accepts package XML with comments, processing instructions, CDATA and predefined entities", async()=>{
   const archive=zip([
     {name:"[Content_Types].xml",data:'<?xml version="1.0"?><Types><!-- package types --><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
-    {name:"_rels/.rels",data:'<Relationships><Relationship Id="r1" Target="word/document.xml"/></Relationships>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
     {name:"word/document.xml",data:'<document><![CDATA[plain text]]></document>'},
   ]);
   const result=await inspectZipContainer(archive,"docx");
