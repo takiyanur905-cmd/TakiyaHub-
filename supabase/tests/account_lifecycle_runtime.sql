@@ -31,6 +31,23 @@ do $lifecycle$ begin
 end $lifecycle$;
 select public.request_account_reactivation('Please restore my account access');
 
+-- A customer may submit a request but cannot approve or reject it, even when
+-- the request ID belongs to that same customer.
+do $customer_admin_review$ declare v_request uuid; begin
+  select id into v_request from public.account_lifecycle_requests
+   where user_id=auth.uid() and request_type='reactivation' and status='requested';
+  if v_request is null then raise exception 'Expected pending customer reactivation request'; end if;
+  begin
+    perform public.admin_review_account_lifecycle_request(
+      v_request,'approve','Customer must not approve own request'
+    );
+    raise exception 'Customer unexpectedly reviewed an account lifecycle request';
+  exception when others then
+    if sqlerrm='Customer unexpectedly reviewed an account lifecycle request' then raise; end if;
+    if sqlerrm not like '%Admin permission required%' then raise; end if;
+  end;
+end $customer_admin_review$;
+
 -- A customer cannot perform Admin actions.
 do $$ begin
   begin
@@ -46,6 +63,27 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','82000000-0000-0000-0000-000000000001',true);
+-- The Admin RPC rejects unsupported decisions and too-short audit reasons.
+do $admin_review_input$ declare v_request uuid; begin
+  select id into v_request from public.account_lifecycle_requests
+   where user_id='81000000-0000-0000-0000-000000000001'
+     and request_type='reactivation' and status='requested';
+  if v_request is null then raise exception 'Expected pending Admin review fixture'; end if;
+  begin
+    perform public.admin_review_account_lifecycle_request(v_request,'approve','bad');
+    raise exception 'Admin review accepted an undersized reason';
+  exception when others then
+    if sqlerrm='Admin review accepted an undersized reason' then raise; end if;
+    if sqlerrm not like '%between 5 and 500 characters%' then raise; end if;
+  end;
+  begin
+    perform public.admin_review_account_lifecycle_request(v_request,'approved','Valid review reason');
+    raise exception 'Admin review accepted an unsupported decision';
+  exception when others then
+    if sqlerrm='Admin review accepted an unsupported decision' then raise; end if;
+    if sqlerrm not like '%Unsupported account request decision%' then raise; end if;
+  end;
+end $admin_review_input$;
 select public.admin_review_account_lifecycle_request(
  (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='reactivation' and status='requested'),
  'approve','Identity and ownership verified'
