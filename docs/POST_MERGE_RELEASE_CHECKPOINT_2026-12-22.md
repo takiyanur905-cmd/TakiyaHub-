@@ -5,7 +5,6 @@
 - Account lifecycle PR #34 is merged into `main`.
 - Merge commit: `fa4cf87c94ac428941d69ae5ed2c151106b93024`.
 - Merged PR: https://github.com/takiyanur905-cmd/TakiyaHub-/pull/34
-- The merge commit is the current `main` head at the time of this checkpoint.
 
 ## Exact-main CI evidence
 
@@ -16,9 +15,16 @@
 - Full-schema checks included account lifecycle RLS/workflow runtime, SECURITY DEFINER ACL/search_path regression, refund lifecycle and seller-debt runtime, item-level refund allocation, private Storage policy tests, partial-refund commission cumulative-delta regression, and concurrent settlement race.
 - All database tests ran against disposable CI PostgreSQL fixtures. Browser smoke used the repository's local test setup.
 
+## Latest follow-up CI finding
+
+- A later push at `3556a0e46812d654e35460b4cdd532418b628f66` deployed the GitHub Pages artifact successfully, but Quality workflow run `51130864720` failed only at the migration inventory gate.
+- The gate correctly rejected `20261222000300_client_table_privilege_hardening.sql` because it was not in the reviewed active migration allowlist. The full-schema PostgreSQL Release Gate, static checks, browser smoke, and other database jobs passed in that run.
+- The grant SQL is a draft, not an approved migration. It revokes/regrants table privileges and needs separate role-by-role compatibility review before it can enter the active migration chain.
+- Follow-up branch `fix/park-unreviewed-client-grants` moves that file to `supabase/drafts/20261222000300_client_table_privilege_hardening.sql.draft`, outside the active migration directory. This preserves the proposal without silently approving or applying it. The branch CI result must be checked before considering the correction verified.
+
 ## Scope and release decision
 
-**Repository code is merged and exact-main CI passed. TakiyaHub is still NOT RELEASED.**
+**Repository code is merged and exact-main CI passed at the recorded SHA. TakiyaHub is still NOT RELEASED.**
 
 This checkpoint does not claim hosted Supabase Auth/Storage behavior, deployed-domain browser behavior, provider money movement, backup restore, or independent security/accounting sign-off.
 
