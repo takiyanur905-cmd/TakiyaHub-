@@ -596,3 +596,33 @@ test("Edge-sized limits accept only tighter bounds and reject any raised ceiling
     maxTotalBytes: 81 * 1024 * 1024,
   }), /limit exceeds hard ceiling/);
 });
+
+
+test("resolves EPUB package URI paths before traversal validation", async () => {
+  const valid = zip([
+    {name:"mimetype",data:"application/epub+zip"},
+    {name:"META-INF/container.xml",data:'<container><rootfiles><rootfile full-path="EPUB/my%20book.opf"/></rootfiles></container>'},
+    {name:"EPUB/my book.opf",data:'<package version="3.0"></package>'},
+  ]);
+  assert.equal((await inspectZipContainer(valid,"epub")).kind,"epub");
+
+  for (const fullPath of [
+    "EPUB/%2e%2e/evil.opf",
+    "EPUB/%2E%2E/evil.opf",
+    "EPUB/%5c%5cserver/evil.opf",
+    "EPUB/%00evil.opf",
+    "EPUB/bad%zz.opf",
+    "EPUB/book.opf?download=1",
+    "EPUB/book.opf#fragment",
+  ]) {
+    const archive = zip([
+      {name:"mimetype",data:"application/epub+zip"},
+      {name:"META-INF/container.xml",data:`<container><rootfiles><rootfile full-path="${fullPath}"/></rootfiles></container>`},
+      {name:"EPUB/book.opf",data:'<package version="3.0"></package>'},
+    ]);
+    await assert.rejects(
+      ()=>inspectZipContainer(archive,"epub"),
+      /unsafe archive path|invalid EPUB package document URI|query or fragment|invalid URI|invalid percent/i
+    );
+  }
+});
