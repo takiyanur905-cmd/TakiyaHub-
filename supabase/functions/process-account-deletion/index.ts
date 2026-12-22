@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAlreadyAbsentAuthUserError, removeAccountStorageFiles } from "./cleanup.ts";
 
 function corsFor(req: Request): Record<string, string> | null {
   const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/, "");
@@ -145,17 +146,13 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
     }
 
-    const removals = new Map<string, string[]>();
-    for (const item of files) {
-      const list = removals.get(item.bucket_id) || [];
-      list.push(item.object_path); removals.set(item.bucket_id, list);
-    }
-    for (const [bucket, paths] of removals) {
-      if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-      if (paths.length) {
-        const removed = await admin.storage.from(bucket).remove(paths);
-        if (removed.error) return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
-      }
+    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+    try {
+      await removeAccountStorageFiles(files, async (bucket, paths) =>
+        await admin.storage.from(bucket).remove(paths)
+      );
+    } catch {
+      return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
     }
 
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
@@ -165,12 +162,8 @@ Deno.serve(async (req: Request) => {
     const authUserDeletedAt = (existing.data?.user as ({ deleted_at?: string | null } | undefined))?.deleted_at;
     if (existing.data?.user && !authUserDeletedAt) {
       const removed = await admin.auth.admin.deleteUser(request.user_id, true);
-      if (removed.error) {
-        const message = removed.error.message.toLowerCase();
-        const alreadyAbsent = removed.error.status === 404 || message.includes("user not found") || message.includes("already deleted");
-        if (!alreadyAbsent) {
-          return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
-        }
+      if (removed.error && !isAlreadyAbsentAuthUserError(removed.error)) {
+        return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
       }
     } else if (existing.error && existing.error.status !== 404) {
       return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
