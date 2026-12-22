@@ -50,6 +50,57 @@ begin
     raise exception 'Refund completion RPC is missing the unconditional hard-disable';
   end if;
 
+  if not exists(select 1 from pg_constraint
+       where conname='refund_requests_review_metadata_check'
+         and conrelid='public.refund_requests'::regclass)
+     or not exists(select 1 from pg_constraint
+       where conname='refund_requests_completion_metadata_check'
+         and conrelid='public.refund_requests'::regclass) then
+    raise exception 'Refund lifecycle attribution constraints are missing';
+  end if;
+
+  if not exists(select 1 from pg_indexes
+       where schemaname='public'
+         and indexname='refund_requests_provider_reference_uq') then
+    raise exception 'Global provider refund reference uniqueness guard is missing';
+  end if;
+  if not exists(select 1 from public.refund_requests where provider_reference='CI-ENTITLEMENT-REFUND-0001')
+     or not exists(select 1 from public.refund_requests where status='requested') then
+    raise exception 'Provider reference uniqueness fixture rows are missing';
+  end if;
+  begin
+    update public.refund_requests
+       set provider_reference='CI-ENTITLEMENT-REFUND-0001'
+     where id=(select id from public.refund_requests where status='requested' limit 1);
+    raise exception 'Duplicate provider refund reference was accepted';
+  exception when unique_violation then
+    null;
+  end;
+
+  -- A request cannot be promoted to approved without reviewer attribution.
+  if not exists(select 1 from public.refund_requests where status='requested') then
+    raise exception 'Refund lifecycle constraint fixture request is missing';
+  end if;
+  begin
+    update public.refund_requests
+       set status='approved',approved_by=null,reviewed_at=null,review_reason=null
+     where id=(select id from public.refund_requests where status='requested' limit 1);
+    raise exception 'Refund request accepted an approval state without reviewer attribution';
+  exception when check_violation then
+    null;
+  end;
+
+  -- A request cannot be marked completed without an externally evidenced,
+  -- separately attributed completion record.
+  begin
+    update public.refund_requests
+       set status='completed'
+     where id=(select id from public.refund_requests where status='requested' limit 1);
+    raise exception 'Refund request accepted completion without settlement evidence';
+  exception when check_violation then
+    null;
+  end;
+
   select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
     into v_definition;
   if position('v_payment.order_id<>v_order.id' in v_definition)=0 then

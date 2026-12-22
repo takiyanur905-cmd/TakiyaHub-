@@ -156,11 +156,11 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
 do $$ begin
- if (select count(*) from public.orders)<>3 then
-   raise exception 'admin cannot inspect all customer orders';
+ if (select count(*) from public.orders)<>4 then
+   raise exception 'admin cannot inspect all customer orders (expected 4 including the isolated legacy paid-order fixture)';
  end if;
- if (select count(*) from public.payment_records)<>1 then
-   raise exception 'admin cannot inspect verified payment records';
+ if (select count(*) from public.payment_records)<>2 then
+   raise exception 'admin cannot inspect both verified payment records (new payment and isolated legacy backfill payment)';
  end if;
 end $$;
 reset role;

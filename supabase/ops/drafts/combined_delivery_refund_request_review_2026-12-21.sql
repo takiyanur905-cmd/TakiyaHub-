@@ -388,13 +388,54 @@ alter table public.refund_requests
   add column if not exists review_class text not null default 'standard';
 alter table public.refund_requests
   add column if not exists eligibility_checked_at timestamptz not null default now();
-do $$ begin
+do $refund_review_class$
+begin
   if not exists(select 1 from pg_constraint where conname='refund_requests_review_class_check'
     and conrelid='public.refund_requests'::regclass) then
     alter table public.refund_requests add constraint refund_requests_review_class_check
       check (review_class in ('standard','exception_review'));
   end if;
-end $$;
+end $refund_review_class$;
+
+-- Keep lifecycle attribution internally consistent even if a future trusted
+-- worker is changed incorrectly. Completion metadata is mandatory only for
+-- completed rows; approval/rejection must retain reviewer attribution.
+do $refund_lifecycle_metadata$
+begin
+  if not exists(select 1 from pg_constraint
+    where conname='refund_requests_review_metadata_check'
+      and conrelid='public.refund_requests'::regclass) then
+    alter table public.refund_requests
+      add constraint refund_requests_review_metadata_check check (
+        status not in ('approved','rejected')
+        or (
+          reviewed_at is not null
+          and review_reason is not null
+          and (
+            (status='approved' and approved_by is not null)
+            or (status='rejected' and approved_by is null)
+          )
+        )
+      );
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_requests_completion_metadata_check'
+      and conrelid='public.refund_requests'::regclass) then
+    alter table public.refund_requests
+      add constraint refund_requests_completion_metadata_check check (
+        status<>'completed'
+        or (
+          approved_by is not null
+          and reviewed_at is not null
+          and completed_by is not null
+          and completed_at is not null
+          and completion_reason is not null
+          and provider_reference is not null
+          and proof_reference is not null
+        )
+      );
+  end if;
+end $refund_lifecycle_metadata$;
 
 create unique index if not exists refund_requests_provider_reference_uq
   on public.refund_requests(provider_reference)
@@ -621,18 +662,36 @@ begin
      or v_refund.customer_id<>v_order.customer_id then
     raise exception 'Refund payment/order/customer linkage is inconsistent';
   end if;
-  if not exists(select 1 from public.refund_request_items rri
-    where rri.refund_request_id=v_refund.id)
+  if (select count(*) from public.refund_request_items rri
+       where rri.refund_request_id=v_refund.id)<>1
      or (select coalesce(sum(rri.amount_minor),0)
            from public.refund_request_items rri
           where rri.refund_request_id=v_refund.id)<>v_refund.amount_minor
      or exists(select 1 from public.refund_request_items rri
-       join public.order_items oi on oi.id=rri.order_item_id
+       left join public.order_items oi on oi.id=rri.order_item_id
        where rri.refund_request_id=v_refund.id
-         and (oi.order_id<>v_order.id or oi.seller_id<>rri.seller_id
-           or oi.delivery_type_snapshot='unknown')) then
+         and (oi.id is null or oi.order_id<>v_order.id
+           or oi.seller_id<>rri.seller_id
+           or oi.delivery_type_snapshot<>rri.delivery_type_snapshot
+           or oi.delivery_type_snapshot='unknown'
+           or rri.eligibility_class<>v_refund.review_class)) then
     raise exception 'Refund item allocations are missing or inconsistent';
   end if;
+  -- Digital-file requests must meet the seven-day filing deadline even
+  -- when access/delivery evidence routes them to exception review.
+  if exists(
+    select 1 from public.refund_request_items rri
+    join public.order_items oi on oi.id=rri.order_item_id
+    where rri.refund_request_id=v_refund.id
+      and oi.delivery_type_snapshot='digital_file'
+  ) and (
+    v_refund.eligibility_checked_at is null
+    or (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
+       ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
+  ) then
+    raise exception 'Digital product refund request was filed after the seven-day deadline';
+  end if;
+
   if v_refund.review_class='standard' then
     if (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
        ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
@@ -681,6 +740,14 @@ declare
   v_order public.orders%rowtype;
   v_allocated_total bigint;
   v_allocation_count integer;
+  v_item_id uuid;
+  v_seller_id uuid;
+  v_item_seller_net bigint;
+  v_line_total bigint;
+  v_prior_refunded bigint;
+  v_prior_reversed bigint;
+  v_cumulative_target bigint;
+  v_current_delta bigint;
 begin
   select * into v_refund from public.refund_requests
    where id=p_refund_request_id;
@@ -699,7 +766,7 @@ begin
     into v_allocation_count,v_allocated_total
     from public.refund_request_items rri
    where rri.refund_request_id=v_refund.id;
-  if v_allocation_count<1 or v_allocated_total<>v_refund.amount_minor then
+  if v_allocation_count<>1 or v_allocated_total<>v_refund.amount_minor then
     raise exception 'Item allocations must exactly equal the refund request amount';
   end if;
 
@@ -708,17 +775,67 @@ begin
     left join public.order_items oi on oi.id=rri.order_item_id
     where rri.refund_request_id=v_refund.id
       and (oi.id is null or oi.order_id<>v_order.id
-        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0)
+        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0
+        or rri.amount_minor>oi.line_total_minor
+        or oi.seller_net_minor is null
+        or oi.line_total_minor<=0
+        or oi.delivery_type_snapshot is distinct from rri.delivery_type_snapshot
+        or rri.delivery_type_snapshot='unknown'
+        or rri.eligibility_class is distinct from v_refund.review_class)
   ) then
-    raise exception 'Refund item seller/order linkage is inconsistent';
+    raise exception 'Refund item seller/order, Seller NET, delivery snapshot, or eligibility linkage is inconsistent';
   end if;
 
-  return query
-  select rri.seller_id,sum(rri.amount_minor)::bigint
+  -- There is exactly one item per request. Calculate the new delta from
+  -- the cumulative completed refunds for that item, not by rounding each
+  -- partial request independently. This prevents repeated rounding drift.
+  select rri.order_item_id,rri.seller_id,oi.seller_net_minor,
+         oi.line_total_minor,rri.amount_minor
+    into v_item_id,v_seller_id,v_item_seller_net,v_line_total,v_current_delta
     from public.refund_request_items rri
-   where rri.refund_request_id=v_refund.id
-   group by rri.seller_id
-   order by rri.seller_id;
+    join public.order_items oi on oi.id=rri.order_item_id
+   where rri.refund_request_id=v_refund.id;
+
+  select coalesce(sum(pri.amount_minor),0)::bigint
+    into v_prior_refunded
+    from public.refund_request_items pri
+    join public.refund_requests prr on prr.id=pri.refund_request_id
+   where pri.order_item_id=v_item_id
+     and prr.status='completed'
+     and prr.id<>v_refund.id;
+
+  select coalesce(sum(rsa.amount_minor),0)::bigint
+    into v_prior_reversed
+    from public.refund_seller_adjustments rsa
+    join public.refund_requests prr on prr.id=rsa.refund_request_id
+    join public.refund_request_items pri on pri.refund_request_id=prr.id
+   where pri.order_item_id=v_item_id
+     and rsa.seller_id=v_seller_id
+     and prr.status='completed'
+     and prr.id<>v_refund.id;
+
+  if v_prior_refunded<0 or v_prior_refunded+v_current_delta>v_line_total then
+    raise exception 'Cumulative completed and current item refunds exceed the item line total';
+  end if;
+
+  -- Prior completed reversals must reconcile to the cumulative nearest-paisa
+  -- target. A missing or inconsistent historical adjustment blocks completion.
+  if v_prior_reversed<>round(
+       v_item_seller_net::numeric*v_prior_refunded::numeric
+       /v_line_total::numeric)::bigint then
+    raise exception 'Prior completed Seller NET adjustments do not reconcile to cumulative nearest-paisa rounding';
+  end if;
+
+  v_cumulative_target:=round(
+    v_item_seller_net::numeric*(v_prior_refunded+v_current_delta)::numeric
+    /v_line_total::numeric
+  )::bigint;
+  v_current_delta:=v_cumulative_target-v_prior_reversed;
+  if v_current_delta<0 then
+    raise exception 'Cumulative Seller NET reversal would become negative';
+  end if;
+
+  return query select v_seller_id,v_current_delta;
 end;
 $function$;
 revoke all on function public.calculate_refund_item_seller_net_deltas(uuid)
