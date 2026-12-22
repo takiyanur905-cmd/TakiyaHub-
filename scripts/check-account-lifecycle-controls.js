@@ -6,7 +6,7 @@ const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.
 const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const requestRpcSection=sql.slice(sql.indexOf('create or replace function public.request_account_reactivation'),sql.indexOf('create or replace function public.cancel_account_deletion'));
 const failures=[];
-const lifecycleClientWrites=[...app.matchAll(/db\\.from\\(['"]account_lifecycle_requests['"]\\)[\\s\\S]{0,700}?\\.update\\s*\\(/g)];
+const lifecycleClientWrites=[...app.matchAll(/db\.from\(['"]account_lifecycle_requests['"]\)[\s\S]{0,700}?\.update\s*\(/g)];
 if(lifecycleClientWrites.length) failures.push('account lifecycle client mutations must use guarded RPCs, never direct PostgREST UPDATE');
 const required=[
  [sql.includes('request_account_reactivation') && sql.includes('request_account_deletion'),'self-service reactivation and deletion requests must exist'],
