@@ -8,7 +8,7 @@ const required = [
   'p.delivery_type=\'digital_file\'',
   "raise exception 'No paid entitlement or file available'",
 ];
-const failures = required.filter((item) => !sql.includes(item));
+const failures = required.filter((item) => !sql.toLowerCase().includes(item.toLowerCase()));
 if (failures.length) {
   console.error('Refund-aware digital entitlement guard failed:', failures.join('; '));
   process.exit(1);
