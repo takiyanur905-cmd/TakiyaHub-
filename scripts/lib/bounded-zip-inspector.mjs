@@ -15,11 +15,21 @@ function fail(message) { throw new Error(`ZIP rejected: ${message}`); }
 function u16(v, o) { if (o < 0 || o + 2 > v.byteLength) fail("truncated 16-bit field"); return v.getUint16(o, true); }
 function u32(v, o) { if (o < 0 || o + 4 > v.byteLength) fail("truncated 32-bit field"); return v.getUint32(o, true); }
 function eq(a, b) { return a.length === b.length && a.every((x, i) => x === b[i]); }
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let value = n;
+    for (let bit = 0; bit < 8; bit++) {
+      value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    }
+    table[n] = value >>> 0;
+  }
+  return table;
+})();
 function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    crc = CRC32_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
