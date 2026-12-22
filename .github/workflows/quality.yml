@@ -83,7 +83,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Verify reviewed migration inventory
+      - name: Verify hosted baseline and reject unreviewed candidate migrations
         run: node scripts/check-migration-inventory.js
       - name: Enforce active payout maker-checker contract
         run: |
