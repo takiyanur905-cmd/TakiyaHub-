@@ -357,6 +357,12 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     const nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
     let name;
     try { name = decoder.decode(nameBytes); } catch { fail("invalid UTF-8 filename"); }
+    // ZIP names without the UTF-8 flag are interpreted using a legacy code
+    // page by many extractors. Reject non-ASCII bytes unless bit 11 explicitly
+    // declares UTF-8, preventing parser/extractor filename disagreement.
+    if (nameBytes.some(byte => byte > 0x7f) && !(flags & 0x0800)) {
+      fail("non-ASCII ZIP filename is missing the UTF-8 flag");
+    }
     name = safePath(name);
     const folded = name.toLocaleLowerCase("en-US");
     if (names.has(folded)) fail("duplicate normalized or case-colliding path");
