@@ -300,6 +300,16 @@ test("rejects malformed or non-well-formed package XML", async()=>{
   }
 });
 
+test("accepts valid XML 1.0 declarations and processing instructions", async()=>{
+  const archive=zip([
+    {name:"[Content_Types].xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<?xml version="1.0" standalone="no"?><Relationships><?package metadata?><Relationship Id="r1" Target="doc.xml"/></Relationships><?after-root allowed?>'},
+    {name:"word/document.xml",data:'<?xml version="1.0" encoding="UTF-8"?><document/> <?post-root allowed?>'},
+  ]);
+  const result=await inspectZipContainer(archive,"docx");
+  assert.equal(result.entries,3);
+});
+
 test("accepts package XML with comments, processing instructions, CDATA and predefined entities", async()=>{
   const archive=zip([
     {name:"[Content_Types].xml",data:'<?xml version="1.0"?><Types><!-- package types --><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
