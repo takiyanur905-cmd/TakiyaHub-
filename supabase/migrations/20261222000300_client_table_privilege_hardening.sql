@@ -8,7 +8,7 @@ revoke all on table public.profiles from public, anon, authenticated;
 grant select on table public.profiles to authenticated;
 grant update (display_name, phone) on table public.profiles to authenticated;
 
--- Seller applications are created and reviewed only through SECURITY DEFINER RPCs.
+-- Payment records are buyer-readable for refund requests, never anonymous or client-writable.\nrevoke all on table public.payment_records from public, anon, authenticated;\ngrant select on table public.payment_records to authenticated;\n\n-- Seller applications are created and reviewed only through SECURITY DEFINER RPCs.
 revoke all on table public.seller_applications from public, anon, authenticated;
 grant select on table public.seller_applications to authenticated;
 
