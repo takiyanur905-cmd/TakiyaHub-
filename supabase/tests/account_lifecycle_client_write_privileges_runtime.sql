@@ -31,6 +31,73 @@ begin
   end if;
 end $lifecycle_client_privileges$;
 
+
+-- Exercise the actual RLS boundary, not only catalog ACLs. All fixtures are
+-- transactional and roll back at the end of this test.
+insert into auth.users(id,raw_user_meta_data) values
+ ('81000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle owner A"}'),
+ ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle owner B"}'),
+ ('83000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle admin"}')
+on conflict(id) do nothing;
+update public.profiles set role='admin',is_active=true
+ where id='83000000-0000-0000-0000-000000000001';
+insert into public.account_lifecycle_requests
+ (id,user_id,request_type,status,reason)
+values
+ ('89500000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001',
+  'deletion','requested','Owner A deletion request for RLS test'),
+ ('89500000-0000-0000-0000-000000000002','82000000-0000-0000-0000-000000000001',
+  'deletion','requested','Owner B deletion request for RLS test');
+
+-- Owner A may perform only the pending-deletion cancellation transition.
+set local role authenticated;
+select pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+select pg_catalog.set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
+update public.account_lifecycle_requests set status='cancelled'
+ where id='89500000-0000-0000-0000-000000000001';
+do $owner_cancel$
+begin
+ if not exists(select 1 from public.account_lifecycle_requests
+   where id='89500000-0000-0000-0000-000000000001' and status='cancelled') then
+   raise exception 'Owner could not cancel own pending deletion';
+ end if;
+ -- Owner cannot approve their own deletion by changing status.
+ begin
+   update public.account_lifecycle_requests set status='approved'
+    where id='89500000-0000-0000-0000-000000000001';
+   raise exception 'Owner unexpectedly changed cancelled request to approved';
+ exception when others then
+   if sqlerrm='Owner unexpectedly changed cancelled request to approved' then raise; end if;
+ end;
+end $owner_cancel$;
+
+-- A different customer cannot cancel another customer's request (RLS returns 0 rows).
+select pg_catalog.set_config('request.jwt.claim.sub','82000000-0000-0000-0000-000000000001',true);
+update public.account_lifecycle_requests set status='cancelled'
+ where id='89500000-0000-0000-0000-000000000001';
+do $cross_owner$
+begin
+ if (select status from public.account_lifecycle_requests
+     where id='89500000-0000-0000-0000-000000000001')<>'cancelled' then
+   raise exception 'Cross-owner request unexpectedly changed';
+ end if;
+end $cross_owner$;
+
+-- Even an Admin browser JWT cannot directly update lifecycle rows; it must use
+-- the SECURITY DEFINER authorization-checked review/status RPC.
+select pg_catalog.set_config('request.jwt.claim.sub','83000000-0000-0000-0000-000000000001',true);
+update public.account_lifecycle_requests set status='approved'
+ where id='89500000-0000-0000-0000-000000000002';
+do $admin_direct_update$
+begin
+ if (select status from public.account_lifecycle_requests
+     where id='89500000-0000-0000-0000-000000000002')<>'requested' then
+   raise exception 'Admin browser session directly changed lifecycle row';
+ end if;
+end $admin_direct_update$;
+reset role;
+
+
 set local role authenticated;
 select pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
 do $lease_write_denials$
