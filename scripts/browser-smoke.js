@@ -97,6 +97,19 @@ async function main() {
       await page.locator('#recoveryPanel').waitFor({state:'hidden'});
       const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
+      // A recovery event for one identity must not authorize a password change under another active session.
+      await page.evaluate(() => {
+        window.__takiyaSession={user:{id:'different-session-user'}};
+        window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', {user:{id:'recovery-owner-user'}});
+      });
+      await page.locator('#recoveryPanel').waitFor({state:'visible'});
+      await page.locator('#newPassword').fill('MustNotBeApplied123!');
+      await page.locator('#saveNewPasswordBtn').click();
+      await page.locator('#recoveryPanel').waitFor({state:'hidden'});
+      const rejectedRecovery = await page.evaluate(() => window.__takiyaAuthCalls.filter(call => call[0] === 'updateUser'));
+      if (rejectedRecovery.length !== 1) failures.push(viewport.name + ' mismatched recovery session reached Auth updateUser');
+      const mismatchMessage = await page.locator('#recoveryMsg').textContent();
+      if (!mismatchMessage?.includes('Recovery session')) failures.push(viewport.name + ' mismatched recovery session did not show a safe rejection message');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       if (dimensions.scroll > dimensions.width + 1) failures.push(viewport.name + ' horizontal overflow: ' + JSON.stringify(dimensions));
       await page.close();
