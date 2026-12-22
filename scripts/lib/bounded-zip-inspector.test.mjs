@@ -68,6 +68,19 @@ test("accepts a minimal structurally valid DOCX package", async()=>{
   const result=await inspectZipContainer(docx(),"docx");
   assert.equal(result.kind,"docx"); assert.equal(result.entries,3);
 });
+
+test("handles large flat Office XML metadata without recursive parsing", async()=>{
+  const defaults=Array.from({length:3000},(_,i)=>
+    `<Default Extension="x${i}" ContentType="application/octet-stream"/>`).join("");
+  const archive=zip([
+    {name:"[Content_Types].xml",data:`<Types>${defaults}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  const result=await inspectZipContainer(archive,"docx");
+  assert.equal(result.kind,"docx");
+  assert.equal(result.entries,3);
+});
 test("requires the main content type override to name the actual main part", async()=>{
   const rels='<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
   for (const partName of ["/other.xml", "word/document.xml", "/word/../document.xml"]) {
