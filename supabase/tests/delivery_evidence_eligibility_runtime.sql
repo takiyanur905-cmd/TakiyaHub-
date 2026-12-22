@@ -701,8 +701,15 @@ reset role;
 -- Simulate a completed external settlement in disposable CI only. The actual
 -- completion RPC remains hard-disabled and ungranted.
 update public.refund_requests
-   set status='completed',completed_at=now(),
-       completion_reason='Disposable entitlement regression fixture'
+   set status='completed',
+       approved_by='22000000-0000-0000-0000-000000000001',
+       reviewed_at=now(),
+       review_reason='Disposable entitlement approval fixture',
+       completed_by='22000000-0000-0000-0000-000000000002',
+       completed_at=now(),
+       completion_reason='Disposable entitlement regression fixture',
+       provider_reference='CI-ENTITLEMENT-REFUND-0001',
+       proof_reference='evidence:ci-entitlement-refund-0001'
  where order_id=(select order_id from refund_entitlement_order);
 
 set role authenticated;
