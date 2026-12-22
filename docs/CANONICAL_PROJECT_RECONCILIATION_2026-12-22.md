@@ -63,24 +63,3 @@ Project ref: sgtxegownblxckdxlmbs.
 ## Interpretation and next action
 
 The selected project's schema is not empty: its 16 recorded migrations and 14 Marketplace tables show a substantial schema is present. However, exact migration version values do not match the current repository filename versions, and account lifecycle migration is absent. This is a migration-history reconciliation blocker, not permission to apply or replay migrations. Preserve the current database and its migration table. Prepare a read-only crosswalk by comparing the SQL definitions and catalog state; stop on any divergence. No DDL, migration, Auth identity, email, Storage object, or data mutation was performed.
-
-
-## Follow-up exact migration SQL crosswalk — 2026-12-22
-
-A read-only comparison was performed against the selected project sgtxegownblxckdxlmbs after retrieving each recorded schema_migrations.statements[1] value and the matching repository migration file at the reviewed PR head.
-
-- All 16 recorded migration names map one-to-one to the first 16 active repository migration filenames.
-- All 16 stored SQL statement strings match the corresponding repository file byte-for-byte (same lengths and exact string equality).
-- The database's recorded version identifiers still differ from repository filename prefixes. This is a migration metadata/version naming discrepancy, but the exact SQL comparison now establishes that the 16 applied migration bodies match the reviewed repository files.
-- No manual migration-history edits or migration replays are needed for these 16 entries. Preserve the existing version identifiers.
-- 20261222000100_account_lifecycle_controls.sql remains unapplied: public.account_lifecycle_requests is absent and none of the four lease-aware worker RPC signatures exists in the selected project.
-- Therefore the historical 16-migration crosswalk is reconciled at SQL-body level, but account lifecycle/worker deployment remains blocked pending a separately reviewed forward migration and a safe, approved release plan.
-
-This was a read-only inspection. No DDL, migration, Auth identity, email, Storage object, deployment, or live data was changed.
-
-
-## Worker lease migration candidate — 2026-12-22
-
-The repository now contains a forward migration candidate at supabase/migrations/20261222000200_account_deletion_worker_lease.sql. It follows the existing account lifecycle migration 20261222000100_account_lifecycle_controls.sql and is included in the reviewed migration inventory and disposable full-schema CI sequence. The old ops/drafts copy is explicitly marked superseded and is no longer applied by CI.
-
-This does not change the selected hosted project: its current migration history still ends at the 16 previously cross-checked migrations. The account lifecycle base migration and worker lease migration remain unapplied there. Do not deploy the Edge Function or apply either migration until independent review, backup/restore evidence, and explicit release approval are complete.

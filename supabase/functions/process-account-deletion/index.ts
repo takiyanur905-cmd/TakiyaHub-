@@ -1,5 +1,4 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { AccountDeletionLeaseLostError, ensureAuthUserSoftDeleted, removeAccountStorageFiles } from "./cleanup.ts";
 
 function corsFor(req: Request): Record<string, string> | null {
   const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/, "");
@@ -89,8 +88,8 @@ Deno.serve(async (req: Request) => {
 
   // Recheck open refunds for every customer/seller order associated with the user.
   try {
-    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("id"));
-    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("id"));
+    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("created_at"));
+    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("order_id"));
     const related = [...new Set([...customerOrders.map(x=>x.id),...sellerOrders.map(x=>x.order_id)])];
     for (let i=0;i<related.length;i+=100) {
       const refunds = await admin.from("refund_requests").select("id")
@@ -106,87 +105,48 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Could not verify refund-related order history" }, { status: 503, headers: cors });
   }
 
-  // The database lease is the cross-instance mutex; only one Worker can claim.
-  const claimToken = crypto.randomUUID();
-  const claimed = await admin.rpc("claim_account_deletion", {
-    p_request_id: request.id, p_claim_token: claimToken,
-  });
-  if (claimed.error || claimed.data !== request.user_id) {
-    return Response.json({ error: claimed.error?.message || "Deletion request is already claimed or not eligible" }, { status: 409, headers: cors });
+  // Capture private object paths before preparing anonymization. Metadata is retained
+  // until Storage removal succeeds, so failures remain safely retryable.
+  const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("account_deletion_product_files_to_remove").select("bucket_id,object_path,product_id").eq("seller_id",request.user_id).order("product_id")).catch(() => null);
+  if (!files) {
+    return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
   }
-  let leaseLost = false;
-  let heartbeatBusy = false;
-  const heartbeat = setInterval(async () => {
-    if (heartbeatBusy || leaseLost) return;
-    heartbeatBusy = true;
-    try {
-      const renewed = await admin.rpc("renew_account_deletion_claim", {
-        p_request_id: request.id, p_claim_token: claimToken,
-      });
-      if (renewed.error || renewed.data !== true) leaseLost = true;
-    } catch {
-      leaseLost = true;
-    } finally {
-      heartbeatBusy = false;
-    }
-  }, 60_000);
 
-  try {
-    const prepared = await admin.rpc("prepare_account_deletion", {
-      p_request_id: request.id, p_claim_token: claimToken,
-    });
-    if (prepared.error || prepared.data !== request.user_id) {
-      return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
-    }
-
-    // Preparing the account first disables the seller profile and archives listings.
-    // Enumerate only afterwards so uploads racing with deletion cannot escape cleanup.
-    // Keep metadata until Storage removal succeeds so failures remain retryable.
-    const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("account_deletion_product_files_to_remove").select("bucket_id,object_path,product_id").eq("seller_id",request.user_id).order("bucket_id").order("object_path")).catch(() => null);
-    if (!files) {
-      return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
-    }
-
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-    try {
-      await removeAccountStorageFiles(
-        files,
-        async (bucket, paths) => await admin.storage.from(bucket).remove(paths),
-        () => !leaseLost,
-      );
-    } catch (error) {
-      if (error instanceof AccountDeletionLeaseLostError || leaseLost) {
-        return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-      }
-      return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
-    }
-
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-    // The Auth lookup is asynchronous; re-check ownership before destructive deletion.
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-    try {
-      await ensureAuthUserSoftDeleted(
-        () => admin.auth.admin.getUserById(request.user_id),
-        () => admin.auth.admin.deleteUser(request.user_id, true),
-        () => !leaseLost,
-      );
-    } catch (error) {
-      if (error instanceof AccountDeletionLeaseLostError || leaseLost) {
-        return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-      }
-      const message = error instanceof Error ? error.message : "Auth deletion must be retried";
-      return Response.json({ error: message }, { status: 503, headers: cors });
-    }
-
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
-    const completed = await admin.rpc("complete_account_deletion", {
-      p_request_id: request.id, p_claim_token: claimToken,
-    });
-    if (completed.error) {
-      return Response.json({ error: "Auth soft deletion completed; lifecycle record finalization must be retried" }, { status: 503, headers: cors });
-    }
-    return Response.json({ success: true, requestId: request.id, userId: request.user_id }, { headers: cors });
-  } finally {
-    clearInterval(heartbeat);
+  const prepared = await admin.rpc("prepare_account_deletion", { p_request_id: request.id });
+  if (prepared.error || prepared.data !== request.user_id) {
+    return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
   }
+
+  const removals = new Map<string, string[]>();
+  for (const item of files) {
+    const list = removals.get(item.bucket_id) || [];
+    list.push(item.object_path); removals.set(item.bucket_id, list);
+  }
+  for (const [bucket, paths] of removals) {
+    if (paths.length) {
+      const removed = await admin.storage.from(bucket).remove(paths);
+      if (removed.error) return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
+    }
+  }
+
+  const existing = await admin.auth.admin.getUserById(request.user_id);
+  const authUserDeletedAt = (existing.data?.user as ({ deleted_at?: string | null } | undefined))?.deleted_at;
+  if (existing.data?.user && !authUserDeletedAt) {
+    const removed = await admin.auth.admin.deleteUser(request.user_id, true);
+    if (removed.error) {
+      const message = removed.error.message.toLowerCase();
+      const alreadyAbsent = removed.error.status === 404 || message.includes("user not found") || message.includes("already deleted");
+      if (!alreadyAbsent) {
+        return Response.json({ error: "Account is anonymized; Auth soft deletion must be retried" }, { status: 503, headers: cors });
+      }
+    }
+  } else if (existing.error && existing.error.status !== 404) {
+    return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
+  }
+
+  const completed = await admin.rpc("complete_account_deletion", { p_request_id: request.id });
+  if (completed.error) {
+    return Response.json({ error: "Auth soft deletion completed; lifecycle record finalization must be retried" }, { status: 503, headers: cors });
+  }
+  return Response.json({ success: true, requestId: request.id, userId: request.user_id }, { headers: cors });
 });

@@ -94,14 +94,17 @@ end $$;
 reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
-do $cooling_off$ begin
-  if public.claim_account_deletion(
-    (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='approved'),
-    gen_random_uuid()
-  ) is not null then
+do $$ begin
+  begin
+    perform public.prepare_account_deletion(
+      (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='approved')
+    );
     raise exception 'Deletion worker bypassed the 30-day cooling-off period';
-  end if;
-end $cooling_off$;
+  exception when others then
+    if sqlerrm='Deletion worker bypassed the 30-day cooling-off period' then raise; end if;
+    if sqlerrm not like '%cooling-off period%' then raise; end if;
+  end;
+end $$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
@@ -142,16 +145,14 @@ insert into public.account_lifecycle_requests(
  'Missing refund schema must block deletion','82000000-0000-0000-0000-000000000001',
  now(),now()-interval '31 days'
 );
-do $missing_refund_schema$ declare v_request uuid; v_claim uuid:=gen_random_uuid(); begin
-  select id into v_request from public.account_lifecycle_requests
-   where user_id='81000000-0000-0000-0000-000000000001'
-     and request_type='deletion' and status='approved'
-   order by requested_at desc limit 1;
-  if public.claim_account_deletion(v_request,v_claim) is distinct from '81000000-0000-0000-0000-000000000001'::uuid then
-    raise exception 'Eligible deletion request could not be claimed for fail-closed test';
-  end if;
+do $missing_refund_schema$ begin
   begin
-    perform public.prepare_account_deletion(v_request,v_claim);
+    perform public.prepare_account_deletion(
+      (select id from public.account_lifecycle_requests
+        where user_id='81000000-0000-0000-0000-000000000001'
+          and request_type='deletion' and status='approved'
+        order by requested_at desc limit 1)
+    );
     raise exception 'Deletion unexpectedly proceeded without the refund schema';
   exception when others then
     if sqlerrm='Deletion unexpectedly proceeded without the refund schema' then raise; end if;
