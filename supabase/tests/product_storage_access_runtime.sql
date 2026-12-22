@@ -250,7 +250,10 @@ select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001'
 do $buyer_entitlement$
 begin
  if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
-  raise exception 'Paying customer can read a non-purchased product object or cannot read purchased object';
+  raise exception 'Storage entitlement diagnostic: visible_objects=%, purchased_predicate=%, purchased_rpc_rows=%',
+   (select count(*) from storage.objects where bucket_id='takiya-product-files'),
+   public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041','72000000-0000-0000-0000-000000000041/storage-a.pdf'),
+   (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041'));
  end if;
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
   raise exception 'Entitled customer cannot resolve the purchased private product file';
