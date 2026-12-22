@@ -35,13 +35,15 @@ The item-level contract requires completion to aggregate the selected request's 
 
 Do not revive the older completion function as a shortcut: it would not satisfy the approved per-order-item refund contract for mixed carts.
 
-### 3. Commission assumptions are unresolved and inconsistent across drafts
+### 3. Commission assumptions and the missing per-item Seller NET snapshot
 
-The design document says no commission rate has been selected and payment posting remains blocked pending an owner-approved, versioned policy. The older Main refund draft assumes a 0% commission model and rejects orders whose journal does not match that assumption. The item-level draft also comments that under the current 0% contract item gross equals Seller NET.
+The current Main migration `20261221080816_seller_net_payable_accounting.sql` explicitly enforces the initial zero-commission rule: `p_commission_minor` must equal the captured payment amount. It allocates that total Seller NET across sellers by seller gross using largest remainder, then records seller-level liability ledger credits. It does **not** persist a Seller NET amount on each `order_items` row or otherwise expose a durable per-item Seller NET allocation snapshot.
 
-Those assumptions are not a safe substitute for a persisted, immutable payment/order seller-net allocation snapshot. Refund completion must reverse the actual Seller NET attributed to the refunded item(s), not infer Seller NET from gross or today's policy.
+The design document says a future commission rate is not yet selected and payment posting remains blocked pending an owner-approved, versioned policy. The current migration is therefore evidence of the repository's initial zero-commission contract, not evidence that a future non-zero fee policy has been approved. The older Main refund draft assumes the same 0% model; the item-level draft also comments that item gross equals Seller NET under that assumption.
 
-Before implementing completion, the repository needs a confirmed source-of-truth field/ledger allocation for per-order-item Seller NET. If that source is not present, the release remains blocked; do not guess a rate or derive a payout amount from gross.
+Seller-level ledger credits are not enough to settle a refund for one product in a mixed cart. The item-level refund contract requires the completion journal to reverse the actual Seller NET belonging to the specific refunded order item(s). A seller-level amount cannot be safely split after the fact if the historical item-level allocation and rounding rule were never stored.
+
+Before implementing completion, add a deterministic per-item Seller NET snapshot at the authoritative payment-posting step, reconciled exactly to each seller's existing Seller NET ledger credit. The allocation must use integer minor units, a documented deterministic remainder rule, and immutable historical values. Refund completion must consume those snapshots rather than recompute from current policy or assume gross equals Seller NET. Do not guess a commission rate or silently change the current payment contract.
 
 ### 4. Staging refund completion cannot be transplanted into Main
 
