@@ -160,6 +160,8 @@ Deno.serve(async (req: Request) => {
 
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
     const existing = await admin.auth.admin.getUserById(request.user_id);
+    // The Auth lookup is asynchronous; re-check ownership before the destructive Auth delete.
+    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
     const authUserDeletedAt = (existing.data?.user as ({ deleted_at?: string | null } | undefined))?.deleted_at;
     if (existing.data?.user && !authUserDeletedAt) {
       const removed = await admin.auth.admin.deleteUser(request.user_id, true);
