@@ -156,11 +156,12 @@ test("rejects deflate-only option flags on stored entries", async()=>{
     ()=>inspectZipContainer(zip([{name:"payload",data:"x",flags:0x0002,method:0}]),"docx"),
     /deflate compression options are invalid for stored entries/
   );
-  const validDeflate = zip([{name:"payload",data:"x",flags:0x0002,method:8}]);
-  // This archive is structurally valid at the flag layer; package checks still
-  // reject it later because it is not a complete DOCX.
+  const validDeflate = await deflateRaw("x");
+  const archive = zip([{name:"payload",data:"x",flags:0x0002,method:8,compressed:validDeflate}]);
+  // Deflate option bits remain valid for method 8; package checks reject only
+  // because this fixture is not a complete DOCX.
   await assert.rejects(
-    ()=>inspectZipContainer(validDeflate,"docx"),
+    ()=>inspectZipContainer(archive,"docx"),
     /required entry missing/
   );
 });
