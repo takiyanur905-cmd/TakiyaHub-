@@ -592,4 +592,115 @@ end $expired_boundary$;
 reset role;
 commit;
 
-select 'delivery evidence runtime checks passed' as result;
+
+-- Settled item refund revokes only that item's digital entitlement in a
+-- multi-product order. This test simulates the trusted completion state by
+-- updating the disposable refund row as the database owner; it does not call
+-- or enable the intentionally disabled refund-completion RPC.
+insert into public.products(
+ id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
+) values
+ ('72000000-0000-0000-0000-000000000031','11000000-0000-0000-0000-000000000001',
+  'Refund entitlement item A','refund-entitlement-item-a','Refund test A summary',
+  'Refund test A description','test',3000,'BDT','digital_file','published'),
+ ('72000000-0000-0000-0000-000000000032','11000000-0000-0000-0000-000000000001',
+  'Refund entitlement item B','refund-entitlement-item-b','Refund test B summary',
+  'Refund test B description','test',4000,'BDT','digital_file','published')
+on conflict(id) do nothing;
+
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values
+ ('72000000-0000-0000-0000-000000000031','takiya-product-files',
+  '72000000-0000-0000-0000-000000000031/refund-a.pdf','refund-a.pdf','application/pdf',1024,
+  '11000000-0000-0000-0000-000000000001'),
+ ('72000000-0000-0000-0000-000000000032','takiya-product-files',
+  '72000000-0000-0000-0000-000000000032/refund-b.pdf','refund-b.pdf','application/pdf',1024,
+  '11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+
+create temporary table refund_entitlement_order(order_id uuid not null);
+create temporary table refund_entitlement_items(product_id uuid primary key,item_id uuid not null);
+create temporary table refund_entitlement_payment(payment_id uuid not null);
+grant select,insert on refund_entitlement_order,refund_entitlement_items to authenticated;
+grant select on refund_entitlement_order,refund_entitlement_items,refund_entitlement_payment to service_role;
+grant select,insert on refund_entitlement_payment to service_role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_entitlement_order
+select public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000031","quantity":1},
+   {"product_id":"72000000-0000-0000-0000-000000000032","quantity":1}]'::jsonb
+);
+insert into refund_entitlement_items(product_id,item_id)
+select oi.product_id,oi.id from public.order_items oi
+where oi.order_id=(select order_id from refund_entitlement_order);
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into refund_entitlement_payment
+select public.record_verified_order_payment(
+ (select order_id from refund_entitlement_order),
+ 'test-provider','REFUND-ENTITLEMENT-MULTI-0001',7000,7000,'BDT'
+);
+reset role;
+
+-- Before refund settlement both line items remain entitled.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $before_item_refund$
+begin
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031')
+    or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032') then
+  raise exception 'Paid multi-product order did not grant both digital entitlements';
+ end if;
+end $before_item_refund$;
+
+select public.request_order_refund_items(
+ (select payment_id from refund_entitlement_payment),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from refund_entitlement_items
+                    where product_id='72000000-0000-0000-0000-000000000031'),
+  'amount_minor',3000
+ )),
+ 'refund only digital product A'
+);
+reset role;
+
+-- Simulate a completed external settlement in disposable CI only. The actual
+-- completion RPC remains hard-disabled and ungranted.
+update public.refund_requests
+   set status='completed',completed_at=now(),
+       completion_reason='Disposable entitlement regression fixture'
+ where order_id=(select order_id from refund_entitlement_order);
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $after_item_refund$
+begin
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031') then
+  raise exception 'Settled refund did not revoke refunded product Storage predicate';
+ end if;
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032') then
+  raise exception 'Settled refund incorrectly revoked another product in the same order';
+ end if;
+ begin
+  perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000031');
+  raise exception 'Settled refunded product still resolved a private file';
+ exception when others then
+  if sqlerrm='Settled refunded product still resolved a private file' then raise; end if;
+  if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
+ if not exists(
+  select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000032')
+ ) then
+  raise exception 'Non-refunded product lost its private file entitlement';
+ end if;
+end $after_item_refund$;
+reset role;
+
+select 'delivery evidence and refund-aware entitlement runtime checks passed' as result;
