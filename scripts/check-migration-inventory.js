@@ -18,7 +18,8 @@ const expected = new Set([
   '20261221080926_product_storage_mime_allowlist.sql',
   '20261221081000_seller_application_live_object_guard.sql',
   '20261221081100_product_listing_live_object_guard.sql',
-  '20261222000100_account_lifecycle_controls.sql'
+  '20261222000100_account_lifecycle_controls.sql',
+  '20261222000200_order_item_seller_net_snapshot.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
