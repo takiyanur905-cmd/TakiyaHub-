@@ -1,7 +1,8 @@
-import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { inspectZipContainer } from "./bounded-zip-inspector.mjs";
 
 const encoder = new TextEncoder();
+function assertEquals(actual: unknown, expected: unknown) { if (actual !== expected) throw new Error(`Expected ${expected}, got ${actual}`); }
+async function assertRejects(run: () => Promise<unknown>) { let rejected = false; try { await run(); } catch { rejected = true; } if (!rejected) throw new Error("Expected promise to reject"); }
 function crc32(bytes: Uint8Array) {
   let crc = 0xffffffff;
   for (const byte of bytes) {
