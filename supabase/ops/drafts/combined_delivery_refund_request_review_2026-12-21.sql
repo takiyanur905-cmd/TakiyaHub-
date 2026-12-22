@@ -740,6 +740,14 @@ declare
   v_order public.orders%rowtype;
   v_allocated_total bigint;
   v_allocation_count integer;
+  v_item_id uuid;
+  v_seller_id uuid;
+  v_item_seller_net bigint;
+  v_line_total bigint;
+  v_prior_refunded bigint;
+  v_prior_reversed bigint;
+  v_cumulative_target bigint;
+  v_current_delta bigint;
 begin
   select * into v_refund from public.refund_requests
    where id=p_refund_request_id;
@@ -778,18 +786,56 @@ begin
     raise exception 'Refund item seller/order, Seller NET, delivery snapshot, or eligibility linkage is inconsistent';
   end if;
 
-  -- Derive each reversal from the immutable item-time Seller NET snapshot.
-  -- PostgreSQL round(numeric) rounds positive half-paisa ties away from zero,
-  -- yielding the nearest whole minor unit under the approved policy.
-  return query
-  select rri.seller_id,
-         sum(round(oi.seller_net_minor::numeric*rri.amount_minor::numeric
-                   /oi.line_total_minor::numeric)::bigint)::bigint
+  -- There is exactly one item per request. Calculate the new delta from
+  -- the cumulative completed refunds for that item, not by rounding each
+  -- partial request independently. This prevents repeated rounding drift.
+  select rri.order_item_id,rri.seller_id,oi.seller_net_minor,
+         oi.line_total_minor,rri.amount_minor
+    into v_item_id,v_seller_id,v_item_seller_net,v_line_total,v_current_delta
     from public.refund_request_items rri
     join public.order_items oi on oi.id=rri.order_item_id
-   where rri.refund_request_id=v_refund.id
-   group by rri.seller_id
-   order by rri.seller_id;
+   where rri.refund_request_id=v_refund.id;
+
+  select coalesce(sum(pri.amount_minor),0)::bigint
+    into v_prior_refunded
+    from public.refund_request_items pri
+    join public.refund_requests prr on prr.id=pri.refund_request_id
+   where pri.order_item_id=v_item_id
+     and prr.status='completed'
+     and prr.id<>v_refund.id;
+
+  select coalesce(sum(rsa.amount_minor),0)::bigint
+    into v_prior_reversed
+    from public.refund_seller_adjustments rsa
+    join public.refund_requests prr on prr.id=rsa.refund_request_id
+    join public.refund_request_items pri on pri.refund_request_id=prr.id
+   where pri.order_item_id=v_item_id
+     and rsa.seller_id=v_seller_id
+     and prr.status='completed'
+     and prr.id<>v_refund.id;
+
+  if v_prior_refunded<0 or v_prior_refunded+v_current_delta>v_line_total then
+    raise exception 'Cumulative completed and current item refunds exceed the item line total';
+  end if;
+
+  -- Prior completed reversals must reconcile to the cumulative nearest-paisa
+  -- target. A missing or inconsistent historical adjustment blocks completion.
+  if v_prior_reversed<>round(
+       v_item_seller_net::numeric*v_prior_refunded::numeric
+       /v_line_total::numeric)::bigint then
+    raise exception 'Prior completed Seller NET adjustments do not reconcile to cumulative nearest-paisa rounding';
+  end if;
+
+  v_cumulative_target:=round(
+    v_item_seller_net::numeric*(v_prior_refunded+v_current_delta)::numeric
+    /v_line_total::numeric
+  )::bigint;
+  v_current_delta:=v_cumulative_target-v_prior_reversed;
+  if v_current_delta<0 then
+    raise exception 'Cumulative Seller NET reversal would become negative';
+  end if;
+
+  return query select v_seller_id,v_current_delta;
 end;
 $function$;
 revoke all on function public.calculate_refund_item_seller_net_deltas(uuid)
