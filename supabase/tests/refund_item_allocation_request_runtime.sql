@@ -282,7 +282,7 @@ begin
   -- Cumulative rounding prevents repeated partial refunds from
   -- over- or under-reversing the immutable item Seller NET snapshot.
   alter table public.order_items disable trigger order_item_seller_net_snapshot_guard;
-  update public.order_items set seller_net_minor=10001 where id=v_item_e;
+  update public.order_items set seller_net_minor=7000 where id=v_item_e;
   alter table public.order_items enable trigger order_item_seller_net_snapshot_guard;
   v_prior_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',2500)),
@@ -305,17 +305,17 @@ begin
    where id=v_prior_refund;
   insert into public.refund_seller_adjustments(refund_request_id,seller_id,amount_minor)
   values(v_prior_refund,'11000000-0000-0000-0000-000000000001',
-    round(10001::numeric*2500::numeric/7501::numeric)::bigint);
+    round(7000::numeric*2500::numeric/7501::numeric)::bigint);
 
   v_next_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',1000)),
     'Cumulative nearest-paisa rounding follow-up');
-  select round(10001::numeric*3500::numeric/7501::numeric)::bigint
+  select round(7000::numeric*3500::numeric/7501::numeric)::bigint
        - round(10001::numeric*2500::numeric/7501::numeric)::bigint
     into v_expected_reversal;
   select seller_net_reversal_minor into v_total
     from public.calculate_refund_item_seller_net_deltas(v_next_refund);
-  if v_total<>v_expected_reversal or v_total<>1334 then
+  if v_total<>v_expected_reversal or v_total<>933 then
     raise exception 'Repeated partial refunds did not reconcile to the cumulative nearest-paisa Seller NET target';
   end if;
 
