@@ -97,7 +97,7 @@ test("rejects file-directory collisions and ambiguous path hierarchies", async()
     const items = names.map((name, index) => ({name, data: name.endsWith("/") ? "" : String(index)}));
     await assert.rejects(
       ()=>inspectZipContainer(zip(items),"docx"),
-      /empty ZIP path component|file and directory ZIP paths conflict|case-colliding ZIP path component/
+      /unsafe archive path|empty ZIP path component|file and directory ZIP paths conflict|case-colliding ZIP path component/
     );
   }
 });
