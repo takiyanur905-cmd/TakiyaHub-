@@ -44,5 +44,39 @@ begin
    raise exception 'New owner could not renew reclaimed lease';
  end if;
 end $lease_renewal$;
+
+-- Verify the worker RPC security contract: invoker mode, pinned empty search_path,
+-- backend-only EXECUTE grants, and no inherited PUBLIC/anon/authenticated access.
+do $rpc_security_contract$
+declare
+  v_signature text;
+  v_oid oid;
+  v_config text[];
+begin
+  foreach v_signature in array array[
+    'public.claim_account_deletion(uuid,uuid)',
+    'public.renew_account_deletion_claim(uuid,uuid)',
+    'public.prepare_account_deletion(uuid,uuid)',
+    'public.complete_account_deletion(uuid,uuid)'
+  ] loop
+    v_oid := v_signature::regprocedure;
+    select prosecdef,proconfig into strict v_config
+      from pg_catalog.pg_proc where oid=v_oid;
+    if (select prosecdef from pg_catalog.pg_proc where oid=v_oid) then
+      raise exception 'Worker RPC must remain SECURITY INVOKER: %',v_signature;
+    end if;
+    if not coalesce(v_config,'{}') @> array['search_path=""'] then
+      raise exception 'Worker RPC must pin an empty search_path: %',v_signature;
+    end if;
+    if has_function_privilege('anon',v_oid,'EXECUTE')
+       or has_function_privilege('authenticated',v_oid,'EXECUTE') then
+      raise exception 'Untrusted role can execute worker RPC: %',v_signature;
+    end if;
+    if not has_function_privilege('service_role',v_oid,'EXECUTE') then
+      raise exception 'Trusted backend cannot execute worker RPC: %',v_signature;
+    end if;
+  end loop;
+end $rpc_security_contract$;
+
 rollback;
 select 'Account deletion worker lease renewal runtime checks passed' as result;
