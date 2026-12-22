@@ -40,7 +40,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test ZIP inspector in Deno runtime
-        run: deno test --no-check supabase/functions/_shared/bounded-zip-inspector.deno.test.ts
+        run: deno test supabase/functions/_shared/bounded-zip-inspector.deno.test.ts\n      - name: Type-check ZIP Edge Function integration\n        run: deno check supabase/functions/validate-product-file/index.ts
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
