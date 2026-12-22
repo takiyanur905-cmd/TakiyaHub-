@@ -120,7 +120,7 @@ function assertWellFormedXml(xml) {
       const data = targetMatch?.[2] ?? "";
       if (!target || (data && !isSpace(data[0]))) fail("invalid XML processing instruction");
       if (target.toLowerCase() === "xml") {
-        const declaration = /^xml\s+version\s*=\s*(["'])1\\.0\\1(?:\s+encoding\s*=\s*(["'])UTF-8\\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\\3)?\s*$/.test(instruction);
+        const declaration = /^xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])UTF-8\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*$/.test(instruction);
         if (i !== 0 || !declaration) fail("invalid XML declaration");
       }
       i = end + 2;
