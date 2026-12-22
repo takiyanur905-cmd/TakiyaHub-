@@ -25,7 +25,7 @@ for attempt in $(seq 1 100); do
 done
 if [[ "${active:-0}" != "1" ]]; then echo "First worker did not hold the request row lock" >&2; exit 1; fi
 set +e
-second=$("${DB[@]}" -At -c "select set_config('request.jwt.claim.role','service_role',false); select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')" 2>/tmp/takiyahub-worker-lease-b.log)
+second=$("${DB[@]}" -At -c "select set_config('request.jwt.claim.role','service_role',false); select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')" | tail -n 1 2>/tmp/takiyahub-worker-lease-b.log)
 second_status=$?
 set -e
 wait "$LOCK_PID"
