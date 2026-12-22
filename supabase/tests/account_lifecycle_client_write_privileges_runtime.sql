@@ -106,11 +106,16 @@ end $cross_owner$;
 select pg_catalog.set_config('request.jwt.claim.sub','83000000-0000-0000-0000-000000000001',true);
 update public.account_lifecycle_requests set status='approved'
  where id='89500000-0000-0000-0000-000000000002';
+-- Inspect persisted state as service_role so an RLS-hidden row cannot make
+-- a failed/zero-row assertion pass through SQL NULL semantics.
+reset role;
+set local role service_role;
+select pg_catalog.set_config('request.jwt.claim.role','service_role',true);
 do $admin_direct_update$
 begin
- if (select status from public.account_lifecycle_requests
-     where id='89500000-0000-0000-0000-000000000002')<>'requested' then
-   raise exception 'Admin browser session directly changed lifecycle row';
+ if not exists(select 1 from public.account_lifecycle_requests
+     where id='89500000-0000-0000-0000-000000000002' and status='requested') then
+   raise exception 'Admin browser session directly changed lifecycle row or persisted fixture is missing';
  end if;
 end $admin_direct_update$;
 reset role;

@@ -182,4 +182,9 @@ Migration `20261222000500_account_lifecycle_client_write_privileges.sql` closes 
 - The broad Admin direct-update RLS policy is removed. Admin review and status changes use the authorization-checked RPCs.
 - A dedicated disposable PostgreSQL regression checks table-level grants, per-column grants, worker-token/expiry write denial and removal of the direct Admin update policy.
 
-This is a candidate migration and must be independently reviewed with migrations 002–004. Its passing disposable test does not authorize hosted application.
+This is a candidate migration and must be independently reviewed with migrations 002–005. Its passing disposable test does not authorize hosted application.
+
+
+### Test assertion hardening — Admin direct-write regression
+
+The Admin direct-update runtime assertion now switches to the service-role test context before inspecting the persisted fixture. This prevents an RLS-filtered empty result from becoming SQL NULL and accidentally passing a `<>` comparison. The regression requires the original `requested` status row to exist after the Admin browser update attempt. This is a test-only correction; no application grants or RLS policies were weakened.
