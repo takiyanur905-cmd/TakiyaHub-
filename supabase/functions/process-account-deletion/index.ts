@@ -106,13 +106,6 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Could not verify refund-related order history" }, { status: 503, headers: cors });
   }
 
-  // Capture private object paths before preparing anonymization. Metadata is retained
-  // until Storage removal succeeds, so failures remain safely retryable.
-  const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("account_deletion_product_files_to_remove").select("bucket_id,object_path,product_id").eq("seller_id",request.user_id).order("product_id")).catch(() => null);
-  if (!files) {
-    return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
-  }
-
   // The database lease is the cross-instance mutex; only one Worker can claim.
   const claimToken = crypto.randomUUID();
   const claimed = await admin.rpc("claim_account_deletion", {
@@ -144,6 +137,14 @@ Deno.serve(async (req: Request) => {
     });
     if (prepared.error || prepared.data !== request.user_id) {
       return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
+    }
+
+    // Preparing the account first disables the seller profile and archives listings.
+    // Enumerate only afterwards so uploads racing with deletion cannot escape cleanup.
+    // Keep metadata until Storage removal succeeds so failures remain retryable.
+    const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("account_deletion_product_files_to_remove").select("bucket_id,object_path,product_id").eq("seller_id",request.user_id).order("product_id")).catch(() => null);
+    if (!files) {
+      return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
     }
 
     if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
