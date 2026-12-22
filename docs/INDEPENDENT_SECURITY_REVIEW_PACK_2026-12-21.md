@@ -85,7 +85,7 @@ Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses 
 
 **Status: candidate code only; independent review and release approval are still outstanding.** The following material was prepared by the implementer to make an independent review reproducible. It is not a sign-off.
 
-Exact candidate head at this review-pack refresh: `37a26ba3bab6029aecc107e4c2b2253333855edd` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
+Exact candidate head at this review-pack refresh: `c732ea31e223215f6449f1727e64b7769c072dc1` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
 
 ### Required source set
 
