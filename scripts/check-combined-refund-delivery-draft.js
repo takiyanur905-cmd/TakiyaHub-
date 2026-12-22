@@ -33,7 +33,7 @@ requireText('v_item_seller_net::numeric*(v_prior_refunded+v_current_delta)::nume
 requireText('oi.seller_net_minor is null', 'Refund reversal must fail closed when the item Seller NET snapshot is missing');
 requireText('v_cumulative_target:=round(', 'Fractional minor-unit Seller NET reversals must use the approved cumulative nearest-paisa rounding policy');
 requireText('v_prior_reversed<>round(', 'Prior completed Seller NET reversals must reconcile before applying the next cumulative delta');
-requireText('group by rri.seller_id', 'Item-level Seller NET reversal must preserve separate seller balances');
+requireText('return query select v_seller_id,v_current_delta', 'Each item-level refund must return its own seller NET reversal without merging seller balances');
 requireText('oi.delivery_type_snapshot<>rri.delivery_type_snapshot', 'Admin review must revalidate immutable delivery-type snapshots');
 requireText('rri.eligibility_class<>v_refund.review_class', 'Admin review must revalidate each allocation eligibility class');
 const sellerNetHelperStart = sql.indexOf('create or replace function public.calculate_refund_item_seller_net_deltas');
