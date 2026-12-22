@@ -4,6 +4,42 @@ export const ALLOWED = new Set([
   "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",
 ]);
 
+/**
+ * Read a request stream with a hard byte ceiling before allocating the final buffer.
+ * Cancels the source immediately when the next chunk would exceed the limit.
+ */
+export async function readBodyBounded(stream, maxBytes) {
+  if (!stream || typeof stream.getReader !== "function" ||
+      !Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+    throw new TypeError("A readable stream and non-negative byte limit are required");
+  }
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) throw new TypeError("Request stream must yield bytes");
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Request body too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 function starts(bytes, values) {
   return values.every((value, index) => bytes[index] === value);
 }
