@@ -109,3 +109,14 @@ The latest CI for commit `7e7dd093b2e474fd3c45cc63d38fb2ae6bbd2f94` completed su
 - Combined refund/delivery workflow run `51025322228`: 1/1 job successful, including item-level refund allocation, concurrent reservation, delivery evidence and trusted-access grant tests.
 
 These CI runs used disposable test databases. They do not prove hosted Auth/Storage behavior or authorize production migration/deployment. The account lifecycle migration remains unapplied; the deletion Edge Function remains undeployed; no live mutation was performed during this revision.
+
+
+## Revision 3 — expanded lifecycle dependency check and latest CI (read-only, 2026-12-22)
+
+A second, expanded catalog crosswalk checked 58 explicitly enumerated column references used by the lifecycle migration and its deletion worker across the hosted profiles, orders, order_items, seller_payout_requests, products, seller_applications, ledger_accounts, ledger_entries, product_files, seller_application_documents, and payment_records relations. All 58 references were present. This expands the earlier 52-column check to include order creation timestamps and all product-file metadata fields read by the worker. It does not resolve the separately confirmed missing refund tables.
+
+CI for commit `8c674ed522c5985f955434f7a368e5e5668c7779` completed:
+- TakiyaHub quality checks run `51025735454`: 7/7 jobs successful (browser smoke, staging payout maker-checker draft, seller NET payable, full-schema PostgreSQL release gate, static checks, migration release gate, payout maker-checker PostgreSQL).
+- Combined delivery/refund draft runtime run `51025735194`: 1/1 job successful.
+
+No live schema or data changes were made. These are disposable CI results and must not be interpreted as hosted integration evidence.
