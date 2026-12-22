@@ -35,6 +35,12 @@ jobs:
           node --check scripts/check-product-file-byte-validation.js
           node --check scripts/lib/bounded-zip-inspector.mjs
           node --check scripts/lib/bounded-zip-inspector.test.mjs
+      - name: Install Deno for Edge-runtime parser tests
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test ZIP inspector in Deno runtime
+        run: deno test --no-check supabase/functions/_shared/bounded-zip-inspector.deno.test.ts
       - name: Check frontend DOM references
         run: node scripts/check.js
       - name: Check digital Storage access contract
