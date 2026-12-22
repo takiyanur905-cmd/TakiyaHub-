@@ -34,8 +34,8 @@ This pack is intended for a qualified reviewer who is not the implementer. It is
 
 ## Artifacts to inspect
 
-- Canonical migration chain `supabase/migrations/20261220000100_core_marketplace.sql` through migration 016 `20261221081100_product_listing_live_object_guard.sql` (inspect each file; 015 and 016 are branch-only and are not applied to primary Live).
-- `supabase/tests/security_definer_rpc_acl_runtime.sql` — exact `regprocedure` allowlists for 15 authenticated browser RPCs and two service-role-only backend RPCs, plus PUBLIC/anon/authenticated/service_role exposure checks and fixed `search_path` checks.
+- Canonical repository migration chain `supabase/migrations/20261220000100_core_marketplace.sql` through migration 016 `20261221081100_product_listing_live_object_guard.sql` (inspect each file). A read-only cross-check of the selected hosted Supabase project's migration history found 16 recorded entries whose SQL bodies matched repository migrations 001–016 byte-for-byte; preserve the existing hosted version identifiers. This does not mean candidate account-lifecycle migrations 002–005 are applied: those four newer files remain unapplied, and the hosted lifecycle table/lease RPCs were absent in the latest read-only schema check.
+- `supabase/tests/security_definer_rpc_acl_runtime.sql` — exact `regprocedure` allowlists for 16 authenticated browser RPCs and two service-role-only backend RPCs, plus PUBLIC/anon/authenticated/service_role exposure checks and fixed `search_path` checks.
 - `supabase/tests/main_schema_core_rls_rpc_runtime.sql` — hostile user metadata, cross-account RLS, profile role escalation, inactive-account and stale-admin-token authorization regressions.
 - `supabase/tests/main_schema_refund_lifecycle_runtime.sql` and `supabase/tests/refund_item_allocation_contract.sql` — disposable refund/accounting contracts; refund completion remains disabled.
 - `supabase/tests/product_storage_mime_allowlist_runtime.sql` and `supabase/tests/product_storage_access_runtime.sql` — MIME metadata, private bucket and buyer/seller isolation checks using disposable Storage catalog stubs (not real HTTP/file-byte validation).
@@ -85,7 +85,7 @@ Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses 
 
 **Status: candidate code only; independent review and release approval are still outstanding.** The following material was prepared by the implementer to make an independent review reproducible. It is not a sign-off.
 
-Exact candidate head at preparation: `1e1e869068b18b1919c169031d36bc5249bc744a` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
+Exact candidate head at this review-pack refresh: `f874f785f344e53f7e2247756e6cdbce1bb0c059` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
 
 ### Required source set
 
