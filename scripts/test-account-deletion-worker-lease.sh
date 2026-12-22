@@ -24,7 +24,7 @@ for attempt in $(seq 1 100); do
 done
 if [[ "${active:-0}" != "1" ]]; then echo "First worker did not hold the request row lock" >&2; exit 1; fi
 set +e
-second=$("${DB[@]}" -At -c "with role_context as materialized (select set_config('request.jwt.claim.role','service_role',false)) select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B') from role_context" 2>/tmp/takiyahub-worker-lease-b.log)
+second=$("${DB[@]}" -At -c "select set_config('request.jwt.claim.role','service_role',false); select coalesce(public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')::text,'')" 2>/tmp/takiyahub-worker-lease-b.log | tail -n 1)
 second_status=$?
 set -e
 wait "$LOCK_PID"
@@ -33,6 +33,6 @@ if [[ -n "$second" ]]; then echo "Second worker unexpectedly acquired the active
 state=$("${DB[@]}" -At -c "select status||':'||worker_claim_token::text from public.account_lifecycle_requests where id='$REQUEST_ID'")
 if [[ "$state" != "processing:$TOKEN_A" ]]; then echo "Unexpected lease state: $state" >&2; exit 1; fi
 "${DB[@]}" -c "update public.account_lifecycle_requests set worker_claimed_until=now()-interval '1 second' where id='$REQUEST_ID'"
-reclaimed=$("${DB[@]}" -At -c "select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')" 2>/dev/null)
+reclaimed=$("${DB[@]}" -At -c "select set_config('request.jwt.claim.role','service_role',false); select coalesce(public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')::text,'')" 2>/dev/null | tail -n 1)
 if [[ "$reclaimed" != "$USER_ID" ]]; then echo "Expired lease was not reclaimable: $reclaimed" >&2; exit 1; fi
 echo "Account deletion worker lease concurrency passed: duplicate claim rejected; expired lease reclaimed."
