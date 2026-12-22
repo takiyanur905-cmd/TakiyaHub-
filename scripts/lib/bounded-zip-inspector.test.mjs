@@ -266,3 +266,39 @@ test("rejects unreferenced prefix bytes before the first local ZIP record", asyn
     /unreferenced data before local entries/
   );
 });
+
+
+test("rejects malformed or non-well-formed package XML", async()=>{
+  const malformed = [
+    "<document>",
+    "<document></body>",
+    "<document/><extra/>",
+    "<document attr='unterminated></document>",
+    "<document attr='one' attr='two'/>",
+    "<document>&undeclared;</document>",
+    "<document>text</document>trailing",
+    "<document><!-- invalid -- comment --></document>",
+    "<document><![CDATA[unterminated</document>",
+  ];
+  for (const xml of malformed) {
+    const archive=zip([
+      {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+      {name:"_rels/.rels",data:"<Relationships></Relationships>"},
+      {name:"word/document.xml",data:xml},
+    ]);
+    await assert.rejects(
+      ()=>inspectZipContainer(archive,"docx"),
+      /malformed|mismatched|multiple XML root|unquoted|duplicate XML attribute|undeclared XML entity|text outside|CDATA|incomplete XML/
+    );
+  }
+});
+
+test("accepts package XML with comments, processing instructions, CDATA and predefined entities", async()=>{
+  const archive=zip([
+    {name:"[Content_Types].xml",data:'<?xml version="1.0"?><Types><!-- package types --><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="r1" Target="doc.xml?x=1&amp;y=2"/></Relationships>'},
+    {name:"word/document.xml",data:'<document><![CDATA[plain text]]></document>'},
+  ]);
+  const result=await inspectZipContainer(archive,"docx");
+  assert.equal(result.entries,3);
+});
