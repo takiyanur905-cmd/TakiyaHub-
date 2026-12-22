@@ -6,7 +6,7 @@ alter table public.account_lifecycle_requests
   add column if not exists worker_claimed_until timestamptz;
 grant select,update on public.account_lifecycle_requests to service_role;
 create or replace function public.claim_account_deletion(p_request_id uuid,p_claim_token uuid)
-returns uuid language plpgsql security definer set search_path = ''
+returns uuid language plpgsql set search_path = ''
 as $$
 declare v_user uuid;
 begin
