@@ -185,7 +185,7 @@ begin
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000)),
     'Seller A separate product refund');
   v_refund_b:=public.request_order_refund_items(v_payment,
-    jsonb_build_array(jsonb_build_object('order_item_id',v_item_d,'amount_minor',1000)),
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',1000)),
     'Seller B separate product refund');
   select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
     into v_seller_count,v_total
@@ -195,7 +195,7 @@ begin
       select * from public.calculate_refund_item_seller_net_deltas(v_refund_b)
     ) per_request;
   if (select review_class from public.refund_requests where id=v_refund)<>'exception_review'
-     or (select review_class from public.refund_requests where id=v_refund_b)<>'exception_review'
+     or (select review_class from public.refund_requests where id=v_refund_b)<>'standard'
      or v_seller_count<>2 or v_total<>2000
      or (select count(*) from (
           select * from public.calculate_refund_item_seller_net_deltas(v_refund)
@@ -204,6 +204,20 @@ begin
         ) per_request where seller_net_reversal_minor<>1000)<>0 then
     raise exception 'Separate product refund requests did not preserve each seller NET reversal';
   end if;
+
+  -- A refund request without an immutable Seller NET snapshot must never
+  -- produce a reversal amount. This fixture line was deliberately added after
+  -- payment only to exercise the fail-closed helper path in disposable CI.
+  v_refund_b:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_d,'amount_minor',100)),
+    'Missing Seller NET snapshot must fail closed');
+  begin
+    perform public.calculate_refund_item_seller_net_deltas(v_refund_b);
+    raise exception 'Seller NET helper accepted an item without an immutable snapshot';
+  exception when others then
+    if sqlerrm='Seller NET helper accepted an item without an immutable snapshot' then raise; end if;
+    if sqlerrm not like '%Seller NET, delivery snapshot, or eligibility linkage is inconsistent%' then raise; end if;
+  end;
 
   -- Each product is requested separately. The first reservation fits, but the
   -- second would exceed the captured payment's remaining balance.
