@@ -5,7 +5,8 @@
 insert into auth.users(id,raw_user_meta_data) values
  ('11000000-0000-0000-0000-000000000004','{"display_name":"Storage Seller A"}'),
  ('11000000-0000-0000-0000-000000000005','{"display_name":"Storage Seller B"}'),
- ('21000000-0000-0000-0000-000000000004','{"display_name":"Storage Customer B"}');
+ ('21000000-0000-0000-0000-000000000004','{"display_name":"Storage Customer B"}'),
+ ('21000000-0000-0000-0000-000000000005','{"display_name":"Storage Customer C"}');
 
 update public.profiles set role='seller'::public.account_role
  where id in ('11000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000005');
@@ -33,9 +34,9 @@ insert into storage.objects(id,bucket_id,name,metadata) values
   '72000000-0000-0000-0000-000000000041/storage-a.pdf',
   '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
- product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+ product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
- '72000000-0000-0000-0000-000000000041',
+ '72000000-0000-0000-0000-000000000041','takiya-product-files',
  '72000000-0000-0000-0000-000000000041/storage-a.pdf',
  'storage-a.pdf','application/pdf',1024,'11000000-0000-0000-0000-000000000004'
 );
@@ -62,9 +63,9 @@ insert into storage.objects(id,bucket_id,name,metadata) values
   '72000000-0000-0000-0000-000000000042/storage-b.pdf',
   '{"mimetype":"application/pdf","size":1024}'::jsonb);
 insert into public.product_files(
- product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+ product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by
 ) values (
- '72000000-0000-0000-0000-000000000042',
+ '72000000-0000-0000-0000-000000000042','takiya-product-files',
  '72000000-0000-0000-0000-000000000042/storage-b.pdf',
  'storage-b.pdf','application/pdf',1024,'11000000-0000-0000-0000-000000000005'
 );
@@ -230,7 +231,7 @@ create temporary table storage_test_order(order_id uuid not null);
 grant select,insert on storage_test_order to authenticated,service_role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000005',false);
 insert into storage_test_order select public.create_order(
  '[{"product_id":"72000000-0000-0000-0000-000000000041","quantity":1}]'::jsonb
 );
@@ -246,7 +247,7 @@ reset role;
 -- Only the paying customer receives the digital object entitlement.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000005',false);
 do $buyer_entitlement$
 begin
  if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
