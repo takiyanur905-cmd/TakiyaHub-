@@ -318,6 +318,23 @@ if (!filePolicySection.includes("s.role='seller'") || !filePolicySection.include
   console.error('Inactive or non-seller accounts must not update or delete private product file metadata or Storage objects.');
   process.exit(1);
 }
+const sellerWriteRuntimePath = 'supabase/tests/seller_product_client_write_grants_runtime.sql';
+const qualityWorkflowPath = '.github/workflows/quality.yml';
+if (!fs.existsSync(sellerWriteRuntimePath) || !fs.existsSync(qualityWorkflowPath)) {
+  console.error('Seller product write-grant runtime test or quality workflow is missing.');
+  process.exit(1);
+}
+const sellerWriteRuntime = fs.readFileSync(sellerWriteRuntimePath,'utf8');
+const qualityWorkflow = fs.readFileSync(qualityWorkflowPath,'utf8');
+if (!qualityWorkflow.includes('20261223000100_seller_product_client_write_grants.sql') ||
+    !qualityWorkflow.includes(sellerWriteRuntimePath) ||
+    !sellerWriteRuntime.includes('has_table_privilege') ||
+    !sellerWriteRuntime.includes('has_column_privilege') ||
+    !sellerWriteRuntime.includes('products_seller_insert') ||
+    !sellerWriteRuntime.includes('products_seller_update')) {
+  console.error('Migration 018 must be applied and its least-privilege column grants/RLS contract exercised in disposable-schema CI.');
+  process.exit(1);
+}
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
 
 const migrationDir = 'supabase/migrations';
