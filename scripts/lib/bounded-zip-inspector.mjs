@@ -76,7 +76,7 @@ function requireNoExternalRelationships(xml) {
   // Fail closed on every non-literal Internal value, including character refs.
   if (/<(?:[A-Za-z_][\\w.-]*:)?Relationship\\b[^>]*\\bTargetMode\\s*=/i.test(xml) &&
       !/<(?:[A-Za-z_][\\w.-]*:)?Relationship\\b[^>]*\\bTargetMode\\s*=\\s*["']Internal["']/i.test(xml)) {
-    fail("external or ambiguous package relationship is forbidden");
+    fail("external package relationship is forbidden or ambiguous");
   }
 }
 function validateOffice(entries, kind) {
