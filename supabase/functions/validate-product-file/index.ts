@@ -152,6 +152,11 @@ Deno.serve(async (req) => {
     file.mime_type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ? "xlsx" :
     file.mime_type === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ? "pptx" :
     file.mime_type === "application/epub+zip" ? "epub" : null;
+  // Keep ZIP package handling fail-closed until Edge runtime security evidence
+  // is available. Reject before any Storage metadata lookup, download, or byte allocation.
+  if (archiveKind && Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true") {
+    return response(req, "ZIP package validation is not enabled pending Edge runtime security evidence", 422, allowedOrigin);
+  }
   // ZIP packages have a stricter 20 MiB budget than other supported files.
   // Reject using trusted file metadata before downloading the object or allocating
   // its ArrayBuffer; verify the actual Blob size again after download.
@@ -180,9 +185,6 @@ Deno.serve(async (req) => {
   }
 
   if (archiveKind) {
-    if (Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true") {
-      return response(req, "ZIP package validation is not enabled pending Edge runtime security evidence", 422, allowedOrigin);
-    }
     try {
       await inspectZipContainer(bytes, archiveKind, {
         maxArchiveBytes: 20 * 1024 * 1024,
