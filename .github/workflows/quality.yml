@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings]
+    branches: [main, fix/seller-payable-net-earnings, security/bounded-zip-inspector-draft]
   pull_request:
     branches: [main]
 jobs:
