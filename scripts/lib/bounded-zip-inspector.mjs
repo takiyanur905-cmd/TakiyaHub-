@@ -393,6 +393,13 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     }
     const unixType = unixMode & 0xf000;
     const directoryName = name.endsWith("/");
+    // DOS/FAT and NTFS producers store directory metadata in the low byte
+    // of external attributes. Do not let that disagree with the ZIP path.
+    const hostSystem = u16(view, pos + 4) >>> 8;
+    const dosDirectory = (external & 0x10) !== 0;
+    if ((hostSystem === 0 || hostSystem === 10) && dosDirectory && !directoryName) {
+      fail("ZIP filename and DOS directory attribute disagree");
+    }
     // Directory records are metadata only; reject extractor-specific payload ambiguity.
     if (directoryName && (method !== 0 || compressed !== 0 || size !== 0 || crc !== 0)) {
       fail("directory entry must not contain compressed data");
