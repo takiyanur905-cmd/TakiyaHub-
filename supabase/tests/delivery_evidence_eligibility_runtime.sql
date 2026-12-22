@@ -575,6 +575,11 @@ select 'two_digital',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='two_digital'),
  'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,10000,'BDT'
 );
+reset role;
+
+-- Seed Storage catalog rows as the disposable database owner; the buyer checks
+-- below still run under authenticated role and exercise the actual RLS policy.
+set role postgres;
 insert into storage.objects(bucket_id,name,metadata)
 values
  ('takiya-product-files','72000000-0000-0000-0000-000000000021/evidence.pdf','{"mimetype":"application/pdf"}'::jsonb),
