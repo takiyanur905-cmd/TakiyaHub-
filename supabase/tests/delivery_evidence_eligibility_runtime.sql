@@ -173,6 +173,59 @@ begin
  end if;
 end $$;
 
+-- The seven-day digital-product filing deadline also applies to accessed files
+-- routed to exception review. Test both customer request and Admin revalidation.
+begin;
+update public.orders
+   set created_at=now()-interval '7 days'-interval '1 microsecond'
+ where id=(select order_id from delivery_test_orders where kind='digital');
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $expired_accessed_digital_request$
+begin
+ begin
+  perform public.request_order_refund_items(
+   (select payment_id from delivery_test_payments where kind='digital'),
+   jsonb_build_array(jsonb_build_object(
+    'order_item_id',(select item_id from delivery_test_items where kind='digital'),
+    'amount_minor',100
+   )),
+   'accessed digital item after deadline'
+  );
+  raise exception 'Accessed digital item refund request after seven-day deadline unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='Accessed digital item refund request after seven-day deadline unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%Digital product refund requests must be submitted within 7 days%' then raise; end if;
+ end;
+end
+$expired_accessed_digital_request$;
+reset role;
+update public.refund_requests
+   set eligibility_checked_at=now()
+ where order_id=(select order_id from delivery_test_orders where kind='digital');
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $expired_accessed_digital_admin_review$
+begin
+ begin
+  perform public.admin_review_order_refund(
+   (select id from public.refund_requests
+     where order_id=(select order_id from delivery_test_orders where kind='digital')
+     order by created_at limit 1),
+   'approved','Review deadline regression test'
+  );
+  raise exception 'Admin approved accessed digital refund filed after deadline';
+ exception when others then
+  if sqlerrm='Admin approved accessed digital refund filed after deadline' then raise; end if;
+  if sqlerrm not like '%Digital product refund request was filed after the seven-day deadline%' then raise; end if;
+ end;
+end
+$expired_accessed_digital_admin_review$;
+reset role;
+rollback;
+
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 do $$
@@ -206,21 +259,6 @@ select public.seller_record_service_event(
  (select item_id from delivery_test_items where kind='service'),
  'started','Seller began service delivery'
 );
-do $service_null_event$
-declare
- v_message text;
-begin
- begin
-  perform public.seller_record_service_event(
-   (select item_id from delivery_test_items where kind='service'),
-   null,'Null event type must be rejected');
-  raise exception 'Null service event type unexpectedly succeeded';
- exception when others then
-  get stacked diagnostics v_message = message_text;
-  if v_message='Null service event type unexpectedly succeeded' then raise; end if;
-  if v_message not like '%Valid service event details are required%' then raise; end if;
- end;
-end $service_null_event$;
 do $service_duplicate$
 declare
  v_message text;
@@ -365,30 +403,88 @@ select public.record_digital_access_grant(
 );
 reset role;
 
--- Item-level API accepts the selected mixed-cart lines, but the accessed
--- digital line forces explicit exception review; it is never auto-approved.
+do $service_null_event$
+declare
+ v_message text;
+begin
+ begin
+  perform public.seller_record_service_event(
+   (select item_id from delivery_test_items where kind='service'),
+   null,'Null event type must be rejected');
+  raise exception 'Null service event type unexpectedly succeeded';
+ exception when others then
+  get stacked diagnostics v_message = message_text;
+  if v_message='Null service event type unexpectedly succeeded' then raise; end if;
+  if v_message not like '%Valid service event details are required%' then raise; end if;
+ end;
+end $service_null_event$;
+
+-- A mixed request must be rejected: the accessed digital line requires
+-- exception review, while the untouched service line remains standard.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $mixed_reject$
+begin
+ begin
+  perform public.request_order_refund_items(
+   (select payment_id from delivery_test_payments where kind='mixed'),
+   jsonb_build_array(
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
+   ),
+   'mixed cart item-level eligibility test'
+  );
+  raise exception 'Mixed standard and exception allocation unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%exactly one order item%' then raise; end if;
+ end;
+end $mixed_reject$;
+
+-- Separate per-item requests preserve the correct review path for each line.
 select public.request_order_refund_items(
  (select payment_id from delivery_test_payments where kind='mixed'),
- jsonb_build_array(
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
- ),
- 'mixed cart item-level eligibility test'
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),
+  'amount_minor',100
+ )),
+ 'accessed digital item exception review'
+);
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='mixed'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),
+  'amount_minor',100
+ )),
+ 'untouched service item standard review'
 );
 reset role;
 do $mixed_review$
 begin
- if (select review_class from public.refund_requests
-      where order_id='71000000-0000-0000-0000-000000000005')<>'exception_review' then
-   raise exception 'Mixed cart containing an accessed digital line was not routed to exception review';
+ if (select count(*) from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005')<>2 then
+   raise exception 'Expected separate item-level refund requests for mixed cart';
+ end if;
+ if (select count(*) from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005'
+        and review_class='exception_review')<>1
+    or (select count(*) from public.refund_requests
+      where order_id='71000000-0000-0000-0000-000000000005'
+        and review_class='standard')<>1 then
+   raise exception 'Mixed cart items were not routed to their separate review classes';
  end if;
  if (select count(*) from public.refund_request_items rri
       join public.refund_requests rr on rr.id=rri.refund_request_id
-      where rr.order_id='71000000-0000-0000-0000-000000000005')<>2 then
-   raise exception 'Mixed cart refund did not persist both selected item allocations';
+      where rr.order_id='71000000-0000-0000-0000-000000000005'
+        and rri.eligibility_class='exception_review'
+        and rri.delivery_type_snapshot='digital_file')<>1
+    or (select count(*) from public.refund_request_items rri
+      join public.refund_requests rr on rr.id=rri.refund_request_id
+      where rr.order_id='71000000-0000-0000-0000-000000000005'
+        and rri.eligibility_class='standard'
+        and rri.delivery_type_snapshot='service')<>1 then
+   raise exception 'Per-item refund eligibility snapshots are incorrect';
  end if;
 end $mixed_review$;
 
@@ -490,10 +586,157 @@ begin
   raise exception 'Refund request one microsecond after deadline unexpectedly succeeded';
  exception when others then
   if sqlerrm='Refund request one microsecond after deadline unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%Standard refund requests must be submitted within 7 days%' then raise; end if;
+  if sqlerrm not like '%Digital product refund requests must be submitted within 7 days%' then raise; end if;
  end;
 end $expired_boundary$;
 reset role;
 commit;
 
-select 'delivery evidence runtime checks passed' as result;
+
+-- Settled item refund revokes only that item's digital entitlement in a
+-- multi-product order. This test simulates the trusted completion state by
+-- updating the disposable refund row as the database owner; it does not call
+-- or enable the intentionally disabled refund-completion RPC.
+insert into public.products(
+ id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
+) values
+ ('72000000-0000-0000-0000-000000000031','11000000-0000-0000-0000-000000000001',
+  'Refund entitlement item A','refund-entitlement-item-a','Refund test A summary',
+  'Refund test A description','test',3000,'BDT','digital_file','published'),
+ ('72000000-0000-0000-0000-000000000032','11000000-0000-0000-0000-000000000001',
+  'Refund entitlement item B','refund-entitlement-item-b','Refund test B summary',
+  'Refund test B description','test',4000,'BDT','digital_file','published')
+on conflict(id) do nothing;
+
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values
+ ('72000000-0000-0000-0000-000000000031','takiya-product-files',
+  '72000000-0000-0000-0000-000000000031/refund-a.pdf','refund-a.pdf','application/pdf',1024,
+  '11000000-0000-0000-0000-000000000001'),
+ ('72000000-0000-0000-0000-000000000032','takiya-product-files',
+  '72000000-0000-0000-0000-000000000032/refund-b.pdf','refund-b.pdf','application/pdf',1024,
+  '11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+
+-- Disposable Storage rows exercise the actual RLS policy, not only its helper.
+insert into storage.objects(bucket_id,name,metadata)
+values
+ ('takiya-product-files','72000000-0000-0000-0000-000000000031/refund-a.pdf',
+  jsonb_build_object('mimetype','application/pdf','size',1024)),
+ ('takiya-product-files','72000000-0000-0000-0000-000000000031/unlisted-extra.pdf',
+  jsonb_build_object('mimetype','application/pdf','size',1024)),
+ ('takiya-product-files','72000000-0000-0000-0000-000000000032/refund-b.pdf',
+  jsonb_build_object('mimetype','application/pdf','size',1024))
+on conflict(bucket_id,name) do update set metadata=excluded.metadata;
+
+GRANT SELECT ON storage.objects TO authenticated;
+
+create temporary table refund_entitlement_order(order_id uuid not null);
+create temporary table refund_entitlement_items(product_id uuid primary key,item_id uuid not null);
+create temporary table refund_entitlement_payment(payment_id uuid not null);
+grant select,insert on refund_entitlement_order,refund_entitlement_items to authenticated;
+grant select on refund_entitlement_order,refund_entitlement_items,refund_entitlement_payment to service_role;
+grant select,insert on refund_entitlement_payment to service_role;
+grant select on refund_entitlement_payment to authenticated;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_entitlement_order
+select public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000031","quantity":1},
+   {"product_id":"72000000-0000-0000-0000-000000000032","quantity":1}]'::jsonb
+);
+insert into refund_entitlement_items(product_id,item_id)
+select oi.product_id,oi.id from public.order_items oi
+where oi.order_id=(select order_id from refund_entitlement_order);
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into refund_entitlement_payment
+select public.record_verified_order_payment(
+ (select order_id from refund_entitlement_order),
+ 'test-provider','REFUND-ENTITLEMENT-MULTI-0001',7000,7000,'BDT'
+);
+reset role;
+
+-- Before refund settlement, only the exact product_files object path is readable.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $before_item_refund$
+begin
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/refund-a.pdf')
+    or not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032','72000000-0000-0000-0000-000000000032/refund-b.pdf') then
+  raise exception 'Paid multi-product order did not grant both digital entitlements';
+ end if;
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/unlisted-extra.pdf') then
+  raise exception 'Buyer could read an unregistered extra object inside an entitled product folder';
+ end if;
+ if (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000031/refund-a.pdf')<>1
+    or (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000031/unlisted-extra.pdf')<>0
+    or (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000032/refund-b.pdf')<>1 then
+  raise exception 'Storage RLS did not restrict buyer reads to the exact registered object';
+ end if;
+end $before_item_refund$;
+
+select public.request_order_refund_items(
+ (select payment_id from refund_entitlement_payment),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from refund_entitlement_items
+                    where product_id='72000000-0000-0000-0000-000000000031'),
+  'amount_minor',3000
+ )),
+ 'refund only digital product A'
+);
+reset role;
+
+-- Simulate a completed external settlement in disposable CI only. The actual
+-- completion RPC remains hard-disabled and ungranted.
+update public.refund_requests
+   set status='completed',completed_at=now(),
+       completion_reason='Disposable entitlement regression fixture'
+ where order_id=(select order_id from refund_entitlement_order);
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $after_item_refund$
+begin
+ if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/refund-a.pdf') then
+  raise exception 'Settled refund did not revoke refunded product Storage predicate';
+ end if;
+ if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032','72000000-0000-0000-0000-000000000032/refund-b.pdf') then
+  raise exception 'Settled refund incorrectly revoked another product in the same order';
+ end if;
+ if (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000031/refund-a.pdf')<>0
+    or (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000032/refund-b.pdf')<>1 then
+  raise exception 'Storage RLS did not revoke only the refunded product object';
+ end if;
+ begin
+  perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000031');
+  raise exception 'Settled refunded product still resolved a private file';
+ exception when others then
+  if sqlerrm='Settled refunded product still resolved a private file' then raise; end if;
+  if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
+ if not exists(
+  select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000032')
+ ) then
+  raise exception 'Non-refunded product lost its private file entitlement';
+ end if;
+end $after_item_refund$;
+reset role;
+
+select 'delivery evidence and refund-aware entitlement runtime checks passed' as result;
