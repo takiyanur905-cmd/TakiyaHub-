@@ -160,7 +160,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
-      - name: Apply canonical migrations 001 through 016 in order
+      - name: Apply canonical migrations 001 through 018 in reviewed order
         env:
           PGPASSWORD: postgres
         run: |
