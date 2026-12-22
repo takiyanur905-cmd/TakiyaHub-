@@ -63,12 +63,16 @@ export async function ensureAuthUserSoftDeleted(
   ownsLease: () => boolean = () => true,
 ): Promise<void> {
   const existing = await getUserById();
-  if (existing.error && existing.error.status !== 404) {
+  if (existing.error) {
+    if (isAlreadyAbsentAuthUserError(existing.error)) return;
     throw new Error("Could not verify Auth deletion state");
   }
 
   const user = existing.data?.user;
-  if (!user || user.deleted_at) return;
+  if (!user) {
+    throw new Error("Auth lookup returned no user without an explicit not-found response");
+  }
+  if (user.deleted_at) return;
 
   // The Auth lookup can take long enough for another worker to reclaim the
   // expired lease. Re-check immediately before the destructive Auth request.
