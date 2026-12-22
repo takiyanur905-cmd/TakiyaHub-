@@ -779,23 +779,12 @@ begin
   end if;
 
   -- Derive each reversal from the immutable item-time Seller NET snapshot.
-  -- Fail closed when proportional minor-unit arithmetic is fractional; no
-  -- rounding rule is inferred or silently applied.
-  if exists(
-    select 1
-      from public.refund_request_items rri
-      join public.order_items oi on oi.id=rri.order_item_id
-     where rri.refund_request_id=v_refund.id
-       and mod(oi.seller_net_minor::numeric*rri.amount_minor::numeric,
-               oi.line_total_minor::numeric)<>0
-  ) then
-    raise exception 'Proportional Seller NET reversal is not an exact minor-unit amount; approved rounding policy required';
-  end if;
-
+  -- PostgreSQL round(numeric) rounds positive half-paisa ties away from zero,
+  -- yielding the nearest whole minor unit under the approved policy.
   return query
   select rri.seller_id,
-         sum((oi.seller_net_minor::numeric*rri.amount_minor::numeric
-              /oi.line_total_minor::numeric)::bigint)::bigint
+         sum(round(oi.seller_net_minor::numeric*rri.amount_minor::numeric
+                   /oi.line_total_minor::numeric)::bigint)::bigint
     from public.refund_request_items rri
     join public.order_items oi on oi.id=rri.order_item_id
    where rri.refund_request_id=v_refund.id
