@@ -285,12 +285,13 @@ function validateOffice(entries, kind) {
   const expectedType = kind === "docx" ? /wordprocessingml\.document\.main\+xml/i :
     kind === "xlsx" ? /spreadsheetml\.sheet\.main\+xml/i :
       /presentationml\.presentation\.main\+xml/i;
-  const mainOverride = [...contentTypes.matchAll(/<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?Override\b([^>]*)>/g)].some(([, attrs]) => {
+  const mainOverrides = [...contentTypes.matchAll(/<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?Override\b([^>]*)>/g)].filter(([, attrs]) => {
     const part = /(?:^|\s)PartName\s*=\s*(["'])(.*?)\1/.exec(attrs);
-    const type = /(?:^|\s)ContentType\s*=\s*(["'])(.*?)\1/.exec(attrs);
-    return part?.[2] === expectedPart && expectedType.test(type?.[2] ?? "");
+    return part?.[2] === expectedPart;
   });
-  if (!mainOverride) fail("unexpected Office package content type or main part name");
+  if (mainOverrides.length !== 1) fail("Office package must have exactly one main-part content type override");
+  const mainType = /(?:^|\s)ContentType\s*=\s*(["'])(.*?)\1/.exec(mainOverrides[0][1]);
+  if (!expectedType.test(mainType?.[2] ?? "")) fail("unexpected Office package content type or main part name");
   if (/macroEnabled|vbaProject|activeX|oleObject/i.test(types) ||
       [...entries.keys()].some(n => /(^|\/)(vbaProject\.bin|activeX\/|embeddings\/)/i.test(n))) {
     fail("macro, ActiveX, or embedded OLE content is forbidden");
