@@ -1,5 +1,8 @@
 import { inspectZipContainer } from "./bounded-zip-inspector.mjs";
 
+// These tests execute under stock Deno in CI. They do not emulate Supabase Edge
+// isolation, deployment quotas, or production memory accounting.
+
 const encoder = new TextEncoder();
 function assertEquals(actual: unknown, expected: unknown) { if (actual !== expected) throw new Error(`Expected ${expected}, got ${actual}`); }
 async function assertRejects(run: () => Promise<unknown>) { let rejected = false; try { await run(); } catch { rejected = true; } if (!rejected) throw new Error("Expected promise to reject"); }
@@ -41,7 +44,7 @@ const minimalDocx = () => makeZip([
   {name:"word/document.xml",data:"<document/>"},
 ]);
 
-Deno.test("Edge runtime accepts a minimal DOCX within tightened memory limits", async () => {
+Deno.test("Deno runtime accepts a minimal DOCX within tightened memory limits", async () => {
   const result = await inspectZipContainer(minimalDocx(), "docx", {
     maxArchiveBytes: 20 * 1024 * 1024, maxEntries: 128, maxNameBytes: 240,
     maxEntryBytes: 8 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024,
@@ -50,14 +53,14 @@ Deno.test("Edge runtime accepts a minimal DOCX within tightened memory limits", 
   assertEquals(result.kind, "docx");
   assertEquals(result.entries, 3);
 });
-Deno.test("Edge runtime rejects malformed archive bytes", async () => {
+Deno.test("Deno runtime rejects malformed archive bytes", async () => {
   await assertRejects(() => inspectZipContainer(new Uint8Array([1,2,3]), "docx"));
 });
-Deno.test("Edge runtime refuses attempts to raise parser hard ceilings", async () => {
+Deno.test("Deno runtime refuses attempts to raise parser hard ceilings", async () => {
   await assertRejects(() => inspectZipContainer(minimalDocx(), "docx", {maxTotalBytes: 81 * 1024 * 1024}));
 });
 
-Deno.test("Edge runtime rejects path traversal entries", async () => {
+Deno.test("Deno runtime rejects path traversal entries", async () => {
   const archive = makeZip([
     {name:"../escape.txt",data:"x"},
     {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
@@ -66,7 +69,7 @@ Deno.test("Edge runtime rejects path traversal entries", async () => {
   ]);
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
-Deno.test("Edge runtime rejects encrypted ZIP entries", async () => {
+Deno.test("Deno runtime rejects encrypted ZIP entries", async () => {
   const archive = minimalDocx();
   const view = new DataView(archive.buffer);
   const eocd = archive.length - 22;
@@ -76,7 +79,7 @@ Deno.test("Edge runtime rejects encrypted ZIP entries", async () => {
   view.setUint16(central + 8, 1, true);
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
-Deno.test("Edge runtime rejects ZIP64 sentinel metadata", async () => {
+Deno.test("Deno runtime rejects ZIP64 sentinel metadata", async () => {
   const archive = minimalDocx();
   const view = new DataView(archive.buffer);
   const eocd = archive.length - 22;
@@ -84,21 +87,21 @@ Deno.test("Edge runtime rejects ZIP64 sentinel metadata", async () => {
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
 
-Deno.test("Edge runtime rejects duplicate archive paths", async () => {
+Deno.test("Deno runtime rejects duplicate archive paths", async () => {
   const duplicate = makeZip([
     {name:"same.txt",data:"first"},
     {name:"same.txt",data:"second"},
   ]);
   await assertRejects(() => inspectZipContainer(duplicate, "docx"));
 });
-Deno.test("Edge runtime rejects entry CRC corruption", async () => {
+Deno.test("Deno runtime rejects entry CRC corruption", async () => {
   const archive = minimalDocx();
   const view = new DataView(archive.buffer);
   const nameLength = view.getUint16(26, true);
   archive[30 + nameLength] ^= 0x01;
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
-Deno.test("Edge runtime rejects Unix symbolic-link entries", async () => {
+Deno.test("Deno runtime rejects Unix symbolic-link entries", async () => {
   const archive = minimalDocx();
   const view = new DataView(archive.buffer);
   const eocd = archive.length - 22;
@@ -112,7 +115,7 @@ async function deflateRaw(value: string): Promise<Uint8Array> {
     .pipeThrough(new CompressionStream("deflate-raw"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-Deno.test("Edge runtime inflates a real raw-DEFLATE DOCX member without Blob input copies", async () => {
+Deno.test("Deno runtime inflates a real raw-DEFLATE DOCX member without Blob input copies", async () => {
   const main = "<document><body><p>bounded raw deflate</p></body></document>";
   const archive = makeZip([
     {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
@@ -126,7 +129,7 @@ Deno.test("Edge runtime inflates a real raw-DEFLATE DOCX member without Blob inp
   assertEquals(result.entries,3);
 });
 
-Deno.test("Edge runtime rejects a high-ratio DEFLATE member before inflating it", async () => {
+Deno.test("Deno runtime rejects a high-ratio DEFLATE member before inflating it", async () => {
   const repeated = "A".repeat(8192);
   const compressed = await deflateRaw(repeated);
   const archive = makeZip([
@@ -137,7 +140,7 @@ Deno.test("Edge runtime rejects a high-ratio DEFLATE member before inflating it"
   await assertRejects(() => inspectZipContainer(archive, "docx", {maxCompressionRatio:50}));
 });
 
-Deno.test("Edge runtime cancels DEFLATE output that exceeds the declared uncompressed size", async () => {
+Deno.test("Deno runtime cancels DEFLATE output that exceeds the declared uncompressed size", async () => {
   const actual = "<document>" + "A".repeat(8192) + "</document>";
   const compressed = await deflateRaw(actual);
   const archive = makeZip([
@@ -148,7 +151,7 @@ Deno.test("Edge runtime cancels DEFLATE output that exceeds the declared uncompr
   await assertRejects(() => inspectZipContainer(archive, "docx", {maxCompressionRatio:50}));
 });
 
-Deno.test("Edge runtime rejects truncated raw-DEFLATE streams", async () => {
+Deno.test("Deno runtime rejects truncated raw-DEFLATE streams", async () => {
   const main = "<document><body>truncated stream</body></document>";
   const complete = await deflateRaw(main);
   const truncated = complete.slice(0, complete.length - 1);
@@ -160,7 +163,7 @@ Deno.test("Edge runtime rejects truncated raw-DEFLATE streams", async () => {
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
 
-Deno.test("Edge runtime enforces aggregate uncompressed bytes before member inflation", async () => {
+Deno.test("Deno runtime enforces aggregate uncompressed bytes before member inflation", async () => {
   const archive = makeZip([
     {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
     {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
