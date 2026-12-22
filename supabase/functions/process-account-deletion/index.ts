@@ -88,8 +88,8 @@ Deno.serve(async (req: Request) => {
 
   // Recheck open refunds for every customer/seller order associated with the user.
   try {
-    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("created_at"));
-    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("order_id"));
+    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("created_at").order("id"));
+    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("order_id").order("id"));
     const related = [...new Set([...customerOrders.map(x=>x.id),...sellerOrders.map(x=>x.order_id)])];
     for (let i=0;i<related.length;i+=100) {
       const refunds = await admin.from("refund_requests").select("id")
