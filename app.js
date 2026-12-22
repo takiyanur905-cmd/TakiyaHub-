@@ -526,7 +526,7 @@ document.addEventListener('click',async e=>{
   const id=b.dataset.editProduct,title=$('edit-title-'+id)?.value.trim()||'',category=$('edit-category-'+id)?.value.trim()||'',summary=$('edit-summary-'+id)?.value.trim()||'',description=$('edit-description-'+id)?.value.trim()||'',price=Number($('edit-price-'+id)?.value);
   const priceMinor=Math.round(price*100);
   if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;}
-  const {error}=await db.from('products').update({title,category,summary,description,price_minor:priceMinor,status:'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']);
+  const {error}=await db.from('products').update({title,slug:slug(title),category,summary,description,price_minor:priceMinor,status:'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']);
   say('productMsg',error?'পণ্য পুনরায় জমা হয়নি: '+error.message:'সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
   if(!error)await loadAccountActivity();return;
  }
