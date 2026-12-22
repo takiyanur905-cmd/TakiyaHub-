@@ -494,3 +494,14 @@ test("rejects malformed QName local-name starts", async()=>{
     await assert.rejects(()=>inspectZipContainer(archive,"docx"),/malformed XML name/);
   }
 });
+
+
+test("rejects directory entries with compressed payload metadata", async()=>{
+  const cases=[
+    {name:"folder/",data:"",method:8,compressed:Uint8Array.of(3,0)},
+    {name:"folder/",data:"",crc:1},
+  ];
+  for(const item of cases){
+    await assert.rejects(()=>inspectZipContainer(zip([item]),"docx"),/directory entry must not contain compressed data/);
+  }
+});
