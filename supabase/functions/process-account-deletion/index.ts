@@ -89,8 +89,8 @@ Deno.serve(async (req: Request) => {
 
   // Recheck open refunds for every customer/seller order associated with the user.
   try {
-    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("created_at"));
-    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("order_id"));
+    const customerOrders = await fetchAll<{id:string}>(admin.from("orders").select("id").eq("customer_id",request.user_id).order("id"));
+    const sellerOrders = await fetchAll<{order_id:string}>(admin.from("order_items").select("order_id").eq("seller_id",request.user_id).order("id"));
     const related = [...new Set([...customerOrders.map(x=>x.id),...sellerOrders.map(x=>x.order_id)])];
     for (let i=0;i<related.length;i+=100) {
       const refunds = await admin.from("refund_requests").select("id")
@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
     // Preparing the account first disables the seller profile and archives listings.
     // Enumerate only afterwards so uploads racing with deletion cannot escape cleanup.
     // Keep metadata until Storage removal succeeds so failures remain retryable.
-    const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("account_deletion_product_files_to_remove").select("bucket_id,object_path,product_id").eq("seller_id",request.user_id).order("product_id")).catch(() => null);
+    const files = await fetchAll<{bucket_id:string,object_path:string}>(admin.from("account_deletion_product_files_to_remove").select("bucket_id,object_path,product_id").eq("seller_id",request.user_id).order("bucket_id").order("object_path")).catch(() => null);
     if (!files) {
       return Response.json({ error: "Could not enumerate private account files" }, { status: 503, headers: cors });
     }
