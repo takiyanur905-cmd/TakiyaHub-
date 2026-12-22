@@ -182,7 +182,7 @@ function renderCatalog(){
  else if(sort==='name')rows.sort((a,b)=>String(a.title).localeCompare(String(b.title),'bn'));
  else rows.sort((a,b)=>new Date(b.published_at||0)-new Date(a.published_at||0));
  $('catalogCount').textContent=rows.length+'টি পণ্য পাওয়া গেছে · '+catalogProducts.length+'টি লোড করা হয়েছে';
- $('catalogMoreBtn')?.classList.toggle('hidden',!catalogHasMore||Boolean(term)||Boolean(category));
+ $('catalogMoreBtn')?.classList.toggle('hidden',!catalogHasMore);
  if(!rows.length){host.innerHTML='<div class="tile muted">এই অনুসন্ধান বা ক্যাটাগরিতে কোনো প্রকাশিত পণ্য পাওয়া যায়নি। ফিল্টার পরিবর্তন করে দেখুন।</div>';return;}
  host.innerHTML=rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><div class="row"><button class="btn" data-product-details="'+esc(p.id)+'">বিস্তারিত</button><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></div></article>').join('');
 }
@@ -198,7 +198,7 @@ async function loadCatalog(){
 async function loadMoreCatalog(){
  if(catalogLoading||!catalogHasMore)return;
  catalogLoading=true;const button=$('catalogMoreBtn');button.disabled=true;button.textContent='লোড হচ্ছে…';
- const from=catalogProducts.length;
+ const from=catalogProducts.length,selectedCategory=$('catalogCategory').value;
  const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).range(from,from+CATALOG_PAGE_SIZE-1);
  catalogLoading=false;button.disabled=false;button.textContent='আরও পণ্য দেখুন';
  if(error){say('catalogMsg','আরও পণ্য লোড হয়নি: '+error.message);return;}
@@ -207,6 +207,7 @@ async function loadMoreCatalog(){
  catalogHasMore=(data||[]).length===CATALOG_PAGE_SIZE;
  const categories=[...new Set(catalogProducts.map(p=>(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bn'));
  $('catalogCategory').innerHTML='<option value="">সব ক্যাটাগরি</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+ $('catalogCategory').value=selectedCategory;
  renderCatalog();
 
 }
