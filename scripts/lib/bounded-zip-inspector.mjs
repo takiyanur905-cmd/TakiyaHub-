@@ -258,13 +258,13 @@ function validateOfficeRootRelationship(xml, main) {
   // relationship. Match the exact relationship type and canonical target.
   const clean = xmlWithoutTrivia(xml);
   const officeType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
-  const relationships = [...clean.matchAll(/<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?Relationship\\b([^>]*)\\/?\\s*>/g)];
+  const relationships = [...clean.matchAll(/<(?:[A-Za-z_][A-Za-z0-9_.-]*:)?Relationship\b([^>]*)\\/?\s*>/g)];
   const office = relationships.filter(([, attrs]) => {
-    const type = /(?:^|\\s)Type\\s*=\\s*(["'])(.*?)\\1/.exec(attrs);
+    const type = /(?:^|\s)Type\s*=\s*(["'])(.*?)\\1/.exec(attrs);
     return type?.[2] === officeType;
   });
   if (office.length !== 1) fail("Office package must have exactly one officeDocument relationship");
-  const target = /(?:^|\\s)Target\\s*=\\s*(["'])(.*?)\\1/.exec(office[0][1]);
+  const target = /(?:^|\s)Target\s*=\s*(["'])(.*?)\\1/.exec(office[0][1]);
   if (!target || target[2] !== main) fail("Office package relationship does not target its main document");
 }
 function validateOffice(entries, kind) {
