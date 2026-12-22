@@ -6,15 +6,19 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration template: `config.js`.
 - Active Marketplace migrations are in `supabase/migrations/`. Historical game/demo-wallet migrations are preserved under `supabase/legacy_migrations/` and are not part of the active Marketplace chain.
 - Core schema, RLS, orders, private delivery, ledger, admin operations, seller views, bootstrap guard, storage approval, seller payable, payout requests, maker-checker, profile grants, seller legal documents, Seller NET accounting, and product Storage MIME metadata are represented by migrations 001–014.
-- Migrations 015–016 add live private-object guards for seller applications and product listings; migration 017 adds audited account lifecycle controls. These migrations are present on Main but remain **not applied to the canonical primary project**.
+- Migrations 015–016 add live private-object guards for seller applications and product listings; migration 017 adds audited account lifecycle controls; migration 018 hardens client table privileges; migration 019 adds least-privilege authenticated seller listing write grants while retaining the existing RLS owner/status checks. These migrations are present on this work branch and remain **not applied to the canonical primary project**.
 - First-admin runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (read-only).
-- SQL verification and release assertions: `supabase/tests/`; CI definitions: `.github/workflows/` and `scripts/check.js`.
+- SQL verification and release assertions: `supabase/tests/`; CI definitions: `.github/workflows/` and `scripts/check.js`. Migration 018 has a dedicated disposable-PostgreSQL runtime test at `supabase/tests/client_table_privilege_hardening_runtime.sql`, and migration 019 has `supabase/tests/seller_product_client_write_grants_runtime.sql`; both are wired into the full-schema quality workflow.
 
 ## Implemented in code (hosted runtime still requires verification)
 - Public email/password customer signup; new profiles default to active `customer`. Seller privileges require separate Admin approval; Admin cannot be assigned through public signup.
 - Profile self-service updates are restricted to approved fields; role and activation state are not client-updatable.
-- Published product catalog, seller applications, product metadata submission, Admin listing moderation and order operations.
+- Published product catalog with Bengali search across title/summary/details, category filtering, price/name/newest sorting, paginated loading, product-detail dialog, and a session-persisted multi-item cart (quantity capped to the database limit).
+- Customer profile self-service for display name and phone, itemized order history, unpaid-order cancellation, seller application status, and refund-request UI guarded by the release flag.
+- Seller workspace for application evidence upload, service listing submission, own order/payable/payout views, and draft/rejected listing edit-and-resubmit UI. Migration 018 supplies the required column-level insert/update grants; the existing RLS policies remain the row-level authority.
+- Admin workspace for seller evidence review, full product listing context and moderation, itemized order review/status history, account lifecycle review, payout request review, and guarded refund controls.
+- Public Help Centre explains customer checkout, seller approval, refund review, payout boundaries, and disabled digital-file transfer.
 - Customers can create unpaid order requests and cancel their own pending unpaid orders.
 - Paid customers can request entitlement-checked short-lived download URLs. Actual private Storage upload/download and byte-signature validation remain release blockers; digital transfer remains fail-closed.
 - Sellers can view only their own order items and accrued payable summary, request payouts within available payable balance, and cancel pending requests. Admin approval/rejection and externally verified settlement accounting exist; the application does not initiate bank/MFS transfers.

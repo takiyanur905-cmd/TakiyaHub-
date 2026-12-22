@@ -40,7 +40,9 @@ const migrations = [
   'supabase/migrations/20261221080926_product_storage_mime_allowlist.sql',
   'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
   'supabase/migrations/20261221081100_product_listing_live_object_guard.sql',
-  'supabase/migrations/20261222000100_account_lifecycle_controls.sql'
+  'supabase/migrations/20261222000100_account_lifecycle_controls.sql',
+  'supabase/migrations/20261222000300_client_table_privilege_hardening.sql',
+  'supabase/migrations/20261223000100_seller_product_client_write_grants.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -66,6 +68,23 @@ if (!sql[1].includes('pg_advisory_xact_lock') ||
     !sql[1].includes("status='pending'") ||
     !sql[1].includes('A seller application is already pending review')) {
   console.error('The final seller application RPC replacement must preserve serialization and duplicate-pending protection.');
+  process.exit(1);
+}
+const clientPrivilegeMigration = sql[sql.length-2];
+if (!clientPrivilegeMigration.includes('revoke all on table public.profiles') ||
+    !clientPrivilegeMigration.includes('grant update (display_name, phone)') ||
+    !clientPrivilegeMigration.includes('revoke all on table public.orders, public.order_items') ||
+    !clientPrivilegeMigration.includes('grant select, insert, update on table public.product_files')) {
+  console.error('Client table privileges must remain least-privilege and match the browser UI contract.');
+  process.exit(1);
+}
+const productWriteGrants = sql[sql.length-1];
+if (!productWriteGrants.includes('grant insert (') ||
+    !productWriteGrants.includes('grant update (') ||
+    !productWriteGrants.includes('on table public.products to authenticated') ||
+    !productWriteGrants.includes('products_seller_insert') ||
+    !productWriteGrants.includes('products_seller_update')) {
+  console.error('Seller listing writes must use explicit column grants while retaining owner/status RLS policies.');
   process.exit(1);
 }
 const publishedReadPolicy = sql[0].slice(
@@ -306,6 +325,29 @@ const storageMutationSection = sql[2].slice(sql[2].indexOf('create policy takiya
 if (!filePolicySection.includes("s.role='seller'") || !filePolicySection.includes('s.is_active=true') ||
     !storageMutationSection.includes("s.role='seller'") || !storageMutationSection.includes('s.is_active=true')) {
   console.error('Inactive or non-seller accounts must not update or delete private product file metadata or Storage objects.');
+  process.exit(1);
+}
+if (!js.includes('cart.size>=20') ||
+    !js.includes('items.length>20') ||
+    !js.includes('একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে')) {
+  console.error('Cart UI must enforce the database limit of 20 distinct products per order.');
+  process.exit(1);
+}
+const sellerWriteRuntimePath = 'supabase/tests/seller_product_client_write_grants_runtime.sql';
+const qualityWorkflowPath = '.github/workflows/quality.yml';
+if (!fs.existsSync(sellerWriteRuntimePath) || !fs.existsSync(qualityWorkflowPath)) {
+  console.error('Seller product write-grant runtime test or quality workflow is missing.');
+  process.exit(1);
+}
+const sellerWriteRuntime = fs.readFileSync(sellerWriteRuntimePath,'utf8');
+const qualityWorkflow = fs.readFileSync(qualityWorkflowPath,'utf8');
+if (!qualityWorkflow.includes('20261223000100_seller_product_client_write_grants.sql') ||
+    !qualityWorkflow.includes(sellerWriteRuntimePath) ||
+    !sellerWriteRuntime.includes('has_table_privilege') ||
+    !sellerWriteRuntime.includes('has_column_privilege') ||
+    !sellerWriteRuntime.includes('products_seller_insert') ||
+    !sellerWriteRuntime.includes('products_seller_update')) {
+  console.error('Migration 018 must be applied and its least-privilege column grants/RLS contract exercised in disposable-schema CI.');
   process.exit(1);
 }
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');

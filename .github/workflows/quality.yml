@@ -4,6 +4,7 @@ on:
     branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls]
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
+  workflow_dispatch:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
@@ -160,7 +161,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
-      - name: Apply canonical migrations 001 through 016 in order
+      - name: Apply canonical migrations 001 through 019 and reviewed draft overlays in order
         env:
           PGPASSWORD: postgres
         run: |
@@ -182,6 +183,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
+      - name: Apply client table privilege hardening to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_client_table_privilege_hardening.sql
+      - name: Verify client table privilege hardening and RLS
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/client_table_privilege_hardening_runtime.sql
+      - name: Apply seller product client write grants to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000100_seller_product_client_write_grants.sql
+      - name: Verify seller product column grants and RLS policies
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_product_client_write_grants_runtime.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
