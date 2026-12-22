@@ -23,7 +23,7 @@ window.__takiyaAuthCalls = [];
 window.__takiyaSession = null;
 window.supabase = { createClient: () => {
   const query = () => {
-    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
     return q;
   };
   return {
