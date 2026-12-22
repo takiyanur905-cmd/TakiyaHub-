@@ -87,13 +87,14 @@ function assertWellFormedXml(xml) {
       const hex = token[1]?.toLowerCase() === "x";
       const point = Number.parseInt(token.slice(hex ? 2 : 1), hex ? 16 : 10);
       if (!Number.isInteger(point) || point === 0 || point > 0x10ffff ||
-          (point >= 0xd800 && point <= 0xdfff) ||
+          (point >= 0xd800 && point <= 0xdfff) || point === 0xfffe || point === 0xffff ||
           (point < 0x20 && ![0x9, 0xa, 0xd].includes(point))) {
         fail("invalid XML character reference");
       }
     }
     i = end + 1;
   }
+  if (xml.includes(String.fromCharCode(0xfffe)) || xml.includes(String.fromCharCode(0xffff))) fail("invalid XML character");
   function whitespace() { while (i < xml.length && isSpace(xml[i])) i++; }
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(xml)) fail("invalid XML control character");
   while (i < xml.length) {
