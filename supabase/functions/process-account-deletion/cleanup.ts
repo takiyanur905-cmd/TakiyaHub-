@@ -49,3 +49,28 @@ export function isAlreadyAbsentAuthUserError(
     message.includes("user not found") ||
     message.includes("already deleted");
 }
+
+type AuthUserLookup = {
+  data?: { user?: { deleted_at?: string | null } | null } | null;
+  error?: { status?: number; message?: string } | null;
+};
+type AuthOperation = { error?: { status?: number; message?: string } | null };
+
+/** Idempotently soft-delete an Auth user, failing closed on ambiguous API errors. */
+export async function ensureAuthUserSoftDeleted(
+  getUserById: () => Promise<AuthUserLookup>,
+  deleteUser: () => Promise<AuthOperation>,
+): Promise<void> {
+  const existing = await getUserById();
+  if (existing.error && existing.error.status !== 404) {
+    throw new Error("Could not verify Auth deletion state");
+  }
+
+  const user = existing.data?.user;
+  if (!user || user.deleted_at) return;
+
+  const removed = await deleteUser();
+  if (removed.error && !isAlreadyAbsentAuthUserError(removed.error)) {
+    throw new Error("Auth soft deletion must be retried");
+  }
+}
