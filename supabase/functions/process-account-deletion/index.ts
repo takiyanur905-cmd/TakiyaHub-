@@ -115,6 +115,13 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: claimed.error?.message || "Deletion request is already claimed or not eligible" }, { status: 409, headers: cors });
   }
 
+  const initialRenewal = await admin.rpc("renew_account_deletion_claim", {
+    p_request_id: request.id, p_claim_token: claimToken,
+  });
+  if (initialRenewal.error || initialRenewal.data !== true) {
+    return Response.json({ error: "Deletion worker lease expired before processing could begin" }, { status: 409, headers: cors });
+  }
+
   let leaseLost = false;
   let heartbeatBusy = false;
   let lastLeaseRenewalAt = Date.now();
