@@ -79,3 +79,91 @@ Until an independent reviewer completes and signs this pack, the Independent Sec
 The latest fully green application-code regression baseline before the current documentation-only refresh is commit `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`: Quality run [50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150) passed all seven jobs and Combined run [50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467) passed. The documentation refresh commit `d09fe8d9d814a54a9d5f1be11685a8ade273520e` also passed Quality [50789607070](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607070) and Combined [50789607182](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607182). Newer documentation-only commits are subject to their own CI; do not treat earlier results as validation of a later commit SHA.
 
 Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses mocked Supabase Auth and local serving. These checks do not substitute for real hosted JWT/session, Auth email, Storage HTTP/file-byte signature, deployed-domain browser, provider sandbox, backup/restore, or independent reviewer evidence. No reviewer has signed this pack. No live test users, provider, real Storage objects, or production migrations 015–016 have been created/applied by this work.
+
+
+## Account lifecycle and deletion Worker review scope — PR #66 candidate (2026-12-22)
+
+**Status: candidate code only; independent review and release approval are still outstanding.** The following material was prepared by the implementer to make an independent review reproducible. It is not a sign-off.
+
+Exact candidate head at preparation: `1e1e869068b18b1919c169031d36bc5249bc744a` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
+
+### Required source set
+
+- `supabase/migrations/20261222000100_account_lifecycle_controls.sql`
+- `supabase/migrations/20261222000200_account_deletion_worker_lease.sql`
+- `supabase/migrations/20261222000300_client_table_privilege_hardening.sql`
+- `supabase/migrations/20261222000400_account_lifecycle_worker_token_privacy.sql`
+- `supabase/functions/process-account-deletion/index.ts`
+- `supabase/tests/account_lifecycle_runtime.sql`
+- `supabase/tests/account_deletion_worker_lease_renewal_runtime.sql`
+- `supabase/tests/account_lifecycle_worker_token_privacy_runtime.sql`
+- `supabase/tests/client_table_privilege_hardening_runtime.sql`
+- `supabase/tests/security_definer_rpc_acl_runtime.sql`
+- `scripts/test-account-deletion-worker-lease.sh`
+- `scripts/check-account-lifecycle-controls.js`
+
+### Security invariants to independently prove
+
+1. **Request authority and timing**
+   - Public customers may request deletion only for their own account; they cannot set approval, reviewer, schedule, completion, worker token or status fields.
+   - Only an active Admin can approve/reject; the review RPC checks the caller identity/role and records the reviewer.
+   - The 30-day cooling-off deadline is set by the database, not client input.
+   - Both a fresh claim and a reclaim of a `processing` request require `scheduled_for <= now()`; the prepare RPC independently repeats that check. Test null, future, boundary and elapsed timestamps.
+
+2. **Worker lease and concurrency**
+   - Claim is atomic under concurrent workers; only one valid token owns a request.
+   - A token cannot renew, prepare or complete after expiry or after another worker reclaims the request.
+   - Renewal cannot resurrect an expired lease. Confirm transaction/row-lock semantics and behavior during slow Storage/Auth calls.
+   - A worker must stop before further destructive operations when it detects lease loss. Review the timing window between the last lease check and each external destructive call.
+
+3. **Data and financial obligations**
+   - Deletion is blocked if required refund schema is missing or cannot be queried; absence of a table is not evidence of no obligations.
+   - Open customer/seller orders, payout requests, non-zero Seller Payable balances and open refund requests block deletion.
+   - Verify how negative Seller Payable debt is handled and ensure deletion cannot erase an unpaid seller debt or accounting evidence.
+   - Confirm settled item-level refunds revoke only the refunded product entitlement; other products in the same order retain entitlement.
+   - Confirm private files still required by paid buyers are retained, while eligible seller-only files are removed.
+
+4. **Two-phase deletion and retries**
+   - Prepare deactivates the profile, archives listings, redacts permitted seller identity fields and checks obligations in one transaction; any blocker rolls back all preparation changes.
+   - Storage object deletion, Auth soft deletion and database finalization have explicit retry behavior after partial failure.
+   - Auth lookup errors and ambiguous empty successful responses fail closed; only explicit not-found/already-deleted states are treated as absent.
+   - Finalization requires the current unexpired token and is idempotent or safely retryable after partial external success.
+   - Verify that product-file metadata is removed only for objects actually selected for deletion and that retained paid-buyer objects remain addressable.
+
+5. **Privilege and privacy boundaries**
+   - Worker RPCs are service-role-only, SECURITY INVOKER, use a pinned empty `search_path`, and reject ordinary authenticated/anon callers.
+   - Browser clients cannot read worker claim tokens or lease expiry. Safe account history columns remain readable under owner/Admin RLS.
+   - Column-level grants on profiles, payment records, seller applications, orders/order_items and product_files match every frontend query and do not expose provider references or permit client-side financial writes.
+   - Review the SECURITY DEFINER Admin review RPC's owner, pinned search path, auth.uid() behavior, `is_admin()` implementation and table privileges after the column-level SELECT revocation.
+
+### Disposable CI evidence — not hosted acceptance
+
+On the previous candidate head `5c5822ec6481601166da50af97c7a4f4b2c5bdf6`, Quality run [51115824094](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51115824094) completed the full-schema PostgreSQL, static, browser, Seller NET and payout checks successfully; its migration allowlist job intentionally blocked migrations 002–004. On candidate head `1e1e869068b18b1919c169031d36bc5249bc744a`, Combined run [51116697458](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116697458) passed. Quality run [51116696651](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116696651) has passed static checks, full-schema PostgreSQL, Seller NET and payout jobs; browser smoke was still installing Chromium at the time this section was prepared. Re-check the latest run and exact head before relying on this evidence.
+
+These are disposable PostgreSQL tests and local browser smoke only. They do not establish hosted Supabase Auth/Storage behavior, actual object deletion, email delivery, live user lifecycle, or deployed browser acceptance.
+
+### Reviewer-specific release decision
+
+The reviewer must independently inspect all four migrations and the Worker source, execute adversarial tests on an isolated Supabase environment with synthetic JWTs and real private Storage API objects, and record every finding against the exact reviewed SHA. The reviewer must explicitly evaluate the destructive-operation race window and recovery after each partial-failure point.
+
+- [ ] Fresh claim rejects a future/missing schedule.
+- [ ] Expired processing lease cannot be reclaimed before the cooling-off deadline.
+- [ ] Prepare rejects future/missing schedule even with a valid worker token.
+- [ ] Concurrent claims yield one owner only.
+- [ ] Stale/expired token cannot renew, prepare or complete.
+- [ ] Missing refund schema / query failure blocks deletion.
+- [ ] Open financial/order/refund blockers prevent anonymization and Storage/Auth deletion.
+- [ ] Paid-buyer entitlements and retained objects survive seller deletion.
+- [ ] Storage/Auth partial failures recover safely on retry.
+- [ ] Browser roles cannot read lease tokens or invoke worker RPCs.
+- [ ] Admin review RPC remains callable only by active Admins after privacy grants.
+- [ ] Hosted Auth and real Storage API tests pass in an isolated non-production project.
+
+Reviewer result: [ ] Approved  [ ] Approved after remediation  [ ] Rejected / blocked
+
+Reviewer name / organization: ____________________
+Reviewed exact commit SHA: ____________________
+Date: ____________________
+Report URL and findings: ____________________
+
+**Do not add migrations 002–004 to the reviewed-migration allowlist based on this implementer-prepared checklist. Only the independent reviewer may supply the required sign-off.**
