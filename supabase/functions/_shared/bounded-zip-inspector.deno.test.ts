@@ -13,18 +13,19 @@ function crc32(bytes: Uint8Array) {
 }
 function put16(v: DataView, o: number, n: number) { v.setUint16(o, n, true); }
 function put32(v: DataView, o: number, n: number) { v.setUint32(o, n >>> 0, true); }
-function makeZip(items: Array<{name:string;data:string}>) {
+function makeZip(items: Array<{name:string;data:string;compressed?:Uint8Array;method?:number}>) {
   const locals: Uint8Array[] = [], centrals: Uint8Array[] = [];
   let offset = 0;
   for (const item of items) {
     const name = encoder.encode(item.name), data = encoder.encode(item.data), crc = crc32(data);
-    const local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
-    put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,8,0); put16(lv,26,name.length);
-    put32(lv,14,crc); put32(lv,18,data.length); put32(lv,22,data.length);
-    local.set(name,30); local.set(data,30+name.length); locals.push(local);
+    const compressed = item.compressed ?? data, method = item.method ?? 0;
+    const local = new Uint8Array(30 + name.length + compressed.length), lv = new DataView(local.buffer);
+    put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,8,method); put16(lv,26,name.length);
+    put32(lv,14,crc); put32(lv,18,compressed.length); put32(lv,22,data.length);
+    local.set(name,30); local.set(compressed,30+name.length); locals.push(local);
     const central = new Uint8Array(46+name.length), cv = new DataView(central.buffer);
-    put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,28,name.length);
-    put32(cv,16,crc); put32(cv,20,data.length); put32(cv,24,data.length); put32(cv,42,offset);
+    put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,10,method); put16(cv,28,name.length);
+    put32(cv,16,crc); put32(cv,20,compressed.length); put32(cv,24,data.length); put32(cv,42,offset);
     central.set(name,46); centrals.push(central); offset += local.length;
   }
   const cdSize = centrals.reduce((n,b)=>n+b.length,0), end = new Uint8Array(22), ev = new DataView(end.buffer);
@@ -104,4 +105,23 @@ Deno.test("Edge runtime rejects Unix symbolic-link entries", async () => {
   const central = view.getUint32(eocd + 16, true);
   view.setUint32(central + 38, 0xa0000000, true);
   await assertRejects(() => inspectZipContainer(archive, "docx"));
+});
+
+async function deflateRaw(value: string): Promise<Uint8Array> {
+  const stream = new Blob([encoder.encode(value)]).stream()
+    .pipeThrough(new CompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+Deno.test("Edge runtime inflates a real raw-DEFLATE DOCX member without Blob input copies", async () => {
+  const main = "<document><body><p>bounded raw deflate</p></body></document>";
+  const archive = makeZip([
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:main,compressed:await deflateRaw(main),method:8},
+  ]);
+  const result = await inspectZipContainer(archive, "docx", {
+    maxArchiveBytes:20*1024*1024,maxEntries:128,maxNameBytes:240,
+    maxEntryBytes:8*1024*1024,maxTotalBytes:20*1024*1024,maxCompressionRatio:50,
+  });
+  assertEquals(result.entries,3);
 });
