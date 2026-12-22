@@ -28,7 +28,7 @@ function zip(items, opts={}) {
     locals.push(local);
     const central=new Uint8Array(46+name.length);
     const cv=new DataView(central.buffer);
-    put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,8,flags); put16(cv,10,method);
+    put32(cv,0,0x02014b50); put16(cv,4,item.madeBy??0x0314); put16(cv,6,20); put16(cv,8,flags); put16(cv,10,method);
     put32(cv,16,item.crc??crc); put32(cv,20,compressed.length); put32(cv,24,item.declaredSize??data.length);
     put16(cv,28,name.length); put32(cv,38,item.external??0); put32(cv,42,offset);
     central.set(name,46); centrals.push(central); offset+=local.length;
@@ -184,6 +184,22 @@ test("rejects encrypted entries and data descriptors", async()=>{
 });
 test("rejects symlink and special-file metadata", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",external:(0xa000<<16)}]),"docx"),/symlink or special/);
+});
+
+test("rejects DOS/NTFS directory attributes on file paths", async()=>{
+  for (const host of [0, 10]) {
+    await assert.rejects(
+      ()=>inspectZipContainer(zip([{name:"payload",data:"x",madeBy:(host<<8)|20,external:0x10}]),"docx"),
+      /filename and DOS directory attribute disagree/
+    );
+  }
+  const accepted = await inspectZipContainer(zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},
+    {name:"word/document.xml",data:"<document/>"},
+    {name:"folder/",data:"",madeBy:20,external:0x10},
+  ]),"docx");
+  assert.equal(accepted.entries,4);
 });
 
 test("rejects disagreement between ZIP directory names and Unix file-type metadata", async()=>{
