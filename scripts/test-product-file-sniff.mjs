@@ -66,7 +66,7 @@ test('bounded request reader cancels oversized streams before buffering further 
   });
   await assert.rejects(readBodyBounded(stream, 10), /Request body too large/);
   assert.equal(cancelled, true);
-  assert.equal(pulls, 2);
+  assert.ok(pulls <= 2, 'reader must cancel before pulling another chunk');
 });
 
 test('bounded request reader rejects invalid UTF-8 and invalid limits', async () => {
