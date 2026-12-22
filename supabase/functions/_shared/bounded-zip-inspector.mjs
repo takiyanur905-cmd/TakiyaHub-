@@ -477,7 +477,9 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
   const entries = new Map(), methodByName = new Map();
   for (const r of records) {
     const compressedBytes = bytes.subarray(r.dataStart, r.dataStart + r.compressed);
-    const plain = r.method === 0 ? compressedBytes.slice() : await inflateRaw(compressedBytes, r.size, limits.maxEntryBytes);
+    // Stored members already occupy the archive input buffer; retain a bounded
+    // view instead of allocating a second copy of every uncompressed member.
+    const plain = r.method === 0 ? compressedBytes : await inflateRaw(compressedBytes, r.size, limits.maxEntryBytes);
     if (plain.byteLength !== r.size || crc32(plain) !== r.crc) fail("entry CRC or uncompressed size mismatch");
     entries.set(r.name, plain);
     methodByName.set(r.name, r.method);
