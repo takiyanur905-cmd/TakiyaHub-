@@ -3,13 +3,12 @@ set -euo pipefail
 export PGPASSWORD=postgres
 DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
 USER_ID=89000000-0000-0000-0000-000000000001
-ADMIN_ID=82000000-0000-0000-0000-000000000001
 REQUEST_ID=89100000-0000-0000-0000-000000000001
 TOKEN_A=89200000-0000-0000-0000-000000000001
 TOKEN_B=89300000-0000-0000-0000-000000000001
-"${DB[@]}" -c "insert into auth.users(id,raw_user_meta_data) values ('$USER_ID','{"display_name":"Lease test"}') on conflict(id) do nothing;
-insert into public.account_lifecycle_requests(id,user_id,request_type,status,reason,reviewed_by,reviewed_at,scheduled_for)
-values ('$REQUEST_ID','$USER_ID','deletion','approved','Concurrent worker lease test','$ADMIN_ID',now(),now()-interval '31 days')
+"${DB[@]}" -c "insert into auth.users(id,raw_user_meta_data) values ('$USER_ID','{}') on conflict(id) do nothing;
+insert into public.account_lifecycle_requests(id,user_id,request_type,status,reason,scheduled_for)
+values ('$REQUEST_ID','$USER_ID','deletion','approved','Concurrent worker lease test',now()-interval '31 days')
 on conflict(id) do nothing"
 PGAPPNAME=takiya-worker-lease-a "${DB[@]}" -c "begin;
 select set_config('request.jwt.claim.role','service_role',false);
@@ -25,7 +24,7 @@ for attempt in $(seq 1 100); do
 done
 if [[ "${active:-0}" != "1" ]]; then echo "First worker did not hold the request row lock" >&2; exit 1; fi
 set +e
-second=$("${DB[@]}" -At -c "select set_config('request.jwt.claim.role','service_role',false); select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')" | tail -n 1 2>/tmp/takiyahub-worker-lease-b.log)
+second=$("${DB[@]}" -At -c "with role_context as materialized (select set_config('request.jwt.claim.role','service_role',false)) select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B') from role_context" 2>/tmp/takiyahub-worker-lease-b.log)
 second_status=$?
 set -e
 wait "$LOCK_PID"
@@ -34,6 +33,6 @@ if [[ -n "$second" ]]; then echo "Second worker unexpectedly acquired the active
 state=$("${DB[@]}" -At -c "select status||':'||worker_claim_token::text from public.account_lifecycle_requests where id='$REQUEST_ID'")
 if [[ "$state" != "processing:$TOKEN_A" ]]; then echo "Unexpected lease state: $state" >&2; exit 1; fi
 "${DB[@]}" -c "update public.account_lifecycle_requests set worker_claimed_until=now()-interval '1 second' where id='$REQUEST_ID'"
-reclaimed=$("${DB[@]}" -At -c "select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')")
+reclaimed=$("${DB[@]}" -At -c "select public.claim_account_deletion('$REQUEST_ID','$TOKEN_B')" 2>/dev/null)
 if [[ "$reclaimed" != "$USER_ID" ]]; then echo "Expired lease was not reclaimable: $reclaimed" >&2; exit 1; fi
 echo "Account deletion worker lease concurrency passed: duplicate claim rejected; expired lease reclaimed."
