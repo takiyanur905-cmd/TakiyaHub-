@@ -93,10 +93,12 @@ Candidate implementation/code head for independent review: `f874f785f344e53f7e22
 - `supabase/migrations/20261222000200_account_deletion_worker_lease.sql`
 - `supabase/migrations/20261222000300_client_table_privilege_hardening.sql`
 - `supabase/migrations/20261222000400_account_lifecycle_worker_token_privacy.sql`
+- `supabase/migrations/20261222000500_account_lifecycle_client_write_privileges.sql`
 - `supabase/functions/process-account-deletion/index.ts`
 - `supabase/tests/account_lifecycle_runtime.sql`
 - `supabase/tests/account_deletion_worker_lease_renewal_runtime.sql`
 - `supabase/tests/account_lifecycle_worker_token_privacy_runtime.sql`
+- `supabase/tests/account_lifecycle_client_write_privileges_runtime.sql`
 - `supabase/tests/client_table_privilege_hardening_runtime.sql`
 - `supabase/tests/security_definer_rpc_acl_runtime.sql`
 - `scripts/test-account-deletion-worker-lease.sh`
@@ -167,7 +169,7 @@ Reviewed exact commit SHA: ____________________
 Date: ____________________
 Report URL and findings: ____________________
 
-**Do not add migrations 002–004 to the reviewed-migration allowlist based on this implementer-prepared checklist. Only the independent reviewer may supply the required sign-off.**
+**Do not add candidate migrations 002–005 to the reviewed-migration allowlist based on this implementer-prepared checklist. Only the independent reviewer may supply the required sign-off.**
 
 
 ### Additional client-write hardening — Migration 005
