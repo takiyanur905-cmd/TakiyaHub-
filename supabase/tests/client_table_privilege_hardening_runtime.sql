@@ -43,7 +43,7 @@ begin
   if not has_table_privilege('authenticated','public.product_files','select')
      or not has_table_privilege('authenticated','public.product_files','insert')
      or not has_table_privilege('authenticated','public.product_files','update')
-     or not has_table_privilege('authenticated','public.product_files','delete') then
+     or has_table_privilege('authenticated','public.product_files','delete') then
     raise exception 'seller product-file metadata privileges are incomplete';
   end if;
   if not (select relrowsecurity from pg_class where oid='public.profiles'::regclass)
