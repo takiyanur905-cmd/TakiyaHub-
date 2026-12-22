@@ -1,0 +1,28 @@
+-- Least-privilege client table grants for private marketplace and finance records.
+-- RLS remains the row-level boundary; SQL grants now expose only operations used by the app.
+begin;
+
+-- Profile writes are restricted to the public profile fields. Signup and privileged
+-- role/status changes continue through their trusted trigger/RPC paths.
+revoke all on table public.profiles from public, anon, authenticated;
+grant select on table public.profiles to authenticated;
+grant update (display_name, phone) on table public.profiles to authenticated;
+
+-- Payment records are buyer-readable for refund requests, never anonymous or client-writable.
+revoke all on table public.payment_records from public, anon, authenticated;
+grant select on table public.payment_records to authenticated;
+
+-- Seller applications are created and reviewed only through SECURITY DEFINER RPCs.
+revoke all on table public.seller_applications from public, anon, authenticated;
+grant select on table public.seller_applications to authenticated;
+
+-- Checkout, order-item creation, and order-state changes use trusted RPCs.
+revoke all on table public.orders, public.order_items from public, anon, authenticated;
+grant select on table public.orders, public.order_items to authenticated;
+
+-- Product-file metadata is seller-managed, but every operation remains subject to
+-- the existing owner/status RLS policies. There is no anonymous metadata access.
+revoke all on table public.product_files from public, anon, authenticated;
+grant select, insert, update on table public.product_files to authenticated;
+
+commit;
