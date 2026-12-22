@@ -10,7 +10,7 @@
 - Legacy project ref: `gfayftyjrbpxnajxtcve`; it contains a different schema generation and is not a valid staging target.
 
 ## Applied migration history
-The historical project ref `botosranvfrifjfudbtc` was recorded as containing Marketplace migrations 001–014, including. This is not evidence that the currently connected project `sgtxegownblxckdxlmbs` contains these migrations:
+The historical project ref `botosranvfrifjfudbtc` was recorded as containing Marketplace migrations 001–014. That older list included:
 - Core Marketplace foundation (001), security hardening (002), orders/private delivery/ledger (003)
 - Admin order operations (004), seller order view (005), admin bootstrap guard (006)
 - Storage object approval guard (007), seller payable summary (008), seller payout requests (009)
