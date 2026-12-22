@@ -94,6 +94,7 @@ begin
 end $lease_renewal$;
 
 -- Worker lease RPCs must remain unavailable to ordinary authenticated clients.
+set local role authenticated;
 do $client_acl$
 declare
  v_request uuid:='89500000-0000-0000-0000-000000000001';
@@ -120,13 +121,14 @@ begin
      raise exception 'Authenticated client unexpectedly invoked %',v_fn;
    exception when others then
      if sqlerrm like 'Authenticated client unexpectedly invoked %' then raise; end if;
-     if sqlerrm not like '%Trusted backend required%' then
+     if sqlerrm not like '%Trusted backend required%' and sqlerrm not like '%permission denied%' then
        raise exception 'Unexpected denial for %: %',v_fn,sqlerrm;
      end if;
    end;
  end loop;
  perform pg_catalog.set_config('request.jwt.claim.role','service_role',true);
 end $client_acl$;
+reset role;
 
 rollback;
 select 'Account deletion lease renewal and stale/expired token guards passed' as result;
