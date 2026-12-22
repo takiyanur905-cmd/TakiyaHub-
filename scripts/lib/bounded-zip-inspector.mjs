@@ -24,8 +24,12 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 function safePath(name) {
+  const parts = name.split("/");
   if (!name || name.includes("\\") || name.includes("\0") || name.startsWith("/") ||
-      /^[a-zA-Z]:/.test(name) || name.split("/").some(p => p === "." || p === "..")) {
+      /^[a-zA-Z]:/.test(name) || parts.some((part, index) =>
+        part === "." || part === ".." || (part === "" && index !== parts.length - 1) ||
+        part.includes(":") || /[. ]$/.test(part) ||
+        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?$/i.test(part))) {
     fail("unsafe archive path");
   }
   if (name.normalize("NFC") !== name) fail("non-canonical Unicode path");
