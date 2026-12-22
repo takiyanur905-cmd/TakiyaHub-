@@ -211,9 +211,9 @@ function validateOffice(entries, kind) {
   const expectedRoot = kind === "docx" ? "document" : kind === "xlsx" ? "workbook" : "presentation";
   if (rootElementLocalName(mainXml) !== expectedRoot) fail("invalid Office main document root");
   const contentTypes = xmlWithoutTrivia(types);
-  const expected = kind === "docx" ? /<Override\\b[^>]*\\bContentType\\s*=\\s*["'][^"']*wordprocessingml\\.document\\.main\\+xml/i :
-    kind === "xlsx" ? /<Override\\b[^>]*\\bContentType\\s*=\\s*["'][^"']*spreadsheetml\\.sheet\\.main\\+xml/i :
-      /<Override\\b[^>]*\\bContentType\\s*=\\s*["'][^"']*presentationml\\.presentation\\.main\\+xml/i;
+  const expected = kind === "docx" ? /<Override\b[^>]*\bContentType\s*=\s*["'][^"']*wordprocessingml\.document\.main\+xml/i :
+    kind === "xlsx" ? /<Override\b[^>]*\bContentType\s*=\s*["'][^"']*spreadsheetml\.sheet\.main\+xml/i :
+      /<Override\b[^>]*\bContentType\s*=\s*["'][^"']*presentationml\.presentation\.main\+xml/i;
   if (!expected.test(contentTypes)) fail("unexpected Office package content type");
   if (/macroEnabled|vbaProject|activeX|oleObject/i.test(types) ||
       [...entries.keys()].some(n => /(^|\/)(vbaProject\.bin|activeX\/|embeddings\/)/i.test(n))) {
@@ -247,13 +247,13 @@ function validateEpub(entries, records, methodByName) {
 
 function xmlWithoutTrivia(xml) {
   // Package markers must come from markup, not comments, PIs, or CDATA.
-  return xml.replace(/<!--[\\s\\S]*?-->/g, "")
-    .replace(/<\\?[\\s\\S]*?\\?>/g, "")
-    .replace(/<!\\[CDATA\\[[\\s\\S]*?\\]\\]>/g, "");
+  return xml.replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<\?[\s\S]*?\?>/g, "")
+    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
 }
 function rootElementLocalName(xml) {
   const clean = xmlWithoutTrivia(xml);
-  const match = /^\\s*<([A-Za-z_][A-Za-z0-9_.:-]*)(?=[\\s/>])/.exec(clean);
+  const match = /^\s*<([A-Za-z_][A-Za-z0-9_.:-]*)(?=[\s/>])/.exec(clean);
   if (!match) fail("required XML root element is missing");
   return match[1].split(":").pop();
 }
