@@ -5,7 +5,10 @@
 -- Requested/approved refunds do not revoke access; they reserve the item/payment
 -- balance and are handled by the separate delivery-grant reservation guard.
 
-CREATE OR REPLACE FUNCTION public.can_read_digital_product_file(p_product_folder text)
+DROP POLICY IF EXISTS takiyah_private_read ON storage.objects;
+DROP FUNCTION IF EXISTS public.can_read_digital_product_file(text);
+
+CREATE OR REPLACE FUNCTION public.can_read_digital_product_file(p_product_folder text,p_object_name text)
 RETURNS boolean
 LANGUAGE plpgsql
 STABLE
@@ -15,7 +18,7 @@ AS $function$
 DECLARE
   v_product_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR p_product_folder IS NULL THEN
+  IF auth.uid() IS NULL OR p_product_folder IS NULL OR p_object_name IS NULL THEN
     RETURN false;
   END IF;
 
@@ -45,6 +48,12 @@ BEGIN
       AND pr.amount_minor=o.total_minor
       AND pr.currency=o.currency
       AND p.id=v_product_id
+      AND EXISTS (
+        SELECT 1 FROM public.product_files f
+        WHERE f.product_id=p.id
+          AND f.bucket_id='takiya-product-files'
+          AND f.object_path=p_object_name
+      )
       AND p.delivery_type='digital_file'
       AND p.status='published'
       AND seller_profile.role='seller'
@@ -119,9 +128,24 @@ BEGIN
 END
 $function$;
 
-REVOKE ALL ON FUNCTION public.can_read_digital_product_file(text)
+CREATE POLICY takiyah_private_read ON storage.objects
+  FOR SELECT TO authenticated
+  USING (
+    bucket_id='takiya-product-files'
+    AND (
+      EXISTS (
+        SELECT 1 FROM public.products p
+        WHERE p.id::text=(storage.foldername(name))[1]
+          AND p.seller_id=(SELECT auth.uid())
+      )
+      OR public.is_admin()
+      OR public.can_read_digital_product_file((storage.foldername(name))[1],name)
+    )
+  );
+
+REVOKE ALL ON FUNCTION public.can_read_digital_product_file(text,text)
   FROM public,anon;
-GRANT EXECUTE ON FUNCTION public.can_read_digital_product_file(text)
+GRANT EXECUTE ON FUNCTION public.can_read_digital_product_file(text,text)
   TO authenticated,service_role;
 REVOKE ALL ON FUNCTION public.get_entitled_product_file(uuid)
   FROM public,anon;
