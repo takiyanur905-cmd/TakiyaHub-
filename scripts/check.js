@@ -41,6 +41,7 @@ const migrations = [
   'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
   'supabase/migrations/20261221081100_product_listing_live_object_guard.sql',
   'supabase/migrations/20261222000100_account_lifecycle_controls.sql',
+  'supabase/migrations/20261222000300_client_table_privilege_hardening.sql',
   'supabase/migrations/20261223000100_seller_product_client_write_grants.sql'
 ];
 const sql = migrations.map(file => {
@@ -67,6 +68,14 @@ if (!sql[1].includes('pg_advisory_xact_lock') ||
     !sql[1].includes("status='pending'") ||
     !sql[1].includes('A seller application is already pending review')) {
   console.error('The final seller application RPC replacement must preserve serialization and duplicate-pending protection.');
+  process.exit(1);
+}
+const clientPrivilegeMigration = sql[sql.length-2];
+if (!clientPrivilegeMigration.includes('revoke all on table public.profiles') ||
+    !clientPrivilegeMigration.includes('grant update (display_name, phone)') ||
+    !clientPrivilegeMigration.includes('revoke all on table public.orders, public.order_items') ||
+    !clientPrivilegeMigration.includes('grant select, insert, update on public.product_files')) {
+  console.error('Client table privileges must remain least-privilege and match the browser UI contract.');
   process.exit(1);
 }
 const productWriteGrants = sql[sql.length-1];
