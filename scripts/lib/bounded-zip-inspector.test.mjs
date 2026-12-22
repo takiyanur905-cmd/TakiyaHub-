@@ -482,3 +482,15 @@ test("accepts package XML with comments, processing instructions, CDATA and pred
   const result=await inspectZipContainer(archive,"docx");
   assert.equal(result.entries,3);
 });
+
+
+test("rejects malformed QName local-name starts", async()=>{
+  for (const badName of ["ns:1root", "ns:-root", "ns:.root"]) {
+    const archive=zip([
+      {name:"[Content_Types].xml",data:"<" + badName + "/>"},
+      {name:"_rels/.rels",data:"<Relationships/>"},
+      {name:"word/document.xml",data:"<document/>"},
+    ]);
+    await assert.rejects(()=>inspectZipContainer(archive,"docx"),/malformed XML name/);
+  }
+});
