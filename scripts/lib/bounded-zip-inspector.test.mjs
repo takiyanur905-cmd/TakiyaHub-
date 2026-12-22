@@ -23,13 +23,13 @@ function zip(items, opts={}) {
     const local=new Uint8Array(30+name.length+compressed.length);
     const lv=new DataView(local.buffer);
     put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,6,flags); put16(lv,8,method);
-    put32(lv,14,item.crc??crc); put32(lv,18,compressed.length); put32(lv,22,data.length);
+    put32(lv,14,item.crc??crc); put32(lv,18,compressed.length); put32(lv,22,item.declaredSize??data.length);
     put16(lv,26,name.length); local.set(name,30); local.set(compressed,30+name.length);
     locals.push(local);
     const central=new Uint8Array(46+name.length);
     const cv=new DataView(central.buffer);
     put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,8,flags); put16(cv,10,method);
-    put32(cv,16,item.crc??crc); put32(cv,20,compressed.length); put32(cv,24,data.length);
+    put32(cv,16,item.crc??crc); put32(cv,20,compressed.length); put32(cv,24,item.declaredSize??data.length);
     put16(cv,28,name.length); put32(cv,38,item.external??0); put32(cv,42,offset);
     central.set(name,46); centrals.push(central); offset+=local.length;
   }
@@ -185,6 +185,43 @@ test("rejects invalid or unbounded custom parser limits", async()=>{
       /invalid custom limits|unknown custom limit|invalid limit|invalid compression ratio/
     );
   }
+});
+
+
+
+async function deflateRaw(value) {
+  const stream = new Blob([encoder.encode(value)]).stream()
+    .pipeThrough(new CompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+test("accepts valid deflate entries without chunk-copy reconstruction", async()=>{
+  const items=[
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships></Relationships>"},
+    {name:"word/document.xml",data:"<document><body/></document>"},
+  ];
+  for (const item of items) {
+    item.method=8;
+    item.compressed=await deflateRaw(item.data);
+  }
+  const result=await inspectZipContainer(zip(items),"docx");
+  assert.equal(result.entries,3);
+});
+
+test("cancels deflate output immediately when it exceeds the declared size", async()=>{
+  const noisy=Array.from({length:4096},(_,i)=>String.fromCharCode(33+(i*73%90))).join("");
+  const compressed=await deflateRaw(noisy);
+  const archive=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships></Relationships>"},
+    {name:"word/document.xml",data:"<document/>"},
+    {name:"payload.bin",data:noisy,method:8,compressed,declaredSize:1},
+  ]);
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /decompressed entry exceeds declared or configured size/
+  );
 });
 
 test("rejects unsupported archive input types and package kinds", async()=>{
