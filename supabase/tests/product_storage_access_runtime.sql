@@ -253,7 +253,7 @@ begin
  if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
   raise exception 'Storage entitlement diagnostic: visible_objects=%, purchased_predicate=%, purchased_rpc_rows=%',
    (select count(*) from storage.objects where bucket_id='takiya-product-files'),
-   public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041','72000000-0000-0000-0000-000000000041/storage-a.pdf'),
+   public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041'),
    (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041'));
  end if;
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
