@@ -167,8 +167,12 @@ Deno.serve(async (req: Request) => {
       await ensureAuthUserSoftDeleted(
         () => admin.auth.admin.getUserById(request.user_id),
         () => admin.auth.admin.deleteUser(request.user_id, true),
+        () => !leaseLost,
       );
     } catch (error) {
+      if (error instanceof AccountDeletionLeaseLostError || leaseLost) {
+        return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+      }
       const message = error instanceof Error ? error.message : "Auth deletion must be retried";
       return Response.json({ error: message }, { status: 503, headers: cors });
     }
