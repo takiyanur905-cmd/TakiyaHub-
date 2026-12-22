@@ -4,7 +4,7 @@ Fail-closed operational checklist. A green CI run is not production approval.
 
 ## 0. Safety boundaries
 - Canonical primary Supabase project: `botosranvfrifjfudbtc`. Marketplace migrations 001–014 are already applied; never replay them.
-- Branch migrations 015–016 and the Main-schema refund lifecycle draft are not applied to Live.
+- Main migrations 015–017 are not applied to Live; this includes the private-object guards (015–016) and account lifecycle controls (017). The refund lifecycle remains a separate draft and is not approved for Live.
 - Legacy project `gfayftyjrbpxnajxtcve` is a different schema generation and is not a valid staging target. Do not reset, rename, or repurpose it.
 - No production DDL, deployment, Auth-user creation/email, paid resource, provider connection, real funds, refund completion, payout execution, or digital-file transfer without separate explicit approval.
 - Never expose a service-role key in browser code, `config.js`, chat, GitHub, or public logs.
@@ -24,7 +24,7 @@ Evidence recorded 2026-12-21:
 1. Obtain explicit approval and advance cost disclosure before creating or selecting a hosted staging resource.
 2. Verify project ref, region, plan, ownership, and non-production purpose.
 3. Take a recoverable staging backup and verify restore before applying migrations.
-4. Apply the exact reviewed active Marketplace migration chain from `supabase/migrations/` in filename order to the dedicated staging project. The active chain currently contains migrations 001–016; verify the exact branch inventory and CI release-gate output first.
+4. Apply the exact reviewed active Marketplace migration chain from `supabase/migrations/` in filename order to the dedicated staging project. Main currently contains migrations 001–017; verify the exact branch inventory, migration checksums, and CI release-gate output first.
 5. Exclude `supabase/legacy_migrations/`.
 6. Stop on the first error; do not continue against a partially migrated database.
 7. Verify migration history, schema, constraints, indexes, functions, grants, RLS policies, and private Storage buckets.
@@ -79,4 +79,4 @@ Create a full off-site database backup using an approved method and restore it i
 Until every applicable item has evidence, status is **NOT RELEASED**. Do not advertise payment readiness or accept real customer funds.
 
 ## 10. Canonical primary state (read-only inventory 2026-12-21)
-The canonical primary project is `botosranvfrifjfudbtc`; migrations 001–014 are applied and must not be replayed. Branch migrations 015–016 and the refund lifecycle draft are not applied to Live. The legacy project `gfayftyjrbpxnajxtcve` is incompatible as staging. See `supabase/ops/migration_inventory_blocker.md` for the point-in-time inventory. The primary project is on a Free plan; a full off-site backup/restore is not established. No production DDL or activation is authorized by this runbook.
+The canonical primary project is `botosranvfrifjfudbtc`; the last recorded inventory showed migrations 001–014 applied and they must not be replayed. Main migrations 015–017 are not applied to Live; the refund lifecycle remains a separate draft. The legacy project `gfayftyjrbpxnajxtcve` is incompatible as staging. See `supabase/ops/migration_inventory_blocker.md` for the point-in-time inventory. The primary project is on a Free plan; a full off-site backup/restore is not established. No production DDL or activation is authorized by this runbook.
