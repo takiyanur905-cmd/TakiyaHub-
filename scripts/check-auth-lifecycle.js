@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const app = fs.readFileSync('app.js', 'utf8');
 const config = fs.readFileSync('config.js', 'utf8');
 const core = fs.readFileSync('supabase/migrations/20261220000100_core_marketplace.sql', 'utf8');
+const profileGrants = fs.readFileSync('supabase/migrations/20261220001100_profiles_self_update_column_grants.sql', 'utf8');
 const failures = [];
 
 const required = [
@@ -13,6 +14,9 @@ const required = [
   [app.includes("event==='PASSWORD_RECOVERY'"), 'Auth state listener must enter password recovery mode'],
   [app.includes("db.auth.onAuthStateChange"), 'Auth state changes must refresh the visible session state'],
   [app.includes("db.auth.signOut()"), 'logout must call Supabase Auth signOut'],
+  [app.includes("db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',expectedUserId).select('id').maybeSingle()"), 'profile updates must be scoped to the authenticated user and limited to editable fields'],
+  [app.includes("select('display_name,phone,role,is_active')"), 'profile lifecycle must load the current phone and display name'],
+  [profileGrants.includes('grant update (display_name, phone) to authenticated') && !profileGrants.includes('grant update on table public.profiles to authenticated'), 'authenticated users may update only display_name and phone columns'],
   [app.includes("if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)"), 'app must fail closed when public Supabase config is absent'],
   [core.includes("references auth.users(id) on delete cascade") && core.includes("role public.account_role not null default 'customer'"), 'new Auth users must receive a customer profile by default'],
   [core.includes("insert into public.profiles(id, display_name)") && core.includes("new.raw_user_meta_data ->> 'display_name'"), 'profile trigger must create the profile from signup metadata']
@@ -41,4 +45,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Auth lifecycle source checks passed. Runtime email/session/recovery tests remain outstanding.');
+console.log('Auth lifecycle source checks passed. Browser tests mock Auth and profile writes; live email/session delivery remains unverified.');
