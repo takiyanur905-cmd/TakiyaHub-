@@ -117,6 +117,9 @@ Deno.serve(async (req: Request) => {
 
   let leaseLost = false;
   let heartbeatBusy = false;
+  let lastLeaseRenewalAt = Date.now();
+  const leaseIsHealthy = () =>
+    !leaseLost && Date.now() - lastLeaseRenewalAt < 120_000;
   const heartbeat = setInterval(async () => {
     if (heartbeatBusy || leaseLost) return;
     heartbeatBusy = true;
@@ -125,6 +128,7 @@ Deno.serve(async (req: Request) => {
         p_request_id: request.id, p_claim_token: claimToken,
       });
       if (renewed.error || renewed.data !== true) leaseLost = true;
+      else lastLeaseRenewalAt = Date.now();
     } catch {
       leaseLost = true;
     } finally {
@@ -138,6 +142,9 @@ Deno.serve(async (req: Request) => {
     });
     if (prepared.error || prepared.data !== request.user_id) {
       return Response.json({ error: prepared.error?.message || "Account anonymization failed" }, { status: 409, headers: cors });
+    }
+    if (!leaseIsHealthy()) {
+      return Response.json({ error: "Deletion worker lease could not be confirmed; retry is required" }, { status: 409, headers: cors });
     }
 
     // Enumerate only after the prepare transaction has deactivated the seller and
@@ -160,19 +167,19 @@ Deno.serve(async (req: Request) => {
       list.push(item.object_path); removals.set(item.bucket_id, list);
     }
     for (const [bucket, paths] of removals) {
-      if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+      if (!leaseIsHealthy()) return Response.json({ error: "Deletion worker lease could not be confirmed; retry is required" }, { status: 409, headers: cors });
       if (paths.length) {
         const removed = await admin.storage.from(bucket).remove(paths);
         if (removed.error) return Response.json({ error: "Private file cleanup failed; retry the same request" }, { status: 503, headers: cors });
       }
     }
 
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+    if (!leaseIsHealthy()) return Response.json({ error: "Deletion worker lease could not be confirmed; retry is required" }, { status: 409, headers: cors });
     const existing = await admin.auth.admin.getUserById(request.user_id);
     // The Auth lookup is asynchronous; re-check lease ownership before the
     // destructive Auth delete. An empty successful lookup is ambiguous, not proof
     // that the Auth identity is already absent.
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+    if (!leaseIsHealthy()) return Response.json({ error: "Deletion worker lease could not be confirmed; retry is required" }, { status: 409, headers: cors });
     if (!existing.error && !existing.data?.user) {
       return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
     }
@@ -190,7 +197,7 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "Could not verify Auth deletion state; retry is required" }, { status: 503, headers: cors });
     }
 
-    if (leaseLost) return Response.json({ error: "Deletion worker lease was lost; retry is required" }, { status: 409, headers: cors });
+    if (!leaseIsHealthy()) return Response.json({ error: "Deletion worker lease could not be confirmed; retry is required" }, { status: 409, headers: cors });
     const completed = await admin.rpc("complete_account_deletion", {
       p_request_id: request.id, p_claim_token: claimToken,
     });
