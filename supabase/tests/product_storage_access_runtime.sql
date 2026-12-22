@@ -247,7 +247,7 @@ reset role;
 -- Only the paying customer receives the digital object entitlement.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000005',false);
 do $buyer_entitlement$
 begin
  if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
