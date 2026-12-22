@@ -63,3 +63,32 @@ Project ref: sgtxegownblxckdxlmbs.
 ## Interpretation and next action
 
 The selected project's schema is not empty: its 16 recorded migrations and 14 Marketplace tables show a substantial schema is present. However, exact migration version values do not match the current repository filename versions, and account lifecycle migration is absent. This is a migration-history reconciliation blocker, not permission to apply or replay migrations. Preserve the current database and its migration table. Prepare a read-only crosswalk by comparing the SQL definitions and catalog state; stop on any divergence. No DDL, migration, Auth identity, email, Storage object, or data mutation was performed.
+
+## Revision 1 — exact applied SQL crosswalk (read-only, 2026-12-22)
+
+The selected project's migration-history table was inspected directly. Its columns include `version`, `statements`, `name`, `created_by`, `idempotency_key`, and `rollback`. For each of the 16 applied migration rows, the stored `statements` array contains one SQL statement. The MD5 of that stored SQL text was compared with the exact current repository migration file content (UTF-8 text); all 16 hashes and character lengths match exactly.
+
+| Hosted history version | Migration name | Repository migration file | SQL MD5 match |
+|---|---|---|---|
+| 20261221230508 | core_marketplace | 20261220000100_core_marketplace.sql | exact |
+| 20261221230510 | security_hardening | 20261220000200_security_hardening.sql | exact |
+| 20261221230512 | orders_delivery_ledger | 20261220000300_orders_delivery_ledger.sql | exact |
+| 20261221230514 | admin_order_operations | 20261220000400_admin_order_operations.sql | exact |
+| 20261221230516 | seller_order_view | 20261220000500_seller_order_view.sql | exact |
+| 20261221230518 | admin_bootstrap_guard | 20261220000600_admin_bootstrap_guard.sql | exact |
+| 20261221230520 | storage_object_approval_guard | 20261220000700_storage_object_approval_guard.sql | exact |
+| 20261221230522 | seller_payable_summary | 20261220000800_seller_payable_summary.sql | exact |
+| 20261221230524 | seller_payout_requests | 20261220000900_seller_payout_requests.sql | exact |
+| 20261221230534 | seller_payout_maker_checker | 20261220001000_seller_payout_maker_checker.sql | exact |
+| 20261221230536 | profiles_self_update_column_grants | 20261220001100_profiles_self_update_column_grants.sql | exact |
+| 20261221230538 | seller_application_legal_documents | 20261220001200_seller_application_legal_documents.sql | exact |
+| 20261221230542 | seller_net_payable_accounting | 20261221080816_seller_net_payable_accounting.sql | exact |
+| 20261221230544 | product_storage_mime_allowlist | 20261221080926_product_storage_mime_allowlist.sql | exact |
+| 20261221230546 | seller_application_live_object_guard | 20261221081000_seller_application_live_object_guard.sql | exact |
+| 20261221230549 | product_listing_live_object_guard | 20261221081100_product_listing_live_object_guard.sql | exact |
+
+**Result:** the differing hosted version strings are a version-label discrepancy, not evidence of different SQL for these 16 migrations. Exact stored SQL text matches the corresponding repository file for all 16/16 rows. Do not rewrite or repair the hosted version values; the crosswalk is sufficient to identify the already-applied files and avoid replaying them.
+
+**Remaining migration gap:** the repository's `20261222000100_account_lifecycle_controls.sql` has no corresponding applied history row. It remains unapplied on this project. This finding is not authorization to apply it. Review its dependencies, compatibility with the selected live schema, backup/restore evidence, and a separate non-production test before any release decision.
+
+The crosswalk was read-only. No migration, DDL, history-table update, data, Auth, Storage, deployment, payment, refund, or payout mutation was performed.
