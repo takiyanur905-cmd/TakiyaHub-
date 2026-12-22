@@ -24,7 +24,7 @@ begin
   if exists (
     select 1
       from public.orders o
-     where o.status='paid'
+     where o.status in ('paid','processing','completed','refunded')
        and (
          not exists (
            select 1 from public.payment_records pr
@@ -66,7 +66,7 @@ update public.order_items oi
    set seller_net_minor=oi.line_total_minor
   from public.orders o
  where o.id=oi.order_id
-   and o.status='paid'
+   and o.status in ('paid','processing','completed','refunded')
    and oi.seller_net_minor is null;
 
 create or replace function public.guard_order_item_seller_net_snapshot()
