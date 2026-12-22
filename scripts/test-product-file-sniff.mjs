@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLOWED, MAX_BYTES, sniff } from '../supabase/functions/validate-product-file/validation.mjs';
+import { ALLOWED, MAX_BYTES, readBodyBounded, sniff } from '../supabase/functions/validate-product-file/validation.mjs';
 
 const bytes = (...values) => new Uint8Array(values);
 test('supported binary signatures are identified', () => {
@@ -40,4 +40,39 @@ test('size ceiling is 50 MiB and invalid input types fail closed', () => {
   assert.equal(MAX_BYTES, 50 * 1024 * 1024);
   assert.equal(sniff('not bytes', 'text/plain'), null);
   assert.equal(sniff(bytes(0x25,0x50,0x44,0x46,0x2d), null), null);
+});
+
+test('bounded request reader accepts valid UTF-8 within limit', async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{"product_id":'));
+      controller.enqueue(new TextEncoder().encode('"abc"}'));
+      controller.close();
+    },
+  });
+  assert.equal(await readBodyBounded(stream, 64), '{"product_id":"abc"}');
+});
+
+test('bounded request reader cancels oversized streams before buffering further chunks', async () => {
+  let cancelled = false;
+  let pulls = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      controller.enqueue(new Uint8Array(8));
+      if (pulls > 2) controller.close();
+    },
+    cancel() { cancelled = true; },
+  });
+  await assert.rejects(readBodyBounded(stream, 10), /Request body too large/);
+  assert.equal(cancelled, true);
+  assert.equal(pulls, 2);
+});
+
+test('bounded request reader rejects invalid UTF-8 and invalid limits', async () => {
+  const invalid = new ReadableStream({
+    start(controller) { controller.enqueue(bytes(0xff)); controller.close(); },
+  });
+  await assert.rejects(readBodyBounded(invalid, 8), /encoded data|UTF-8/i);
+  await assert.rejects(readBodyBounded(new ReadableStream(), -1), /byte limit/);
 });
