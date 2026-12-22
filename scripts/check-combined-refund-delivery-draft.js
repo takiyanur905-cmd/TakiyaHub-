@@ -29,9 +29,9 @@ requireText("coalesce(auth.jwt()->>'role','') is distinct from 'service_role'", 
 if (sql.includes("current_setting('request.jwt.claim.role'")) failures.push('Avoid deprecated/manual request JWT claim setting for backend role authorization');
 requireText('delivery_type_snapshot=\'unknown\'', 'Unknown historic delivery must remain ineligible');
 requireText("values(v_customer,'pending_payment','BDT',v_subtotal::bigint,0,v_subtotal::bigint)", 'Checkout must preserve the approved zero-commission contract');
-requireText('sum((oi.seller_net_minor::numeric*rri.amount_minor::numeric', 'Item-level Seller NET reversal must use immutable item Seller NET snapshots');
+requireText('round(oi.seller_net_minor::numeric*rri.amount_minor::numeric', 'Item-level Seller NET reversal must use immutable item Seller NET snapshots and nearest-paisa rounding');
 requireText('oi.seller_net_minor is null', 'Refund reversal must fail closed when the item Seller NET snapshot is missing');
-requireText('Proportional Seller NET reversal is not an exact minor-unit amount', 'Fractional minor-unit Seller NET reversals must fail closed without an approved rounding policy');
+requireText('round(oi.seller_net_minor::numeric*rri.amount_minor::numeric', 'Fractional minor-unit Seller NET reversals must use the approved nearest-paisa rounding policy');
 requireText('group by rri.seller_id', 'Item-level Seller NET reversal must preserve separate seller balances');
 requireText('oi.delivery_type_snapshot<>rri.delivery_type_snapshot', 'Admin review must revalidate immutable delivery-type snapshots');
 requireText('rri.eligibility_class<>v_refund.review_class', 'Admin review must revalidate each allocation eligibility class');
