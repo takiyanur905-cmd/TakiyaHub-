@@ -34,7 +34,7 @@ insert into customer_b_order
 select public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000001","quantity":1}]'::jsonb);
 reset role;
 
--- Customer A sees only their own profile, orders and order lines; payment rows remain admin-only.
+-- Customer A sees only their own profile, orders, order lines, and their own safe payment fields.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
@@ -48,8 +48,12 @@ do $$ begin
  if (select count(*) from public.order_items)<>3 then
    raise exception 'customer order-item RLS does not match owned orders';
  end if;
- if (select count(*) from public.payment_records)<>0 then
-   raise exception 'customer can read private payment records';
+ if (select count(id) from public.payment_records)<>1
+    or (select count(id) from public.payment_records where order_id not in (select id from public.orders))<>0 then
+   raise exception 'customer cannot read own payment or can read another customer payment';
+ end if;
+ if has_column_privilege('authenticated','public.payment_records','provider_reference','select') then
+   raise exception 'customer can read private payment provider reference';
  end if;
  begin
   update public.profiles set role='admin'::public.account_role
@@ -91,6 +95,9 @@ do $$ begin
  end if;
  if (select count(*) from public.profiles)<>1 then
    raise exception 'customer B can read another customer profile';
+ end if;
+ if (select count(id) from public.payment_records)<>0 then
+   raise exception 'customer B can read Customer A payment records';
  end if;
 end $$;
 reset role;

@@ -8,7 +8,7 @@ revoke all on table public.profiles from public, anon, authenticated;
 grant select on table public.profiles to authenticated;
 grant update (display_name, phone) on table public.profiles to authenticated;
 
--- Payment records are admin-readable through the existing admin-only RLS policy; never anonymous or client-writable.
+-- Payment records are readable only to Admins and the customer owning the related order; never anonymous or client-writable.
 revoke all on table public.payment_records from public, anon, authenticated;
 -- The customer refund panel reads only these fields for the customer's own orders.
 -- Keep provider references and other internal payment metadata unavailable to clients.
