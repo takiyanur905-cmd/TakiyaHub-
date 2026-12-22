@@ -1,16 +1,26 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";\nimport { inspectZipContainer } from "../_shared/bounded-zip-inspector.mjs";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { inspectZipContainer } from "../_shared/bounded-zip-inspector.mjs";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const ALLOWED = new Set([
   "application/pdf", "image/jpeg", "image/png", "image/webp",
-  "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",\n  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",\n  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",\n  "application/vnd.openxmlformats-officedocument.presentationml.presentation",\n  "application/epub+zip",
+  "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/epub+zip",
 ]);
 
 function starts(b: Uint8Array, values: number[]) {
   return values.every((v, i) => b[i] === v);
 }
 function sniff(bytes: Uint8Array, declared: string): string | null {
-  if (starts(bytes, [0x25,0x50,0x44,0x46,0x2d])) return "application/pdf";\n  if (bytes.length >= 4 && starts(bytes, [0x50,0x4b,0x03,0x04]) &&\n      ["application/vnd.openxmlformats-officedocument.wordprocessingml.document",\n       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",\n       "application/vnd.openxmlformats-officedocument.presentationml.presentation",\n       "application/epub+zip"].includes(declared)) return declared;
+  if (starts(bytes, [0x25,0x50,0x44,0x46,0x2d])) return "application/pdf";
+  if (bytes.length >= 4 && starts(bytes, [0x50,0x4b,0x03,0x04]) &&
+      ["application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+       "application/epub+zip"].includes(declared)) return declared;
   if (starts(bytes, [0xff,0xd8,0xff])) return "image/jpeg";
   if (starts(bytes, [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) return "image/png";
   if (bytes.length >= 12 && starts(bytes,[0x52,0x49,0x46,0x46]) &&
@@ -27,8 +37,7 @@ function sniff(bytes: Uint8Array, declared: string): string | null {
       return declared;
     } catch { return null; }
   }
-  // ZIP-based office/EPUB containers require archive-entry inspection; fail closed
-  // rather than trusting a PK signature or the browser-supplied MIME type.
+  // Other archive/container formats remain unsupported.
   return null;
 }
 
@@ -156,6 +165,18 @@ Deno.serve(async (req) => {
   const detected = sniff(bytes, file.mime_type);
   if (!detected || !ALLOWED.has(detected) || detected !== file.mime_type) {
     return response(req, "File content does not match a supported safe format", 422, allowedOrigin);
+  }
+
+  const archiveKind = detected === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "docx" :
+    detected === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ? "xlsx" :
+    detected === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ? "pptx" :
+    detected === "application/epub+zip" ? "epub" : null;
+  if (archiveKind) {
+    try {
+      await inspectZipContainer(bytes, archiveKind);
+    } catch {
+      return response(req, "ZIP package failed bounded structural and format validation", 422, allowedOrigin);
+    }
   }
 
   const digest = await crypto.subtle.digest("SHA-256", bytes);
