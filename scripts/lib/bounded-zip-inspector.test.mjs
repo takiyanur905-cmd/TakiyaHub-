@@ -276,6 +276,9 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     "<document attr='unterminated></document>",
     "<document attr='one' attr='two'/>",
     "<document>&undeclared;</document>",
+    "<document>&#xFFFE;</document>",
+    "<document>&#65535;</document>",
+    "<document>" + String.fromCharCode(0xfffe) + "</document>",
     "<document>text</document>trailing",
     "<document><!-- invalid -- comment --></document>",
     "<document><![CDATA[unterminated</document>",
@@ -288,7 +291,7 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     ]);
     await assert.rejects(
       ()=>inspectZipContainer(archive,"docx"),
-      /malformed|mismatched|multiple XML root|unquoted|unterminated XML attribute|invalid less-than in XML attribute|duplicate XML attribute|undeclared XML entity|text outside|CDATA|incomplete XML/
+      /malformed|mismatched|multiple XML root|unquoted|unterminated XML attribute|invalid less-than in XML attribute|duplicate XML attribute|undeclared XML entity|invalid XML character|text outside|CDATA|incomplete XML/
     );
   }
 });
