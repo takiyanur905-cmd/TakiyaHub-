@@ -1,4 +1,5 @@
 import {
+  AccountDeletionLeaseLostError,
   isAlreadyAbsentAuthUserError,
   removeAccountStorageFiles,
 } from "./cleanup.ts";
@@ -56,5 +57,33 @@ Deno.test("Auth deletion treats only explicit missing-user responses as idempote
     if (isAlreadyAbsentAuthUserError(error) !== expected) {
       throw new Error(`Unexpected classification for ${JSON.stringify(error)}`);
     }
+  }
+});
+
+
+Deno.test("Storage cleanup stops before the next bucket when the worker lease is lost", async () => {
+  const files = [
+    { bucket_id: "private-a", object_path: "seller-a/one.pdf" },
+    { bucket_id: "private-b", object_path: "seller-a/two.pdf" },
+  ];
+  const calls: string[] = [];
+  let leaseOwned = true;
+
+  let leaseError: unknown;
+  try {
+    await removeAccountStorageFiles(files, async (bucket, paths) => {
+      calls.push(`${bucket}:${paths.join(",")}`);
+      leaseOwned = false;
+      return { error: null };
+    }, () => leaseOwned);
+  } catch (error) {
+    leaseError = error;
+  }
+
+  if (!(leaseError instanceof AccountDeletionLeaseLostError)) {
+    throw new Error("Expected explicit lost-lease result");
+  }
+  if (calls.join("|") !== "private-a:seller-a/one.pdf") {
+    throw new Error(`Cleanup continued after lease loss: ${calls.join("|")}`);
   }
 });
