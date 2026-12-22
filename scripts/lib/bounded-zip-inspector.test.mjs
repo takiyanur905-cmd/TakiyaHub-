@@ -415,6 +415,19 @@ test("rejects malformed or non-well-formed package XML", async()=>{
   }
 });
 
+test("rejects XML nesting deeper than the fixed parser limit", async()=>{
+  const tooDeep = "<document>" + "<node>".repeat(256) + "</node>".repeat(256) + "</document>";
+  const archive=zip([
+    {name:"[Content_Types].xml",data:'<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},
+    {name:"word/document.xml",data:tooDeep},
+  ]);
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /XML nesting depth exceeds limit/
+  );
+});
+
 test("accepts valid XML 1.0 declarations and processing instructions", async()=>{
   const archive=zip([
     {name:"[Content_Types].xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
