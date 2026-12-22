@@ -1,13 +1,15 @@
-# TakiyaHub live Marketplace schema and migration reconciliation
+# TakiyaHub historical Marketplace schema inventory and migration blocker
 
-**Status: Last recorded canonical primary inventory showed Marketplace migrations 001–014 applied. Main migrations 015–017 (private-object guards and account lifecycle controls) and the newer refund lifecycle draft are not applied to Live. No production DDL is authorized by this document.**
+> **Historical scope correction (2026-12-22):** This inventory describes project `botosranvfrifjfudbtc` as inspected on 2026-12-21. It does not describe the project currently selected by Main browser configuration, `sgtxegownblxckdxlmbs`. Do not treat this file as the selected project's schema or migration history. See `docs/CANONICAL_PROJECT_RECONCILIATION_2026-12-22.md`.
 
-## Canonical project identity
+**Status: The 2026-12-21 inventory recorded Marketplace migrations 001–014 applied to the historical project below. Main migrations 015–017 and the newer refund lifecycle draft were not applied to that project at the time. No production DDL is authorized by this document.**
+
+## Historical project identity (inventory target)
 - Project: TakiyaHub
 - Project ref: `botosranvfrifjfudbtc`
 - Inventory date: 2026-12-21
-- This is the canonical Marketplace primary project, separate from Takiya Win.
-- Legacy project ref: `gfayftyjrbpxnajxtcve`; it contains a different schema generation and is not a valid staging target.
+- This historical project is separate from Takiya Win.
+- Other legacy project ref: `gfayftyjrbpxnajxtcve`; it contains a different schema generation and is not a valid staging target.
 
 ## Applied migration history
 The canonical primary project's migration history contains Marketplace migrations 001–014, including:
