@@ -1,5 +1,6 @@
 import {
   AccountDeletionLeaseLostError,
+  ensureAuthUserSoftDeleted,
   isAlreadyAbsentAuthUserError,
   removeAccountStorageFiles,
 } from "./cleanup.ts";
@@ -60,7 +61,6 @@ Deno.test("Auth deletion treats only explicit missing-user responses as idempote
   }
 });
 
-
 Deno.test("Storage cleanup stops before the next bucket when the worker lease is lost", async () => {
   const files = [
     { bucket_id: "private-a", object_path: "seller-a/one.pdf" },
@@ -86,4 +86,42 @@ Deno.test("Storage cleanup stops before the next bucket when the worker lease is
   if (calls.join("|") !== "private-a:seller-a/one.pdf") {
     throw new Error(`Cleanup continued after lease loss: ${calls.join("|")}`);
   }
+});
+
+Deno.test("Auth lookup failure fails closed and never attempts deletion", async () => {
+  let deleteCalls = 0;
+  let failed = false;
+  try {
+    await ensureAuthUserSoftDeleted(
+      async () => ({ data: null, error: { status: 500, message: "Auth unavailable" } }),
+      async () => { deleteCalls++; return { error: null }; },
+    );
+  } catch { failed = true; }
+  if (!failed || deleteCalls !== 0) throw new Error("Auth lookup failure did not fail closed");
+});
+
+Deno.test("Auth deletion failure remains retryable; already absent user is idempotent", async () => {
+  let deleteCalls = 0;
+  let failed = false;
+  try {
+    await ensureAuthUserSoftDeleted(
+      async () => ({ data: { user: { deleted_at: null } }, error: null }),
+      async () => { deleteCalls++; return { error: { status: 503, message: "Auth outage" } }; },
+    );
+  } catch { failed = true; }
+  if (!failed || deleteCalls !== 1) throw new Error("Auth deletion failure was not surfaced");
+
+  await ensureAuthUserSoftDeleted(
+    async () => ({ data: null, error: { status: 404, message: "User not found" } }),
+    async () => { throw new Error("Delete must not run for an absent user"); },
+  );
+});
+
+Deno.test("Previously soft-deleted Auth user does not receive a second delete call", async () => {
+  let deleteCalls = 0;
+  await ensureAuthUserSoftDeleted(
+    async () => ({ data: { user: { deleted_at: "2026-12-22T00:00:00Z" } }, error: null }),
+    async () => { deleteCalls++; return { error: null }; },
+  );
+  if (deleteCalls !== 0) throw new Error("Already soft-deleted Auth user was deleted again");
 });
