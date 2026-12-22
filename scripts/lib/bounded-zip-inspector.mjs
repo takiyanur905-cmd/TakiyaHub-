@@ -31,6 +31,36 @@ function safePath(name) {
   if (name.normalize("NFC") !== name) fail("non-canonical Unicode path");
   return name;
 }
+function validatePathTopology(records) {
+  // Prevent extraction ambiguity across file/directory names and platforms
+  // with case-insensitive path resolution (for example, "a" plus "a/b").
+  const nodes = new Map();
+  for (const record of records) {
+    const directory = record.name.endsWith("/");
+    const parts = record.name.split("/");
+    if (directory) parts.pop();
+    if (!parts.length || parts.some(part => !part)) fail("empty ZIP path component");
+    if (directory && record.size !== 0) fail("directory entry contains file data");
+    let original = "";
+    let folded = "";
+    for (let i = 0; i < parts.length; i++) {
+      original = original ? `${original}/${parts[i]}` : parts[i];
+      const keyPart = parts[i].toLocaleLowerCase("en-US");
+      folded = folded ? `${folded}/${keyPart}` : keyPart;
+      const final = i === parts.length - 1;
+      const kind = final && !directory ? "file" : "directory";
+      const previous = nodes.get(folded);
+      if (previous && previous.original !== original) {
+        fail("case-colliding ZIP path component");
+      }
+      if (previous && previous.kind !== kind) {
+        fail("file and directory ZIP paths conflict");
+      }
+      if (!previous) nodes.set(folded, { original, kind });
+    }
+  }
+}
+
 async function inflateRaw(bytes, expectedSize, maxEntryBytes) {
   if (typeof DecompressionStream !== "function") fail("deflate decompressor unavailable");
   if (!Number.isSafeInteger(expectedSize) || expectedSize < 0 || expectedSize > maxEntryBytes) {
@@ -336,6 +366,7 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     pos = end;
   }
   if (pos !== eocd) fail("central-directory entry count or size mismatch");
+  validatePathTopology(records);
 
   const ranges = [];
   for (const r of records) {
