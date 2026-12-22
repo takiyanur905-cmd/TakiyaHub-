@@ -40,7 +40,8 @@ const migrations = [
   'supabase/migrations/20261221080926_product_storage_mime_allowlist.sql',
   'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
   'supabase/migrations/20261221081100_product_listing_live_object_guard.sql',
-  'supabase/migrations/20261222000100_account_lifecycle_controls.sql'
+  'supabase/migrations/20261222000100_account_lifecycle_controls.sql',
+  'supabase/migrations/20261223000100_seller_product_client_write_grants.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -66,6 +67,15 @@ if (!sql[1].includes('pg_advisory_xact_lock') ||
     !sql[1].includes("status='pending'") ||
     !sql[1].includes('A seller application is already pending review')) {
   console.error('The final seller application RPC replacement must preserve serialization and duplicate-pending protection.');
+  process.exit(1);
+}
+const productWriteGrants = sql[sql.length-1];
+if (!productWriteGrants.includes('grant insert (') ||
+    !productWriteGrants.includes('grant update (') ||
+    !productWriteGrants.includes('on table public.products to authenticated') ||
+    !productWriteGrants.includes('products_seller_insert') ||
+    !productWriteGrants.includes('products_seller_update')) {
+  console.error('Seller listing writes must use explicit column grants while retaining owner/status RLS policies.');
   process.exit(1);
 }
 const publishedReadPolicy = sql[0].slice(
