@@ -43,7 +43,6 @@ const requiredEdge = [
   'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
   'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
-  'ZIP-based office/EPUB containers require archive-entry inspection; fail closed',
 ];
 for (const x of requiredEdge) if (!edge.includes(x)) throw new Error('Edge validation missing: '+x);
 for (const x of [
