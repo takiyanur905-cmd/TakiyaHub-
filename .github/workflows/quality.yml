@@ -203,10 +203,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Apply product submission INSERT grant draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/product_submission_insert_acl_2026-12-22.sql
       - name: Run Main-schema adversarial JWT/RLS/RPC runtime tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_core_rls_rpc_runtime.sql
+      - name: Run direct product submission ACL and RLS tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_submission_direct_insert_runtime.sql
       - name: Run two-session profile-state concurrency regressions
         run: bash scripts/test-profile-state-concurrency.sh
       - name: Run account lifecycle RLS and workflow runtime tests
