@@ -12,7 +12,7 @@
 - Password recovery uses `updateUser({ password })`.
 - Logout calls `signOut()`.
 - The app stops before creating a Supabase client if URL or public anon/publishable key is absent.
-- The browser config currently has both values empty and contains no service-role credential.
+- The default branch browser config was found pointing to a different Supabase project than the connected canonical TakiyaHub project. The current-main follow-up updates it to the canonical project URL and its public publishable key; no service-role credential is included.
 - The core migration creates a profile on Auth signup; role defaults to `customer`. The profile trigger uses signup display-name metadata.
 
 ## Static regression protection
@@ -32,4 +32,4 @@
 
 ## Release boundary
 
-The canonical marketplace schema has not been selected/applied to either live Supabase project and frontend config intentionally remains blank. Do not populate config or perform browser tests against the legacy primary or incompatible staging schema. No credentials, OTPs, recovery links, or tokens should be shared in chat.
+The canonical TakiyaHub Supabase project is selected for the public browser configuration. Updating `config.js` does not apply migrations or prove hosted Auth, email, Storage, or deployed-domain readiness. Complete isolated Auth and Storage integration checks before enabling user-facing account lifecycle or digital delivery features. No credentials, OTPs, recovery links, or tokens should be shared in chat.
