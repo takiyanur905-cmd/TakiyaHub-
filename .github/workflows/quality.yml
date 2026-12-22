@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, fix/seller-payable-net-earnings]
   pull_request:
-    branches: [main]
+    branches: [main, fix/connect-canonical-takiyahub-supabase]
 jobs:
   static-checks:
     runs-on: ubuntu-latest
