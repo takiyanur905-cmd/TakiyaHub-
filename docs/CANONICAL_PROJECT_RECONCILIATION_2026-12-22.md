@@ -77,3 +77,10 @@ A read-only comparison was performed against the selected project sgtxegownblxck
 - Therefore the historical 16-migration crosswalk is reconciled at SQL-body level, but account lifecycle/worker deployment remains blocked pending a separately reviewed forward migration and a safe, approved release plan.
 
 This was a read-only inspection. No DDL, migration, Auth identity, email, Storage object, deployment, or live data was changed.
+
+
+## Worker lease migration candidate — 2026-12-22
+
+The repository now contains a forward migration candidate at supabase/migrations/20261222000200_account_deletion_worker_lease.sql. It follows the existing account lifecycle migration 20261222000100_account_lifecycle_controls.sql and is included in the reviewed migration inventory and disposable full-schema CI sequence. The old ops/drafts copy is explicitly marked superseded and is no longer applied by CI.
+
+This does not change the selected hosted project: its current migration history still ends at the 16 previously cross-checked migrations. The account lifecycle base migration and worker lease migration remain unapplied there. Do not deploy the Edge Function or apply either migration until independent review, backup/restore evidence, and explicit release approval are complete.
