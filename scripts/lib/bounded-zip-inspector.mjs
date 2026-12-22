@@ -75,7 +75,7 @@ function requireNoExternalRelationships(xml) {
   // External relationships are forbidden. Reject TargetMode attributes
   // altogether so entity references, mixed relationships, or unusual casing
   // cannot disguise an external target from this bounded lexical check.
-  if (/<(?:[A-Za-z_][\\w.-]*:)?Relationship\\b[^>]*\\bTargetMode\\s*=/i.test(xml)) {
+  if (/<(?:[A-Za-z_][\w.-]*:)?Relationship\b[^>]*\bTargetMode\s*=/i.test(xml)) {
     fail("external package relationship is forbidden");
   }
 }
