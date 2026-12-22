@@ -26,7 +26,7 @@ async function refresh(){
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
  $('accountActivity').classList.add('hidden');
- if(user){const r=await db.from('profiles').select('display_name,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়'); $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
+ if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||''; $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
 }
 async function loadAccountActivity(){
@@ -211,6 +211,14 @@ async function loadMoreCatalog(){
 
 }
 
+async function saveProfile(){
+ if(!user||!profile){say('profileMsg','প্রোফাইল সম্পাদনার জন্য লগইন করুন।');return;}
+ const displayName=$('profileDisplayName').value.trim(),phone=$('profilePhone').value.trim();
+ if(displayName.length<2||displayName.length>100||phone.length>30){say('profileMsg','নাম ২–১০০ অক্ষরের এবং ফোন নম্বর সর্বোচ্চ ৩০ অক্ষরের দিন।');return;}
+ const {error}=await db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',user.id);
+ say('profileMsg',error?'প্রোফাইল সংরক্ষণ হয়নি: '+error.message:'প্রোফাইল সংরক্ষিত হয়েছে।');
+ if(!error){profile.display_name=displayName;profile.phone=phone||null;$('profileText').textContent=displayName+' · ভূমিকা: '+(profile.role||'customer')+' · '+(profile.is_active?'সক্রিয়':'নিষ্ক্রিয়');}
+}
 async function completePasswordRecovery(){
  const password=$('newPassword').value;
  if(password.length<8){say('recoveryMsg','নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
@@ -467,6 +475,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.payout){const id=b.dataset.payout,action=b.dataset.action;if(action==='mark_paid'&&!PAYOUT_SETTLEMENT_ENABLED){say('adminMsg','দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও Release Gate যাচাই না হওয়া পর্যন্ত পেআউট settlement বন্ধ আছে।');return;}const {error}=await db.rpc('admin_review_seller_payout',{p_request_id:id,p_action:action,p_admin_note:$('payout-note-'+id)?.value.trim()||null,p_transfer_reference:$('transfer-ref-'+id)?.value.trim()||null});say('adminMsg',error?'পেআউট আপডেট হয়নি: '+error.message:(action==='mark_paid'?'বাহ্যিক ট্রান্সফার রেফারেন্সসহ পেআউট হিসাব পোস্ট হয়েছে।':'পেআউট অনুরোধ আপডেট হয়েছে।'));return loadQueues();}
  if(b.id==='adminUsersSearchBtn')return loadAdminUsers(false);
  if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
+ if(b.id==='saveProfileBtn')return saveProfile();
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
