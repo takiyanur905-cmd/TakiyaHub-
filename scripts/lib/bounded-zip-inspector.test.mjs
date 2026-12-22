@@ -659,7 +659,7 @@ test("validates XML namespace bindings and expanded attribute names", async () =
     ]);
     await assert.rejects(
       () => inspectZipContainer(archive,"docx"),
-      /namespace|duplicate expanded XML attribute/
+      /namespace|duplicate expanded XML attribute|xmlns prefix is forbidden/
     );
   }
 });
