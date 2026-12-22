@@ -42,8 +42,8 @@ const unreviewed = actual.filter(name => unreviewedCandidates.has(name));
 
 const malformedSql = actual.filter(name => {
   const sql = fs.readFileSync(migrationDir + '/' + name, 'utf8');
-  const quoteCount = (sql.match(/\\$\\$/g) || []).length;
-  return quoteCount % 2 !== 0 || /^as \\$$/m.test(sql) || /^end \\$;$/m.test(sql);
+  const quoteCount = sql.split('$$').length - 1;
+  return quoteCount % 2 !== 0 || /^as \$$/m.test(sql) || /^end \$;$/m.test(sql);
 });
 
 if (missing.length || extra.length || unreviewed.length || malformedSql.length) {
