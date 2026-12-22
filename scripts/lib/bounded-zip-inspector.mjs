@@ -129,9 +129,9 @@ function assertWellFormedXml(xml) {
     if (end < 0 || end - i > 16) fail("malformed XML entity reference");
     const token = xml.slice(i + 1, end);
     if (!["amp", "lt", "gt", "apos", "quot"].includes(token)) {
-      const numeric = /^#(?:[0-9]+|x[0-9a-f]+)$/i.test(token);
+      const numeric = /^#(?:[0-9]+|x[0-9a-fA-F]+)$/.test(token);
       if (!numeric) fail("undeclared XML entity reference");
-      const hex = token[1]?.toLowerCase() === "x";
+      const hex = token[1] === "x";
       const point = Number.parseInt(token.slice(hex ? 2 : 1), hex ? 16 : 10);
       if (!Number.isInteger(point) || point === 0 || point > 0x10ffff ||
           (point >= 0xd800 && point <= 0xdfff) || point === 0xfffe || point === 0xffff ||
