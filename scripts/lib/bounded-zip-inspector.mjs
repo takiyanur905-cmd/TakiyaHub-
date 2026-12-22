@@ -210,7 +210,14 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     r.dataStart = dataStart;
   }
   ranges.sort((a,b) => a[0]-b[0]);
-  for (let i=1;i<ranges.length;i++) if (ranges[i][0] < ranges[i-1][1]) fail("overlapping local entries");
+  // Accept only a canonical contiguous local-record region. Unreferenced
+  // prefixes, gaps, and hidden records are rejected rather than ignored.
+  if (!ranges.length || ranges[0][0] !== 0) fail("unreferenced data before local entries");
+  for (let i=1;i<ranges.length;i++) {
+    if (ranges[i][0] < ranges[i-1][1]) fail("overlapping local entries");
+    if (ranges[i][0] !== ranges[i-1][1]) fail("unreferenced data between local entries");
+  }
+  if (ranges[ranges.length-1][1] !== cdOffset) fail("unreferenced data before central directory");
 
   const entries = new Map(), methodByName = new Map();
   for (const r of records) {
