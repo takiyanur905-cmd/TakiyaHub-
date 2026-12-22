@@ -1,29 +1,29 @@
 # TakiyaHub live Marketplace schema and migration reconciliation
 
-**Status: Canonical primary project has Marketplace migrations 001–014 applied. Branch migrations 015–016 and the newer refund lifecycle draft are not applied to Live. No production DDL is authorized by this document.**
+**Status: Historical inventory only; not a valid current-project migration baseline.** The 2026-12-21 inventory below references project `botosranvfrifjfudbtc`, which was not present in the connected TakiyaHub organization inventory checked on 2026-12-22. The connected organization instead listed active project `sgtxegownblxckdxlmbs` in `ap-southeast-1`. Do not assume migrations 001–014 are applied to that project. Re-read its migration history and schema before any future change. No production DDL is authorized by this document.
 
 ## Canonical project identity
 - Project: TakiyaHub
-- Project ref: `botosranvfrifjfudbtc`
-- Inventory date: 2026-12-21
-- This is the canonical Marketplace primary project, separate from Takiya Win.
+- Historical project ref in the 2026-12-21 snapshot: `botosranvfrifjfudbtc`
+- Current connected TakiyaHub project observed 2026-12-22: `sgtxegownblxckdxlmbs` (`ap-southeast-1`, `ACTIVE_HEALTHY`)
+- The current project identity is separate from Takiya Win. The older inventory's migration/table/storage counts must not be transferred to the current project without fresh read-only verification.
 - Legacy project ref: `gfayftyjrbpxnajxtcve`; it contains a different schema generation and is not a valid staging target.
 
 ## Applied migration history
-The canonical primary project's migration history contains Marketplace migrations 001–014, including:
+The historical project ref `botosranvfrifjfudbtc` was recorded as containing Marketplace migrations 001–014, including. This is not evidence that the currently connected project `sgtxegownblxckdxlmbs` contains these migrations:
 - Core Marketplace foundation (001), security hardening (002), orders/private delivery/ledger (003)
 - Admin order operations (004), seller order view (005), admin bootstrap guard (006)
 - Storage object approval guard (007), seller payable summary (008), seller payout requests (009)
 - Payout maker-checker (010), profile self-update grants (011), seller legal documents (012)
 - Seller NET payable accounting (013), product Storage MIME metadata allowlist (014)
 
-**Do not replay migrations 001–014.** Branch migrations 015–016 are not applied to Live. The Main-schema refund lifecycle remains a branch-only draft and must not be applied to Live.
+**Do not replay any migration already recorded on the current project's migration history.** The prior 001–014 observation belongs to the historical project ref above. Reconcile the current project's exact migration history and schema first. Branch migrations 015–016 and the Main-schema refund lifecycle remain unapproved drafts; do not apply them to Live.
 
 ## Live schema inventory
-The read-only catalog inspection recorded 14 Marketplace tables in `public`:
+The historical read-only catalog inspection of `botosranvfrifjfudbtc` recorded 14 Marketplace tables in `public`:
 `profiles`, `seller_applications`, `products`, `orders`, `order_items`, `ledger_accounts`, `ledger_transactions`, `ledger_entries`, `payment_records`, `product_files`, `order_status_events`, `seller_payout_requests`, `seller_payout_events`, and `seller_application_documents`.
 
-All 14 tables had RLS enabled at the time of inspection. This is a point-in-time catalog observation, not proof that every policy or RPC authorization path is correct.
+All 14 historical tables had RLS enabled at the time of that inspection. This is not a current-project table inventory or proof that every policy or RPC authorization path is correct.
 
 The prior inventory recorded zero Auth users, orders, payment records, ledger transactions/entries, payout requests, and objects in the two Marketplace private buckets. Reconfirm these counts before relying on them for a later operation; do not create users or data as part of a read-only review.
 
@@ -54,7 +54,7 @@ The known legacy project `gfayftyjrbpxnajxtcve` is not schema-compatible with th
 8. Present exact diffs, migration checksums, backup/rollback plan, and impact for separate owner approval before any production operation.
 
 ## Release boundary
-- Never replay migrations 001–014 on the canonical primary project.
+- Never replay a migration already applied to the current primary project. The old 001–014 inventory is not sufficient evidence for the current project.
 - Do not apply migrations 015–016 or the refund draft to Live without separate review and explicit approval.
 - Do not enable payment, refund completion, payout execution, or digital-file transfer.
 - Do not create Auth users, send emails, connect providers, incur paid costs, deploy, or move funds without separate approval.
