@@ -132,19 +132,19 @@ Exact candidate head at preparation: `1e1e869068b18b1919c169031d36bc5249bc744a` 
 
 5. **Privilege and privacy boundaries**
    - Worker RPCs are service-role-only, SECURITY INVOKER, use a pinned empty `search_path`, and reject ordinary authenticated/anon callers.
-   - Browser clients cannot read worker claim tokens or lease expiry. Safe account history columns remain readable under owner/Admin RLS.
+   - Browser clients cannot read or write worker claim tokens or lease expiry. Lifecycle clients receive only column-level INSERT fields and status-only UPDATE; Admin browser sessions cannot directly update lifecycle rows and must use the authorization-checked RPC. Safe account history columns remain readable under owner/Admin RLS.
    - Column-level grants on profiles, payment records, seller applications, orders/order_items and product_files match every frontend query and do not expose provider references or permit client-side financial writes.
    - Review the SECURITY DEFINER Admin review RPC's owner, pinned search path, auth.uid() behavior, `is_admin()` implementation and table privileges after the column-level SELECT revocation.
 
 ### Disposable CI evidence — not hosted acceptance
 
-On the previous candidate head `5c5822ec6481601166da50af97c7a4f4b2c5bdf6`, Quality run [51115824094](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51115824094) completed the full-schema PostgreSQL, static, browser, Seller NET and payout checks successfully; its migration allowlist job intentionally blocked migrations 002–004. On candidate head `1e1e869068b18b1919c169031d36bc5249bc744a`, Combined run [51116697458](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116697458) passed. Quality run [51116696651](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116696651) has passed static checks, full-schema PostgreSQL, Seller NET and payout jobs; browser smoke was still installing Chromium at the time this section was prepared. Re-check the latest run and exact head before relying on this evidence.
+On the previous candidate head `5c5822ec6481601166da50af97c7a4f4b2c5bdf6`, Quality run [51115824094](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51115824094) completed the full-schema PostgreSQL, static, browser, Seller NET and payout checks successfully; its migration allowlist job intentionally blocked migrations 002–005. On candidate head `1e1e869068b18b1919c169031d36bc5249bc744a`, Combined run [51116697458](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116697458) passed. Quality run [51116696651](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116696651) has passed static checks, full-schema PostgreSQL, Seller NET and payout jobs; browser smoke was still installing Chromium at the time this section was prepared. Re-check the latest run and exact head before relying on this evidence.
 
 These are disposable PostgreSQL tests and local browser smoke only. They do not establish hosted Supabase Auth/Storage behavior, actual object deletion, email delivery, live user lifecycle, or deployed browser acceptance.
 
 ### Reviewer-specific release decision
 
-The reviewer must independently inspect all four migrations and the Worker source, execute adversarial tests on an isolated Supabase environment with synthetic JWTs and real private Storage API objects, and record every finding against the exact reviewed SHA. The reviewer must explicitly evaluate the destructive-operation race window and recovery after each partial-failure point.
+The reviewer must independently inspect all five migrations and the Worker source, execute adversarial tests on an isolated Supabase environment with synthetic JWTs and real private Storage API objects, and record every finding against the exact reviewed SHA. The reviewer must explicitly evaluate the destructive-operation race window and recovery after each partial-failure point.
 
 - [ ] Fresh claim rejects a future/missing schedule.
 - [ ] Expired processing lease cannot be reclaimed before the cooling-off deadline.
@@ -155,7 +155,8 @@ The reviewer must independently inspect all four migrations and the Worker sourc
 - [ ] Open financial/order/refund blockers prevent anonymization and Storage/Auth deletion.
 - [ ] Paid-buyer entitlements and retained objects survive seller deletion.
 - [ ] Storage/Auth partial failures recover safely on retry.
-- [ ] Browser roles cannot read lease tokens or invoke worker RPCs.
+- [ ] Browser roles cannot read or write lease tokens/expiry, cannot directly update lifecycle rows as Admin, and can only cancel their own pending deletion.
+- [ ] Admin lifecycle decisions use the authorization-checked RPC; no direct table UPDATE policy remains.
 - [ ] Admin review RPC remains callable only by active Admins after privacy grants.
 - [ ] Hosted Auth and real Storage API tests pass in an isolated non-production project.
 
@@ -167,3 +168,16 @@ Date: ____________________
 Report URL and findings: ____________________
 
 **Do not add migrations 002–004 to the reviewed-migration allowlist based on this implementer-prepared checklist. Only the independent reviewer may supply the required sign-off.**
+
+
+### Additional client-write hardening — Migration 005
+
+Migration `20261222000500_account_lifecycle_client_write_privileges.sql` closes a separate privilege gap discovered during implementer review:
+
+- Authenticated clients no longer hold table-wide INSERT or UPDATE on `account_lifecycle_requests`.
+- INSERT is limited to request fields needed by owner requests and the audited Admin status-change RPC; worker token and lease expiry cannot be supplied by browser clients.
+- UPDATE is limited to `status` for the owner-cancellation path; RLS and the lifecycle trigger continue to enforce owner, request type and allowed transition.
+- The broad Admin direct-update RLS policy is removed. Admin review and status changes use the authorization-checked RPCs.
+- A dedicated disposable PostgreSQL regression checks table-level grants, per-column grants, worker-token/expiry write denial and removal of the direct Admin update policy.
+
+This is a candidate migration and must be independently reviewed with migrations 002–004. Its passing disposable test does not authorize hosted application.

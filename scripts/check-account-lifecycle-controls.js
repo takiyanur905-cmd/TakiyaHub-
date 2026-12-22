@@ -4,6 +4,8 @@ const html = fs.readFileSync('index.html','utf8');
 const sql = fs.readFileSync('supabase/migrations/20261222000100_account_lifecycle_controls.sql','utf8');
 const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
 const leaseSql = fs.readFileSync('supabase/migrations/20261222000200_account_deletion_worker_lease.sql','utf8');
+const clientWriteSql = fs.readFileSync('supabase/migrations/20261222000500_account_lifecycle_client_write_privileges.sql','utf8');
+const clientWriteTest = fs.readFileSync('supabase/tests/account_lifecycle_client_write_privileges_runtime.sql','utf8');
 const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const requestRpcSection=sql.slice(sql.indexOf('create or replace function public.request_account_reactivation'),sql.indexOf('create or replace function public.cancel_account_deletion'));
 const failures=[];
@@ -40,6 +42,8 @@ const required=[
  [edge.includes('deletion remains blocked') && edge.includes('if (refunds.error) return Response.json'),'missing or failed refund-schema checks must fail closed'],
  [edge.includes('refund_request_items').toString() && edge.includes('Refund item schema is unavailable'),'worker must require the item-level refund schema before deletion'],
  [sql.includes("to_regclass('public.refund_request_items') is null") && sql.includes('Refund schema is unavailable; account deletion is blocked'),'database deletion RPC must independently fail closed when refund schema is missing'],
+ [clientWriteSql.includes('revoke insert, update on table public.account_lifecycle_requests') && clientWriteSql.includes('grant update (status)') && clientWriteSql.includes('drop policy if exists account_lifecycle_admin_update'),'lifecycle client writes must be column-limited and Admin direct updates must use the reviewed RPC'],
+ [clientWriteTest.includes('worker_claim_token') && clientWriteTest.includes('worker_claimed_until') && clientWriteTest.includes('has_table_privilege') && clientWriteTest.includes('account_lifecycle_admin_update'),'dedicated runtime assertions must cover lifecycle lease-field write denial and Admin direct-update policy removal'],
  [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(browserConfig)),'service-role credentials must not appear in browser config']
 ];
 for(const [ok,message] of required)if(!ok)failures.push(message);
