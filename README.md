@@ -6,7 +6,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration template: `config.js`.
 - Active Marketplace migrations are in `supabase/migrations/`. Historical game/demo-wallet migrations are preserved under `supabase/legacy_migrations/` and are not part of the active Marketplace chain.
 - Core schema, RLS, orders, private delivery, ledger, admin operations, seller views, bootstrap guard, storage approval, seller payable, payout requests, maker-checker, profile grants, seller legal documents, Seller NET accounting, and product Storage MIME metadata are represented by migrations 001–014.
-- Migrations 015–016 add live private-object guards for seller applications and product listings; migration 017 adds audited account lifecycle controls. These migrations are present on Main but remain **not applied to the canonical primary project**.
+- Migrations 015–016 add live private-object guards for seller applications and product listings; migration 017 adds audited account lifecycle controls. Migration 018 adds least-privilege authenticated seller listing write grants while retaining the existing RLS owner/status checks. These migrations are present on this work branch and remain **not applied to the canonical primary project**.
 - First-admin runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (read-only).
 - SQL verification and release assertions: `supabase/tests/`; CI definitions: `.github/workflows/` and `scripts/check.js`.
@@ -16,7 +16,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Profile self-service updates are restricted to approved fields; role and activation state are not client-updatable.
 - Published product catalog with Bengali search across title/summary/details, category filtering, price/name/newest sorting, paginated loading, product-detail dialog, and a session-persisted multi-item cart (quantity capped to the database limit).
 - Customer profile self-service for display name and phone, itemized order history, unpaid-order cancellation, seller application status, and refund-request UI guarded by the release flag.
-- Seller workspace for application evidence upload, service listing submission, own order/payable/payout views, and draft/rejected listing edit-and-resubmit UI (the latter still needs its database write contract verified against the canonical schema before it can be called operational).
+- Seller workspace for application evidence upload, service listing submission, own order/payable/payout views, and draft/rejected listing edit-and-resubmit UI. Migration 018 supplies the required column-level insert/update grants; the existing RLS policies remain the row-level authority.
 - Admin workspace for seller evidence review, full product listing context and moderation, itemized order review/status history, account lifecycle review, payout request review, and guarded refund controls.
 - Public Help Centre explains customer checkout, seller approval, refund review, payout boundaries, and disabled digital-file transfer.
 - Customers can create unpaid order requests and cancel their own pending unpaid orders.
