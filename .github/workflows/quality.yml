@@ -35,7 +35,7 @@ jobs:
           node --check scripts/check-product-file-byte-validation.js
           node --check scripts/lib/bounded-zip-inspector.mjs
           node --check scripts/lib/bounded-zip-inspector.test.mjs
-      - name: Install Deno for Edge-runtime parser tests
+      - name: Install Deno for ZIP parser runtime tests
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
