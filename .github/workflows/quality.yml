@@ -182,11 +182,11 @@ jobs:
       - name: Apply account lifecycle controls migration to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203109_account_lifecycle_controls.sql
       - name: Apply client table privilege hardening to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_client_table_privilege_hardening.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203112_client_table_privilege_hardening.sql
       - name: Verify client table privilege hardening and RLS
         env:
           PGPASSWORD: postgres
@@ -194,7 +194,7 @@ jobs:
       - name: Apply seller product client write grants to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000100_seller_product_client_write_grants.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203114_seller_product_client_write_grants.sql
       - name: Verify seller product column grants and RLS policies
         env:
           PGPASSWORD: postgres

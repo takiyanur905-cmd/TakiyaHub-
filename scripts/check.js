@@ -40,9 +40,9 @@ const migrations = [
   'supabase/migrations/20261221080926_product_storage_mime_allowlist.sql',
   'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
   'supabase/migrations/20261221081100_product_listing_live_object_guard.sql',
-  'supabase/migrations/20261222000100_account_lifecycle_controls.sql',
-  'supabase/migrations/20261222000300_client_table_privilege_hardening.sql',
-  'supabase/migrations/20261223000100_seller_product_client_write_grants.sql'
+  'supabase/migrations/20261222203109_account_lifecycle_controls.sql',
+  'supabase/migrations/20261222203112_client_table_privilege_hardening.sql',
+  'supabase/migrations/20261222203114_seller_product_client_write_grants.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -341,7 +341,7 @@ if (!fs.existsSync(sellerWriteRuntimePath) || !fs.existsSync(qualityWorkflowPath
 }
 const sellerWriteRuntime = fs.readFileSync(sellerWriteRuntimePath,'utf8');
 const qualityWorkflow = fs.readFileSync(qualityWorkflowPath,'utf8');
-if (!qualityWorkflow.includes('20261223000100_seller_product_client_write_grants.sql') ||
+if (!qualityWorkflow.includes('20261222203114_seller_product_client_write_grants.sql') ||
     !qualityWorkflow.includes(sellerWriteRuntimePath) ||
     !sellerWriteRuntime.includes('has_table_privilege') ||
     !sellerWriteRuntime.includes('has_column_privilege') ||
