@@ -127,3 +127,34 @@ test("rejects EPUB when central-directory order disguises a non-first physical m
     /mimetype must be the first stored entry/
   );
 });
+
+
+test("rejects a compression ratio above the configured bound", async()=>{
+  const expanded=new Uint8Array(101).fill(65);
+  const archive=zip([{name:"payload",data:new TextDecoder().decode(expanded),compressed:new Uint8Array([0])}]);
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /compression ratio exceeds limit/
+  );
+});
+
+test("rejects local and central header metadata disagreement", async()=>{
+  const archive=zip([{name:"payload",data:"safe"}]);
+  // Local header CRC is at byte offset 14; central directory follows local data.
+  put32(new DataView(archive.buffer),14,0);
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /local and central headers disagree/
+  );
+});
+
+test("rejects a central-directory entry pointing outside the archive", async()=>{
+  const archive=zip([{name:"payload",data:"safe"}]);
+  const localLength=30+encoder.encode("payload").length+encoder.encode("safe").length;
+  const centralOffset=localLength;
+  put32(new DataView(archive.buffer),centralOffset+42,0xfffffff0);
+  await assert.rejects(
+    ()=>inspectZipContainer(archive,"docx"),
+    /truncated 32-bit field|invalid local file header/
+  );
+});
