@@ -3,5 +3,6 @@
 -- their own draft/pending_review listing. Do not grant UPDATE here; product
 -- edits require a separate call-site and policy review.
 begin;
-grant insert on public.products to authenticated;
+grant insert (seller_id,title,slug,summary,description,category,price_minor,delivery_type,status)
+  on public.products to authenticated;
 commit;
