@@ -64,6 +64,12 @@ for (const x of [
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
 
+const zipMetadataGuard = edge.indexOf('if (archiveKind && Number(file.byte_size) > MAX_ZIP_BYTES)');
+const storageDownload = edge.indexOf('admin.storage.from(file.bucket_id).download(file.object_path)');
+if (zipMetadataGuard < 0 || storageDownload < 0 || zipMetadataGuard > storageDownload) {
+  throw new Error('Oversized ZIP files must be rejected from trusted metadata before Storage download');
+}
+
 // ZIP package support is integrated but remains explicitly disabled until
 // Edge runtime adversarial evidence is available.
 for (const x of [
@@ -74,6 +80,9 @@ for (const x of [
   'maxEntryBytes: 8 * 1024 * 1024',
   'maxTotalBytes: 20 * 1024 * 1024',
   'maxCompressionRatio: 50',
+  'const MAX_ZIP_BYTES = 20 * 1024 * 1024;',
+  'if (archiveKind && Number(file.byte_size) > MAX_ZIP_BYTES)',
+  'blob.size > (archiveKind ? MAX_ZIP_BYTES : MAX_BYTES)',
   'Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true"',
   '"application/vnd.openxmlformats-officedocument.wordprocessingml.document"',
   '"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"',
