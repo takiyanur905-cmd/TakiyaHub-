@@ -172,6 +172,9 @@ Deno.serve(async (req) => {
     detected === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ? "pptx" :
     detected === "application/epub+zip" ? "epub" : null;
   if (archiveKind) {
+    if (Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true") {
+      return response(req, "ZIP package validation is not enabled pending Edge runtime security evidence", 422, allowedOrigin);
+    }
     try {
       await inspectZipContainer(bytes, archiveKind);
     } catch {
