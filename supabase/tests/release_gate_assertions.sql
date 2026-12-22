@@ -166,7 +166,7 @@ begin
     'review_product_listing','create_order','cancel_unpaid_order',
     'get_entitled_product_file','can_read_digital_product_file','record_verified_order_payment',
     'capture_order_status_change','admin_advance_order','get_seller_order_items','request_seller_payout','cancel_seller_payout_request',
-    'admin_review_seller_payout'
+    'admin_review_seller_payout','admin_review_account_lifecycle_request'
   ] loop
     if not exists (
       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -497,7 +497,7 @@ begin
 
   -- Global SECURITY DEFINER boundary: every public function must pin search_path,
   -- anon must have no effective EXECUTE (including inherited PUBLIC grants), and
-  -- the reviewed authenticated RPC surface includes the new seller service-event writer (15 total).
+  -- the reviewed authenticated RPC surface includes the seller service-event writer and Admin lifecycle-review RPC (16 total).
   if exists (
     select 1
       from pg_proc p
@@ -530,8 +530,8 @@ begin
    where n.nspname='public'
      and p.prosecdef
      and has_function_privilege('authenticated',p.oid,'EXECUTE');
-  if v_count <> 15 then
-    raise exception 'Expected exactly 15 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  if v_count <> 16 then
+    raise exception 'Expected exactly 16 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
   end if;
 
   if not has_function_privilege('authenticated',
