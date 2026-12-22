@@ -13,7 +13,7 @@ function crc32(bytes: Uint8Array) {
 }
 function put16(v: DataView, o: number, n: number) { v.setUint16(o, n, true); }
 function put32(v: DataView, o: number, n: number) { v.setUint32(o, n >>> 0, true); }
-function makeZip(items: Array<{name:string;data:string;compressed?:Uint8Array;method?:number}>) {
+function makeZip(items: Array<{name:string;data:string;compressed?:Uint8Array;method?:number;declaredSize?:number}>) {
   const locals: Uint8Array[] = [], centrals: Uint8Array[] = [];
   let offset = 0;
   for (const item of items) {
@@ -21,11 +21,11 @@ function makeZip(items: Array<{name:string;data:string;compressed?:Uint8Array;me
     const compressed = item.compressed ?? data, method = item.method ?? 0;
     const local = new Uint8Array(30 + name.length + compressed.length), lv = new DataView(local.buffer);
     put32(lv,0,0x04034b50); put16(lv,4,20); put16(lv,8,method); put16(lv,26,name.length);
-    put32(lv,14,crc); put32(lv,18,compressed.length); put32(lv,22,data.length);
+    put32(lv,14,crc); put32(lv,18,compressed.length); put32(lv,22,item.declaredSize ?? data.length);
     local.set(name,30); local.set(compressed,30+name.length); locals.push(local);
     const central = new Uint8Array(46+name.length), cv = new DataView(central.buffer);
     put32(cv,0,0x02014b50); put16(cv,4,0x0314); put16(cv,6,20); put16(cv,10,method); put16(cv,28,name.length);
-    put32(cv,16,crc); put32(cv,20,compressed.length); put32(cv,24,data.length); put32(cv,42,offset);
+    put32(cv,16,crc); put32(cv,20,compressed.length); put32(cv,24,item.declaredSize ?? data.length); put32(cv,42,offset);
     central.set(name,46); centrals.push(central); offset += local.length;
   }
   const cdSize = centrals.reduce((n,b)=>n+b.length,0), end = new Uint8Array(22), ev = new DataView(end.buffer);
@@ -124,4 +124,38 @@ Deno.test("Edge runtime inflates a real raw-DEFLATE DOCX member without Blob inp
     maxEntryBytes:8*1024*1024,maxTotalBytes:20*1024*1024,maxCompressionRatio:50,
   });
   assertEquals(result.entries,3);
+});
+
+Deno.test("Edge runtime rejects a high-ratio DEFLATE member before inflating it", async () => {
+  const repeated = "A".repeat(8192);
+  const compressed = await deflateRaw(repeated);
+  const archive = makeZip([
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:repeated,compressed,method:8},
+  ]);
+  await assertRejects(() => inspectZipContainer(archive, "docx", {maxCompressionRatio:50}));
+});
+
+Deno.test("Edge runtime cancels DEFLATE output that exceeds the declared uncompressed size", async () => {
+  const actual = "<document>" + "A".repeat(8192) + "</document>";
+  const compressed = await deflateRaw(actual);
+  const archive = makeZip([
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:actual,compressed,method:8,declaredSize:128},
+  ]);
+  await assertRejects(() => inspectZipContainer(archive, "docx", {maxCompressionRatio:50}));
+});
+
+Deno.test("Edge runtime rejects truncated raw-DEFLATE streams", async () => {
+  const main = "<document><body>truncated stream</body></document>";
+  const complete = await deflateRaw(main);
+  const truncated = complete.slice(0, complete.length - 1);
+  const archive = makeZip([
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:"word/document.xml",data:main,compressed:truncated,method:8},
+  ]);
+  await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
