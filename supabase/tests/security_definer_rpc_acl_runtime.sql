@@ -9,6 +9,7 @@ declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
+    to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
     to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.cancel_seller_payout_request(uuid)'),
@@ -82,6 +83,7 @@ declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
+    to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
     to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.cancel_seller_payout_request(uuid)'),
