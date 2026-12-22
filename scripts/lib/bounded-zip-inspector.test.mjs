@@ -327,6 +327,7 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     "<document>" + String.fromCharCode(0xfffe) + "</document>",
     "<document>text</document>trailing",
     "<document><!-- invalid -- comment --></document>",
+    "<document><!-- invalid trailing hyphen ---></document>",
     "<document><![CDATA[unterminated</document>",
     "<?xml?><document/>",
     "<?xml version=\"1.1\"?><document/>",
