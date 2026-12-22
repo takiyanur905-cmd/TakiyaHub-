@@ -7,7 +7,7 @@ Fail-closed operational checklist. A green CI run is not production approval.
 ## 0. Safety boundaries
 - Current Main browser-config project: `sgtxegownblxckdxlmbs`; its migration history and schema have not yet been reconciled.
 - Historical project `botosranvfrifjfudbtc` had Marketplace migrations 001–014 in the 2026-12-21 inventory. That historical fact is not transferable to the selected project.
-- Main migrations 015–017 are not applied to Live; this includes the private-object guards (015–016) and account lifecycle controls (017). The refund lifecycle remains a separate draft and is not approved for Live.
+- Main migrations 015–019 are not applied to Live; this includes the private-object guards (015–016), account lifecycle controls (017), client table privilege hardening (018), and seller product write grants (019). The refund lifecycle remains a separate draft and is not approved for Live.
 - Legacy project `gfayftyjrbpxnajxtcve` is a different schema generation and is not a valid staging target. Do not reset, rename, or repurpose it.
 - No production DDL, deployment, Auth-user creation/email, paid resource, provider connection, real funds, refund completion, payout execution, or digital-file transfer without separate explicit approval.
 - Never expose a service-role key in browser code, `config.js`, chat, GitHub, or public logs.
@@ -27,7 +27,7 @@ Evidence recorded 2026-12-21:
 1. Obtain explicit approval and advance cost disclosure before creating or selecting a hosted staging resource.
 2. Verify project ref, region, plan, ownership, and non-production purpose.
 3. Take a recoverable staging backup and verify restore before applying migrations.
-4. Apply the exact reviewed active Marketplace migration chain from `supabase/migrations/` in filename order to the dedicated staging project. Main currently contains migrations 001–017; verify the exact branch inventory, migration checksums, and CI release-gate output first.
+4. Apply the exact reviewed active Marketplace migration chain from `supabase/migrations/` in filename order to the dedicated staging project. The current work branch contains migrations 001–019; verify the exact release-branch inventory, migration checksums, and CI release-gate output first.
 5. Exclude `supabase/legacy_migrations/`.
 6. Stop on the first error; do not continue against a partially migrated database.
 7. Verify migration history, schema, constraints, indexes, functions, grants, RLS policies, and private Storage buckets.
@@ -82,4 +82,4 @@ Create a full off-site database backup using an approved method and restore it i
 Until every applicable item has evidence, status is **NOT RELEASED**. Do not advertise payment readiness or accept real customer funds.
 
 ## 10. Historical inventory and current selected project
-The 2026-12-21 inventory in `supabase/ops/migration_inventory_blocker.md` describes project `botosranvfrifjfudbtc` only. Main browser configuration selects `sgtxegownblxckdxlmbs`; its migration history, schema, plan, and backup/restore posture must be independently confirmed. Do not replay migrations 001–014 on the historical project, and do not assume they are present on the selected project. Main migrations 015–017 and refund lifecycle drafts are not authorized for Live. The legacy ref `gfayftyjrbpxnajxtcve` is not a compatible staging shortcut. No production DDL or activation is authorized by this runbook.
+The 2026-12-21 inventory in `supabase/ops/migration_inventory_blocker.md` describes project `botosranvfrifjfudbtc` only. Main browser configuration selects `sgtxegownblxckdxlmbs`; its migration history, schema, plan, and backup/restore posture must be independently confirmed. Do not replay migrations 001–014 on the historical project, and do not assume they are present on the selected project. Main migrations 015–019 and refund lifecycle drafts are not authorized for Live. The legacy ref `gfayftyjrbpxnajxtcve` is not a compatible staging shortcut. No production DDL or activation is authorized by this runbook.
