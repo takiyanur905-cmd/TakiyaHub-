@@ -64,4 +64,36 @@ for (const x of [
   'Same-path Storage replacement retained stale validation',
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
+
+// ZIP-based office/EPUB formats must remain rejected until a bounded archive
+// parser and format-specific content checks are implemented and runtime-tested.
+const allowedBlock = edge.match(/const ALLOWED = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+if (!allowedBlock) throw new Error('Cannot locate the trusted MIME allowlist');
+for (const forbidden of [
+  'application/zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/epub+zip',
+]) {
+  if (allowedBlock[1].includes(forbidden)) {
+    throw new Error('ZIP container format must remain fail-closed until archive inspection is complete: '+forbidden);
+  }
+}
+if (!edge.includes('ZIP-based office/EPUB containers require archive-entry inspection; fail closed') ||
+    !edge.includes('// ZIP-based office/EPUB containers require archive-entry inspection; fail closed') ||
+    !edge.includes('return null;')) {
+  throw new Error('Unknown and ZIP-based formats must continue to fail closed');
+}
+const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
+if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
+const archivePolicy = fs.readFileSync(archivePolicyPath,'utf8');
+for (const x of [
+  'ZIP64', 'encrypted entries', 'path traversal', 'symbolic links',
+  'duplicate normalized paths', 'decompression ratio', 'aggregate uncompressed',
+  'DOCX', 'XLSX', 'PPTX', 'EPUB', 'external relationships',
+  'macro-enabled', 'nested archives', 'malformed central directory',
+  'No malware-free claim',
+]) if (!archivePolicy.includes(x)) throw new Error('Archive acceptance policy missing: '+x);
+
 console.log('Trusted product-file byte-validation source contract passed.');
