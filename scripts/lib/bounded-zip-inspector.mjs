@@ -174,6 +174,7 @@ function xmlText(bytes) {
   try { value = decoder.decode(bytes); } catch { fail("invalid UTF-8 XML"); }
   if (/<!DOCTYPE|<!ENTITY/i.test(value) || /(?:SYSTEM|PUBLIC)\s+["']/i.test(value)) fail("DTD or external entity is forbidden");
   if (/<(?:script|iframe|object|embed)\b/i.test(value)) fail("active XML payload is forbidden");
+  assertWellFormedXml(value);
   return value;
 }
 function requireEntry(entries, name) {
