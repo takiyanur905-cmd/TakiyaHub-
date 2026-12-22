@@ -43,7 +43,6 @@ const requiredEdge = [
   'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
   'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
-  'ZIP-based office/EPUB containers require archive-entry inspection; fail closed',
 ];
 for (const x of requiredEdge) if (!edge.includes(x)) throw new Error('Edge validation missing: '+x);
 for (const x of [
@@ -65,25 +64,51 @@ for (const x of [
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
 
-// ZIP-based office/EPUB formats must remain rejected until a bounded archive
-// parser and format-specific content checks are implemented and runtime-tested.
-const allowedBlock = edge.match(/const ALLOWED = new Set\(\[([\s\S]*?)\]\);/);
-if (!allowedBlock) throw new Error('Cannot locate the trusted MIME allowlist');
-for (const forbidden of [
-  'application/zip',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/epub+zip',
-]) {
-  if (allowedBlock[1].includes(forbidden)) {
-    throw new Error('ZIP container format must remain fail-closed until archive inspection is complete: '+forbidden);
-  }
+const zipFeatureGate = edge.indexOf('if (archiveKind && Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true")');
+const zipMetadataGuard = edge.indexOf('if (archiveKind && Number(file.byte_size) > MAX_ZIP_BYTES)');
+const storageDownload = edge.indexOf('admin.storage.from(file.bucket_id).download(file.object_path)');
+if (zipFeatureGate < 0 || storageDownload < 0 || zipFeatureGate > storageDownload) {
+  throw new Error('Disabled ZIP validation must reject before any Storage download');
 }
-if (!edge.includes('ZIP-based office/EPUB containers require archive-entry inspection; fail closed') ||
-    !edge.includes('// ZIP-based office/EPUB containers require archive-entry inspection; fail closed') ||
-    !edge.includes('return null;')) {
-  throw new Error('Unknown and ZIP-based formats must continue to fail closed');
+if (zipMetadataGuard < 0 || zipMetadataGuard > storageDownload) {
+  throw new Error('Oversized ZIP files must be rejected from trusted metadata before Storage download');
+}
+
+// ZIP package support is integrated but remains explicitly disabled until
+// Edge runtime adversarial evidence is available.
+for (const x of [
+  'import { inspectZipContainer } from "../_shared/bounded-zip-inspector.mjs";',
+  'await inspectZipContainer(bytes, archiveKind, {',
+  'maxArchiveBytes: 20 * 1024 * 1024',
+  'maxEntries: 128',
+  'maxEntryBytes: 8 * 1024 * 1024',
+  'maxTotalBytes: 20 * 1024 * 1024',
+  'maxCompressionRatio: 50',
+  'const MAX_ZIP_BYTES = 20 * 1024 * 1024;',
+  'if (archiveKind && Number(file.byte_size) > MAX_ZIP_BYTES)',
+  'blob.size > (archiveKind ? MAX_ZIP_BYTES : MAX_BYTES)',
+  'Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true"',
+  '"application/vnd.openxmlformats-officedocument.wordprocessingml.document"',
+  '"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"',
+  '"application/vnd.openxmlformats-officedocument.presentationml.presentation"',
+  '"application/epub+zip"',
+]) if (!edge.includes(x)) throw new Error('Edge ZIP integration missing: '+x);
+if (!edge.includes('ZIP package validation is not enabled pending Edge runtime security evidence')) {
+  throw new Error('ZIP formats must remain disabled until Edge runtime evidence is complete');
+}
+const parserPath = 'supabase/functions/_shared/bounded-zip-inspector.mjs';
+if (!fs.existsSync(parserPath)) throw new Error('Missing deployable shared ZIP inspector');
+const parser = fs.readFileSync(parserPath,'utf8');
+if (!parser.includes('export async function inspectZipContainer') ||
+    !parser.includes('maxArchiveBytes: 50 * 1024 * 1024')) {
+  throw new Error('Shared ZIP inspector export or hard archive limit is missing');
+}
+if (!parser.includes('const namePattern = /[A-Za-z_][A-Za-z0-9_.:-]*/y;') ||
+    parser.includes('namePattern.exec(xml.slice(i))')) {
+  throw new Error('XML name scanner must avoid copying the remaining XML for every token');
+}
+if (edge.includes('await inspectZipContainer(bytes, archiveKind, {\\\\n')) {
+  throw new Error('Edge ZIP parser invocation contains a literal escaped newline');
 }
 const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
 if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
