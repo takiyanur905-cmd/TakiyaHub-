@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/account-deletion-lease-token-guards-2026-12-22]
   pull_request:
     branches: [main]
 jobs:
