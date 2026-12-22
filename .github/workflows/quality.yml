@@ -251,6 +251,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_mime_allowlist_runtime.sql
+      - name: Apply active-customer digital entitlement draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/active_customer_digital_entitlement_2026-12-21.sql
       - name: Run product Storage owner and paid-buyer RLS isolation tests
         env:
           PGPASSWORD: postgres
