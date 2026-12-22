@@ -82,3 +82,26 @@ Deno.test("Edge runtime rejects ZIP64 sentinel metadata", async () => {
   view.setUint16(eocd + 10, 0xffff, true);
   await assertRejects(() => inspectZipContainer(archive, "docx"));
 });
+
+Deno.test("Edge runtime rejects duplicate archive paths", async () => {
+  const duplicate = makeZip([
+    {name:"same.txt",data:"first"},
+    {name:"same.txt",data:"second"},
+  ]);
+  await assertRejects(() => inspectZipContainer(duplicate, "docx"));
+});
+Deno.test("Edge runtime rejects entry CRC corruption", async () => {
+  const archive = minimalDocx();
+  const view = new DataView(archive.buffer);
+  const nameLength = view.getUint16(26, true);
+  archive[30 + nameLength] ^= 0x01;
+  await assertRejects(() => inspectZipContainer(archive, "docx"));
+});
+Deno.test("Edge runtime rejects Unix symbolic-link entries", async () => {
+  const archive = minimalDocx();
+  const view = new DataView(archive.buffer);
+  const eocd = archive.length - 22;
+  const central = view.getUint32(eocd + 16, true);
+  view.setUint32(central + 38, 0xa0000000, true);
+  await assertRejects(() => inspectZipContainer(archive, "docx"));
+});
