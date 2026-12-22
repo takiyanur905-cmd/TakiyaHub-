@@ -4,6 +4,7 @@ on:
     branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls]
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
+  workflow_dispatch:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
