@@ -16,7 +16,7 @@ const required = [
   [app.includes("db.auth.signOut()"), 'logout must call Supabase Auth signOut'],
   [app.includes("db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',expectedUserId).select('id').maybeSingle()"), 'profile updates must be scoped to the authenticated user and limited to editable fields'],
   [app.includes("select('display_name,phone,role,is_active')"), 'profile lifecycle must load the current phone and display name'],
-  [profileGrants.includes('grant update (display_name, phone) on public.profiles to authenticated') && !profileGrants.includes('grant update on table public.profiles to authenticated'), 'authenticated users may update only display_name and phone columns'],
+  [profileGrants.includes('grant update (display_name, phone) on table public.profiles to authenticated') && !profileGrants.includes('grant update on table public.profiles to authenticated'), 'authenticated users may update only display_name and phone columns'],
   [app.includes("if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)"), 'app must fail closed when public Supabase config is absent'],
   [core.includes("references auth.users(id) on delete cascade") && core.includes("role public.account_role not null default 'customer'"), 'new Auth users must receive a customer profile by default'],
   [core.includes("insert into public.profiles(id, display_name)") && core.includes("new.raw_user_meta_data ->> 'display_name'"), 'profile trigger must create the profile from signup metadata']
