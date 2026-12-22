@@ -353,6 +353,9 @@ export async function inspectZipContainer(input, kind, customLimits = {}) {
     if (flags & 8) fail("data descriptors are forbidden");
     if (flags & ~0x0806) fail("unsupported general-purpose ZIP flags");
     if (method !== 0 && method !== 8) fail("unsupported compression method");
+    if (method === 0 && (flags & 0x0006)) {
+      fail("deflate compression options are invalid for stored entries");
+    }
     if (diskStart !== 0 || compressed === 0xffffffff || size === 0xffffffff || localOffset === 0xffffffff) fail("split or ZIP64 entry");
     const nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
     let name;
