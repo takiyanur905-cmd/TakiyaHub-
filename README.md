@@ -27,12 +27,12 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Refund requests apply to individual order items. Settled refund revokes entitlement only for the refunded item; other products in the same order retain access.
 - These approved policies do not mean provider-connected refund execution is ready. Refund completion, payout settlement execution, and digital-file transfer remain disabled/fail-closed until all relevant release gates pass.
 
-## Canonical project and migration state (last inventory dated 2026-12-21)
-- Canonical primary Supabase project: `botosranvfrifjfudbtc` (TakiyaHub). Do not use Takiya Win resources.
-- The last recorded primary-project migration history contains Marketplace migrations 001–014. **Do not replay migrations 001–014.** Reconfirm live history before any future operation.
-- Main migrations 015–017 are repository code only and are not approved/applied to the canonical primary project.
-- The older project `gfayftyjrbpxnajxtcve` is a legacy schema generation and is not a compatible staging target.
-- The primary project's schema inventory and limitations are documented in `supabase/ops/migration_inventory_blocker.md`. This is a dated read-only inventory, not proof of current hosted Auth, Storage, or browser journeys.
+## Canonical project and migration state (reconciled 2026-12-22)
+- Current Main browser configuration selects TakiyaHub project `sgtxegownblxckdxlmbs` at `https://sgtxegownblxckdxlmbs.supabase.co`; read-only project metadata reported ACTIVE_HEALTHY.
+- Historical inventory documents record a different project, `botosranvfrifjfudbtc`, and migrations 001–014 applied there as of 2026-12-21. **That inventory is not evidence of the schema or migration history of `sgtxegownblxckdxlmbs`.**
+- Do not apply or replay any migration until the selected project's actual migration history and schema are reconciled read-only against the repository. No migration has been applied to the selected project by this reconciliation.
+- The older project `gfayftyjrbpxnajxtcve` remains an incompatible legacy reference and must not be repurposed as staging.
+- See `docs/CANONICAL_PROJECT_RECONCILIATION_2026-12-22.md` for verified facts, unknowns, and the required safe sequence.
 
 ## CI and pull request status (2026-12-22)
 - Account lifecycle controls PR #34 is merged to Main as `fa4cf87c94ac428941d69ae5ed2c151106b93024`.

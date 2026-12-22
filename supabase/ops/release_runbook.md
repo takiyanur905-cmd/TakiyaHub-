@@ -2,8 +2,11 @@
 
 Fail-closed operational checklist. A green CI run is not production approval.
 
+> **Canonical project reconciliation (2026-12-22):** Main browser configuration now selects project `sgtxegownblxckdxlmbs`. The older migration inventory for `botosranvfrifjfudbtc` is historical evidence for that different project only and must not be applied to, or assumed to describe, the selected project. See `docs/CANONICAL_PROJECT_RECONCILIATION_2026-12-22.md`. Until a read-only schema/migration crosswalk is complete, treat the selected project's schema state as **unknown** and do not apply migrations.
+
 ## 0. Safety boundaries
-- Canonical primary Supabase project: `botosranvfrifjfudbtc`. Marketplace migrations 001–014 are already applied; never replay them.
+- Current Main browser-config project: `sgtxegownblxckdxlmbs`; its migration history and schema have not yet been reconciled.
+- Historical project `botosranvfrifjfudbtc` had Marketplace migrations 001–014 in the 2026-12-21 inventory. That historical fact is not transferable to the selected project.
 - Main migrations 015–017 are not applied to Live; this includes the private-object guards (015–016) and account lifecycle controls (017). The refund lifecycle remains a separate draft and is not approved for Live.
 - Legacy project `gfayftyjrbpxnajxtcve` is a different schema generation and is not a valid staging target. Do not reset, rename, or repurpose it.
 - No production DDL, deployment, Auth-user creation/email, paid resource, provider connection, real funds, refund completion, payout execution, or digital-file transfer without separate explicit approval.
@@ -78,5 +81,5 @@ Create a full off-site database backup using an approved method and restore it i
 
 Until every applicable item has evidence, status is **NOT RELEASED**. Do not advertise payment readiness or accept real customer funds.
 
-## 10. Canonical primary state (read-only inventory 2026-12-21)
-The canonical primary project is `botosranvfrifjfudbtc`; the last recorded inventory showed migrations 001–014 applied and they must not be replayed. Main migrations 015–017 are not applied to Live; the refund lifecycle remains a separate draft. The legacy project `gfayftyjrbpxnajxtcve` is incompatible as staging. See `supabase/ops/migration_inventory_blocker.md` for the point-in-time inventory. The primary project is on a Free plan; a full off-site backup/restore is not established. No production DDL or activation is authorized by this runbook.
+## 10. Historical inventory and current selected project
+The 2026-12-21 inventory in `supabase/ops/migration_inventory_blocker.md` describes project `botosranvfrifjfudbtc` only. Main browser configuration selects `sgtxegownblxckdxlmbs`; its migration history, schema, plan, and backup/restore posture must be independently confirmed. Do not replay migrations 001–014 on the historical project, and do not assume they are present on the selected project. Main migrations 015–017 and refund lifecycle drafts are not authorized for Live. The legacy ref `gfayftyjrbpxnajxtcve` is not a compatible staging shortcut. No production DDL or activation is authorized by this runbook.
