@@ -89,7 +89,7 @@ async function main() {
       const lifecycleCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       const resetCall = lifecycleCalls.find(call => call[0] === 'resetPasswordForEmail');
       if (!resetCall || resetCall[1] !== 'browser-smoke@example.invalid' || !resetCall[2]?.startsWith('http://127.0.0.1:4173/')) failures.push(viewport.name + ' password reset did not request an app-origin recovery redirect');
-      await page.evaluate(() => window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } }));
+      await page.evaluate(() => { window.__takiyaSession={user:{id:'smoke-user'}}; window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', window.__takiyaSession); });
       await page.locator('#recoveryPanel').waitFor({state:'visible'});
       await page.locator('#newPassword').fill('NewSmokePassword123!');
       await page.locator('#saveNewPasswordBtn').click();
