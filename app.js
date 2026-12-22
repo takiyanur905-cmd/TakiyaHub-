@@ -162,7 +162,7 @@ function openProductDetails(productId){
  $('dialogProductPrice').textContent=money(p.price_minor);
  $('productDialog').showModal();
 }
-function addToCart(productId){const p=catalogProducts.find(x=>x.id===productId);if(!p)return;cart.set(productId,Math.min(99,(cart.get(productId)||0)+1));renderCart();say('cartMsg',p.title+' Cart-এ যোগ হয়েছে।');}
+function addToCart(productId){const p=catalogProducts.find(x=>x.id===productId);if(!p)return;cart.set(productId,Math.min(20,(cart.get(productId)||0)+1));renderCart();say('cartMsg',p.title+' Cart-এ যোগ হয়েছে।');}
 async function checkoutCart(){
  if(!user){say('cartMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
  if(profile?.role!=='customer'||profile?.is_active!==true){say('cartMsg','সক্রিয় ক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
@@ -497,7 +497,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='closeProductDialog'){$('productDialog').close();return;}
  if(b.id==='dialogAddToCart'&&selectedDialogProductId){addToCart(selectedDialogProductId);$('productDialog').close();return;}
  if(b.dataset.cartAdd){addToCart(b.dataset.cartAdd);return;}
- if(b.dataset.cartInc){cart.set(b.dataset.cartInc,Math.min(99,(cart.get(b.dataset.cartInc)||0)+1));renderCart();return;}
+ if(b.dataset.cartInc){cart.set(b.dataset.cartInc,Math.min(20,(cart.get(b.dataset.cartInc)||0)+1));renderCart();return;}
  if(b.dataset.cartDec){const n=(cart.get(b.dataset.cartDec)||0)-1;if(n<=0)cart.delete(b.dataset.cartDec);else cart.set(b.dataset.cartDec,n);renderCart();return;}
  if(b.dataset.cartRemove){cart.delete(b.dataset.cartRemove);renderCart();return;}
  if(b.id==='clearCartBtn'){cart.clear();renderCart();say('cartMsg','Cart খালি করা হয়েছে।');return;}
