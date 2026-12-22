@@ -26,7 +26,7 @@ async function refresh(){
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
  $('accountActivity').classList.add('hidden');
- if(user){const r=await db.from('profiles').select('display_name,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়'); $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
+ if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
 }
 async function loadAccountActivity(){
@@ -127,6 +127,21 @@ async function loadCatalog(){
  if(error){host.innerHTML='<div class="tile">ক্যাটালগ লোড হয়নি। ডেটাবেস migration ও RLS যাচাই করুন।</div>';say('catalogMsg',error.message);return;}
  if(!data?.length){host.innerHTML='<div class="tile muted">এখনো কোনো অনুমোদিত পণ্য প্রকাশিত হয়নি।</div>';return;}
  host.innerHTML=data.map(p=>'<article class="tile product"><span class="small">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><button class="btn primary" data-buy-product="'+p.id+'">অর্ডার অনুরোধ তৈরি</button></article>').join('');
+}
+async function saveOwnProfile(){
+ if(!user){say('profileMsg','প্রোফাইল পরিবর্তনের আগে লগইন করুন।');return;}
+ const displayName=$('profileDisplayName').value.trim();
+ const phone=$('profilePhone').value.trim();
+ if(displayName.length<2||displayName.length>120){say('profileMsg','নাম ২ থেকে ১২০ অক্ষরের মধ্যে লিখুন।');return;}
+ if(phone.length>30){say('profileMsg','ফোন নম্বর সর্বোচ্চ ৩০ অক্ষরের হতে পারে।');return;}
+ const expectedUserId=user.id;
+ const {data:{session},error:sessionError}=await db.auth.getSession();
+ if(sessionError||session?.user?.id!==expectedUserId){say('profileMsg','সেশন যাচাই হয়নি। নিরাপত্তার জন্য আবার লগইন করুন।');await refresh();return;}
+ const {data,error}=await db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',expectedUserId).select('id').maybeSingle();
+ if(error){say('profileMsg','প্রোফাইল হালনাগাদ হয়নি: '+error.message);return;}
+ if(data?.id!==expectedUserId){say('profileMsg','নিজের প্রোফাইল নিশ্চিত করা যায়নি; কোনো পরিবর্তন নিশ্চিত হয়নি।');return;}
+ await refresh();
+ say('profileMsg','প্রোফাইল হালনাগাদ হয়েছে।');
 }
 async function completePasswordRecovery(){
  const password=$('newPassword').value;
@@ -379,6 +394,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='adminUsersSearchBtn')return loadAdminUsers(false);
  if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
+ if(b.id==='saveProfileBtn')return saveOwnProfile();
  if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
