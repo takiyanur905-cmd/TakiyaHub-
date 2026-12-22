@@ -59,6 +59,116 @@ async function inflateRaw(bytes, expectedSize, maxEntryBytes) {
   if (total !== expectedSize) fail("decompressed size mismatch");
   return out;
 }
+function assertWellFormedXml(xml) {
+  // This deliberately accepts a conservative ASCII QName subset used by the
+  // supported Office/EPUB package vocabularies. It is a bounded well-formedness
+  // gate, not a namespace-aware XML or schema validator.
+  let i = 0;
+  const stack = [];
+  let roots = 0;
+  const isSpace = c => c === " " || c === "\t" || c === "\r" || c === "\n";
+  const namePattern = /^[A-Za-z_][A-Za-z0-9_.:-]*/;
+  function name() {
+    const match = namePattern.exec(xml.slice(i));
+    if (!match || (match[0].match(/:/g) || []).length > 1 ||
+        match[0].startsWith(":") || match[0].endsWith(":")) {
+      fail("malformed XML name");
+    }
+    i += match[0].length;
+    return match[0];
+  }
+  function entity() {
+    const end = xml.indexOf(";", i + 1);
+    if (end < 0 || end - i > 16) fail("malformed XML entity reference");
+    const token = xml.slice(i + 1, end);
+    if (!["amp", "lt", "gt", "apos", "quot"].includes(token)) {
+      const numeric = /^#(?:[0-9]+|x[0-9a-f]+)$/i.test(token);
+      if (!numeric) fail("undeclared XML entity reference");
+      const hex = token[1]?.toLowerCase() === "x";
+      const point = Number.parseInt(token.slice(hex ? 2 : 1), hex ? 16 : 10);
+      if (!Number.isInteger(point) || point === 0 || point > 0x10ffff ||
+          (point >= 0xd800 && point <= 0xdfff) ||
+          (point < 0x20 && ![0x9, 0xa, 0xd].includes(point))) {
+        fail("invalid XML character reference");
+      }
+    }
+    i = end + 1;
+  }
+  function whitespace() { while (i < xml.length && isSpace(xml[i])) i++; }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(xml)) fail("invalid XML control character");
+  while (i < xml.length) {
+    if (xml.startsWith("<!--", i)) {
+      const end = xml.indexOf("-->", i + 4);
+      if (end < 0 || xml.slice(i + 4, end).includes("--")) fail("malformed XML comment");
+      i = end + 3;
+      continue;
+    }
+    if (xml.startsWith("<![CDATA[", i)) {
+      if (!stack.length) fail("CDATA outside XML root");
+      const end = xml.indexOf("]]>", i + 9);
+      if (end < 0) fail("unterminated XML CDATA section");
+      i = end + 3;
+      continue;
+    }
+    if (xml.startsWith("<?", i)) {
+      const end = xml.indexOf("?>", i + 2);
+      if (end < 0) fail("unterminated XML processing instruction");
+      const target = /^[A-Za-z_][A-Za-z0-9_.:-]*/.exec(xml.slice(i + 2, end))?.[0];
+      if (!target || (target.toLowerCase() === "xml" && i !== 0)) fail("invalid XML processing instruction");
+      i = end + 2;
+      continue;
+    }
+    if (xml.startsWith("</", i)) {
+      i += 2;
+      const closing = name();
+      whitespace();
+      if (xml[i++] !== ">" || stack.pop() !== closing) fail("mismatched XML closing element");
+      continue;
+    }
+    if (xml.startsWith("<!", i)) fail("unsupported XML declaration");
+    if (xml[i] === "<") {
+      i++;
+      const opening = name();
+      const attrs = new Set();
+      let selfClosing = false;
+      while (i < xml.length) {
+        const beforeSpace = i;
+        whitespace();
+        const hadSpace = i > beforeSpace;
+        if (xml.startsWith("/>", i)) { i += 2; selfClosing = true; break; }
+        if (xml[i] === ">") { i++; break; }
+        if (!hadSpace) fail("malformed XML attribute separator");
+        const attr = name();
+        if (attrs.has(attr)) fail("duplicate XML attribute");
+        attrs.add(attr);
+        whitespace();
+        if (xml[i++] !== "=") fail("malformed XML attribute");
+        whitespace();
+        const quote = xml[i++];
+        if (quote !== '"' && quote !== "'") fail("unquoted XML attribute");
+        while (i < xml.length && xml[i] !== quote) {
+          if (xml[i] === "<") fail("invalid less-than in XML attribute");
+          if (xml[i] === "&") entity();
+          else i++;
+        }
+        if (xml[i++] !== quote) fail("unterminated XML attribute");
+      }
+      if (!selfClosing && xml[i - 1] !== ">") fail("unterminated XML start element");
+      if (!stack.length && ++roots > 1) fail("multiple XML root elements");
+      if (!selfClosing) stack.push(opening);
+      continue;
+    }
+    const start = i;
+    while (i < xml.length && xml[i] !== "<") {
+      if (xml[i] === "&") entity();
+      else i++;
+    }
+    const text = xml.slice(start, i);
+    if (text.includes("]]>")) fail("invalid XML text terminator");
+    if (!stack.length && text.trim() !== "") fail("text outside XML root");
+  }
+  if (stack.length || roots !== 1) fail("incomplete XML document");
+}
 function xmlText(bytes) {
   let value;
   try { value = decoder.decode(bytes); } catch { fail("invalid UTF-8 XML"); }
