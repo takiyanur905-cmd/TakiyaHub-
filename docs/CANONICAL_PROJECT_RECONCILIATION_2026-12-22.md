@@ -27,15 +27,14 @@ Verified read-only:
 - No database migration, schema write, Auth-user creation, email, Storage object mutation, deployment, payment, refund, payout, or money movement was performed.
 
 Not yet verified for sgtxegownblxckdxlmbs:
-- Applied migration history and schema crosswalk against the repository's active migrations.
-- Presence and correctness of Marketplace tables, constraints, triggers, functions, grants, RLS policies, and private Storage buckets.
 - Hosted Auth lifecycle, email delivery, role isolation, and real Storage API behavior.
 - Full off-site backup and successful restore.
+- Full catalog/ACL/RLS crosswalk beyond the migration SQL-body comparison recorded below.
 
 ## Required safe sequence
 
 1. Query the selected project's migration history and catalog read-only; do not apply DDL.
-2. Compare exact applied migration versions/checksums with the active repository migration chain. Record missing, extra, and divergent versions.
+2. Preserve the confirmed 16/16 exact SQL-body comparison; separately resolve the nonmatching version identifiers and the missing account lifecycle migration. Never rewrite migration history to make identifiers appear aligned.
 3. Inventory tables, columns, constraints, indexes, triggers, functions, ACLs, RLS policies, and Storage buckets; do not infer readiness from project health or browser configuration.
 4. If the project is empty or incomplete, stop. Prepare a non-production migration plan and identify a dedicated staging target; do not apply migrations without explicit approval.
 5. Establish an approved backup/restore method and verify restore in isolation before any schema changes.
@@ -51,8 +50,8 @@ NOT RELEASED. The passing GitHub CI run uses disposable PostgreSQL fixtures and 
 Project ref: sgtxegownblxckdxlmbs.
 
 - Migration history contains 16 entries. Their names correspond to the first 16 Marketplace migration names in the repository, ending with seller_application_live_object_guard and product_listing_live_object_guard.
-- Important discrepancy: the stored migration version values are 20261221230508 through 20261221230549, while repository migration filenames use different version prefixes (for example 20261220000100, 20261221081000, and 20261221081100). Matching names do not prove exact migration-version/checksum equivalence. Reconcile the exact applied SQL/checksums before any migration decision; do not repair the history table manually.
-- The repository also contains account lifecycle migration 20261222000100_account_lifecycle_controls.sql, but no matching account_lifecycle_controls entry appears in the selected project's migration history.
+- Important discrepancy: the stored migration version values use 20261221230508–20261221230549, while repository filenames use 20261220000100–20261221081100. A read-only comparison fetched each stored `statements[1]` SQL body and each corresponding repository file: **all 16 of 16 matched exactly after normalizing CRLF to LF**. This proves the recorded SQL bodies match the first 16 repository migrations, but the version identifiers still differ. Do not edit the history table to rewrite versions.
+- The repository also contains `20261222000100_account_lifecycle_controls.sql`, but no matching `account_lifecycle_controls` history entry exists. A read-only catalog check found `account_lifecycle_requests`, `account_deletion_blockers`, `account_deletion_product_files_to_remove`, and both lifecycle triggers absent. Of nine named lifecycle/digital-entitlement functions checked, only `can_read_digital_product_file(text)` exists; the other eight are absent. The selected project currently reports no deployed Edge Functions, so the account-deletion worker is not deployed there.
 - Fourteen public Marketplace tables were returned; all fourteen had RLS enabled. The catalog reported six rows in ledger_accounts and zero rows in the other thirteen public tables.
 - Twenty-nine RLS policies were listed across public and storage schemas.
 - Two Storage buckets exist and both are private: seller-application-documents (10 MiB; PDF/JPEG/PNG) and takiya-product-files (50 MiB; documented MIME allowlist). Both buckets currently have zero objects.
@@ -62,4 +61,4 @@ Project ref: sgtxegownblxckdxlmbs.
 
 ## Interpretation and next action
 
-The selected project's schema is not empty: its 16 recorded migrations and 14 Marketplace tables show a substantial schema is present. However, exact migration version values do not match the current repository filename versions, and account lifecycle migration is absent. This is a migration-history reconciliation blocker, not permission to apply or replay migrations. Preserve the current database and its migration table. Prepare a read-only crosswalk by comparing the SQL definitions and catalog state; stop on any divergence. No DDL, migration, Auth identity, email, Storage object, or data mutation was performed.
+The selected project's schema is not empty: its 16 recorded migrations and 14 Marketplace tables show a substantial schema is present. The read-only crosswalk now confirms all 16 stored migration SQL bodies exactly match their corresponding repository files, while the migration version identifiers remain different. The account lifecycle migration is still absent, and its required tables, views, triggers, and most functions are not present; no Edge Functions are deployed. This remains a release blocker, not permission to apply or replay migrations. Preserve the current database and its migration table. A dedicated non-production target, backup/restore evidence, and explicit approval are still required before any DDL or deployment. No DDL, migration, Auth identity, email, Storage object, or data mutation was performed.
