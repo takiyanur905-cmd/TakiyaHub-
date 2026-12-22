@@ -156,3 +156,18 @@ Deno.test("Auth lookup that outlives the lease cannot trigger destructive deleti
     throw new Error("Auth deletion ran after the worker lost its lease");
   }
 });
+
+
+Deno.test("Empty successful Auth lookup is ambiguous and cannot finalize deletion", async () => {
+  let deleteCalls = 0;
+  let failed = false;
+  try {
+    await ensureAuthUserSoftDeleted(
+      async () => ({ data: null, error: null }),
+      async () => { deleteCalls++; return { error: null }; },
+    );
+  } catch { failed = true; }
+  if (!failed || deleteCalls !== 0) {
+    throw new Error("Empty Auth lookup was treated as an absent user");
+  }
+});
