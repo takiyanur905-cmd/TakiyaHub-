@@ -5,7 +5,7 @@
 create extension if not exists pgcrypto;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
-do $ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $;
+do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 
 -- Mirror hosted Supabase public-schema function defaults for the postgres owner.
 -- Migrations must explicitly revoke PUBLIC/anon/authenticated where appropriate;
