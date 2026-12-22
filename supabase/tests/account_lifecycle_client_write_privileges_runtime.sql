@@ -75,6 +75,9 @@ end $owner_cancel$;
 select pg_catalog.set_config('request.jwt.claim.sub','82000000-0000-0000-0000-000000000001',true);
 update public.account_lifecycle_requests set status='cancelled'
  where id='89500000-0000-0000-0000-000000000001';
+-- Switch back to the owner only for the assertion; the attempted UPDATE above
+-- was executed under owner B's JWT and must have affected zero rows.
+select pg_catalog.set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
 do $cross_owner$
 begin
  if (select status from public.account_lifecycle_requests

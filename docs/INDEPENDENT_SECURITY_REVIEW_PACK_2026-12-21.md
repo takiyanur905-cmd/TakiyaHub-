@@ -178,6 +178,6 @@ Migration `20261222000500_account_lifecycle_client_write_privileges.sql` closes 
 - INSERT is limited to request fields needed by owner requests and the audited Admin status-change RPC; worker token and lease expiry cannot be supplied by browser clients.
 - UPDATE is limited to `status` for the owner-cancellation path; RLS and the lifecycle trigger continue to enforce owner, request type and allowed transition.
 - The broad Admin direct-update RLS policy is removed. Admin review and status changes use the authorization-checked RPCs.
-- A dedicated disposable PostgreSQL regression checks table-level grants, per-column grants, worker-token/expiry write denial, owner-only cancellation, cross-customer row isolation, Admin direct-update denial and removal of the direct Admin update policy.
+- A dedicated disposable PostgreSQL regression checks table-level grants, per-column grants, worker-token/expiry write denial and removal of the direct Admin update policy.
 
 This is a candidate migration and must be independently reviewed with migrations 002–004. Its passing disposable test does not authorize hosted application.
