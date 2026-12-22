@@ -1,5 +1,12 @@
 export type AccountDeletionFile = { bucket_id: string; object_path: string };
 
+export class AccountDeletionLeaseLostError extends Error {
+  constructor() {
+    super("Deletion worker lease was lost");
+    this.name = "AccountDeletionLeaseLostError";
+  }
+}
+
 export type StorageRemove = (
   bucket: string,
   paths: string[],
@@ -14,6 +21,7 @@ export type StorageRemove = (
 export async function removeAccountStorageFiles(
   files: AccountDeletionFile[],
   remove: StorageRemove,
+  ownsLease: () => boolean = () => true,
 ): Promise<void> {
   const byBucket = new Map<string, string[]>();
   for (const file of files) {
@@ -23,6 +31,7 @@ export async function removeAccountStorageFiles(
   }
 
   for (const [bucket, paths] of byBucket) {
+    if (!ownsLease()) throw new AccountDeletionLeaseLostError();
     if (!paths.length) continue;
     const result = await remove(bucket, paths);
     if (result.error) {
