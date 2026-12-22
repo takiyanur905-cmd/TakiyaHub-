@@ -48,9 +48,10 @@ do $$ begin
  if (select count(*) from public.order_items)<>3 then
    raise exception 'customer order-item RLS does not match owned orders';
  end if;
- if (select count(id) from public.payment_records)<>1
-    or (select count(id) from public.payment_records where order_id not in (select id from public.orders))<>0 then
-   raise exception 'customer cannot read own payment or can read another customer payment';
+ -- Payment records are intentionally Admin-only. Customer-facing order/payment
+ -- status must come from the safe order projection, never provider/payment rows.
+ if (select count(id) from public.payment_records)<>0 then
+   raise exception 'customer can read private payment records';
  end if;
  if has_column_privilege('authenticated','public.payment_records','provider_reference','select') then
    raise exception 'customer can read private payment provider reference';
