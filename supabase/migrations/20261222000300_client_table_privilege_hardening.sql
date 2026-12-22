@@ -19,6 +19,6 @@ grant select on table public.orders, public.order_items to authenticated;
 -- Product-file metadata is seller-managed, but every operation remains subject to
 -- the existing owner/status RLS policies. There is no anonymous metadata access.
 revoke all on table public.product_files from public, anon, authenticated;
-grant select, insert, update, delete on table public.product_files to authenticated;
+grant select, insert, update on table public.product_files to authenticated;
 
 commit;
