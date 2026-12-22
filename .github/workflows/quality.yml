@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, fix/seller-payable-net-earnings, security/bounded-zip-inspector-draft, security/zip-inspector-edge-integration-draft, security/zip-parser-adversarial-tests-draft]
   pull_request:
-    branches: [main]
+    branches: [main, security/product-file-byte-validation-draft]
 jobs:
   static-checks:
     runs-on: ubuntu-latest
