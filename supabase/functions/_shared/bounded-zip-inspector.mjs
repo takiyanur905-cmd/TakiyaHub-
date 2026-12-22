@@ -123,9 +123,13 @@ function assertWellFormedXml(xml) {
   const stack = [];
   let roots = 0;
   const isSpace = c => c === " " || c === "\t" || c === "\r" || c === "\n";
-  const namePattern = /^[A-Za-z_][A-Za-z0-9_.:-]*/;
+  // Sticky matching scans the original string at the current cursor. Avoid
+  // slicing the entire remaining XML for every tag/attribute name: hostile
+  // documents with many short elements could otherwise trigger quadratic copying.
+  const namePattern = /[A-Za-z_][A-Za-z0-9_.:-]*/y;
   function name() {
-    const match = namePattern.exec(xml.slice(i));
+    namePattern.lastIndex = i;
+    const match = namePattern.exec(xml);
     if (!match) fail("malformed XML name");
     const parts = match[0].split(":");
     // Validate both QName components; a namespace separator must not make an
