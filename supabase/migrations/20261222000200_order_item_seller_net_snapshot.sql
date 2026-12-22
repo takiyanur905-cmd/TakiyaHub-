@@ -28,7 +28,7 @@ begin
        and (
          not exists (
            select 1 from public.payment_records pr
-            where pr.order_id=o.id and pr.status='verified'
+            where pr.order_id=o.id and pr.status in ('verified','partially_refunded','refunded')
          )
          or not exists (
            select 1 from public.ledger_transactions lt
