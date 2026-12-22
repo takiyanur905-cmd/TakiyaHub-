@@ -281,9 +281,12 @@ begin
 
   -- Cumulative rounding prevents repeated partial refunds from
   -- over- or under-reversing the immutable item Seller NET snapshot.
-  select id into v_prior_refund from public.refund_requests
-   where customer_reason='Exception item partial refund test'
-     and order_id='71000000-0000-0000-0000-000000000001';
+  alter table public.order_items disable trigger order_item_seller_net_snapshot_guard;
+  update public.order_items set seller_net_minor=10001 where id=v_item_e;
+  alter table public.order_items enable trigger order_item_seller_net_snapshot_guard;
+  v_prior_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',2500)),
+    'Cumulative nearest-paisa first partial refund');
   select id into v_admin from public.profiles
    where role='admin' and is_active=true order by id limit 1;
   if v_prior_refund is null or v_admin is null then
@@ -305,7 +308,7 @@ begin
     round(10001::numeric*2500::numeric/7501::numeric)::bigint);
 
   v_next_refund:=public.request_order_refund_items(v_payment,
-    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000)),
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',1000)),
     'Cumulative nearest-paisa rounding follow-up');
   select round(10001::numeric*3500::numeric/7501::numeric)::bigint
        - round(10001::numeric*2500::numeric/7501::numeric)::bigint
