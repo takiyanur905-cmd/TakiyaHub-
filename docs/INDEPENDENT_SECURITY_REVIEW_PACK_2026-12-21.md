@@ -85,7 +85,7 @@ Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses 
 
 **Status: candidate code only; independent review and release approval are still outstanding.** The following material was prepared by the implementer to make an independent review reproducible. It is not a sign-off.
 
-Exact candidate head at this review-pack refresh: `f874f785f344e53f7e2247756e6cdbce1bb0c059` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
+Exact candidate head at this review-pack refresh: `37a26ba3bab6029aecc107e4c2b2253333855edd` (branch `test/account-deletion-finalization-retry-2026-12-22`). Re-check the current PR head before reviewing; later commits require review against their exact SHA.
 
 ### Required source set
 
@@ -138,7 +138,7 @@ Exact candidate head at this review-pack refresh: `f874f785f344e53f7e2247756e6cd
 
 ### Disposable CI evidence — not hosted acceptance
 
-On the previous candidate head `5c5822ec6481601166da50af97c7a4f4b2c5bdf6`, Quality run [51115824094](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51115824094) completed the full-schema PostgreSQL, static, browser, Seller NET and payout checks successfully; its migration allowlist job intentionally blocked migrations 002–005. On candidate head `1e1e869068b18b1919c169031d36bc5249bc744a`, Combined run [51116697458](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116697458) passed. Quality run [51116696651](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51116696651) has passed static checks, full-schema PostgreSQL, Seller NET and payout jobs; browser smoke was still installing Chromium at the time this section was prepared. Re-check the latest run and exact head before relying on this evidence.
+On the current documentation candidate head `37a26ba3bab6029aecc107e4c2b2253333855edd`, Quality run [51122680125](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51122680125) passed static checks, full-schema PostgreSQL release gate, desktop/mobile browser smoke, Seller NET payable PostgreSQL, payout maker-checker PostgreSQL and staging payout/refund concurrency. Combined run [51122680131](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51122680131) passed the combined delivery/refund PostgreSQL gate. The migration-release-gate job intentionally remains blocked because candidate migrations 002–005 are not independently reviewed and hosted migration history/schema must be reconciled before apply. These results validate this exact documentation head; they do not provide independent human review or hosted/live acceptance.
 
 These are disposable PostgreSQL tests and local browser smoke only. They do not establish hosted Supabase Auth/Storage behavior, actual object deletion, email delivery, live user lifecycle, or deployed browser acceptance.
 
