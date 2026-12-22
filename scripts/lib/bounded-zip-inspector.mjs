@@ -134,7 +134,8 @@ function assertWellFormedXml(xml) {
   while (i < xml.length) {
     if (xml.startsWith("<!--", i)) {
       const end = xml.indexOf("-->", i + 4);
-      if (end < 0 || xml.slice(i + 4, end).includes("--")) fail("malformed XML comment");
+      const comment = end < 0 ? "" : xml.slice(i + 4, end);
+      if (end < 0 || comment.includes("--") || comment.endsWith("-")) fail("malformed XML comment");
       i = end + 3;
       continue;
     }
