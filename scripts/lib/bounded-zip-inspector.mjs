@@ -203,11 +203,18 @@ function validateOffice(entries, kind) {
   const rels = xmlText(requireEntry(entries, "_rels/.rels"));
   requireNoExternalRelationships(rels);
   requireNoExternalRelationships(types);
+  if (rootElementLocalName(types) !== "Types" || rootElementLocalName(rels) !== "Relationships") {
+    fail("invalid Office package root element");
+  }
   const main = kind === "docx" ? "word/document.xml" : kind === "xlsx" ? "xl/workbook.xml" : "ppt/presentation.xml";
-  xmlText(requireEntry(entries, main));
-  const expected = kind === "docx" ? /wordprocessingml\.document\.main\+xml/i :
-    kind === "xlsx" ? /spreadsheetml\.sheet\.main\+xml/i : /presentationml\.presentation\.main\+xml/i;
-  if (!expected.test(types)) fail("unexpected Office package content type");
+  const mainXml = xmlText(requireEntry(entries, main));
+  const expectedRoot = kind === "docx" ? "document" : kind === "xlsx" ? "workbook" : "presentation";
+  if (rootElementLocalName(mainXml) !== expectedRoot) fail("invalid Office main document root");
+  const contentTypes = xmlWithoutTrivia(types);
+  const expected = kind === "docx" ? /<Override\\b[^>]*\\bContentType\\s*=\\s*["'][^"']*wordprocessingml\\.document\\.main\\+xml/i :
+    kind === "xlsx" ? /<Override\\b[^>]*\\bContentType\\s*=\\s*["'][^"']*spreadsheetml\\.sheet\\.main\\+xml/i :
+      /<Override\\b[^>]*\\bContentType\\s*=\\s*["'][^"']*presentationml\\.presentation\\.main\\+xml/i;
+  if (!expected.test(contentTypes)) fail("unexpected Office package content type");
   if (/macroEnabled|vbaProject|activeX|oleObject/i.test(types) ||
       [...entries.keys()].some(n => /(^|\/)(vbaProject\.bin|activeX\/|embeddings\/)/i.test(n))) {
     fail("macro, ActiveX, or embedded OLE content is forbidden");
@@ -227,14 +234,28 @@ function validateEpub(entries, records, methodByName) {
   }
   if (decoder.decode(requireEntry(entries, "mimetype")) !== "application/epub+zip") fail("invalid EPUB mimetype");
   const container = xmlText(requireEntry(entries, "META-INF/container.xml"));
-  const match = container.match(/<rootfile\b[^>]*\bfull-path=["']([^"']+)["']/i);
+  if (rootElementLocalName(container) !== "container") fail("invalid EPUB container root");
+  const match = xmlWithoutTrivia(container).match(/<rootfile\\b[^>]*\\bfull-path=["']([^"']+)["']/i);
   if (!match) fail("EPUB package document is missing");
   const packagePath = safePath(match[1]);
   const pkg = xmlText(requireEntry(entries, packagePath));
-  if (!/<package\b/i.test(pkg)) fail("invalid EPUB package document");
+  if (rootElementLocalName(pkg) !== "package") fail("invalid EPUB package document");
   for (const name of entries.keys()) {
     if (/META-INF\/encryption\.xml$/i.test(name)) fail("encrypted EPUB resources are forbidden");
   }
+}
+
+function xmlWithoutTrivia(xml) {
+  // Package markers must come from markup, not comments, PIs, or CDATA.
+  return xml.replace(/<!--[\\s\\S]*?-->/g, "")
+    .replace(/<\\?[\\s\\S]*?\\?>/g, "")
+    .replace(/<!\\[CDATA\\[[\\s\\S]*?\\]\\]>/g, "");
+}
+function rootElementLocalName(xml) {
+  const clean = xmlWithoutTrivia(xml);
+  const match = /^\\s*<([A-Za-z_][A-Za-z0-9_.:-]*)(?=[\\s/>])/.exec(clean);
+  if (!match) fail("required XML root element is missing");
+  return match[1].split(":").pop();
 }
 
 function normalizeLimits(customLimits) {
