@@ -563,3 +563,23 @@ test("rejects directory entries with compressed payload metadata", async()=>{
     await assert.rejects(()=>inspectZipContainer(zip([item]),"docx"),/directory entry must not contain compressed data/);
   }
 });
+
+
+test("Edge-sized limits accept only tighter bounds and reject any raised ceiling", async () => {
+  const archive = docx();
+  const result = await inspectZipContainer(archive, "docx", {
+    maxArchiveBytes: 20 * 1024 * 1024,
+    maxEntries: 128,
+    maxNameBytes: 240,
+    maxEntryBytes: 8 * 1024 * 1024,
+    maxTotalBytes: 20 * 1024 * 1024,
+    maxCompressionRatio: 50,
+  });
+  assert.equal(result.kind, "docx");
+  await assert.rejects(() => inspectZipContainer(archive, "docx", {
+    maxArchiveBytes: 60 * 1024 * 1024,
+  }), /limit exceeds hard ceiling/);
+  await assert.rejects(() => inspectZipContainer(archive, "docx", {
+    maxTotalBytes: 81 * 1024 * 1024,
+  }), /limit exceeds hard ceiling/);
+});
