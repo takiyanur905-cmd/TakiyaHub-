@@ -44,16 +44,27 @@ async function loadAccountActivity(){
   $('sellerPayable').textContent=payable.error?'পাওনার হিসাব পাওয়া যায়নি: '+payable.error.message:'হিসাবে জমা পাওনা: '+money(payable.data?.find(x=>x.currency==='BDT')?.accrued_payable_minor||0)+' · এটি মোট হিসাবভুক্ত পাওনা; খোলা পেআউট অনুরোধ বাদ দিয়ে নতুন অনুরোধের সীমা সার্ভার যাচাই করবে।';
   $('sellerPayoutHistory').innerHTML=payouts.error?'<p>পেআউটের ইতিহাস পড়া যায়নি: '+esc(payouts.error.message)+'</p>':(payouts.data?.length?payouts.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+'</b><p>অবস্থা: '+esc(x.status)+' · '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p>'+(x.admin_note?'<p>'+esc(x.admin_note)+'</p>':'')+(x.transfer_reference?'<p>ট্রান্সফার রেফারেন্স: '+esc(x.transfer_reference)+'</p>':'')+(x.reviewed_at?'<p>পর্যালোচনার সময়: '+esc(new Date(x.reviewed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.paid_at?'<p>পরিশোধের সময়: '+esc(new Date(x.paid_at).toLocaleString('bn-BD'))+'</p>':'')+(x.status==='requested'?'<button class="btn" data-cancel-payout="'+x.id+'">অনুরোধ বাতিল</button>':'')+'</article>').join(''):'এখনো কোনো পেআউট অনুরোধ নেই।');
   const sellerOrders=await db.rpc('get_seller_order_items');
-  $('sellerOrders').innerHTML=sellerOrders.error?'<p>বিক্রেতার অর্ডার লোড হয়নি: '+esc(sellerOrders.error.message)+'</p>':(sellerOrders.data?.length?sellerOrders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>'+esc(x.product_title)+' · '+x.quantity+' টি · '+money(x.line_total_minor)+'</p><p>অর্ডারের অবস্থা: '+esc(x.status)+'</p></article>').join(''):'আপনার পণ্যের কোনো অর্ডার নেই।');
+  $('sellerOrders').innerHTML=sellerOrders.error?'<p>বিক্রেতার অর্ডার লোড হয়নি: '+esc(sellerOrders.error.message)+'</p>':(sellerOrders.data?.length?sellerOrders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>'+esc(x.product_title)+' · '+x.quantity+' টি</p><p>আপনার পণ্যের লাইন মোট: '+money(x.line_total_minor)+'</p><p>অর্ডারের অবস্থা: '+esc(x.status)+' · '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p><p class="small muted">গ্রাহকের ব্যক্তিগত তথ্য এই বিক্রেতা ভিউতে প্রকাশ করা হয় না।</p></article>').join(''):'আপনার পণ্যের কোনো অর্ডার নেই।');
  } else {$('sellerOrders').replaceChildren();$('sellerPayable').textContent='বিক্রেতা অ্যাকাউন্টে এই হিসাব দেখা যাবে।';$('sellerPayoutHistory').replaceChildren();}
 
  $('myListings').innerHTML=listings.error?'<p>পণ্যের অবস্থা পড়া যায়নি: '+esc(listings.error.message)+'</p>':(listings.data.length?listings.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p>'+(x.rejection_note?'<p>'+esc(x.rejection_note)+'</p>':'')+(x.delivery_type==='digital_file'?(uploaded.has(x.id)?'<p>ফাইল সংযুক্ত: '+esc(uploaded.get(x.id))+'</p>':'<p class="small">ডিজিটাল ফাইল আপলোড নিরাপত্তা যাচাই শেষ না হওয়া পর্যন্ত বন্ধ আছে।</p>'):'')+'</article>').join(''):'এখনো কোনো পণ্য জমা হয়নি।');
+ // Show itemized details for every customer order, including unpaid orders.
+ // RLS restricts visible order_items to the owning customer, seller, or admin.
  let itemRows=[];
- const paidIds=(orders.data||[]).filter(x=>['paid','processing','completed'].includes(x.status)).map(x=>x.id);
- if(paidIds.length){const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot').in('order_id',paidIds);if(!q.error)itemRows=q.data||[];}
+ const orderIds=(orders.data||[]).map(x=>x.id);
+ if(orderIds.length){
+  const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor').in('order_id',orderIds).order('created_at',{ascending:true});
+  if(!q.error)itemRows=q.data||[];
+  else say('catalogMsg','অর্ডার এসেছে, তবে পণ্যের বিস্তারিত পড়া যায়নি: '+q.error.message);
+ }
  const itemsByOrder=new Map();
  for(const item of itemRows){const list=itemsByOrder.get(item.order_id)||[];list.push(item);itemsByOrder.set(item.order_id,list);}
- $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.total_minor)+'</p>'+(x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'')+((itemsByOrder.get(x.id)||[]).map(i=>'<p>'+esc(i.product_title_snapshot)+' · ডাউনলোড সাময়িকভাবে বন্ধ</p>').join(''))+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
+ $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>{
+  const items=itemsByOrder.get(x.id)||[];
+  return '<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · মোট '+money(x.total_minor)+' · '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p>'+
+   (items.length?'<div class="stack">'+items.map(i=>'<div class="cart-line"><div><b>'+esc(i.product_title_snapshot)+'</b><div class="small">'+i.quantity+' টি × '+money(i.unit_price_minor)+'</div></div><b>'+money(i.line_total_minor)+'</b></div>').join('')+'</div>':'<p class="small muted">অর্ডারের পণ্যের বিস্তারিত পাওয়া যায়নি।</p>')+
+   (x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'<p class="small muted">পেমেন্ট/ডেলিভারি অবস্থা অর্ডারের স্ট্যাটাস অনুযায়ী পরিচালিত হবে।</p>')+'</article>';
+ }).join(''):'এখনো কোনো অর্ডার নেই।');
  await loadCustomerRefunds(orders.data||[]);
 }
 async function loadCustomerRefunds(orders){
