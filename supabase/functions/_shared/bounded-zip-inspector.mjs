@@ -84,8 +84,17 @@ async function inflateRaw(bytes, expectedSize, maxEntryBytes) {
     fail("declared decompressed size exceeds configured limit");
   }
   let stream;
-  try { stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")); }
-  catch { fail("unsupported or invalid deflate stream"); }
+  try {
+    // Feed the existing archive view directly. Blob construction may copy the
+    // compressed member into another backing store before decompression.
+    const source = new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+    stream = source.pipeThrough(new DecompressionStream("deflate-raw"));
+  } catch { fail("unsupported or invalid deflate stream"); }
   const reader = stream.getReader();
   // Allocate once from the already-validated declared size. Writing chunks
   // directly avoids retaining chunk buffers and then allocating a second copy.
