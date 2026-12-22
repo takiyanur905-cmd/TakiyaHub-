@@ -128,6 +128,17 @@ test("rejects encrypted entries and data descriptors", async()=>{
 test("rejects symlink and special-file metadata", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",external:(0xa000<<16)}]),"docx"),/symlink or special/);
 });
+
+test("rejects disagreement between ZIP directory names and Unix file-type metadata", async()=>{
+  await assert.rejects(
+    ()=>inspectZipContainer(zip([{name:"folder",data:"",external:(0x4000<<16)}]),"docx"),
+    /filename and Unix file type disagree/
+  );
+  await assert.rejects(
+    ()=>inspectZipContainer(zip([{name:"folder/",data:"",external:(0x8000<<16)}]),"docx"),
+    /filename and Unix file type disagree/
+  );
+});
 test("rejects CRC mismatch", async()=>{
   await assert.rejects(()=>inspectZipContainer(zip([{name:"a",data:"x",crc:0}]),"docx"),/CRC/);
 });
