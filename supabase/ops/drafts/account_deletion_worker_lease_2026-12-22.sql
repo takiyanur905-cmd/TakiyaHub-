@@ -106,20 +106,23 @@ grant execute on function public.prepare_account_deletion(uuid,uuid) to service_
 drop function if exists public.complete_account_deletion(uuid);
 create or replace function public.complete_account_deletion(p_request_id uuid,p_claim_token uuid)
 returns void language plpgsql set search_path = ''
-as $$
+as $
+declare v_user uuid;
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
-  delete from public.product_files f
-   using public.account_deletion_product_files_to_remove r
-   where f.product_id=r.product_id and f.object_path=r.object_path
-     and r.seller_id=(select user_id from public.account_lifecycle_requests where id=p_request_id);
+  -- Validate and consume the active lease before deleting any file metadata.
   update public.account_lifecycle_requests
      set status='completed',completed_at=now(),
          worker_claim_token=null,worker_claimed_until=null
    where id=p_request_id and request_type='deletion' and status='processing'
-     and worker_claim_token=p_claim_token and worker_claimed_until>now();
+     and worker_claim_token=p_claim_token and worker_claimed_until>now()
+  returning user_id into v_user;
   if not found then raise exception 'A valid active deletion worker claim is required'; end if;
-end $$;
+  delete from public.product_files f
+   using public.account_deletion_product_files_to_remove r
+   where f.product_id=r.product_id and f.object_path=r.object_path
+     and r.seller_id=v_user;
+end $;
 
 revoke all on function public.complete_account_deletion(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.complete_account_deletion(uuid,uuid) to service_role;
