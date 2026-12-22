@@ -310,6 +310,29 @@ test("accepts valid XML 1.0 declarations and processing instructions", async()=>
   assert.equal(result.entries,3);
 });
 
+test("rejects package markers that appear only in XML comments or CDATA", async()=>{
+  const fakeTypes=zip([
+    {name:"[Content_Types].xml",data:'<Types><!-- <Override ContentType="wordprocessingml.document.main+xml"/> --></Types>'},
+    {name:"_rels/.rels",data:"<Relationships/>"},
+    {name:"word/document.xml",data:"<document/>"},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(fakeTypes,"docx"),/unexpected Office package content type/);
+
+  const fakeEpub=zip([
+    {name:"mimetype",data:"application/epub+zip"},
+    {name:"META-INF/container.xml",data:'<container><![CDATA[<rootfile full-path="EPUB/package.opf"/>]]></container>'},
+    {name:"EPUB/package.opf",data:'<package/>'},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(fakeEpub,"epub"),/EPUB package document is missing/);
+
+  const fakePackage=zip([
+    {name:"mimetype",data:"application/epub+zip"},
+    {name:"META-INF/container.xml",data:'<container><rootfile full-path="EPUB/package.opf"/></container>'},
+    {name:"EPUB/package.opf",data:'<notPackage><!-- <package/> --></notPackage>'},
+  ]);
+  await assert.rejects(()=>inspectZipContainer(fakePackage,"epub"),/invalid EPUB package document/);
+});
+
 test("accepts package XML with comments, processing instructions, CDATA and predefined entities", async()=>{
   const archive=zip([
     {name:"[Content_Types].xml",data:'<?xml version="1.0"?><Types><!-- package types --><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
