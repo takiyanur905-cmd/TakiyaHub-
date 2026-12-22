@@ -618,6 +618,19 @@ values
   '11000000-0000-0000-0000-000000000001')
 on conflict(product_id) do nothing;
 
+-- Disposable Storage rows exercise the actual RLS policy, not only its helper.
+insert into storage.objects(bucket_id,name,metadata)
+values
+ ('takiya-product-files','72000000-0000-0000-0000-000000000031/refund-a.pdf',
+  jsonb_build_object('mimetype','application/pdf','size',1024)),
+ ('takiya-product-files','72000000-0000-0000-0000-000000000031/unlisted-extra.pdf',
+  jsonb_build_object('mimetype','application/pdf','size',1024)),
+ ('takiya-product-files','72000000-0000-0000-0000-000000000032/refund-b.pdf',
+  jsonb_build_object('mimetype','application/pdf','size',1024))
+on conflict(bucket_id,name) do update set metadata=excluded.metadata;
+
+GRANT SELECT ON storage.objects TO authenticated;
+
 create temporary table refund_entitlement_order(order_id uuid not null);
 create temporary table refund_entitlement_items(product_id uuid primary key,item_id uuid not null);
 create temporary table refund_entitlement_payment(payment_id uuid not null);
@@ -661,6 +674,17 @@ begin
  if public.can_read_digital_product_file('72000000-0000-0000-0000-000000000031','72000000-0000-0000-0000-000000000031/unlisted-extra.pdf') then
   raise exception 'Buyer could read an unregistered extra object inside an entitled product folder';
  end if;
+ if (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000031/refund-a.pdf')<>1
+    or (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000031/unlisted-extra.pdf')<>0
+    or (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000032/refund-b.pdf')<>1 then
+  raise exception 'Storage RLS did not restrict buyer reads to the exact registered object';
+ end if;
 end $before_item_refund$;
 
 select public.request_order_refund_items(
@@ -691,6 +715,14 @@ begin
  end if;
  if not public.can_read_digital_product_file('72000000-0000-0000-0000-000000000032','72000000-0000-0000-0000-000000000032/refund-b.pdf') then
   raise exception 'Settled refund incorrectly revoked another product in the same order';
+ end if;
+ if (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000031/refund-a.pdf')<>0
+    or (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name='72000000-0000-0000-0000-000000000032/refund-b.pdf')<>1 then
+  raise exception 'Storage RLS did not revoke only the refunded product object';
  end if;
  begin
   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000031');
