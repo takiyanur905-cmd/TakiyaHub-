@@ -311,7 +311,7 @@ begin
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',1000)),
     'Cumulative nearest-paisa rounding follow-up');
   select round(7000::numeric*3500::numeric/7501::numeric)::bigint
-       - round(10001::numeric*2500::numeric/7501::numeric)::bigint
+       - round(7000::numeric*2500::numeric/7501::numeric)::bigint
     into v_expected_reversal;
   select seller_net_reversal_minor into v_total
     from public.calculate_refund_item_seller_net_deltas(v_next_refund);
