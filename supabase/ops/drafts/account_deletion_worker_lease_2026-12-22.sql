@@ -30,7 +30,7 @@ drop function if exists public.prepare_account_deletion(uuid);
 create or replace function public.prepare_account_deletion(p_request_id uuid,p_claim_token uuid)
 returns uuid language plpgsql set search_path = ''
 as $$
-declare v_user uuid; v_status text; v_due timestamptz; v_has_refunds boolean := false; v_claim_until timestamptz; v_claim_token uuid;
+declare v_user uuid; v_status text; v_due timestamptz; v_has_refunds boolean := false; v_claim_until timestamptz; v_claim_token uuid; v_claim_token uuid;
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
   select user_id,status,scheduled_for,worker_claimed_until,worker_claim_token into v_user,v_status,v_due,v_claim_until,v_claim_token
