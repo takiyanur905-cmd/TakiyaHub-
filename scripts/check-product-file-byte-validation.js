@@ -65,25 +65,26 @@ for (const x of [
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
 
-// ZIP-based office/EPUB formats must remain rejected until a bounded archive
-// parser and format-specific content checks are implemented and runtime-tested.
-const allowedBlock = edge.match(/const ALLOWED = new Set\(\[([\s\S]*?)\]\);/);
-if (!allowedBlock) throw new Error('Cannot locate the trusted MIME allowlist');
-for (const forbidden of [
-  'application/zip',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/epub+zip',
-]) {
-  if (allowedBlock[1].includes(forbidden)) {
-    throw new Error('ZIP container format must remain fail-closed until archive inspection is complete: '+forbidden);
-  }
+// ZIP package support is integrated but remains explicitly disabled until
+// Edge runtime adversarial evidence is available.
+for (const x of [
+  'import { inspectZipContainer } from "../_shared/bounded-zip-inspector.mjs";',
+  'await inspectZipContainer(bytes, archiveKind)',
+  'Deno.env.get("ENABLE_BOUNDED_ZIP_VALIDATION") !== "true"',
+  '"application/vnd.openxmlformats-officedocument.wordprocessingml.document"',
+  '"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"',
+  '"application/vnd.openxmlformats-officedocument.presentationml.presentation"',
+  '"application/epub+zip"',
+]) if (!edge.includes(x)) throw new Error('Edge ZIP integration missing: '+x);
+if (!edge.includes('ZIP package validation is not enabled pending Edge runtime security evidence')) {
+  throw new Error('ZIP formats must remain disabled until Edge runtime evidence is complete');
 }
-if (!edge.includes('ZIP-based office/EPUB containers require archive-entry inspection; fail closed') ||
-    !edge.includes('// ZIP-based office/EPUB containers require archive-entry inspection; fail closed') ||
-    !edge.includes('return null;')) {
-  throw new Error('Unknown and ZIP-based formats must continue to fail closed');
+const parserPath = 'supabase/functions/_shared/bounded-zip-inspector.mjs';
+if (!fs.existsSync(parserPath)) throw new Error('Missing deployable shared ZIP inspector');
+const parser = fs.readFileSync(parserPath,'utf8');
+if (!parser.includes('export async function inspectZipContainer') ||
+    !parser.includes('maxArchiveBytes: 50 * 1024 * 1024')) {
+  throw new Error('Shared ZIP inspector export or hard archive limit is missing');
 }
 const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
 if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
