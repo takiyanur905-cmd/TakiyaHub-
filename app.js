@@ -19,13 +19,14 @@ const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',ma
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){
  $('adminPanel').classList.add('hidden');
+ $('accountLifecyclePanel').classList.add('hidden');
  $('sellerQueue').replaceChildren();$('productQueue').replaceChildren();$('adminRefundQueue').replaceChildren();
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
  $('userBadge').textContent=user?(user.email||'সাইন ইন'):'অতিথি';
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
  $('accountActivity').classList.add('hidden');
- if(user){const r=await db.from('profiles').select('display_name,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়'); $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();}}
+ if(user){const r=await db.from('profiles').select('display_name,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়'); $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
 }
 async function loadAccountActivity(){
@@ -220,10 +221,38 @@ async function loadAdminUsers(append=false){
   host.textContent=query?'এই নামে কোনো ব্যবহারকারী পাওয়া যায়নি।':'এখনো কোনো ব্যবহারকারী নেই।';
  }
  if(rows.length){
-  host.insertAdjacentHTML('beforeend',rows.map(x=>'<article class="tile"><b>'+esc(x.display_name||'নাম দেওয়া হয়নি')+'</b><p>ভূমিকা: '+esc(x.role)+' · অবস্থা: '+(x.is_active?'সক্রিয়':'নিষ্ক্রিয়')+'</p><p class="small">অ্যাকাউন্ট তৈরি: '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p><p class="small">User ID: '+esc(x.id)+'</p></article>').join(''));
+  host.insertAdjacentHTML('beforeend',rows.map(x=>'<article class="tile"><b>'+esc(x.display_name||'নাম দেওয়া হয়নি')+'</b><p>ভূমিকা: '+esc(x.role)+' · অবস্থা: '+(x.is_active?'সক্রিয়':'নিষ্ক্রিয়')+'</p><p class="small">অ্যাকাউন্ট তৈরি: '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p><p class="small">User ID: '+esc(x.id)+'</p><label class="field">অ্যাকাউন্ট পরিবর্তনের কারণ<input id="admin-account-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><button class="btn" data-account-toggle="'+x.id+'" data-active="'+(!x.is_active)+'">'+(x.is_active?'অ্যাকাউন্ট বন্ধ':'অ্যাকাউন্ট চালু')+'</button></article>').join(''));
   adminUsersOffset+=rows.length;
  }
  $('adminUsersMoreBtn')?.classList.toggle('hidden',rows.length<ADMIN_USER_PAGE_SIZE);
+}
+async function verifyAccountLifecyclePassword(){
+ const password=$('accountLifecyclePassword')?.value||'';
+ if(!password||!user?.email){say('accountLifecycleMsg','নিরাপত্তা যাচাইয়ের জন্য আপনার বর্তমান পাসওয়ার্ড লিখুন।');return false;}
+ const {error}=await db.auth.signInWithPassword({email:user.email,password});
+ $('accountLifecyclePassword').value='';
+ if(error){say('accountLifecycleMsg','পাসওয়ার্ড যাচাই হয়নি: '+error.message);return false;}
+ return true;
+}
+async function loadAccountLifecycle(){
+ const panel=$('accountLifecyclePanel');
+ if(!panel||!user||!profile)return;
+ panel.classList.remove('hidden');
+  $('requestReactivationBtn').classList.toggle('hidden',profile.is_active);
+ const {data,error}=await db.from('account_lifecycle_requests')
+  .select('id,request_type,status,reason,admin_note,scheduled_for,requested_at')
+  .eq('user_id',user.id).order('requested_at',{ascending:false}).limit(10);
+ $('myAccountLifecycleRequests').innerHTML=error
+  ?'<p>অ্যাকাউন্ট অনুরোধের অবস্থা পড়া যায়নি: '+esc(error.message)+'</p>'
+  :((data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালু',deletion:'স্থায়ী মুছে ফেলা',admin_status_change:'Admin অবস্থা পরিবর্তন'})[x.request_type]||x.request_type)+'</b><p>অবস্থা: '+esc(x.status)+'</p>'+(x.scheduled_for?'<p>নির্ধারিত সময়: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD'))+'</p>':'')+(x.admin_note?'<p>Admin নোট: '+esc(x.admin_note)+'</p>':'')+(x.request_type==='deletion'&&['requested','approved'].includes(x.status)?'<button class="btn" data-cancel-account-deletion="'+x.id+'">মুছে ফেলার অনুরোধ বাতিল</button>':'')+'</article>').join(''):'কোনো অ্যাকাউন্ট অনুরোধ নেই।');
+}
+async function loadAdminLifecycleRequests(){
+ const host=$('adminLifecycleRequests');if(!host)return;
+ const {data,error}=await db.from('account_lifecycle_requests')
+  .select('id,user_id,request_type,status,reason,admin_note,scheduled_for,requested_at')
+  .order('requested_at',{ascending:false}).limit(100);
+ if(error){host.textContent='অ্যাকাউন্ট অনুরোধ লোড হয়নি: '+error.message;return;}
+ host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&x.status==='approved'?'<button class="btn" data-process-account-deletion="'+x.id+'">নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান</button>':(x.status==='processing'?'<p class="small">মুছে ফেলার কাজ চলমান; ব্যর্থ হলে একই অনুরোধ পুনরায় চালানো যাবে।</p>':'')))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
@@ -254,9 +283,53 @@ async function loadQueues(){
  const history=new Map();
  for(const ev of events.data||[]){const list=history.get(ev.order_id)||[];list.push(ev);history.set(ev.order_id,list);}
  $('adminOrders').innerHTML=o.error?'<p>'+esc(o.error.message)+'</p>':(o.data.length?o.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+'</b><p>'+esc(x.status)+' · '+money(x.total_minor)+'</p><input class="field" id="note-'+x.id+'" maxlength="500" placeholder="অর্ডার নোট (ঐচ্ছিক)">'+(x.status==='paid'?'<button class="btn primary" data-order="'+x.id+'" data-next="processing">প্রসেসিং শুরু</button><button class="btn" data-order="'+x.id+'" data-next="completed">সম্পন্ন</button>':x.status==='processing'?'<button class="btn primary" data-order="'+x.id+'" data-next="completed">সম্পন্ন</button>':'')+((history.get(x.id)||[]).length?'<details><summary>অবস্থার ইতিহাস</summary>'+(history.get(x.id)||[]).map(ev=>'<p>'+esc(ev.old_status||'শুরু')+' → '+esc(ev.new_status)+' · '+esc(new Date(ev.changed_at).toLocaleString('bn-BD'))+(ev.note?' · '+esc(ev.note):'')+'</p>').join('')+'</details>':'')+'</article>').join(''):'এখনো কোনো অর্ডার নেই।');
+ await loadAdminLifecycleRequests();
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='requestReactivationBtn'){
+  const reason=$('accountLifecycleReason').value.trim();
+  if(reason.length<5||reason.length>500){say('accountLifecycleMsg','পুনরায় চালুর কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  if(!await verifyAccountLifecyclePassword())return;
+  const {error}=await db.rpc('request_account_reactivation',{p_reason:reason});
+  say('accountLifecycleMsg',error?'অনুরোধ জমা হয়নি: '+error.message:'পুনরায় চালুর অনুরোধ Admin-এর কাছে জমা হয়েছে।');
+  if(!error){$('accountLifecycleReason').value='';await loadAccountLifecycle();}return;
+ }
+ if(b.id==='requestAccountDeletionBtn'){
+  const reason=$('accountLifecycleReason').value.trim();
+  if(reason.length<5||reason.length>500){say('accountLifecycleMsg','মুছে ফেলার কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  if(!confirm('স্থায়ী মুছে ফেলার অনুরোধ জমা দেবেন? অনুমোদনের পর ৩০ দিনের অপেক্ষার সময় থাকবে।'))return;
+  if(!await verifyAccountLifecyclePassword())return;
+  const {error}=await db.rpc('request_account_deletion',{p_reason:reason});
+  say('accountLifecycleMsg',error?'অনুরোধ জমা হয়নি: '+error.message:'স্থায়ী মুছে ফেলার অনুরোধ জমা হয়েছে। Admin যাচাই ও ৩০ দিনের অপেক্ষার পরই প্রক্রিয়া চলবে।');
+  if(!error){$('accountLifecycleReason').value='';await loadAccountLifecycle();}return;
+ }
+ if(b.dataset.cancelAccountDeletion){
+  const {data,error}=await db.rpc('cancel_account_deletion',{p_request_id:b.dataset.cancelAccountDeletion});
+  say('accountLifecycleMsg',error?'অনুরোধ বাতিল হয়নি: '+error.message:(data?'মুছে ফেলার অনুরোধ বাতিল হয়েছে।':'অনুরোধটি আর বাতিলযোগ্য নয়।'));
+  await loadAccountLifecycle();return;
+ }
+ if(b.dataset.accountToggle){
+  const reason=$('admin-account-reason-'+b.dataset.accountToggle)?.value.trim()||'';
+  if(reason.length<5||reason.length>500){say('adminMsg','অ্যাকাউন্ট পরিবর্তনের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  const {error}=await db.rpc('admin_set_account_status',{p_user_id:b.dataset.accountToggle,p_active:b.dataset.active==='true',p_reason:reason});
+  say('adminMsg',error?'অ্যাকাউন্টের অবস্থা বদলায়নি: '+error.message:'অ্যাকাউন্টের অবস্থা পরিবর্তন ও অডিট রেকর্ড হয়েছে।');
+  await loadAdminUsers(false);await loadAdminLifecycleRequests();return;
+ }
+ if(b.dataset.lifecycleReview){
+  const reason=$('lifecycle-review-reason-'+b.dataset.lifecycleReview)?.value.trim()||'';
+  if(reason.length<5||reason.length>500){say('adminMsg','সিদ্ধান্তের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  const {error}=await db.rpc('admin_review_account_lifecycle_request',{p_request_id:b.dataset.lifecycleReview,p_decision:b.dataset.decision,p_reason:reason});
+  say('adminMsg',error?'অ্যাকাউন্ট অনুরোধের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'অ্যাকাউন্ট অনুরোধ পর্যালোচনা হয়েছে। স্থায়ী মুছে ফেলার ক্ষেত্রে ৩০ দিনের অপেক্ষা শুরু হয়েছে।');
+  await loadAdminLifecycleRequests();return;
+ }
+ if(b.dataset.processAccountDeletion){
+  if(!confirm('এই অ্যাকাউন্টের বাধ্যবাধকতা আবার যাচাই করে ব্যক্তিগত তথ্য মুছে ফেলার প্রক্রিয়া চালাবেন?'))return;
+  const {data,error}=await db.functions.invoke('process-account-deletion',{body:{requestId:b.dataset.processAccountDeletion}});
+  say('adminMsg',error?'মুছে ফেলার প্রক্রিয়া সম্পন্ন হয়নি: '+error.message:(data?.success?'অ্যাকাউন্টের Auth soft-delete ও anonymization সম্পন্ন হয়েছে।':'মুছে ফেলার ফলাফল যাচাই করুন।'));
+  await loadAdminLifecycleRequests();return;
+ }
+
  if(b.id==='requestRefundBtn'){
   if(!REFUND_REQUESTS_ENABLED){say('refundMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund request বন্ধ আছে।');return;}
   const paymentId=$('refundPaymentSelect').value;

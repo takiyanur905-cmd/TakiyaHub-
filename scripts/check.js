@@ -39,7 +39,8 @@ const migrations = [
   'supabase/migrations/20261221080816_seller_net_payable_accounting.sql',
   'supabase/migrations/20261221080926_product_storage_mime_allowlist.sql',
   'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
-  'supabase/migrations/20261221081100_product_listing_live_object_guard.sql'
+  'supabase/migrations/20261221081100_product_listing_live_object_guard.sql',
+  'supabase/migrations/20261222000100_account_lifecycle_controls.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {

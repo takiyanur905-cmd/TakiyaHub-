@@ -454,14 +454,17 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='get_entitled_product_file'
       and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
-      and pg_get_functiondef(p.oid) like '%pr.status=''verified''%'
+      and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
+      and pg_get_functiondef(p.oid) like '%not public.order_item_has_settled_refund(oi.id)%'
       and pg_get_functiondef(p.oid) like '%p.status=''published''%'
+      and pg_get_functiondef(p.oid) like '%p.status=''archived''%'
       and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
-      and pg_get_functiondef(p.oid) like '%seller_profile.is_active=true%'
+       and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
+      and pg_get_functiondef(p.oid) like '%buyer_profile.is_active=true%'
       and pg_get_functiondef(p.oid) like '%pr.amount_minor=o.total_minor%'
       and pg_get_functiondef(p.oid) like '%pr.currency=o.currency%'
       and pg_get_functiondef(p.oid) like '%p.delivery_type=''digital_file''%'
-  ) then raise exception 'Digital download entitlement is not revalidated against current payment and listing state'; end if;
+  ) then raise exception 'Digital download entitlement is not revalidated against active buyer, item-level settled refunds, and retained listing state'; end if;
 
 
   if not has_function_privilege('authenticated','public.can_read_digital_product_file(text)','EXECUTE')
@@ -472,8 +475,13 @@ begin
          and p.prosecdef
          and exists(select 1 from unnest(coalesce(p.proconfig,array[]::text[])) s(setting) where s.setting like 'search_path=%')
          and pg_get_functiondef(p.oid) like '%join public.payment_records pr%'
-         and pg_get_functiondef(p.oid) like '%pr.status=''verified''%'
-         and pg_get_functiondef(p.oid) like '%seller_profile.is_active=true%'
+         and pg_get_functiondef(p.oid) like '%pr.status in (''verified'',''partially_refunded'')%'
+         and pg_get_functiondef(p.oid) like '%not public.order_item_has_settled_refund(oi.id)%'
+         and pg_get_functiondef(p.oid) like '%p.status=''published''%'
+         and pg_get_functiondef(p.oid) like '%p.status=''archived''%'
+         and pg_get_functiondef(p.oid) like '%seller_profile.role=''seller''%'
+         and pg_get_functiondef(p.oid) like '%buyer_profile.role=''customer''%'
+       and pg_get_functiondef(p.oid) like '%buyer_profile.is_active=true%'
      ) then
     raise exception 'Scoped Storage entitlement helper is missing, unsafe, or has incorrect grants';
   end if;

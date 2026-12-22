@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls]
   pull_request:
     branches: [main]
 jobs:
@@ -12,6 +12,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check account deletion Edge Function
+        run: deno check supabase/functions/process-account-deletion/index.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
@@ -21,6 +26,7 @@ jobs:
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
           node --check scripts/check-auth-lifecycle.js
+          node --check scripts/check-account-lifecycle-controls.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
           node --check scripts/check-staging-refund-draft.js
@@ -50,6 +56,8 @@ jobs:
         run: node scripts/check-commission-allocation.js
       - name: Check authentication lifecycle source contract
         run: node scripts/check-auth-lifecycle.js
+      - name: Check account lifecycle controls source contract
+        run: node scripts/check-account-lifecycle-controls.js
       - name: Check refund release boundary
         run: node scripts/check-refund-release-guard.js
       - name: Check digital transfer release boundary
@@ -163,6 +171,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+      - name: Apply account lifecycle controls migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -197,6 +209,10 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_core_rls_rpc_runtime.sql
       - name: Run two-session profile-state concurrency regressions
         run: bash scripts/test-profile-state-concurrency.sh
+      - name: Run account lifecycle RLS and workflow runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_lifecycle_runtime.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
