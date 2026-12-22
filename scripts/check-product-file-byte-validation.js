@@ -92,7 +92,7 @@ for (const x of [
   'ZIP64', 'encrypted entries', 'path traversal', 'symbolic links',
   'duplicate normalized paths', 'decompression ratio', 'aggregate uncompressed',
   'DOCX', 'XLSX', 'PPTX', 'EPUB', 'external relationships',
-  'macro-enabled', 'nested archives', 'malformed central directory',
+  'macro-enabled', 'nested archives', 'malformed or overlapping central directories',
   'No malware-free claim',
 ]) if (!archivePolicy.includes(x)) throw new Error('Archive acceptance policy missing: '+x);
 
