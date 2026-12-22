@@ -33,28 +33,30 @@ function safePath(name) {
 }
 async function inflateRaw(bytes, expectedSize, maxEntryBytes) {
   if (typeof DecompressionStream !== "function") fail("deflate decompressor unavailable");
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 0 || expectedSize > maxEntryBytes) {
+    fail("declared decompressed size exceeds configured limit");
+  }
   let stream;
   try { stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")); }
   catch { fail("unsupported or invalid deflate stream"); }
   const reader = stream.getReader();
-  const chunks = [];
+  // Allocate once from the already-validated declared size. Writing chunks
+  // directly avoids retaining chunk buffers and then allocating a second copy.
+  const out = new Uint8Array(expectedSize);
   let total = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value.byteLength;
-      if (total > expectedSize || total > maxEntryBytes) {
-        await reader.cancel();
+      if (value.byteLength > expectedSize - total || value.byteLength > maxEntryBytes - total) {
+        try { await reader.cancel("decompressed size limit exceeded"); } catch { /* preserve rejection */ }
         fail("decompressed entry exceeds declared or configured size");
       }
-      chunks.push(value);
+      out.set(value, total);
+      total += value.byteLength;
     }
   } finally { reader.releaseLock(); }
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) { out.set(chunk, at); at += chunk.byteLength; }
-  if (out.byteLength !== expectedSize) fail("decompressed size mismatch");
+  if (total !== expectedSize) fail("decompressed size mismatch");
   return out;
 }
 function xmlText(bytes) {
