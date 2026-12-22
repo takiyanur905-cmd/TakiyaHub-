@@ -79,3 +79,24 @@ Until an independent reviewer completes and signs this pack, the Independent Sec
 The latest fully green application-code regression baseline before the current documentation-only refresh is commit `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`: Quality run [50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150) passed all seven jobs and Combined run [50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467) passed. The documentation refresh commit `d09fe8d9d814a54a9d5f1be11685a8ade273520e` also passed Quality [50789607070](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607070) and Combined [50789607182](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607182). Newer documentation-only commits are subject to their own CI; do not treat earlier results as validation of a later commit SHA.
 
 Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses mocked Supabase Auth and local serving. These checks do not substitute for real hosted JWT/session, Auth email, Storage HTTP/file-byte signature, deployed-domain browser, provider sandbox, backup/restore, or independent reviewer evidence. No reviewer has signed this pack. No live test users, provider, real Storage objects, or production migrations 015–016 have been created/applied by this work.
+
+
+## Product submission INSERT privilege review — PR #61 (2026-12-23)
+
+### Finding and source evidence
+- The browser `submitProduct()` path in `app.js` performs a direct `products.insert(payload)` after checking the signed-in profile is an active seller. Its payload is limited to `seller_id,title,slug,summary,description,category,price_minor,delivery_type,status`; digital-file delivery is currently rejected by the UI.
+- The current core migration grants authenticated users SELECT on `public.products`, but not INSERT. The existing `products_seller_insert` RLS policy permits only the caller's own product, only in `draft` or `pending_review`, and only when the caller's profile is an active seller. RLS does not grant the SQL INSERT privilege, so the browser flow lacks the required table/column privilege even though its row policy exists.
+- A table-wide INSERT grant would be broader than necessary: the table also contains server-managed `id,currency,rejection_note,published_at,created_at,updated_at` columns. The first draft used a broad table INSERT grant; this review identified and corrected that excess.
+
+### Corrected least-privilege draft
+- The PR #61 draft now grants INSERT only on the nine columns actually sent by `submitProduct()`.
+- It does not grant UPDATE, and does not grant INSERT on the generated ID, currency, moderation note, publication timestamp, or server timestamps.
+- Runtime assertions check each required column privilege, reject table-wide INSERT and server-managed column privileges, and exercise an actual denied attempt to supply `published_at`.
+- Existing positive and negative RLS cases remain: active seller own pending-review listing succeeds; customer, inactive seller, cross-owner, and seller-supplied published status are rejected.
+
+### Residual risks / release limits
+- This is a source-level review and disposable-CI proposal, not independent reviewer sign-off. CI results for the corrected head must be read from that exact commit.
+- The draft SQL lives under `supabase/ops/drafts/`; it is not an active migration and has not changed hosted Supabase privileges.
+- Before any production grant is considered, an independent reviewer must confirm the browser payload, all product INSERT paths, deployed JWT grants, and that no other legitimate client insert column is needed.
+- The CI fixture does not prove the real hosted project currently has the same grants/RLS or that the live browser submission works. No migration, merge, or deployment is authorized by this review.
+
