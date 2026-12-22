@@ -629,3 +629,37 @@ test("resolves EPUB package URI paths before traversal validation", async () => 
     );
   }
 });
+
+
+test("validates XML namespace bindings and expanded attribute names", async () => {
+  const base = [
+    {name:"[Content_Types].xml",data:'<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+  ];
+  const valid = zip([
+    ...base,
+    {name:"word/document.xml",data:'<d:document xmlns:d="urn:doc" xmlns:a="urn:attrs" xmlns:b="urn:other"><d:body a:id="one" b:id="two"><node xmlns="urn:default"><child xmlns=""><leaf/></child></node></d:body></d:document>'},
+  ]);
+  assert.equal((await inspectZipContainer(valid,"docx")).kind,"docx");
+
+  const invalidXml = [
+    '<unbound:document/>',
+    '<document unbound:flag="x"/>',
+    '<document xmlns:xml="urn:not-xml"/>',
+    '<document xmlns:xmlns="urn:bad"/>',
+    '<document xmlns:p="http://www.w3.org/2000/xmlns/"/>',
+    '<document xmlns:p=""/>',
+    '<p:document xmlns:p="urn:p" xmlns:q="urn:p" p:id="one" q:id="two"/>',
+    '<xmlns:document/>',
+  ];
+  for (const xml of invalidXml) {
+    const archive = zip([
+      ...base,
+      {name:"word/document.xml",data:xml},
+    ]);
+    await assert.rejects(
+      () => inspectZipContainer(archive,"docx"),
+      /namespace|duplicate expanded XML attribute/
+    );
+  }
+});
