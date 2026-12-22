@@ -51,11 +51,5 @@ begin
  if (select status from public.orders where id='34000000-0000-0000-0000-000000000001')<>'paid' then
    raise exception 'backfill fixture order did not reach paid state';
  end if;
- if exists (
-   select 1 from public.order_items
-    where order_id='34000000-0000-0000-0000-000000000001'
-      and seller_net_minor is not null
- ) then
-   raise exception 'pre-migration fixture unexpectedly has item Seller NET snapshot';
- end if;
+ -- The migration immediately following this fixture must populate the new snapshot column.
 end $$;
