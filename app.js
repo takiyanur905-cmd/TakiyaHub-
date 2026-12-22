@@ -3,7 +3,7 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null;
+let db=null, user=null, profile=null, recoveryMode=false, recoveryUserId=null, pendingSellerApplicationId=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -26,7 +26,7 @@ async function refresh(){
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
  $('accountActivity').classList.add('hidden');
- if(user){const r=await db.from('profiles').select('display_name,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়'); $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
+ if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
 }
 async function loadAccountActivity(){
@@ -128,12 +128,30 @@ async function loadCatalog(){
  if(!data?.length){host.innerHTML='<div class="tile muted">এখনো কোনো অনুমোদিত পণ্য প্রকাশিত হয়নি।</div>';return;}
  host.innerHTML=data.map(p=>'<article class="tile product"><span class="small">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><button class="btn primary" data-buy-product="'+p.id+'">অর্ডার অনুরোধ তৈরি</button></article>').join('');
 }
+async function saveOwnProfile(){
+ if(!user){say('profileMsg','প্রোফাইল পরিবর্তনের আগে লগইন করুন।');return;}
+ const displayName=$('profileDisplayName').value.trim();
+ const phone=$('profilePhone').value.trim();
+ if(displayName.length<2||displayName.length>120){say('profileMsg','নাম ২ থেকে ১২০ অক্ষরের মধ্যে লিখুন।');return;}
+ if(phone.length>30){say('profileMsg','ফোন নম্বর সর্বোচ্চ ৩০ অক্ষরের হতে পারে।');return;}
+ const expectedUserId=user.id;
+ const {data:{session},error:sessionError}=await db.auth.getSession();
+ if(sessionError||session?.user?.id!==expectedUserId){say('profileMsg','সেশন যাচাই হয়নি। নিরাপত্তার জন্য আবার লগইন করুন।');await refresh();return;}
+ const {data,error}=await db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',expectedUserId).select('id').maybeSingle();
+ if(error){say('profileMsg','প্রোফাইল হালনাগাদ হয়নি: '+error.message);return;}
+ if(data?.id!==expectedUserId){say('profileMsg','নিজের প্রোফাইল নিশ্চিত করা যায়নি; কোনো পরিবর্তন নিশ্চিত হয়নি।');return;}
+ await refresh();
+ say('profileMsg','প্রোফাইল হালনাগাদ হয়েছে।');
+}
 async function completePasswordRecovery(){
  const password=$('newPassword').value;
  if(password.length<8){say('recoveryMsg','নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
+ if(!recoveryMode||!recoveryUserId){say('recoveryMsg','বৈধ Password Recovery session পাওয়া যায়নি। ইমেইলের নতুন রিসেট লিংক ব্যবহার করুন।');return;}
+ const {data:{session},error:sessionError}=await db.auth.getSession();
+ if(sessionError||!session?.user?.id||session.user.id!==recoveryUserId){say('recoveryMsg','Recovery session মেয়াদোত্তীর্ণ বা পরিবর্তিত হয়েছে। নতুন রিসেট লিংক ব্যবহার করুন।');recoveryMode=false;recoveryUserId=null;$('newPassword').value='';$('recoveryPanel').classList.add('hidden');return;}
  const {error}=await db.auth.updateUser({password});
- say('recoveryMsg',error?'পাসওয়ার্ড পরিবর্তন হয়নি: '+error.message:'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।');
- if(!error){recoveryMode=false;$('recoveryPanel').classList.add('hidden');$('newPassword').value='';}
+ say('recoveryMsg',error?'পাসওয়ার্ড পরিবর্তন হয়নি: '+error.message:'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে।');
+ if(!error){recoveryMode=false;recoveryUserId=null;$('recoveryPanel').classList.add('hidden');$('newPassword').value='';$('authPassword').value='';}
 }
 async function auth(action){
  const email=$('authEmail').value.trim(),password=$('authPassword').value,name=$('authName').value.trim();
@@ -379,7 +397,8 @@ document.addEventListener('click',async e=>{
  if(b.id==='adminUsersSearchBtn')return loadAdminUsers(false);
  if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
- if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
+ if(b.id==='saveProfileBtn')return saveOwnProfile();
+ if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট হয়নি: '+error.message);return;}$('authPassword').value='';$('newPassword').value='';recoveryMode=false;recoveryUserId=null;return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
  if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
@@ -393,7 +412,7 @@ async function start(){
  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$('configNotice').classList.remove('hidden');$('configNotice').textContent='সংযোগ সেটআপ বাকি: config.js-এ সঠিক Supabase Project URL ও public anon/publishable key দিতে হবে। Service-role key কখনো এখানে দেবেন না।';$('catalog').innerHTML='<div class="tile">Supabase সংযোগ কনফিগার না হওয়া পর্যন্ত বাস্তব ক্যাটালগ বন্ধ।</div>';return;}
  if(!window.supabase?.createClient){$('configNotice').classList.remove('hidden');$('configNotice').textContent='Supabase client library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';return;}
  db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
- db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}setTimeout(refresh,0);});await refresh();
+ db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user?.id){recoveryMode=true;recoveryUserId=session.user.id;$('recoveryPanel').classList.remove('hidden');}else if(event==='SIGNED_OUT'){recoveryMode=false;recoveryUserId=null;$('newPassword').value='';$('recoveryPanel').classList.add('hidden');}setTimeout(refresh,0);});await refresh();
 }
 start().catch(e=>{say('authMsg','অ্যাপ চালু হয়নি: '+e.message);});
 })();
