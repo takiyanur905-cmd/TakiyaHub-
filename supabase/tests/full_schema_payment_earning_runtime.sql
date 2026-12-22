@@ -157,6 +157,39 @@ begin
  end;
 end $;
 
+-- Neither direct INSERT nor changing the gross line after snapshot may bypass the guard.
+do $ declare v_message text;
+begin
+ begin
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,seller_net_minor
+  ) values (
+    '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000001',
+    '11000000-0000-0000-0000-000000000001',
+    'Forged snapshot',1,1,1,1
+  );
+  raise exception 'TEST FAILED: direct insert supplied a Seller NET snapshot';
+ exception when others then
+  get stacked diagnostics v_message=message_text;
+  if v_message <> 'Seller NET snapshots are written only by trusted payment posting' then
+    raise exception 'TEST FAILED: unexpected direct snapshot insert error: %',v_message;
+  end if;
+ end;
+ begin
+  update public.order_items set line_total_minor=line_total_minor-1
+   where order_id='71000000-0000-0000-0000-000000000001'
+     and seller_net_minor>0;
+  raise exception 'TEST FAILED: paid order item line value changed after snapshot';
+ exception when others then
+  get stacked diagnostics v_message=message_text;
+  if v_message <> 'Order item Seller NET snapshot is immutable' then
+    raise exception 'TEST FAILED: unexpected line-value immutability error: %',v_message;
+  end if;
+ end;
+end $;
+
 -- Same provider reference with different amount must fail closed.
 do $$ begin
  begin
