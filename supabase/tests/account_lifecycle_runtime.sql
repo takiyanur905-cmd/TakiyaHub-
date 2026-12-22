@@ -94,17 +94,14 @@ end $$;
 reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
-do $$ begin
-  begin
-    perform public.prepare_account_deletion(
-      (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='approved')
-    );
+do $ begin
+  if public.claim_account_deletion(
+    (select id from public.account_lifecycle_requests where user_id='81000000-0000-0000-0000-000000000001' and request_type='deletion' and status='approved'),
+    gen_random_uuid()
+  ) is not null then
     raise exception 'Deletion worker bypassed the 30-day cooling-off period';
-  exception when others then
-    if sqlerrm='Deletion worker bypassed the 30-day cooling-off period' then raise; end if;
-    if sqlerrm not like '%cooling-off period%' then raise; end if;
-  end;
-end $$;
+  end if;
+end $;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
