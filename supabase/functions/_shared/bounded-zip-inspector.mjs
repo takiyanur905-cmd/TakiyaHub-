@@ -116,35 +116,33 @@ async function inflateRaw(bytes, expectedSize, maxEntryBytes) {
   return out;
 }
 function assertWellFormedXml(xml) {
-  // This deliberately accepts a conservative ASCII QName subset used by the
-  // supported Office/EPUB package vocabularies. It is a bounded well-formedness
-  // gate, not a namespace-aware XML or schema validator.
+  // Bounded XML 1.0 well-formedness plus namespace constraint checking.
+  // This is not an Office/EPUB schema validator.
   let i = 0;
   const stack = [];
   let roots = 0;
+  const XML_NS = "http://www.w3.org/XML/1998/namespace";
+  const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
   const isSpace = c => c === " " || c === "\t" || c === "\r" || c === "\n";
-  // Sticky matching scans the original string at the current cursor. Avoid
-  // slicing the entire remaining XML for every tag/attribute name: hostile
-  // documents with many short elements could otherwise trigger quadratic copying.
   const namePattern = /[A-Za-z_][A-Za-z0-9_.:-]*/y;
   function name() {
     namePattern.lastIndex = i;
     const match = namePattern.exec(xml);
     if (!match) fail("malformed XML name");
     const parts = match[0].split(":");
-    // Validate both QName components; a namespace separator must not make an
-    // invalid local-name start such as ns:1root appear valid.
     if (parts.length > 2 || parts.some(part => !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(part))) {
       fail("malformed XML name");
     }
     i += match[0].length;
     return match[0];
   }
-  function entity() {
-    const end = xml.indexOf(";", i + 1);
-    if (end < 0 || end - i > 16) fail("malformed XML entity reference");
-    const token = xml.slice(i + 1, end);
-    if (!["amp", "lt", "gt", "apos", "quot"].includes(token)) {
+  function entityValue(value) {
+    return value.replace(/&([^;]+);/g, (_whole, token) => {
+      if (token === "amp") return "&";
+      if (token === "lt") return "<";
+      if (token === "gt") return ">";
+      if (token === "apos") return "'";
+      if (token === "quot") return '"';
       const numeric = /^#(?:[0-9]+|x[0-9a-fA-F]+)$/.test(token);
       if (!numeric) fail("undeclared XML entity reference");
       const hex = token[1] === "x";
@@ -154,11 +152,58 @@ function assertWellFormedXml(xml) {
           (point < 0x20 && ![0x9, 0xa, 0xd].includes(point))) {
         fail("invalid XML character reference");
       }
-    }
+      return String.fromCodePoint(point);
+    });
+  }
+  function readEntity() {
+    const end = xml.indexOf(";", i + 1);
+    if (end < 0 || end - i > 16) fail("malformed XML entity reference");
+    entityValue(xml.slice(i, end + 1));
     i = end + 1;
   }
-  if (xml.includes(String.fromCharCode(0xfffe)) || xml.includes(String.fromCharCode(0xffff))) fail("invalid XML character");
   function whitespace() { while (i < xml.length && isSpace(xml[i])) i++; }
+  function splitQName(qname) {
+    const parts = qname.split(":");
+    return parts.length === 2 ? parts : ["", parts[0]];
+  }
+  function validateNamespaces(qname, attributes, parentNamespaces) {
+    const namespaces = new Map(parentNamespaces);
+    const declarations = [];
+    for (const attr of attributes) {
+      if (attr.name === "xmlns") declarations.push(["", attr.value]);
+      else if (attr.name.startsWith("xmlns:")) declarations.push([attr.name.slice(6), attr.value]);
+    }
+    for (const [prefix, uri] of declarations) {
+      if (prefix === "xmlns" || uri === XMLNS_NS ||
+          (prefix === "xml" && uri !== XML_NS) ||
+          (prefix !== "xml" && uri === XML_NS) ||
+          (prefix !== "" && uri === "")) {
+        fail("reserved or invalid XML namespace binding");
+      }
+      if (prefix === "xml" && uri !== XML_NS) fail("invalid xml namespace binding");
+      if (prefix === "") namespaces.set("", uri);
+      else namespaces.set(prefix, uri);
+    }
+    function resolveName(raw, isAttribute) {
+      const [prefix, local] = splitQName(raw);
+      if (prefix === "xmlns" && !isAttribute) fail("xmlns prefix is forbidden on elements");
+      if (prefix === "xmlns" && isAttribute) return XMLNS_NS + local;
+      if (!prefix) return isAttribute ? local : (namespaces.get("") || "") + "\u0000" + local;
+      const uri = namespaces.get(prefix);
+      if (!uri) fail("undeclared XML namespace prefix");
+      return uri + "\u0000" + local;
+    }
+    resolveName(qname, false);
+    const expanded = new Set();
+    for (const attr of attributes) {
+      const key = resolveName(attr.name, true);
+      if (expanded.has(key)) fail("duplicate expanded XML attribute");
+      expanded.add(key);
+    }
+    return namespaces;
+  }
+
+  if (xml.includes(String.fromCharCode(0xfffe)) || xml.includes(String.fromCharCode(0xffff))) fail("invalid XML character");
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(xml)) fail("invalid XML control character");
   while (i < xml.length) {
     if (xml.startsWith("<!--", i)) {
@@ -194,14 +239,16 @@ function assertWellFormedXml(xml) {
       i += 2;
       const closing = name();
       whitespace();
-      if (xml[i++] !== ">" || stack.pop() !== closing) fail("mismatched XML closing element");
+      const current = stack.pop();
+      if (xml[i++] !== ">" || !current || current.name !== closing) fail("mismatched XML closing element");
       continue;
     }
     if (xml.startsWith("<!", i)) fail("unsupported XML declaration");
     if (xml[i] === "<") {
       i++;
       const opening = name();
-      const attrs = new Set();
+      const attrs = [];
+      const rawNames = new Set();
       let selfClosing = false;
       while (i < xml.length) {
         const beforeSpace = i;
@@ -211,31 +258,35 @@ function assertWellFormedXml(xml) {
         if (xml[i] === ">") { i++; break; }
         if (!hadSpace) fail("malformed XML attribute separator");
         const attr = name();
-        if (attrs.has(attr)) fail("duplicate XML attribute");
-        attrs.add(attr);
+        if (rawNames.has(attr)) fail("duplicate XML attribute");
+        rawNames.add(attr);
         whitespace();
         if (xml[i++] !== "=") fail("malformed XML attribute");
         whitespace();
         const quote = xml[i++];
         if (quote !== '"' && quote !== "'") fail("unquoted XML attribute");
+        const valueStart = i;
         while (i < xml.length && xml[i] !== quote) {
           if (xml[i] === "<") fail("invalid less-than in XML attribute");
-          if (xml[i] === "&") entity();
+          if (xml[i] === "&") readEntity();
           else i++;
         }
         if (xml[i++] !== quote) fail("unterminated XML attribute");
+        attrs.push({ name: attr, value: entityValue(xml.slice(valueStart, i - 1)) });
       }
       if (!selfClosing && xml[i - 1] !== ">") fail("unterminated XML start element");
+      const parentNamespaces = stack.length ? stack[stack.length - 1].namespaces : new Map([["xml", XML_NS]]);
+      const namespaces = validateNamespaces(opening, attrs, parentNamespaces);
       if (!stack.length && ++roots > 1) fail("multiple XML root elements");
       if (!selfClosing) {
         if (stack.length >= MAX_XML_DEPTH) fail("XML nesting depth exceeds limit");
-        stack.push(opening);
+        stack.push({ name: opening, namespaces });
       }
       continue;
     }
     const start = i;
     while (i < xml.length && xml[i] !== "<") {
-      if (xml[i] === "&") entity();
+      if (xml[i] === "&") readEntity();
       else i++;
     }
     const text = xml.slice(start, i);
