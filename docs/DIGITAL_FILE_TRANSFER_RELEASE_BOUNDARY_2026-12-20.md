@@ -82,3 +82,18 @@ This is stronger database-source/runtime evidence, but it is not hosted Supabase
 5. Independently review SECURITY DEFINER ownership, RLS bypass behavior, grants, and policy composition on the hosted target.
 
 The draft remains unmerged and unapplied. Digital upload/download remains disabled. No hosted database, Storage object, Auth account, deployment, provider, or payment was changed by this work.
+
+## Revision 5 — selected hosted project read-only policy cross-check (2026-12-22)
+
+A fresh read-only inspection of the selected project `sgtxegownblxckdxlmbs` confirms the release blocker is present in the hosted schema, not only in older notes:
+
+- The hosted `storage.objects` SELECT policy `takiyah_private_read` delegates buyer access to `can_read_digital_product_file(folder)`.
+- The hosted helper checks authenticated customer ownership, eligible order status, a verified payment whose amount/currency match the order, published digital product state, and active seller role.
+- The hosted helper does **not** check a settled refund against the exact `order_item_id`.
+- The hosted `get_entitled_product_file(uuid)` RPC repeats the order/payment/product/seller checks but also has no settled-refund or exact-item revocation check.
+- Both functions are owned by `postgres`, use an empty `search_path`, are not executable by `anon`, and are executable by `authenticated`.
+- The hosted payment-record read policy remains admin-only; the Storage policy uses the SECURITY DEFINER helper rather than a direct buyer-side payment-record join.
+
+This confirms the draft's item-specific refund-aware entitlement behavior is **not yet present on the selected hosted project**. The current policy therefore remains a release blocker. Do not manually edit the hosted functions or policies and do not apply the draft until the migration-version/checksum crosswalk, isolated staging target, backup/restore evidence, and separate approval are complete.
+
+This inspection was read-only. No DDL, migration, Auth, Storage object, data, deployment, payment, refund, or payout mutation was performed.
