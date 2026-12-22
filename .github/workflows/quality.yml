@@ -179,18 +179,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
-      - name: Apply account lifecycle controls migration to disposable schema
+      - name: Apply account lifecycle controls draft to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
-      - name: Apply canonical account deletion worker lease migration to disposable schema
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261222000100_account_lifecycle_controls.sql.draft
+      - name: Apply account deletion worker lease draft to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_account_deletion_worker_lease.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261222000200_account_deletion_worker_lease.sql.draft
       - name: Apply account lifecycle worker-token privacy migration to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000400_account_lifecycle_worker_token_privacy.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261222000400_account_lifecycle_worker_token_privacy.sql.draft
       - name: Run account lifecycle worker-token privacy assertions
         env:
           PGPASSWORD: postgres
@@ -198,7 +198,7 @@ jobs:
       - name: Apply account lifecycle client write-privilege hardening migration to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000500_account_lifecycle_client_write_privileges.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261222000500_account_lifecycle_client_write_privileges.sql.draft
       - name: Run account lifecycle client write-privilege assertions
         env:
           PGPASSWORD: postgres
