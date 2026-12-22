@@ -67,7 +67,7 @@ for (const x of [
 
 // ZIP-based office/EPUB formats must remain rejected until a bounded archive
 // parser and format-specific content checks are implemented and runtime-tested.
-const allowedBlock = edge.match(/const ALLOWED = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+const allowedBlock = edge.match(/const ALLOWED = new Set\(\[([\s\S]*?)\]\);/);
 if (!allowedBlock) throw new Error('Cannot locate the trusted MIME allowlist');
 for (const forbidden of [
   'application/zip',
