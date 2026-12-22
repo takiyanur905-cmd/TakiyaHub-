@@ -59,6 +59,24 @@ begin
     raise exception 'Refund lifecycle attribution constraints are missing';
   end if;
 
+  if not exists(select 1 from pg_indexes
+       where schemaname='public'
+         and indexname='refund_requests_provider_reference_uq') then
+    raise exception 'Global provider refund reference uniqueness guard is missing';
+  end if;
+  if not exists(select 1 from public.refund_requests where provider_reference='CI-ENTITLEMENT-REFUND-0001')
+     or not exists(select 1 from public.refund_requests where status='requested') then
+    raise exception 'Provider reference uniqueness fixture rows are missing';
+  end if;
+  begin
+    update public.refund_requests
+       set provider_reference='CI-ENTITLEMENT-REFUND-0001'
+     where id=(select id from public.refund_requests where status='requested' limit 1);
+    raise exception 'Duplicate provider refund reference was accepted';
+  exception when unique_violation then
+    null;
+  end;
+
   -- A request cannot be promoted to approved without reviewer attribution.
   if not exists(select 1 from public.refund_requests where status='requested') then
     raise exception 'Refund lifecycle constraint fixture request is missing';
