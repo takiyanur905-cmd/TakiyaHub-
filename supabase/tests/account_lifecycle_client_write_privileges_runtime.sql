@@ -39,6 +39,8 @@ insert into auth.users(id,raw_user_meta_data) values
  ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle owner B"}'),
  ('83000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle admin"}')
 on conflict(id) do nothing;
+update public.profiles set role='customer',is_active=true
+ where id in ('81000000-0000-0000-0000-000000000001','82000000-0000-0000-0000-000000000001');
 update public.profiles set role='admin',is_active=true
  where id='83000000-0000-0000-0000-000000000001';
 insert into public.account_lifecycle_requests
@@ -53,6 +55,11 @@ values
 set local role authenticated;
 select pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
 select pg_catalog.set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
+do $owner_identity$
+begin
+ if auth.uid()<>'81000000-0000-0000-0000-000000000001'::uuid then raise exception 'Owner JWT subject was not applied'; end if;
+ if public.is_admin() then raise exception 'Customer fixture unexpectedly has Admin privileges'; end if;
+end $owner_identity$;
 update public.account_lifecycle_requests set status='cancelled'
  where id='89500000-0000-0000-0000-000000000001';
 do $owner_cancel$
