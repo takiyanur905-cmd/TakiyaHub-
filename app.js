@@ -228,10 +228,20 @@ async function loadAdminUsers(append=false){
 }
 async function verifyAccountLifecyclePassword(){
  const password=$('accountLifecyclePassword')?.value||'';
- if(!password||!user?.email){say('accountLifecycleMsg','নিরাপত্তা যাচাইয়ের জন্য আপনার বর্তমান পাসওয়ার্ড লিখুন।');return false;}
- const {error}=await db.auth.signInWithPassword({email:user.email,password});
+ const expectedUserId=user?.id;
+ const email=user?.email;
+ if(!password||!expectedUserId||!email){say('accountLifecycleMsg','নিরাপত্তা যাচাইয়ের জন্য আপনার বর্তমান পাসওয়ার্ড লিখুন।');return false;}
+ const {data,error}=await db.auth.signInWithPassword({email,password});
  $('accountLifecyclePassword').value='';
  if(error){say('accountLifecycleMsg','পাসওয়ার্ড যাচাই হয়নি: '+error.message);return false;}
+ if(!data?.user?.id||data.user.id!==expectedUserId){
+  await db.auth.signOut();
+  user=null;profile=null;
+  $('accountLifecyclePanel').classList.add('hidden');
+  say('accountLifecycleMsg','নিরাপত্তা যাচাইয়ে অ্যাকাউন্ট পরিচয় মেলেনি। নিরাপত্তার জন্য আবার লগইন করুন।');
+  await refresh();
+  return false;
+ }
  return true;
 }
 async function loadAccountLifecycle(){
