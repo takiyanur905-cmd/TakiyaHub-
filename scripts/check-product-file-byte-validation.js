@@ -90,6 +90,9 @@ if (!parser.includes('export async function inspectZipContainer') ||
     !parser.includes('maxArchiveBytes: 50 * 1024 * 1024')) {
   throw new Error('Shared ZIP inspector export or hard archive limit is missing');
 }
+if (edge.includes('await inspectZipContainer(bytes, archiveKind, {\\\\n')) {
+  throw new Error('Edge ZIP parser invocation contains a literal escaped newline');
+}
 const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
 if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
 const archivePolicy = fs.readFileSync(archivePolicyPath,'utf8');
