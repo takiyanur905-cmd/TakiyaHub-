@@ -399,6 +399,7 @@ test("rejects malformed or non-well-formed package XML", async()=>{
     "<document><![CDATA[unterminated</document>",
     "<?xml?><document/>",
     "<?xml version=\"1.1\"?><document/>",
+    "<document>&#X41;</document>",
     "<?XML version=\"1.0\"?><document/>",
     "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><document/>",
   ];
