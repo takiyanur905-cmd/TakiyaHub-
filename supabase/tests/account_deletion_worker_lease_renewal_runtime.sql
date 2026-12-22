@@ -92,5 +92,41 @@ begin
    raise exception 'Expired completion changed the request state';
  end if;
 end $lease_renewal$;
+
+-- Worker lease RPCs must remain unavailable to ordinary authenticated clients.
+do $client_acl$
+declare
+ v_request uuid:='89500000-0000-0000-0000-000000000001';
+ v_token uuid:='89700000-0000-0000-0000-000000000001';
+ v_fn text;
+begin
+ perform pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+ foreach v_fn in array array[
+   'claim_account_deletion',
+   'renew_account_deletion_claim',
+   'prepare_account_deletion',
+   'complete_account_deletion'
+ ] loop
+   begin
+     if v_fn='claim_account_deletion' then
+       execute 'select public.claim_account_deletion($1,$2)' using v_request,v_token;
+     elsif v_fn='renew_account_deletion_claim' then
+       execute 'select public.renew_account_deletion_claim($1,$2)' using v_request,v_token;
+     elsif v_fn='prepare_account_deletion' then
+       execute 'select public.prepare_account_deletion($1,$2)' using v_request,v_token;
+     else
+       execute 'select public.complete_account_deletion($1,$2)' using v_request,v_token;
+     end if;
+     raise exception 'Authenticated client unexpectedly invoked %',v_fn;
+   exception when others then
+     if sqlerrm like 'Authenticated client unexpectedly invoked %' then raise; end if;
+     if sqlerrm not like '%Trusted backend required%' then
+       raise exception 'Unexpected denial for %: %',v_fn,sqlerrm;
+     end if;
+   end;
+ end loop;
+ perform pg_catalog.set_config('request.jwt.claim.role','service_role',true);
+end $client_acl$;
+
 rollback;
 select 'Account deletion lease renewal and stale/expired token guards passed' as result;
