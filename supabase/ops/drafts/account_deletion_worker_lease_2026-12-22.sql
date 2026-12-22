@@ -106,7 +106,7 @@ grant execute on function public.prepare_account_deletion(uuid,uuid) to service_
 drop function if exists public.complete_account_deletion(uuid);
 create or replace function public.complete_account_deletion(p_request_id uuid,p_claim_token uuid)
 returns void language plpgsql set search_path = ''
-as $
+as $complete_account_deletion$
 declare v_user uuid;
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Trusted backend required'; end if;
@@ -122,7 +122,7 @@ begin
    using public.account_deletion_product_files_to_remove r
    where f.product_id=r.product_id and f.object_path=r.object_path
      and r.seller_id=v_user;
-end $;
+end $complete_account_deletion$;
 
 revoke all on function public.complete_account_deletion(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.complete_account_deletion(uuid,uuid) to service_role;
