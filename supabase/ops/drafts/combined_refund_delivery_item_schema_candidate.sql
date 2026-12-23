@@ -1,8 +1,9 @@
 -- TakiyaHub combined delivery + item-level refund schema candidate.
 -- Draft only: do not apply to production until independent review, backup/restore,
 -- and controlled live release approval are complete.
--- This candidate preserves fail-closed behavior: refund completion remains disabled;
--- no payment provider is called and no money is moved. Digital Storage transfer remains disabled.
+-- This candidate preserves fail-closed API behavior: item-level completion logic
+-- is owner-testable in disposable CI only and has no API-role EXECUTE grant.
+-- It does not call a payment provider or transfer funds. Digital Storage transfer remains disabled.
 -- Derived from reviewed branch drafts; the individual sources remain in ops/drafts.
 
 begin;
@@ -41,7 +42,7 @@ $seller_net_snapshot$;
 -- Intended order: immutable order delivery snapshot/evidence tables first,
 -- then refund tables/RPCs which depend on those objects.
 -- Based on primary Live migrations 001-014 (Seller NET + private Storage MIME).
--- Completion is intentionally hard-disabled and has no EXECUTE grant.
+-- Completion implementation is restricted to owner-level disposable tests; no API role has EXECUTE.
 -- This artifact does not call a payment provider or move money.
 
 -- TAKIYAHUB DELIVERY EVIDENCE — REVIEW DRAFT ONLY
@@ -1101,7 +1102,7 @@ revoke all on function public.admin_complete_order_refund(uuid,text,text,text)
 --   Existing whole-payment proportional allocation is not valid for mixed carts.
 --
 -- This draft is intentionally schema-only. The existing refund completion RPC
--- remains hard-disabled. Do not enable the UI until the request/review/
+-- remains unavailable to API roles. Do not enable the UI until the request/review/
 -- completion RPCs and concurrency tests consume this table.
 
 
