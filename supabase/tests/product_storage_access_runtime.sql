@@ -289,6 +289,31 @@ do $$ begin
 end $$;
 
 
+-- A published listing is not editable: seller deletion must remain blocked.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000041/storage-a.pdf';
+reset role;
+do $published_delete_blocked$
+begin
+ if not exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Seller deleted a file from a published product';
+ end if;
+end $published_delete_blocked$;
+
+-- Simulate the listing returning to an editable state using the fixture owner.
+-- This is test setup only; production sellers cannot directly change listing status.
+set role postgres;
+update public.products
+   set status='pending_review'
+ where id='72000000-0000-0000-0000-000000000041';
+reset role;
+
 -- Seller B cannot delete Seller A's private object; Seller A can remove their own.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
