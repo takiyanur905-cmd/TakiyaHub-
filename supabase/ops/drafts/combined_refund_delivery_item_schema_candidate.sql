@@ -7,6 +7,35 @@
 
 begin;
 
+-- Immutable per-item Seller NET snapshot for item-level refund accounting.
+-- Under the currently approved 0% commission policy each new item Seller NET
+-- equals its immutable line gross. Only historical paid orders whose captured
+-- total exactly reconciles to their item lines are safely backfilled; all other
+-- historical rows remain NULL and the refund calculator fails closed.
+alter table public.order_items
+  add column if not exists seller_net_minor bigint;
+
+do $seller_net_snapshot$
+begin
+  if exists(select 1 from public.order_items oi
+    where oi.seller_net_minor is not null
+      and (oi.seller_net_minor<0 or oi.seller_net_minor>oi.line_total_minor)) then
+    raise exception 'Existing item Seller NET snapshots are outside their immutable line gross';
+  end if;
+  update public.order_items oi
+     set seller_net_minor=oi.line_total_minor
+    from public.orders o
+   where o.id=oi.order_id
+     and oi.seller_net_minor is null
+     and o.status in ('paid','processing','completed')
+     and o.currency='BDT'
+     and o.commission_minor=o.total_minor
+     and o.total_minor=o.subtotal_minor
+     and (select coalesce(sum(x.line_total_minor),0)
+            from public.order_items x where x.order_id=o.id)=o.total_minor;
+end;
+$seller_net_snapshot$;
+
 -- COMBINED DELIVERY EVIDENCE + REFUND REQUEST/REVIEW REVIEW DRAFT.
 -- DO NOT APPLY TO LIVE. Disposable PostgreSQL review only.
 -- Intended order: immutable order delivery snapshot/evidence tables first,
@@ -102,10 +131,11 @@ begin
 
   insert into public.order_items(
     order_id,product_id,seller_id,product_title_snapshot,
-    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot,seller_net_minor
   )
   select v_order_id,p.id,p.seller_id,p.title,p.price_minor,x.quantity,
-         (p.price_minor::numeric*x.quantity)::bigint,p.delivery_type
+         (p.price_minor::numeric*x.quantity)::bigint,p.delivery_type,
+         (p.price_minor::numeric*x.quantity)::bigint
   from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer)
   join public.products p on p.id=x.product_id and p.status='published';
 
