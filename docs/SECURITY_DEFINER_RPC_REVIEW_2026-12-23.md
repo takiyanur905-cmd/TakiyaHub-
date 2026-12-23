@@ -2,7 +2,7 @@
 
 ## Scope
 
-Reviewed the current working branch `work/full-website-code-generation-2026-12-23` against the final definitions in migrations 001–019, the account lifecycle migration, the payment/Seller NET migration, and the isolated delivery/refund draft used by CI. This is a source-level review plus reconciliation against the disposable PostgreSQL security regression tests. No live Supabase function, grant, policy, data, or migration was changed.
+Reviewed the current working branch `work/full-website-code-generation-2026-12-23` against the final definitions in migrations 001–019, the account lifecycle migration, the payment/Seller NET migration, and the isolated delivery/refund draft used by CI. This is a source-level review plus reconciliation against disposable PostgreSQL security regression tests and a read-only live ACL/Storage inspection. The live inspection found that `service_role` had inherited explicit EXECUTE grants on the 14 browser RPCs despite anon/PUBLIC being denied. Rollback-only rehearsals verified two corrections before production migrations `20261223004834_restrict_service_role_rpc_execution` and `20261223005002_harden_public_function_default_privileges` were applied. Post-apply live verification confirmed the intended grants and owner-only defaults for future public functions.
 
 The base Marketplace exposes 14 authenticated-callable SECURITY DEFINER RPCs. The disposable CI schema adds one draft-only authenticated RPC (`seller_record_service_event`), so its ACL allowlist correctly expects 15. The latter is not represented as a live migration.
 
@@ -37,6 +37,8 @@ The base Marketplace exposes 14 authenticated-callable SECURITY DEFINER RPCs. Th
 
 - Fixed empty `search_path` is set on reviewed SECURITY DEFINER functions; object references are schema-qualified.
 - Browser-executable RPC grants are explicitly allowlisted. `PUBLIC` and `anon` execution are denied. Internal and trusted-backend functions are not exposed as browser RPCs.
+- Production migration `20261223004834` removes `service_role` EXECUTE from the 14 authenticated browser RPCs.
+- Production migration `20261223005002` removes default `PUBLIC` EXECUTE for future `postgres`-owned functions and revokes default `anon`, `authenticated`, and `service_role` EXECUTE in `public`. A transaction-only probe confirmed future functions default to owner-only. Existing intended RPC grants remain unchanged.
 - Admin checks query the authoritative profile, not JWT role claims, so role revocation is effective without relying on token refresh.
 - Ownership checks use `auth.uid()`; caller-provided IDs cannot select another customer's order, another seller's order items/payable, or another seller's payout request.
 - Critical mutations use row locks or conditional updates; payout request reservation serializes on the seller payable account.
@@ -44,13 +46,12 @@ The base Marketplace exposes 14 authenticated-callable SECURITY DEFINER RPCs. Th
 
 ## Findings and disposition
 
-No confirmed privilege-escalation, cross-user IDOR, unsafe search-path, or unintended browser EXECUTE path was found in the 14 base Marketplace RPCs on this branch. The previously documented main-schema payment accounting issue is superseded in the branch by the Seller NET / zero-commission migration; it remains a deployment/reconciliation gate because that migration has not been applied to the canonical live database.
+No confirmed privilege-escalation, cross-user IDOR, unsafe search-path, or unintended anon/PUBLIC browser EXECUTE path was found in the 14 base Marketplace RPCs. A live least-privilege mismatch was found: `service_role` also had EXECUTE on those 14 RPCs. Migrations `20261223004834` and `20261223005002` corrected this without changing authenticated access. Post-apply assertions passed with 14 authenticated RPCs, zero anon grants, zero service-role grants on those browser RPCs, and the trusted payment RPC still executable by `service_role`. A rolled-back probe verified future public functions receive no PUBLIC/anon/authenticated/service_role EXECUTE by default. The previously documented main-schema payment accounting issue is superseded in the branch by the Seller NET / zero-commission migration; it remains a deployment/reconciliation gate because that migration has not been applied to the canonical live database.
 
-No speculative SQL rewrite was made: changing a SECURITY DEFINER body without a reproducible defect could weaken the established contract. The existing adversarial JWT, stale-admin, account lifecycle, ACL, full-schema, payout, and item-level refund/delivery runtime tests remain the regression evidence. The full CI workflow must pass on the commit containing this review document before phase 4 is marked complete.
+No speculative SQL rewrite was made: changing a SECURITY DEFINER body without a reproducible defect could weaken the established contract. The existing adversarial JWT, stale-admin, account lifecycle, ACL, full-schema, payout, and item-level refund/delivery runtime tests remain the regression evidence. The full CI workflow must pass on the commit containing this review document and the new migration before phase 4 is marked complete.
 
 ## Explicit boundaries
 
-- No live Supabase SQL was executed.
-- No migration was applied to the canonical project.
+- The production ACL-only migration `20261223004834` was applied; no tables, user data, payment state, or Storage objects were modified.
 - No GitHub PR was merged and no website was deployed.
 - No provider payment, refund, payout transfer, or digital download was initiated.
