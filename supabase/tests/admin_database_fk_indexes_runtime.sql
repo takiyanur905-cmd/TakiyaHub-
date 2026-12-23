@@ -24,8 +24,8 @@ declare
   missing text;
 begin
   select string_agg(name,', ') into missing
-    from unnest(expected) as name
-   where to_regclass('public.'||name) is null;
+    from unnest(expected) as x(index_name)
+   where to_regclass('public.'||x.index_name) is null;
   if missing is not null then raise exception 'Missing FK indexes: %',missing; end if;
 end
 $fk_indexes$;
