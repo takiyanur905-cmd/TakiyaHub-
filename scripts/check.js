@@ -25,6 +25,11 @@ if (/service_role\s*[:=]/i.test(config) || /service_role/i.test(config.replace(/
   process.exit(1);
 }
 // User and Seller source-level regressions: reject silent no-op writes, stale cross-account drafts, and duplicate submissions.
+const adminDashboardIds = ['adminPendingSellerCount','adminPendingProductCount','adminPendingLifecycleCount','adminPendingPayoutCount','adminPendingRefundCount','adminRecentOrderCount'];
+if (adminDashboardIds.some(id => !htmlIdSet.has(id) || !js.includes(id))) {
+  console.error('Admin dashboard queue summary must expose and update every accessible counter.');
+  process.exit(1);
+}
 const userSellerChecks = [
   [js.includes('pendingSellerApplicationOwnerId') && js.includes('previousUserId!==(user?.id||null)'), 'pending seller application state must reset when the signed-in account changes'],
   [js.includes("||!priceInput||!Number.isFinite(price)||price<0") && js.includes("if(deliveryType!=='service')"), 'seller product submission must reject blank prices and unsupported delivery types'],

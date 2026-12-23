@@ -270,6 +270,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_authorization_runtime.sql
+      - name: Verify Admin, RLS, SECURITY DEFINER and protected-table boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_database_security_runtime.sql
+      - name: Apply Admin database foreign-key index draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/admin_database_fk_indexes_2026-12-23.sql
+      - name: Verify all Admin database foreign-key indexes
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_database_fk_indexes_runtime.sql
       - name: Apply Main-schema refund lifecycle draft to disposable database
         env:
           PGPASSWORD: postgres
