@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
--- Includes the 14 live browser RPCs plus the delivery-evidence draft seller RPC; trusted backend RPCs include the live payment recorder and draft digital-access grant.
+-- Includes 14 live browser RPCs, the draft-only seller event RPC, and the forward Admin status RPC draft; revoked entitlement helpers remain restricted.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
