@@ -40,6 +40,10 @@ declare
   v_item_a uuid;
   v_item_b uuid;
   v_refund uuid;
+  v_refund_a uuid;
+  v_refund_b uuid;
+  v_refund_tx uuid;
+  v_adjustment_total bigint;
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
@@ -93,6 +97,29 @@ begin
       v_delta_seller,v_delta_minor;
   end if;
 
+  -- Maker-checker: Admin A approves; a different Admin B confirms the
+  -- externally completed provider refund. The RPC posts only the item Seller NET
+  -- reversal and a balanced journal; it never calls a payment provider.
+  v_refund_a:=v_refund;
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+  perform public.admin_review_order_refund(v_refund_a,'approved','Approve Seller A item refund');
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+  perform public.admin_complete_order_refund(
+    v_refund_a,'ITEM-REFUND-PROVIDER-A-0001','proof:item-refund-A-0001',
+    'Provider confirmed Seller A item refund'
+  );
+  if (select status from public.refund_requests where id=v_refund_a)<>'completed'
+     or (select sum(amount_minor) from public.refund_seller_adjustments
+          where refund_request_id=v_refund_a)<>2500 then
+    raise exception 'Seller A item refund completion or ledger attribution failed';
+  end if;
+  select id into v_refund_tx from public.ledger_transactions
+   where reference_type='order_refund' and reference_id=v_refund_a;
+  if v_refund_tx is null or not public.ledger_transaction_is_balanced(v_refund_tx) then
+    raise exception 'Seller A item refund journal is missing or unbalanced';
+  end if;
+
   v_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)),
     'Second product partial refund');
@@ -112,6 +139,26 @@ begin
      or v_delta_minor<>2500 then
     raise exception 'Second product Seller NET ledger attribution leaked across sellers: seller %, delta %',
       v_delta_seller,v_delta_minor;
+  end if;
+
+  v_refund_b:=v_refund;
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+  perform public.admin_review_order_refund(v_refund_b,'approved','Approve Seller B item refund');
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+  perform public.admin_complete_order_refund(
+    v_refund_b,'ITEM-REFUND-PROVIDER-B-0001','proof:item-refund-B-0001',
+    'Provider confirmed Seller B item refund'
+  );
+  if (select status from public.refund_requests where id=v_refund_b)<>'completed'
+     or (select sum(amount_minor) from public.refund_seller_adjustments
+          where refund_request_id=v_refund_b)<>2500 then
+    raise exception 'Seller B item refund completion or ledger attribution failed';
+  end if;
+  select id into v_refund_tx from public.ledger_transactions
+   where reference_type='order_refund' and reference_id=v_refund_b;
+  if v_refund_tx is null or not public.ledger_transaction_is_balanced(v_refund_tx) then
+    raise exception 'Seller B item refund journal is missing or unbalanced';
   end if;
 
   if exists(select 1 from public.refund_request_items rri
@@ -148,29 +195,34 @@ begin
        'public.request_order_refund(uuid,bigint,text)','execute') then
     raise exception 'Legacy amount-only refund API remains executable by browser roles';
   end if;
-  -- Refund completion must remain disabled at the database boundary until
-  -- maker-checker, item-level ledger posting, and provider execution are released.
+  -- The settlement RPC has no direct API/service-role EXECUTE grant while
+  -- the feature flag remains off. CI invokes it as the database owner above
+  -- solely to exercise the complete item-level maker-checker/ledger draft.
   if has_function_privilege('anon',
        'public.admin_complete_order_refund(uuid,text,text,text)','execute')
      or has_function_privilege('authenticated',
        'public.admin_complete_order_refund(uuid,text,text,text)','execute')
      or has_function_privilege('service_role',
        'public.admin_complete_order_refund(uuid,text,text,text)','execute') then
-    raise exception 'A client or service role can execute disabled refund completion';
+    raise exception 'A client or service role can execute unreleased refund completion';
   end if;
-  begin
-    perform public.admin_complete_order_refund(
-      '7f2a8c9d-4e6b-4d1a-9f03-8c6e5b4a2d10',
-      'test-provider-reference','test-proof-reference',
-      'Attempt to verify disabled completion remains fail-closed'
-    );
-    raise exception 'Disabled refund completion unexpectedly succeeded';
-  exception when others then
-    if sqlerrm='Disabled refund completion unexpectedly succeeded' then raise; end if;
-    if sqlerrm not like '%Refund completion is disabled until item-level Seller NET reversal%' then
-      raise;
-    end if;
-  end;
+  select coalesce(sum(amount_minor),0)::bigint into v_adjustment_total
+    from public.refund_seller_adjustments
+   where refund_request_id in (v_refund_a,v_refund_b);
+  if v_adjustment_total<>5000
+     or (select sum(amount_minor) from public.refund_seller_adjustments
+          where seller_id='11000000-0000-0000-0000-000000000001'
+            and refund_request_id in (v_refund_a,v_refund_b))<>2500
+     or (select sum(amount_minor) from public.refund_seller_adjustments
+          where seller_id='11000000-0000-0000-0000-000000000002'
+            and refund_request_id in (v_refund_a,v_refund_b))<>2500 then
+    raise exception 'Seller-specific refund adjustments do not match each refunded order item';
+  end if;
+  if (select status from public.payment_records where id=v_payment)<>'partially_refunded'
+     or (select count(*) from public.ledger_transactions
+          where reference_type='order_refund' and reference_id in (v_refund_a,v_refund_b))<>2 then
+    raise exception 'Item-level partial refund payment state or journals are inconsistent';
+  end if;
 
 end $$;
 
