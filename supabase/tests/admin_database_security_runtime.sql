@@ -36,7 +36,7 @@ begin
    where n.nspname='public' and p.prosecdef
      and not coalesce(p.proconfig @> array['search_path=""'],false);
   if v_count<>0 then
-    raise exception '% public SECURITY DEFINER functions lack search_path=''''',v_count;
+    raise exception '% public SECURITY DEFINER functions lack a pinned search_path',v_count;
   end if;
 
   -- Browser roles must not directly mutate financial/order state.
