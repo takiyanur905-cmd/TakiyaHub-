@@ -37,7 +37,10 @@ insert into public.products(
   'Digital evidence fixture description','test',5000,'BDT','digital_file','published'),
  ('72000000-0000-0000-0000-000000000022','11000000-0000-0000-0000-000000000001',
   'Evidence service item','evidence-service-item','Service evidence fixture summary',
-  'Service evidence fixture description','test',6000,'BDT','service','published')
+  'Service evidence fixture description','test',6000,'BDT','service','published'),
+ ('72000000-0000-0000-0000-000000000023','11000000-0000-0000-0000-000000000001',
+  'Evidence sibling digital item','evidence-sibling-digital-item','Sibling digital fixture summary',
+  'Sibling digital fixture description','test',5000,'BDT','digital_file','published')
 on conflict(id) do nothing;
 
 create temporary table delivery_test_orders(kind text primary key,order_id uuid not null);
@@ -100,6 +103,16 @@ values('72000000-0000-0000-0000-000000000021','takiya-product-files',
        '72000000-0000-0000-0000-000000000021/evidence.pdf','evidence.pdf',
        'application/pdf',1024,'11000000-0000-0000-0000-000000000001')
 on conflict(product_id) do nothing;
+
+-- Restore current listing type after testing immutable historical snapshots.
+update public.products set delivery_type='digital_file'
+ where id='72000000-0000-0000-0000-000000000021';
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values('72000000-0000-0000-0000-000000000023','takiya-product-files',
+       '72000000-0000-0000-0000-000000000023/sibling.pdf','sibling.pdf',
+       'application/pdf',2048,'11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+
 
 -- Mark both orders paid through the trusted payment RPC in disposable CI only.
 set role service_role;
@@ -365,30 +378,69 @@ select public.record_digital_access_grant(
 );
 reset role;
 
--- Item-level API accepts the selected mixed-cart lines, but the accessed
--- digital line forces explicit exception review; it is never auto-approved.
+-- One request may cover exactly one order item. A mixed-cart request is
+-- rejected, then the buyer can submit separate requests for each product.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $single_item_request$
+begin
+ begin
+  perform public.request_order_refund_items(
+   (select payment_id from delivery_test_payments where kind='mixed'),
+   jsonb_build_array(
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
+    jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
+   ),
+   'multi-item request must be rejected'
+  );
+  raise exception 'One refund request containing two products unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='One refund request containing two products unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+ end;
+end $single_item_request$;
 select public.request_order_refund_items(
  (select payment_id from delivery_test_payments where kind='mixed'),
- jsonb_build_array(
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),'amount_minor',100),
-   jsonb_build_object('order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),'amount_minor',100)
- ),
- 'mixed cart item-level eligibility test'
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_digital'),
+  'amount_minor',100
+ )),
+ 'downloaded digital item exception review'
+);
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='mixed'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='mixed_service'),
+  'amount_minor',100
+ )),
+ 'separate service item refund request'
 );
 reset role;
 do $mixed_review$
+declare
+ v_digital_refund uuid;
+ v_service_refund uuid;
 begin
- if (select review_class from public.refund_requests
-      where order_id='71000000-0000-0000-0000-000000000005')<>'exception_review' then
-   raise exception 'Mixed cart containing an accessed digital line was not routed to exception review';
+ select id into v_digital_refund from public.refund_requests
+  where order_id='71000000-0000-0000-0000-000000000005'
+    and customer_reason='downloaded digital item exception review';
+ select id into v_service_refund from public.refund_requests
+  where order_id='71000000-0000-0000-0000-000000000005'
+    and customer_reason='separate service item refund request';
+ if v_digital_refund is null or v_service_refund is null
+    or v_digital_refund=v_service_refund then
+   raise exception 'Separate product refund requests were not persisted independently';
  end if;
- if (select count(*) from public.refund_request_items rri
-      join public.refund_requests rr on rr.id=rri.refund_request_id
-      where rr.order_id='71000000-0000-0000-0000-000000000005')<>2 then
-   raise exception 'Mixed cart refund did not persist both selected item allocations';
+ if (select review_class from public.refund_requests where id=v_digital_refund)<>'exception_review'
+    or (select review_class from public.refund_requests where id=v_service_refund)<>'standard' then
+   raise exception 'Per-item eligibility was not independently classified';
+ end if;
+ if (select count(*) from public.refund_request_items where refund_request_id=v_digital_refund)<>1
+    or (select count(*) from public.refund_request_items where refund_request_id=v_service_refund)<>1
+    or (select order_item_id from public.refund_request_items where refund_request_id=v_digital_refund)
+       =(select order_item_id from public.refund_request_items where refund_request_id=v_service_refund) then
+   raise exception 'Each refund request must contain exactly its own distinct order item';
  end if;
 end $mixed_review$;
 
@@ -495,5 +547,130 @@ begin
 end $expired_boundary$;
 reset role;
 commit;
+
+-- Isolated buyer avoids entitlements from earlier fixtures using the same products.
+insert into auth.users(id,raw_user_meta_data)
+values ('21000000-0000-0000-0000-000000000099','{"display_name":"Refund Isolation Customer"}')
+on conflict(id) do nothing;
+
+-- Real Storage RLS regression: settle a refund for one of two digital
+-- order items. Only the refunded item's object must disappear for the buyer.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
+insert into delivery_test_orders(kind,order_id)
+values('two_digital',public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1},
+   {"product_id":"72000000-0000-0000-0000-000000000023","quantity":1}]'::jsonb
+));
+insert into delivery_test_items(kind,item_id)
+select 'two_digital_first',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='two_digital')
+  and oi.product_id='72000000-0000-0000-0000-000000000021';
+insert into delivery_test_items(kind,item_id)
+select 'two_digital_sibling',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='two_digital')
+  and oi.product_id='72000000-0000-0000-0000-000000000023';
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into delivery_test_payments(kind,payment_id)
+select 'two_digital',public.record_verified_order_payment(
+ (select order_id from delivery_test_orders where kind='two_digital'),
+ 'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,10000,'BDT'
+);
+reset role;
+
+-- Seed Storage catalog rows as the disposable database owner; the buyer checks
+-- below still run under authenticated role and exercise the actual RLS policy.
+set role postgres;
+insert into storage.objects(bucket_id,name,metadata)
+values
+ ('takiya-product-files','72000000-0000-0000-0000-000000000021/evidence.pdf','{"mimetype":"application/pdf"}'::jsonb),
+ ('takiya-product-files','72000000-0000-0000-0000-000000000023/sibling.pdf','{"mimetype":"application/pdf"}'::jsonb)
+on conflict(bucket_id,name) do nothing;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
+do $storage_before_refund$
+begin
+ if (select count(*) from storage.objects
+      where bucket_id='takiya-product-files'
+        and name in (
+          '72000000-0000-0000-0000-000000000021/evidence.pdf',
+          '72000000-0000-0000-0000-000000000023/sibling.pdf'
+        ))<>2 then
+   raise exception 'Buyer must see both digital files before item refund settlement';
+ end if;
+end $storage_before_refund$;
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='two_digital'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='two_digital_first'),
+  'amount_minor',5000
+ )),
+ 'refund first digital product only'
+);
+reset role;
+
+-- Simulate an externally settled refund in disposable CI only; no provider call.
+update public.refund_requests
+ set status='completed',completed_at=now(),completion_reason='CI simulated settlement',
+     provider_reference='CI-STORAGE-REFUND-0001',proof_reference='CI-proof-storage-refund-0001'
+ where order_id=(select order_id from delivery_test_orders where kind='two_digital')
+   and customer_reason='refund first digital product only';
+
+
+-- Assert the refund-to-order-item relation and exact predicate independently
+-- before exercising Storage RLS; distinguish predicate bugs from policy bypass.
+do $refund_entitlement_diagnostic$
+declare v_item uuid; v_status text;
+begin
+  select item_id into v_item from delivery_test_items where kind='two_digital_first';
+  select rr.status into v_status
+  from public.refund_request_items rri
+  join public.refund_requests rr on rr.id=rri.refund_request_id
+  where rri.order_item_id=v_item;
+  if v_status is distinct from 'completed' then
+    raise exception 'CI refund fixture did not settle exact item: item %, status %',v_item,v_status;
+  end if;
+  if public.can_read_digital_product_file(
+    '72000000-0000-0000-0000-000000000021',
+    '72000000-0000-0000-0000-000000000021/evidence.pdf'
+  ) then
+    raise exception 'Refund-aware predicate still grants refunded item: item %, status %',v_item,v_status;
+  end if;
+end $refund_entitlement_diagnostic$;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
+do $storage_after_refund$
+begin
+ if exists(select 1 from storage.objects
+    where bucket_id='takiya-product-files'
+      and name='72000000-0000-0000-0000-000000000021/evidence.pdf') then
+   raise exception 'Settled-refunded digital item remains readable through Storage RLS';
+ end if;
+ if not exists(select 1 from storage.objects
+    where bucket_id='takiya-product-files'
+      and name='72000000-0000-0000-0000-000000000023/sibling.pdf') then
+   raise exception 'Non-refunded sibling digital item lost Storage access';
+ end if;
+ begin
+   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000021');
+   raise exception 'Entitlement RPC unexpectedly returned a settled-refunded product file';
+ exception when others then
+   if sqlerrm='Entitlement RPC unexpectedly returned a settled-refunded product file' then raise; end if;
+   if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
+ if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000023')) then
+   raise exception 'Entitlement RPC failed to retain the sibling product file';
+ end if;
+end $storage_after_refund$;
+reset role;
 
 select 'delivery evidence runtime checks passed' as result;
