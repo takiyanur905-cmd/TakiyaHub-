@@ -337,6 +337,8 @@ async function submitProduct(){
   const {error}=await db.from('products').insert(payload);
   say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
   if(!error)await loadAccountActivity();
+ }catch(error){
+  say('productMsg','পণ্য জমা সম্পন্ন হয়নি: '+(error?.message||'অজানা নেটওয়ার্ক/সার্ভার সমস্যা')+'। আবার চেষ্টা করুন।');
  }finally{
   productSubmissionInFlight=false;
   if(button)button.disabled=false;
