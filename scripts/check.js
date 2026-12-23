@@ -23,6 +23,19 @@ if (/service_role\s*[:=]/i.test(config) || /service_role/i.test(config.replace(/
   console.error('A service_role key or identifier must never be placed in browser configuration.');
   process.exit(1);
 }
+// User and Seller source-level regressions: reject silent no-op writes and stale cross-account drafts.
+const userSellerChecks = [
+  [js.includes('pendingSellerApplicationOwnerId') && js.includes('previousUserId!==(user?.id||null)'), 'pending seller application state must reset when the signed-in account changes'],
+  [js.includes("if(!priceInput||!Number.isFinite(price)") && js.includes("if(deliveryType!=='service')"), 'seller product submission must reject blank prices and unsupported delivery types'],
+  [js.includes("if(!priceInput||!Number.isFinite(price)") && js.includes("if(!error&&data)await loadAccountActivity()"), 'seller product edits must require a real updated row before reporting success'],
+  [js.includes(".eq('id',user.id).select('id').maybeSingle()") && js.includes('if(error||!data){say(\'profileMsg\''), 'profile edits must confirm that the owner row was actually updated'],
+  [js.includes("request=request.eq('id',query)") && js.includes("request=request.ilike('display_name','%'+query+'%')"), 'Admin user search must support both exact User ID and display name'],
+  [js.includes('reviewed_by,reviewed_at,completed_at') && js.includes('পর্যালোচনার সময়:') && js.includes('সম্পন্নের সময়:'), 'Admin lifecycle history must display decision and completion audit details']
+];
+for (const [ok, message] of userSellerChecks) if (!ok) {
+  console.error('User/Seller source contract failed:', message);
+  process.exit(1);
+}
 const migrations = [
   'supabase/migrations/20261221230508_core_marketplace.sql',
   'supabase/migrations/20261221230510_security_hardening.sql',
