@@ -44,8 +44,13 @@ if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path mi
 if (!readHardening.includes("seller_profile.role='seller'") || !readHardening.includes('seller_profile.is_active=true')) {
   failures.push('private product object seller read must require an active approved seller');
 }
-if (!readHardening.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
-  failures.push('hardened Storage read policy must preserve paid-customer entitlement');
+if (!readHardening.includes('public.can_read_digital_product_file((storage.foldername(name))[1])') ||
+    !readHardening.includes('public.can_read_digital_product_file((storage.foldername(name))[1],name)')) {
+  failures.push('hardened Storage read policy must preserve both base and refund-aware paid-customer entitlement helpers');
+}
+if (!readHardening.includes("to_regprocedure('public.can_read_digital_product_file(text,text)')") ||
+    !readHardening.includes("to_regprocedure('public.can_read_digital_product_file(text)')")) {
+  failures.push('hardened Storage read policy must select the installed entitlement helper signature safely');
 }
 for (const status of ["'paid'", "'processing'", "'completed'"]) {
   if (!readHelper.includes(status)) failures.push('Storage entitlement helper missing eligible order state ' + status);
