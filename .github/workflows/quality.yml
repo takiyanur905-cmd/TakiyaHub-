@@ -368,7 +368,7 @@ jobs:
       - name: Apply atomic account deletion worker lease migration to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223082000_account_deletion_worker_atomic_lease.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223115543_account_deletion_worker_atomic_lease.sql
       - name: Apply forward account-deletion lease reconciliation draft to disposable schema
         env:
           PGPASSWORD: postgres
