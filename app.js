@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
 let productSubmissionInFlight=false;
+let sellerApplicationInFlight=false;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -262,6 +263,7 @@ async function auth(action){
  await refresh();
 }
 async function applySeller(){
+ if(sellerApplicationInFlight){say('sellerMsg','আগের আবেদন জমার অনুরোধ চলছে। অনুগ্রহ করে অপেক্ষা করুন।');return;}
  if(!user){say('sellerMsg','আগে লগইন করুন।');return;}
  const file=$('sellerPrimaryDoc')?.files?.[0];
  if(!file){say('sellerMsg','প্রযোজ্য ব্যবসায়িক কাগজপত্রের স্ক্যান/ছবি নির্বাচন করুন।');return;}
@@ -274,41 +276,50 @@ async function applySeller(){
  const extraBytes=extraFiles.reduce((sum,item)=>sum+item.size,0);
  if(legalName.length<3||shopName.length<2||sellerDescription.length<20||contactPhone.length<7||identifierNumber.length<3){say('sellerMsg','আইনগত নাম, দোকানের নাম, কমপক্ষে ২০ অক্ষরের বিবরণ, সঠিক ফোন ও পরিচয়পত্র নম্বর দিন।');return;}
  if(extraFiles.length>5||extraBytes>52428800||extraFiles.some(item=>!allowed.includes(item.type)||item.size<1||item.size>10485760)){say('sellerMsg','সর্বোচ্চ ৫টি অতিরিক্ত PDF/JPG/PNG ফাইল দিন; প্রতিটি ১০ MB এবং মোট ৫০ MB-এর মধ্যে হতে হবে।');return;}
- let applicationId=pendingSellerApplicationOwnerId===user.id?pendingSellerApplicationId:null;
- if(!applicationId){
-  const existing=await db.from('seller_applications').select('id,business_identifier_type').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
-  applicationId=existing.data?.id||null;
-  if(applicationId){pendingSellerApplicationId=applicationId;pendingSellerApplicationOwnerId=user.id;}
-  if(existing.data?.business_identifier_type)identifierType=existing.data.business_identifier_type;
+ const button=$('applySellerBtn');
+ sellerApplicationInFlight=true;
+ if(button)button.disabled=true;
+ try{
+  let applicationId=pendingSellerApplicationOwnerId===user.id?pendingSellerApplicationId:null;
+  if(!applicationId){
+   const existing=await db.from('seller_applications').select('id,business_identifier_type').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
+   if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
+   applicationId=existing.data?.id||null;
+   if(applicationId){pendingSellerApplicationId=applicationId;pendingSellerApplicationOwnerId=user.id;}
+   if(existing.data?.business_identifier_type)identifierType=existing.data.business_identifier_type;
+  }
+  if(!applicationId&&!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
+  if(!applicationId){
+   const args={p_legal_name:legalName,p_shop_name:shopName,p_description:sellerDescription,p_contact_phone:contactPhone,p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
+   const created=await db.rpc('apply_as_seller',args);
+   if(created.error){say('sellerMsg','আবেদন তৈরি হয়নি: '+created.error.message);return;}
+   applicationId=created.data;pendingSellerApplicationId=applicationId;pendingSellerApplicationOwnerId=user.id;
+  }
+  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'business-document';
+  const path=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+safeName;
+  say('sellerMsg','আবেদন তৈরি হয়েছে। গোপনীয় স্টোরেজে কাগজপত্র আপলোড হচ্ছে…');
+  const uploaded=await db.storage.from('seller-application-documents').upload(path,file,{upsert:false,contentType:file.type});
+  if(uploaded.error){say('sellerMsg','আবেদন সংরক্ষিত আছে, কিন্তু ফাইল আপলোড হয়নি: '+uploaded.error.message+'। একই আবেদন আবার চেষ্টা করতে পারবেন।');return;}
+  const meta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:identifierType,object_path:path,original_name:file.name,mime_type:file.type,byte_size:file.size});
+  if(meta.error){const cleanup=await db.storage.from('seller-application-documents').remove([path]);say('sellerMsg','ফাইলের যাচাইযোগ্য রেকর্ড তৈরি হয়নি: '+meta.error.message+(cleanup.error?'। অস্থায়ী ফাইল পরিষ্কার করা যায়নি; Admin পর্যালোচনা প্রয়োজন।':'। একই আবেদন আবার চেষ্টা করুন।'));return;}
+  let extraFailures=0;
+  for(const extra of extraFiles){
+   const extraPath=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+(extra.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'supporting-document');
+   const extraUpload=await db.storage.from('seller-application-documents').upload(extraPath,extra,{upsert:false,contentType:extra.type});
+   if(extraUpload.error){extraFailures++;continue;}
+   const extraMeta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:$('sellerExtraDocType').value,object_path:extraPath,original_name:extra.name,mime_type:extra.type,byte_size:extra.size});
+   if(extraMeta.error){const cleanup=await db.storage.from('seller-application-documents').remove([extraPath]);extraFailures++;if(cleanup.error)console.error('Seller supporting document cleanup failed',cleanup.error);}
+  }
+  pendingSellerApplicationId=null;pendingSellerApplicationOwnerId=null;
+  $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
+  say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন।':''));
+  await loadAccountActivity();
+ }catch(error){
+  say('sellerMsg','আবেদন প্রক্রিয়া সম্পন্ন হয়নি: '+(error?.message||'অজানা নেটওয়ার্ক/সার্ভার সমস্যা')+'। একই আবেদন আবার চেষ্টা করুন।');
+ }finally{
+  sellerApplicationInFlight=false;
+  if(button)button.disabled=false;
  }
- if(!applicationId&&!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
- if(!applicationId){
-  const args={p_legal_name:legalName,p_shop_name:shopName,p_description:sellerDescription,p_contact_phone:contactPhone,p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
-  const created=await db.rpc('apply_as_seller',args);
-  if(created.error){say('sellerMsg','আবেদন তৈরি হয়নি: '+created.error.message);return;}
-  applicationId=created.data;pendingSellerApplicationId=applicationId;pendingSellerApplicationOwnerId=user.id;
- }
- const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'business-document';
- const path=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+safeName;
- say('sellerMsg','আবেদন তৈরি হয়েছে। গোপনীয় স্টোরেজে কাগজপত্র আপলোড হচ্ছে…');
- const uploaded=await db.storage.from('seller-application-documents').upload(path,file,{upsert:false,contentType:file.type});
- if(uploaded.error){say('sellerMsg','আবেদন সংরক্ষিত আছে, কিন্তু ফাইল আপলোড হয়নি: '+uploaded.error.message+'। একই আবেদন আবার চেষ্টা করতে পারবেন।');return;}
- const meta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:identifierType,object_path:path,original_name:file.name,mime_type:file.type,byte_size:file.size});
- if(meta.error){await db.storage.from('seller-application-documents').remove([path]);say('sellerMsg','ফাইলের যাচাইযোগ্য রেকর্ড তৈরি হয়নি: '+meta.error.message+'। একই আবেদন আবার চেষ্টা করুন।');return;}
- let extraFailures=0;
- for(const extra of extraFiles){
-  if(!allowed.includes(extra.type)||extra.size<1||extra.size>10485760){extraFailures++;continue;}
-  const extraPath=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+(extra.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'supporting-document');
-  const extraUpload=await db.storage.from('seller-application-documents').upload(extraPath,extra,{upsert:false,contentType:extra.type});
-  if(extraUpload.error){extraFailures++;continue;}
-  const extraMeta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:$('sellerExtraDocType').value,object_path:extraPath,original_name:extra.name,mime_type:extra.type,byte_size:extra.size});
-  if(extraMeta.error){await db.storage.from('seller-application-documents').remove([extraPath]);extraFailures++;}
- }
- pendingSellerApplicationId=null;pendingSellerApplicationOwnerId=null;
- $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
- say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন।':''));
- await loadAccountActivity();
 }
 async function submitProduct(){
  if(productSubmissionInFlight){say('productMsg','আগের পণ্য জমার অনুরোধ চলছে। অনুগ্রহ করে অপেক্ষা করুন।');return;}
