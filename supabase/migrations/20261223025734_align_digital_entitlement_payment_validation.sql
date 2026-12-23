@@ -1,3 +1,4 @@
+
 create or replace function public.get_entitled_product_file(p_product_id uuid)
 returns table(bucket_id text, object_path text, original_name text, mime_type text, byte_size bigint)
 language plpgsql
