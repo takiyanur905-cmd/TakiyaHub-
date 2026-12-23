@@ -231,6 +231,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Run direct seller product submission INSERT/RLS regressions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_submission_direct_insert_runtime.sql
       - name: Run Main-schema adversarial JWT/RLS/RPC runtime tests
         env:
           PGPASSWORD: postgres
@@ -337,6 +341,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223082000_account_deletion_worker_atomic_lease.sql
+      - name: Apply forward account-deletion lease reconciliation draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223110000_reconcile_account_deletion_worker_atomic_lease.sql.draft
       - name: Run account deletion worker atomic lease runtime tests
         env:
           PGPASSWORD: postgres
