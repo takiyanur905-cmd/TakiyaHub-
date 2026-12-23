@@ -283,6 +283,14 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223045856_fail_closed_digital_delivery_and_payout_settlement.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223045958_revoke_service_role_from_user_lifecycle_rpcs.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223052003_consolidate_account_lifecycle_insert_policy.sql
+      - name: Apply Admin account-status SECURITY DEFINER draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223111000_admin_set_account_status_security.sql.draft
+      - name: Verify Admin account-status RPC ACL and non-Admin denial
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_set_account_status_security_runtime.sql
       - name: Re-run account lifecycle authorization after final RPC hardening
         env:
           PGPASSWORD: postgres
