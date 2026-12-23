@@ -2,7 +2,7 @@
 set -euo pipefail
 export PGPASSWORD=postgres
 DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
-order="71000000-0000-0000-0000-000000000099"
+order="7f2a8c9d-4e6b-4d1a-9f03-8c6e5b4a2d10"
 payment="$("${DB[@]}" -At -c "select id from public.payment_records where order_id='$order' and status in ('verified','partially_refunded') order by created_at desc limit 1")"
 customer="21000000-0000-0000-0000-000000000001"
 item="$("${DB[@]}" -At -c "select id from public.order_items where order_id='$order' order by id limit 1")"
