@@ -55,7 +55,7 @@ where account_id=md5('account:17')::uuid;
 explain (analyze, buffers, summary, format text)
 select id from perf_bench.refund_request_items
 where seller_id=md5('seller:17')::uuid
-  and refund_request_id=md5('refund:170')::uuid;
+  and refund_request_id=md5('refund:267')::uuid;
 drop index perf_bench.perf_order_items_seller_order_idx;
 drop index perf_bench.perf_ledger_entries_account_idx;
 drop index perf_bench.perf_refund_items_seller_request_idx;
