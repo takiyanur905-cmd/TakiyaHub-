@@ -68,11 +68,11 @@ begin
   end if;
 
   -- Admin A approves; the same administrator must not complete their own refund.
-  set role authenticated;
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
   perform public.admin_review_order_refund(v_refund_a,'approved','Approve first seller item refund');
-  reset role;
+  perform set_config('role','none',true);
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
   begin
     perform public.admin_complete_order_refund(v_refund_a,'provider-refund-a','https://proof.example/refund-a','Same admin must be rejected');
@@ -127,11 +127,11 @@ begin
   end if;
 
   -- Reverse the maker-checker direction for the second seller's product.
-  set role authenticated;
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
   perform public.admin_review_order_refund(v_refund_b,'approved','Approve second seller item refund');
-  reset role;
+  perform set_config('role','none',true);
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
   perform public.admin_complete_order_refund(v_refund_b,'provider-refund-b','https://proof.example/refund-b','External refund evidence checked by second admin');
 
