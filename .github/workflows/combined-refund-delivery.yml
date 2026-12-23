@@ -42,42 +42,31 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230544_product_storage_mime_allowlist.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230546_seller_application_live_object_guard.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230549_product_listing_live_object_guard.sql
-      - name: Apply combined delivery and refund review draft to disposable database
+      - name: Seed verified-payment fixtures before item Seller NET snapshot reconciliation
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_delivery_refund_request_review_2026-12-21.sql
-      - name: Apply item-level refund allocation schema draft to disposable database
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
+      - name: Apply assembled delivery and item-level refund candidate to disposable database
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_schema_2026-12-21.sql
-      - name: Apply item-level refund request RPC draft to disposable database
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
       - name: Apply refund-aware digital entitlement draft to disposable database
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
-      - name: Seed verified-payment fixtures on disposable schema
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
       - name: Run item-level refund allocation request runtime tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_request_runtime.sql
-      - name: Run concurrent item-level refund reservation race test
+      - name: Run concurrent item-level partial refund reservation race test
         env:
-          PGHOST: 127.0.0.1
-          PGUSER: postgres
-          PGDATABASE: postgres
           PGPASSWORD: postgres
-        run: bash supabase/tests/refund_item_allocation_concurrency.sh
+        run: bash scripts/test-refund-item-partial-concurrency.sh
       - name: Run delivery evidence, access-grant and refund-reservation runtime tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
-      - name: Verify combined refund completion remains hard-disabled and ungranted
+      - name: Verify item-level completion logic and API execution remains gated
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/combined_refund_delivery_release_runtime.sql
