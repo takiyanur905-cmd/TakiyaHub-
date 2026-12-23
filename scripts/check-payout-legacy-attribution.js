@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 
-const migrationPath = 'supabase/migrations/20261220000900_seller_payout_requests.sql';
+const migrationPath = 'supabase/migrations/20261221230524_seller_payout_requests.sql';
 const draftPath = 'supabase/ops/drafts/main_schema_payout_maker_checker_010_draft.sql';
 const matrixPath = 'docs/PAYOUT_LEGACY_ATTRIBUTION_EVIDENCE_MATRIX_2026-12-20.md';
 const reviewPath = 'docs/PAYOUT_MAKER_CHECKER_DRAFT_REVIEW_2026-12-20.md';
