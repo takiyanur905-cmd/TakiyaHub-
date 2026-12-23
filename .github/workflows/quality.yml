@@ -302,7 +302,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_acl_runtime.sql
-      - name: Run all 14 SECURITY DEFINER RPC authorization matrix tests
+      - name: Run core 14 SECURITY DEFINER RPC authorization matrix tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_authorization_runtime.sql
@@ -347,6 +347,10 @@ jobs:
           # Apply the exact assembled candidate as one atomic SQL transaction.
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
+      - name: Verify authenticated SECURITY DEFINER and server-only release boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
       - name: Run item-level refund allocation and seller-specific NET regression tests
         env:
           PGPASSWORD: postgres
