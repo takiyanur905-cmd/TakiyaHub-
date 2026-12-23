@@ -621,18 +621,36 @@ begin
      or v_refund.customer_id<>v_order.customer_id then
     raise exception 'Refund payment/order/customer linkage is inconsistent';
   end if;
-  if not exists(select 1 from public.refund_request_items rri
-    where rri.refund_request_id=v_refund.id)
+  if (select count(*) from public.refund_request_items rri
+       where rri.refund_request_id=v_refund.id)<>1
      or (select coalesce(sum(rri.amount_minor),0)
            from public.refund_request_items rri
           where rri.refund_request_id=v_refund.id)<>v_refund.amount_minor
      or exists(select 1 from public.refund_request_items rri
-       join public.order_items oi on oi.id=rri.order_item_id
+       left join public.order_items oi on oi.id=rri.order_item_id
        where rri.refund_request_id=v_refund.id
-         and (oi.order_id<>v_order.id or oi.seller_id<>rri.seller_id
-           or oi.delivery_type_snapshot='unknown')) then
+         and (oi.id is null or oi.order_id<>v_order.id
+           or oi.seller_id<>rri.seller_id
+           or oi.delivery_type_snapshot<>rri.delivery_type_snapshot
+           or oi.delivery_type_snapshot='unknown'
+           or rri.eligibility_class<>v_refund.review_class)) then
     raise exception 'Refund item allocations are missing or inconsistent';
   end if;
+  -- Digital-file requests must meet the seven-day filing deadline even
+  -- when access/delivery evidence routes them to exception review.
+  if exists(
+    select 1 from public.refund_request_items rri
+    join public.order_items oi on oi.id=rri.order_item_id
+    where rri.refund_request_id=v_refund.id
+      and oi.delivery_type_snapshot='digital_file'
+  ) and (
+    v_refund.eligibility_checked_at is null
+    or (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
+       ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
+  ) then
+    raise exception 'Digital product refund request was filed after the seven-day deadline';
+  end if;
+
   if v_refund.review_class='standard' then
     if (v_refund.eligibility_checked_at at time zone 'Asia/Dhaka')>
        ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days')
@@ -699,7 +717,7 @@ begin
     into v_allocation_count,v_allocated_total
     from public.refund_request_items rri
    where rri.refund_request_id=v_refund.id;
-  if v_allocation_count<1 or v_allocated_total<>v_refund.amount_minor then
+  if v_allocation_count<>1 or v_allocated_total<>v_refund.amount_minor then
     raise exception 'Item allocations must exactly equal the refund request amount';
   end if;
 
@@ -708,9 +726,12 @@ begin
     left join public.order_items oi on oi.id=rri.order_item_id
     where rri.refund_request_id=v_refund.id
       and (oi.id is null or oi.order_id<>v_order.id
-        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0)
+        or oi.seller_id<>rri.seller_id or rri.amount_minor<=0
+        or oi.delivery_type_snapshot is distinct from rri.delivery_type_snapshot
+        or rri.delivery_type_snapshot='unknown'
+        or rri.eligibility_class is distinct from v_refund.review_class)
   ) then
-    raise exception 'Refund item seller/order linkage is inconsistent';
+    raise exception 'Refund item seller/order, delivery snapshot, or eligibility linkage is inconsistent';
   end if;
 
   return query
