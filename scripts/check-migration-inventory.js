@@ -28,7 +28,7 @@ const expected = new Set([
   '20261223031243_restrict_service_role_internal_helpers.sql',
   '20261223031409_revoke_service_role_from_internal_refund_helper.sql',
   '20261223044730_fix_public_catalog_profile_rls.sql',
-  '20261223060000_restrict_profile_updates_to_self.sql'
+  '20261223045725_restrict_profile_updates_to_self.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
