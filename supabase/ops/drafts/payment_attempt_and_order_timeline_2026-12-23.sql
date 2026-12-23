@@ -30,7 +30,7 @@ create unique index if not exists payment_attempts_provider_checkout_ref_uq
   where checkout_reference is not null;
 create unique index if not exists payment_attempts_one_active_per_order_uq
   on public.payment_attempts(order_id)
-  where status in ('created','pending','reconciliation_required');
+  where status in ('created','pending');
 create index if not exists payment_attempts_customer_created_idx
   on public.payment_attempts(customer_id,created_at desc);
 
@@ -116,6 +116,11 @@ begin
      set status='expired',updated_at=now()
    where order_id=p_order_id and status in ('created','pending')
      and expires_at<=now();
+
+  if exists(select 1 from public.payment_attempts
+    where order_id=p_order_id and status='reconciliation_required') then
+    raise exception 'Order has a payment requiring manual reconciliation';
+  end if;
 
   insert into public.payment_attempts(
     order_id,customer_id,provider,idempotency_key,amount_minor,currency,status
@@ -269,7 +274,13 @@ begin
        or length(trim(p_provider_reference)) not between 3 and 200
        or p_amount_minor is distinct from v_attempt.amount_minor
        or upper(trim(coalesce(p_currency,'')))<>v_attempt.currency::text then
-      if v_attempt.status in ('created','pending','expired','cancelled') then
+      -- A contradictory/late success freezes any other open checkout for
+      -- this order before marking the old attempt for manual reconciliation.
+      update public.payment_attempts
+         set status='cancelled',updated_at=now()
+       where order_id=v_order.id and id<>v_attempt.id
+         and status in ('created','pending');
+      if v_attempt.status in ('created','pending','expired','cancelled','failed') then
         update public.payment_attempts
            set status='reconciliation_required',updated_at=now()
          where id=v_attempt.id;
@@ -303,6 +314,10 @@ begin
       return false;
     end;
 
+    update public.payment_attempts
+       set status='cancelled',updated_at=now()
+     where order_id=v_order.id and id<>v_attempt.id
+       and status in ('created','pending');
     update public.payment_attempts
        set status='succeeded',updated_at=now()
      where id=v_attempt.id;
