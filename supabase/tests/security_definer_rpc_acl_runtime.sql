@@ -172,6 +172,32 @@ begin
 end
 $all_definer_acl$;
 
+-- Function ownership is part of the SECURITY DEFINER trust boundary.
+-- In this Supabase schema, only the migration-owner roles may own public
+-- SECURITY DEFINER functions; API roles must never own privileged functions.
+do $definer_owner$
+declare
+  bad record;
+begin
+  for bad in
+    select p.oid::regprocedure as signature,
+           r.rolname as owner_name,
+           r.rolsuper as owner_superuser,
+           r.rolbypassrls as owner_bypasses_rls
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+      join pg_roles r on r.oid=p.proowner
+     where n.nspname='public'
+       and p.prosecdef
+       and r.rolname not in ('postgres','supabase_admin')
+  loop
+    raise exception 'Unexpected SECURITY DEFINER owner: %, owner=%, superuser=%, bypassrls=%',
+      bad.signature,bad.owner_name,bad.owner_superuser,bad.owner_bypasses_rls;
+  end loop;
+end
+$definer_owner$;
+
+
 -- Verify future postgres-owned public functions default to owner-only EXECUTE.
 create function public.__rpc_default_acl_probe() returns integer language sql as 'select 1';
 do $default_acl$
