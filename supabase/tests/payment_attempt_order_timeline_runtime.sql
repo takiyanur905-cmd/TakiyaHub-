@@ -226,6 +226,10 @@ do $$ begin
  end if;
 end $$;
 
+-- A separate active customer is used to prove cross-customer isolation.
+insert into auth.users(id,raw_user_meta_data)
+values('21000000-0000-0000-0000-000000000009','{"display_name":"Other Timeline Customer"}');
+
 -- Customer timeline exposes only the authenticated customer's own order events.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
@@ -240,8 +244,8 @@ reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-do $$ begin
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000009',false);
+do $ begin
  if exists(select 1 from public.get_my_order_timeline('71000000-0000-0000-0000-000000000002')) then
    raise exception 'another account can read a customer's order timeline';
  end if;
