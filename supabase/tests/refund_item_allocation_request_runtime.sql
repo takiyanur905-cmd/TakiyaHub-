@@ -33,7 +33,7 @@ begin
   if exists(select 1 from public.order_items
     where id in (v_item_a,v_item_b)
       and (seller_net_minor is null or seller_net_minor<>line_total_minor)) then
-    raise exception 'Item Seller NET snapshots were not safely initialized under the 0% policy';
+    raise exception 'Item Seller NET snapshots were not safely initialized under the zero-commission policy';
   end if;
   begin
     update public.order_items set seller_net_minor=seller_net_minor-1 where id=v_item_a;
