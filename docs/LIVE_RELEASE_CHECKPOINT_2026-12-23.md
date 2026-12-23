@@ -15,7 +15,7 @@
 
 ## Live database changes
 
-The canonical project had migrations 001–016 before the first release update. The following four subsequent migrations were applied successfully in order:
+The canonical project had migrations 001–016 before the first release update. The following five subsequent migrations were applied successfully in order:
 
 | Applied Supabase version | Migration | Result |
 |---|---|---|
@@ -23,6 +23,7 @@ The canonical project had migrations 001–016 before the first release update. 
 | `20261222203112` | Client table privilege hardening | Applied |
 | `20261222203114` | Seller product client write grants | Applied |
 | `20261223004834` | Restrict service-role RPC execution | Applied |
+| `20261223005002` | Harden public function default privileges | Applied |
 
 The matching repository migration filenames use these exact versions to keep future CLI migration history aligned. Do not rename these files or manually edit `supabase_migrations.schema_migrations`.
 
