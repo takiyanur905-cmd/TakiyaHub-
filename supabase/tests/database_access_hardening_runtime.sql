@@ -136,10 +136,14 @@ begin
   v_denied := false;
   begin
     update public.account_lifecycle_requests set status='approved' where id=v_a_request;
-  exception when insufficient_privilege then
+    raise exception 'Owner A directly approved their own request';
+  exception when others then
+    if sqlerrm='Owner A directly approved their own request' then raise; end if;
+    if sqlerrm not like '%Only an owner may cancel their own pending deletion request%' then
+      raise;
+    end if;
     v_denied := true;
   end;
-  if not v_denied then raise exception 'Owner A directly approved their own request'; end if;
 
   -- Table-level UPDATE is gone; protected profile fields cannot be changed.
   v_denied := false;
