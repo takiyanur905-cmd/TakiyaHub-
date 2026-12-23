@@ -9,13 +9,13 @@ do $rpc_acl$
 declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
     to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
-    to_regprocedure('public.can_read_digital_product_file(text)'),
+    to_regprocedure('public.cancel_account_deletion(uuid)'),
     to_regprocedure('public.cancel_seller_payout_request(uuid)'),
     to_regprocedure('public.cancel_unpaid_order(uuid)'),
     to_regprocedure('public.create_order(jsonb)'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.get_seller_order_items()'),
     to_regprocedure('public.get_seller_payable_summary()'),
     to_regprocedure('public.is_admin()'),
@@ -25,8 +25,10 @@ declare
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
+    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
@@ -90,13 +92,13 @@ do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
     to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
-    to_regprocedure('public.can_read_digital_product_file(text)'),
+    to_regprocedure('public.cancel_account_deletion(uuid)'),
     to_regprocedure('public.cancel_seller_payout_request(uuid)'),
     to_regprocedure('public.cancel_unpaid_order(uuid)'),
     to_regprocedure('public.create_order(jsonb)'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.get_seller_order_items()'),
     to_regprocedure('public.get_seller_payable_summary()'),
     to_regprocedure('public.is_admin()'),
@@ -106,8 +108,10 @@ declare
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
+    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
