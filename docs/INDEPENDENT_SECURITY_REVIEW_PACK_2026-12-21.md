@@ -105,3 +105,8 @@ The following checks were read-only against the canonical hosted Supabase projec
 - No independent external reviewer has signed this pack. The implementer cannot self-certify the independent review requirement.
 - Hosted lease reconciliation, Edge Function deployment and verification, real Auth/Storage/browser tests, backup/restore, and independent security/accounting review remain outstanding.
 - **Security/transaction Release Gate remains BLOCKED.** Do not enable payment acceptance, refunds, payouts, or digital-file delivery based on green CI alone.
+
+
+### Follow-up finding — Admin account status RPC under final Profile RLS
+
+The first full-schema run with migrations 026–031 applied before lifecycle tests exposed a real failure: `admin_set_account_status(uuid,boolean,text)` still ran as SECURITY INVOKER and its `SELECT ... FOR UPDATE` on another user's profile was filtered by the final self-only Profile UPDATE policy, producing a false `Target account not found`. A forward-only SECURITY DEFINER draft now preserves the current-active-Admin check, serializes changes, preserves the last-active-Admin invariant, pins an empty `search_path`, and grants EXECUTE only to authenticated callers. A dedicated ACL/non-Admin denial test is added. The draft is applied only to disposable CI; hosted schema remains unchanged pending independent review and approval.
