@@ -251,21 +251,25 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $$ begin
-  -- Exercise the public buyer-facing entitlement RPC only. The lower-level
-  -- can_read_digital_product_file helper is intentionally not executable by
-  -- browser roles after internal-helper ACL hardening.
-  begin
-    perform * from public.get_entitled_product_file('84000000-0000-0000-0000-000000000001');
-    raise exception 'A refunded item retained download file entitlement';
-  exception when others then
-    if sqlerrm='A refunded item retained download file entitlement' then raise; end if;
-    if sqlerrm not like '%No paid entitlement%' then raise; end if;
-  end;
-  if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003')) then
-    raise exception 'A non-refunded item lost download file entitlement';
+do $ begin
+  -- This script runs both before and after the fail-closed digital-delivery
+  -- migration. Validate buyer entitlement behavior while the RPC is enabled;
+  -- after hardening, verify browser execution is revoked instead.
+  if has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
+    begin
+      perform * from public.get_entitled_product_file('84000000-0000-0000-0000-000000000001');
+      raise exception 'A refunded item retained download file entitlement';
+    exception when others then
+      if sqlerrm='A refunded item retained download file entitlement' then raise; end if;
+      if sqlerrm not like '%No paid entitlement%' then raise; end if;
+    end;
+    if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003')) then
+      raise exception 'A non-refunded item lost download file entitlement';
+    end if;
+  elsif has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
+    raise exception 'Digital entitlement RPC unexpectedly remains executable';
   end if;
-end $$;
+end $;
 
 reset role;
 select set_config('request.jwt.claim.role','service_role',true);
@@ -274,17 +278,23 @@ update public.profiles set is_active=false,updated_at=now()
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $$ begin
-  -- The public entitlement RPC must deny inactive customers; do not call the
-  -- revoked internal helper directly from this authenticated-role test.
-  begin
-    perform * from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003');
-    raise exception 'Inactive customer retained download entitlement';
-  exception when others then
-    if sqlerrm='Inactive customer retained download entitlement' then raise; end if;
-    if sqlerrm not like '%Active customer account required%' then raise; end if;
-  end;
-end $$;
+do $ begin
+  -- Before the fail-closed migration, the enabled RPC must reject inactive
+  -- customers. After that migration, browser roles must not execute it at all.
+  if has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
+    begin
+      perform * from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003');
+      raise exception 'Inactive customer retained download entitlement';
+    exception when others then
+      if sqlerrm='Inactive customer retained download entitlement' then raise; end if;
+      if sqlerrm not like '%Active customer account required%' then raise; end if;
+    end;
+  else
+    if has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
+      raise exception 'Inactive customer entitlement RPC remains executable';
+    end if;
+  end if;
+end $;
 
 reset role;
 
