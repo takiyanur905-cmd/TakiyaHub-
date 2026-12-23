@@ -199,14 +199,6 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_product_client_write_grants_runtime.sql
-      - name: Apply database access hardening draft to disposable schema
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223021600_database_access_hardening.sql.draft
-      - name: Run database access hardening and lifecycle RPC runtime tests
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/database_access_hardening_runtime.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -294,6 +286,14 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
       - name: Run concurrent settlement race on full migration schema
         run: bash scripts/test-payout-concurrency.sh
+      - name: Apply database access hardening draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223021600_database_access_hardening.sql.draft
+      - name: Run database access hardening and lifecycle RPC runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/database_access_hardening_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
