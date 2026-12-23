@@ -274,10 +274,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_database_security_runtime.sql
-      - name: Apply Admin database foreign-key index draft to disposable schema
+      - name: Apply reviewed concurrent foreign-key index migration to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/admin_database_fk_indexes_2026-12-23.sql
+        # Run the file directly with psql, outside a transaction, matching
+        # the required production Supabase CLI behavior for CONCURRENTLY.
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223101736_add_admin_fk_indexes_concurrently.sql
       - name: Verify all Admin database foreign-key indexes
         env:
           PGPASSWORD: postgres
