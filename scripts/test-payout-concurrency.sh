@@ -12,17 +12,23 @@ set +e
 wait "$p1"; s1=$?
 wait "$p2"; s2=$?
 set -e
-if [[ $s1 -eq 0 && $s2 -eq 0 ]] || [[ $s1 -ne 0 && $s2 -ne 0 ]]; then
+if [[ $s1 -eq 0 || $s2 -eq 0 ]]; then
  cat /tmp/payout-race-b.log /tmp/payout-race-c.log
- echo "Expected exactly one concurrent settlement to succeed; got statuses $s1 and $s2" >&2
+ echo "Fail-closed payout gate should reject both concurrent settlement attempts; got statuses $s1 and $s2" >&2
  exit 1
 fi
+for log in /tmp/payout-race-b.log /tmp/payout-race-c.log; do
+ if ! grep -Fq "Payout settlement is disabled pending the independent Release Gate" "$log"; then
+  cat "$log"
+  echo "Concurrent request failed for an unexpected reason: $log" >&2
+  exit 1
+ fi
+done
 status=$("${DB[@]}" -At -c "select status from public.seller_payout_requests where id='60000000-0000-0000-0000-000000000004'")
 journals=$("${DB[@]}" -At -c "select count(*) from public.ledger_transactions where reference_id='60000000-0000-0000-0000-000000000004'")
-events=$("${DB[@]}" -At -c "select count(*) from public.seller_payout_events where payout_request_id='60000000-0000-0000-0000-000000000004'")
-if [[ "$status" != "paid" || "$journals" != "1" || "$events" != "3" ]]; then
+if [[ "$status" != "approved" || "$journals" != "0" ]]; then
  cat /tmp/payout-race-b.log /tmp/payout-race-c.log
- echo "Race invariant failed: status=$status journals=$journals events=$events" >&2
+ echo "Fail-closed race invariant failed: status=$status journals=$journals" >&2
  exit 1
 fi
-echo "Concurrent payout settlement race passed: exactly one payer, one journal, one paid transition."
+echo "Concurrent payout settlement attempts correctly fail closed: request remains approved and no ledger journal is created."
