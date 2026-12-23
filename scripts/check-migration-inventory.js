@@ -32,7 +32,7 @@ const expected = new Set([
   '20261223045817_admin_workflow_rpc_only_guards.sql',
   '20261223045856_fail_closed_digital_delivery_and_payout_settlement.sql',
   '20261223045958_revoke_service_role_from_user_lifecycle_rpcs.sql',
-  '20261223071500_consolidate_account_lifecycle_insert_policy.sql',
+  '20261223052003_consolidate_account_lifecycle_insert_policy.sql',
   '20261223082000_account_deletion_worker_atomic_lease.sql'
 ]);
 
