@@ -105,7 +105,6 @@ begin
     'public.claim_account_deletion(uuid,uuid)',
     'public.renew_account_deletion_claim(uuid,uuid)',
     'public.release_account_deletion_claim(uuid,uuid)',
-    'public.get_account_deletion_product_files(uuid)',
     'public.prepare_account_deletion(uuid,uuid)',
     'public.complete_account_deletion(uuid,uuid)'
   ] loop
@@ -126,6 +125,20 @@ begin
       raise exception 'Trusted backend cannot execute worker RPC: %',v_signature;
     end if;
   end loop;
+  select prosecdef,proconfig into strict v_definer,v_config
+    from pg_catalog.pg_proc
+   where oid='public.get_account_deletion_product_files(uuid)'::regprocedure;
+  if not v_definer then
+    raise exception 'Trusted file enumerator must run as SECURITY DEFINER';
+  end if;
+  if not coalesce(v_config,'{}') @> array['search_path=""'] then
+    raise exception 'Trusted file enumerator must pin an empty search_path';
+  end if;
+  if has_function_privilege('anon','public.get_account_deletion_product_files(uuid)'::regprocedure,'EXECUTE')
+     or has_function_privilege('authenticated','public.get_account_deletion_product_files(uuid)'::regprocedure,'EXECUTE')
+     or not has_function_privilege('service_role','public.get_account_deletion_product_files(uuid)'::regprocedure,'EXECUTE') then
+    raise exception 'Trusted file enumerator EXECUTE ACL is not service-role-only';
+  end if;
   if pg_catalog.to_regprocedure('public.prepare_account_deletion(uuid)') is not null
      or pg_catalog.to_regprocedure('public.complete_account_deletion(uuid)') is not null then
     raise exception 'Unleased legacy deletion RPC overloads remain callable';
