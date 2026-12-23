@@ -902,7 +902,6 @@ declare
   v_payment_tx uuid;
   v_refund_tx uuid;
   v_cash uuid;
-  v_cash_count integer;
   v_cumulative_before bigint;
   v_cumulative_after bigint;
   v_prior_adjustment_total bigint;
@@ -1034,11 +1033,10 @@ begin
     raise exception 'Original payment journal is missing';
   end if;
 
-  select count(*)::integer,id into v_cash_count,v_cash
+  select id into v_cash
     from public.ledger_accounts
    where code='1000' and account_type='asset'
-     and currency='BDT' and is_active
-   group by id;
+     and currency='BDT' and is_active;
   if v_cash is null or
      (select count(*) from public.ledger_accounts
        where code='1000' and account_type='asset'
