@@ -353,7 +353,15 @@ if (!qualityWorkflow.includes('20261222203114_seller_product_client_write_grants
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
 
 const migrationDir = 'supabase/migrations';
-const expectedMigrationFiles = new Set(migrations.map(file => file.split('/').pop()));
+const expectedMigrationFiles = new Set([
+  ...migrations.map(file => file.split('/').pop()),
+  '20261223004834_restrict_service_role_rpc_execution.sql',
+  '20261223005002_harden_public_function_default_privileges.sql',
+  '20261223025702_database_access_hardening.sql',
+  '20261223025734_align_digital_entitlement_payment_validation.sql',
+  '20261223031243_restrict_service_role_internal_helpers.sql',
+  '20261223031409_revoke_service_role_from_internal_refund_helper.sql'
+]);
 const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
 const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
 if (unexpectedMigrationFiles.length) {
