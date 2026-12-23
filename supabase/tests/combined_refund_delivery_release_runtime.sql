@@ -46,8 +46,11 @@ begin
 
   select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
     into v_definition;
-  if position('Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released' in v_definition)=0 then
-    raise exception 'Refund completion RPC is missing the unconditional hard-disable';
+  if position('calculate_refund_item_seller_net_deltas' in v_definition)=0
+     or position('a different finance administrator' in v_definition)=0
+     or position('ledger_transaction_is_balanced' in v_definition)=0
+     or position('order_refund' in v_definition)=0 then
+    raise exception 'Item-level completion RPC lacks seller-specific balanced-ledger and maker-checker controls';
   end if;
 
   select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
@@ -97,25 +100,16 @@ begin
   end if;
 end $dhaka_deadline$;
 
--- ACLs above intentionally deny every application role, including authenticated
--- admins. Invoke as the migration/test owner while preserving an authenticated
--- admin JWT claim to exercise the function's unconditional internal hard-disable.
-reset role;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+-- Completion is implemented for controlled owner-level testing only. All API roles,
+-- including authenticated admins and service_role, remain denied EXECUTE until
+-- an independent release decision and provider/backup gates are complete.
 do $$
 begin
-  begin
-    perform public.admin_complete_order_refund(
-      '00000000-0000-0000-0000-000000000001',null,null,null
-    );
-    raise exception 'Refund completion unexpectedly succeeded while disabled';
-  exception when others then
-    if sqlerrm='Refund completion unexpectedly succeeded while disabled' then raise; end if;
-    if sqlerrm not like '%Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released%' then
-      raise;
-    end if;
-  end;
+  if has_function_privilege('anon','public.admin_complete_order_refund(uuid,text,text,text)','execute')
+     or has_function_privilege('authenticated','public.admin_complete_order_refund(uuid,text,text,text)','execute')
+     or has_function_privilege('service_role','public.admin_complete_order_refund(uuid,text,text,text)','execute') then
+    raise exception 'Refund completion RPC must remain unavailable to API roles';
+  end if;
 end $$;
 
-select 'combined delivery/refund fail-closed runtime checks passed' as result;
+select 'combined delivery/refund release-boundary runtime checks passed' as result;
