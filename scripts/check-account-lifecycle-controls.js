@@ -3,7 +3,7 @@ const app = fs.readFileSync('app.js','utf8');
 const html = fs.readFileSync('index.html','utf8');
 const sql = fs.readFileSync('supabase/migrations/20261222203109_account_lifecycle_controls.sql','utf8');
 const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
-const leaseSql = fs.readFileSync('supabase/migrations/20261223082000_account_deletion_worker_atomic_lease.sql','utf8');
+const leaseSql = fs.readFileSync('supabase/migrations/20261223115543_account_deletion_worker_atomic_lease.sql','utf8');
 const adminStatusSql = fs.readFileSync('supabase/ops/drafts/20261223111000_admin_set_account_status_security.sql.draft','utf8');
 const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const requestRpcSection=sql.slice(sql.indexOf('create or replace function public.request_account_reactivation'),sql.indexOf('create or replace function public.cancel_account_deletion'));
