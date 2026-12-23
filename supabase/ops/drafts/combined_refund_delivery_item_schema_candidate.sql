@@ -889,8 +889,177 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_payment_id uuid;
+  v_order_id uuid;
+  v_payment public.payment_records%rowtype;
+  v_order public.orders%rowtype;
+  v_refund public.refund_requests%rowtype;
+  v_clearing uuid;
+  v_tx uuid;
+  v_delta record;
+  v_total_reversal bigint := 0;
+  v_completed_before bigint := 0;
+  v_seller_account uuid;
+  v_original_payment_tx uuid;
+  v_expected_seller_net bigint;
+  v_posted_seller_net bigint;
 begin
-  raise exception 'Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released';
+  if v_actor is null or not public.is_admin() then
+    raise exception 'Active finance administrator permission required';
+  end if;
+  if length(trim(coalesce(p_provider_reference,''))) not between 4 and 200
+     or length(trim(coalesce(p_proof_reference,''))) not between 8 and 500
+     or length(trim(coalesce(p_reason,''))) not between 5 and 500 then
+    raise exception 'Provider reference, proof reference and completion reason are required';
+  end if;
+
+  select payment_record_id,order_id into v_payment_id,v_order_id
+    from public.refund_requests where id=p_refund_request_id;
+  if v_payment_id is null or v_order_id is null then
+    raise exception 'Refund request not found';
+  end if;
+
+  -- Global lock order: payment -> order -> all order items -> refund.
+  select * into v_payment from public.payment_records
+   where id=v_payment_id for update;
+  if not found or v_payment.status not in ('verified','partially_refunded') then
+    raise exception 'Refund payment is not eligible for completion';
+  end if;
+  select * into v_order from public.orders
+   where id=v_order_id for update;
+  if not found or v_payment.order_id<>v_order.id then
+    raise exception 'Refund payment/order linkage is inconsistent';
+  end if;
+  perform oi.id from public.order_items oi
+   where oi.order_id=v_order.id order by oi.id for update;
+
+  select * into v_refund from public.refund_requests
+   where id=p_refund_request_id for update;
+  if not found or v_refund.status<>'approved' then
+    raise exception 'Refund request is not approved for completion';
+  end if;
+  if v_refund.payment_record_id<>v_payment.id
+     or v_refund.order_id<>v_order.id
+     or v_refund.customer_id<>v_order.customer_id
+     or v_refund.approved_by is null
+     or v_refund.approved_by=v_actor then
+    raise exception 'Refund maker-checker or payment/order/customer linkage failed';
+  end if;
+  if exists(select 1 from public.refund_requests rr
+    where rr.id<>v_refund.id and rr.provider_reference=trim(p_provider_reference)) then
+    raise exception 'Provider refund reference is already used';
+  end if;
+  if exists(select 1 from public.ledger_transactions
+    where reference_type='order_refund' and reference_id=v_refund.id) then
+    raise exception 'Refund ledger journal already exists; manual reconciliation required';
+  end if;
+
+  if (select count(*) from public.refund_request_items rri
+       where rri.refund_request_id=v_refund.id)<>1
+     or (select coalesce(sum(rri.amount_minor),0)
+           from public.refund_request_items rri
+          where rri.refund_request_id=v_refund.id)<>v_refund.amount_minor then
+    raise exception 'Exactly one item allocation equal to the refund amount is required';
+  end if;
+
+  select coalesce(sum(amount_minor),0)::bigint into v_completed_before
+    from public.refund_requests
+   where payment_record_id=v_payment.id and status='completed';
+  if v_completed_before+v_refund.amount_minor>v_payment.amount_minor then
+    raise exception 'Cumulative completed refunds exceed captured payment';
+  end if;
+
+  select id into v_original_payment_tx
+    from public.ledger_transactions
+   where reference_type='order_payment' and reference_id=v_order.id;
+  if v_original_payment_tx is null
+     or not public.ledger_transaction_is_balanced(v_original_payment_tx) then
+    raise exception 'Original captured payment journal is missing or unbalanced';
+  end if;
+
+  -- The source payment journal must reconcile to the immutable item Seller NET
+  -- snapshots. Unknown historical items or missing snapshots fail closed.
+  select coalesce(sum(oi.seller_net_minor),0)::bigint
+    into v_expected_seller_net
+    from public.order_items oi where oi.order_id=v_order.id;
+  select coalesce(sum(le.credit_minor-le.debit_minor),0)::bigint
+    into v_posted_seller_net
+    from public.ledger_entries le
+    join public.ledger_accounts la on la.id=le.account_id
+   where le.transaction_id=v_original_payment_tx and la.seller_id is not null;
+  if exists(select 1 from public.order_items oi
+      where oi.order_id=v_order.id and oi.seller_net_minor is null)
+     or v_expected_seller_net<>v_payment.amount_minor
+     or v_posted_seller_net<>v_expected_seller_net then
+    raise exception 'Original payment Seller NET does not reconcile to immutable item snapshots';
+  end if;
+
+  select id into v_clearing from public.ledger_accounts
+   where code='1000' and account_type='asset' and currency='BDT' and is_active=true;
+  if v_clearing is null then
+    raise exception 'BDT cash clearing account is missing or inactive';
+  end if;
+
+  insert into public.ledger_transactions(reference_type,reference_id,memo,created_by)
+  values('order_refund',v_refund.id,
+    'Item-level Seller NET reversal after external refund evidence review',v_actor)
+  returning id into v_tx;
+
+  for v_delta in
+    select * from public.calculate_refund_item_seller_net_deltas(v_refund.id)
+  loop
+    if v_delta.seller_net_reversal_minor<0 then
+      raise exception 'Seller NET reversal cannot be negative';
+    end if;
+    if v_delta.seller_net_reversal_minor>0 then
+      select id into v_seller_account from public.ledger_accounts
+       where seller_id=v_delta.seller_id and account_type='liability'
+         and currency='BDT' and is_active=true;
+      if v_seller_account is null then
+        raise exception 'Seller payable ledger account is missing or inactive';
+      end if;
+      insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
+      values(v_tx,v_seller_account,v_delta.seller_net_reversal_minor,0);
+      insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_minor)
+      values(v_tx,v_clearing,0,v_delta.seller_net_reversal_minor);
+      insert into public.refund_seller_adjustments(refund_request_id,seller_id,amount_minor)
+      values(v_refund.id,v_delta.seller_id,v_delta.seller_net_reversal_minor);
+      v_total_reversal:=v_total_reversal+v_delta.seller_net_reversal_minor;
+    end if;
+  end loop;
+
+  if v_total_reversal<>v_refund.amount_minor
+     or not public.ledger_transaction_is_balanced(v_tx) then
+    raise exception 'Item Seller NET reversal does not equal refund amount or journal is unbalanced';
+  end if;
+
+  update public.refund_requests
+     set status='completed',
+         completion_reason=trim(p_reason),
+         completed_by=v_actor,
+         completed_at=now(),
+         provider_reference=trim(p_provider_reference),
+         proof_reference=trim(p_proof_reference),
+         updated_at=now()
+   where id=v_refund.id;
+
+  update public.payment_records
+     set status=case
+       when v_completed_before+v_refund.amount_minor=v_payment.amount_minor
+         then 'refunded'
+       else 'partially_refunded'
+     end
+   where id=v_payment.id;
+
+  insert into public.refund_events(refund_request_id,actor_id,event_type,details)
+  values(v_refund.id,v_actor,'completed',jsonb_build_object(
+    'provider_reference',trim(p_provider_reference),
+    'proof_reference',trim(p_proof_reference),
+    'seller_net_reversal_minor',v_total_reversal,
+    'ledger_transaction_id',v_tx
+  ));
 end;
 $function$;
 
