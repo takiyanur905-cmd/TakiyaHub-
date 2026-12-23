@@ -44,8 +44,8 @@ if (!productionRefundMigration) {
   if (/grant execute on function public\.admin_complete_order_refund/i.test(migration)) {
     failures.push('refund completion must remain ungranted to API/service roles');
   }
-  if (!/grant execute on function public\.request_order_refund_items\\(uuid,jsonb,text\)/i.test(migration) ||
-      !/grant execute on function public\.admin_review_order_refund\\(uuid,text,text\)/i.test(migration)) {
+  if (!migration.includes('grant execute on function public.request_order_refund_items(uuid,jsonb,text)') ||
+      !migration.includes('grant execute on function public.admin_review_order_refund(uuid,text,text)')) {
     failures.push('customer request and Admin review RPCs must remain available behind disabled UI flags');
   }
 }
