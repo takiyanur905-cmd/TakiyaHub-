@@ -23,7 +23,7 @@ if (/service_role\s*[:=]/i.test(config) || /service_role/i.test(config.replace(/
   console.error('A service_role key or identifier must never be placed in browser configuration.');
   process.exit(1);
 }
-// User and Seller source-level regressions: reject silent no-op writes and stale cross-account drafts.
+// User and Seller source-level regressions: reject silent no-op writes, stale cross-account drafts, and duplicate submissions.
 const userSellerChecks = [
   [js.includes('pendingSellerApplicationOwnerId') && js.includes('previousUserId!==(user?.id||null)'), 'pending seller application state must reset when the signed-in account changes'],
   [js.includes("||!priceInput||!Number.isFinite(price)||price<0") && js.includes("if(deliveryType!=='service')"), 'seller product submission must reject blank prices and unsupported delivery types'],
