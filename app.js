@@ -3,7 +3,7 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null;
+let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -21,7 +21,9 @@ async function refresh(){
  $('adminPanel').classList.add('hidden');
  $('accountLifecyclePanel').classList.add('hidden');
  $('sellerQueue').replaceChildren();$('productQueue').replaceChildren();$('adminRefundQueue').replaceChildren();
+ const previousUserId=user?.id||null;
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
+ if(previousUserId!==(user?.id||null)){pendingSellerApplicationId=null;pendingSellerApplicationOwnerId=null;}
  $('userBadge').textContent=user?(user.email||'সাইন ইন'):'অতিথি';
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
@@ -236,9 +238,10 @@ async function saveProfile(){
  if(!user||!profile){say('profileMsg','প্রোফাইল সম্পাদনার জন্য লগইন করুন।');return;}
  const displayName=$('profileDisplayName').value.trim(),phone=$('profilePhone').value.trim();
  if(displayName.length<2||displayName.length>100||phone.length>30){say('profileMsg','নাম ২–১০০ অক্ষরের এবং ফোন নম্বর সর্বোচ্চ ৩০ অক্ষরের দিন।');return;}
- const {error}=await db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',user.id);
- say('profileMsg',error?'প্রোফাইল সংরক্ষণ হয়নি: '+error.message:'প্রোফাইল সংরক্ষিত হয়েছে।');
- if(!error){profile.display_name=displayName;profile.phone=phone||null;$('profileText').textContent=displayName+' · ভূমিকা: '+(profile.role||'customer')+' · '+(profile.is_active?'সক্রিয়':'নিষ্ক্রিয়');}
+ const {data,error}=await db.from('profiles').update({display_name:displayName,phone:phone||null}).eq('id',user.id).select('id').maybeSingle();
+ if(error||!data){say('profileMsg','প্রোফাইল সংরক্ষণ হয়নি: '+(error?.message||'আপনার অ্যাকাউন্টে পরিবর্তনের অনুমতি নেই বা প্রোফাইল পাওয়া যায়নি।'));return;}
+ say('profileMsg','প্রোফাইল সংরক্ষিত হয়েছে।');
+ profile.display_name=displayName;profile.phone=phone||null;$('profileText').textContent=displayName+' · ভূমিকা: '+(profile.role||'customer')+' · '+(profile.is_active?'সক্রিয়':'নিষ্ক্রিয়');
 }
 async function completePasswordRecovery(){
  const password=$('newPassword').value;
@@ -275,6 +278,7 @@ async function applySeller(){
   const existing=await db.from('seller_applications').select('id,business_identifier_type').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
   applicationId=existing.data?.id||null;
+  if(applicationId){pendingSellerApplicationId=applicationId;pendingSellerApplicationOwnerId=user.id;}
   if(existing.data?.business_identifier_type)identifierType=existing.data.business_identifier_type;
  }
  if(!applicationId&&!identifierNumber){say('sellerMsg','ব্যবসার নিবন্ধন/পরিচয়পত্র নম্বর লিখুন।');return;}
@@ -282,7 +286,7 @@ async function applySeller(){
   const args={p_legal_name:legalName,p_shop_name:shopName,p_description:sellerDescription,p_contact_phone:contactPhone,p_business_identifier_type:identifierType,p_business_identifier_number:identifierNumber};
   const created=await db.rpc('apply_as_seller',args);
   if(created.error){say('sellerMsg','আবেদন তৈরি হয়নি: '+created.error.message);return;}
-  applicationId=created.data;pendingSellerApplicationId=applicationId;
+  applicationId=created.data;pendingSellerApplicationId=applicationId;pendingSellerApplicationOwnerId=user.id;
  }
  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'business-document';
  const path=user.id+'/'+applicationId+'/'+crypto.randomUUID()+'-'+safeName;
@@ -300,17 +304,18 @@ async function applySeller(){
   const extraMeta=await db.from('seller_application_documents').insert({application_id:applicationId,user_id:user.id,document_type:$('sellerExtraDocType').value,object_path:extraPath,original_name:extra.name,mime_type:extra.type,byte_size:extra.size});
   if(extraMeta.error){await db.storage.from('seller-application-documents').remove([extraPath]);extraFailures++;}
  }
- pendingSellerApplicationId=null;
+ pendingSellerApplicationId=null;pendingSellerApplicationOwnerId=null;
  $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
  say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন।':''));
  await loadAccountActivity();
 }
 async function submitProduct(){
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
- const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),price=Number($('productPrice').value),deliveryType=$('deliveryType').value;
+ const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),priceInput=$('productPrice').value.trim(),price=Number(priceInput),deliveryType=$('deliveryType').value;
  if(deliveryType==='digital_file'){say('productMsg','ডিজিটাল ফাইল পণ্য জমা আপাতত বন্ধ। ফাইল আপলোড ও ডেলিভারি নিরাপত্তা পরীক্ষা শেষ হলে চালু হবে।');return;}
+ if(deliveryType!=='service'){say('productMsg','এই মুহূর্তে শুধু সেবা ধরনের পণ্য জমা দেওয়া যাবে।');return;}
  const description=$('productDescription').value.trim(),category=$('productCategory').value.trim(),priceMinor=Math.round(price*100);
- if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম ৩–১৬০, ক্যাটাগরি ২–১০০, সংক্ষিপ্ত বিবরণ ১০–৫০০ এবং বিস্তারিত ২০–১০,০০০ অক্ষরের মধ্যে দিন; মূল্যও সঠিক হতে হবে।');return;}
+ if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!priceInput||!priceInput||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম ৩–১৬০, ক্যাটাগরি ২–১০০, সংক্ষিপ্ত বিবরণ ১০–৫০০ এবং বিস্তারিত ২০–১০,০০০ অক্ষরের মধ্যে দিন; মূল্যও সঠিক হতে হবে।');return;}
  const payload={seller_id:user.id,title,slug:slug(title),summary,description,category,price_minor:priceMinor,delivery_type:deliveryType,status:'pending_review'};
  const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
 }
@@ -325,7 +330,10 @@ async function loadAdminUsers(append=false){
   .select('id,display_name,role,is_active,created_at')
   .order('created_at',{ascending:false})
   .range(start,start+ADMIN_USER_PAGE_SIZE-1);
- if(query)request=request.ilike('display_name','%'+query+'%');
+ if(query){
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query))request=request.eq('id',query);
+  else request=request.ilike('display_name','%'+query.replace(/[\\%_]/g,'\\if(query)request=request.ilike('display_name','%'+query+'%');')+'%');
+ }
  const {data,error}=await request;
  if(error){
   if(!append)host.innerHTML='<p>ব্যবহারকারীর তালিকা লোড হয়নি: '+esc(error.message)+'</p>';
@@ -377,10 +385,10 @@ async function loadAccountLifecycle(){
 async function loadAdminLifecycleRequests(){
  const host=$('adminLifecycleRequests');if(!host)return;
  const {data,error}=await db.from('account_lifecycle_requests')
-  .select('id,user_id,request_type,status,reason,admin_note,scheduled_for,requested_at')
+  .select('id,user_id,request_type,status,reason,admin_note,scheduled_for,requested_at,reviewed_by,reviewed_at,completed_at')
   .order('requested_at',{ascending:false}).limit(100);
  if(error){host.textContent='অ্যাকাউন্ট অনুরোধ লোড হয়নি: '+error.message;return;}
- host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&x.status==='approved'?'<button class="btn" data-process-account-deletion="'+x.id+'">নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান</button>':(x.status==='processing'?'<p class="small">মুছে ফেলার কাজ চলমান; ব্যর্থ হলে একই অনুরোধ পুনরায় চালানো যাবে।</p>':'')))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
+ host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.admin_note?'<p>Admin সিদ্ধান্ত: '+esc(x.admin_note)+'</p>':'')+(x.reviewed_at?'<p>পর্যালোচনার সময়: '+esc(new Date(x.reviewed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.reviewed_by?'<p>পর্যালোচক ID: '+esc(x.reviewed_by)+'</p>':'')+(x.completed_at?'<p>সম্পন্নের সময়: '+esc(new Date(x.completed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&x.status==='approved'?'<button class="btn" data-process-account-deletion="'+x.id+'">নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান</button>':(x.status==='processing'?'<p class="small">মুছে ফেলার কাজ চলমান; ব্যর্থ হলে একই অনুরোধ পুনরায় চালানো যাবে।</p>':'')))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
@@ -524,12 +532,12 @@ document.addEventListener('click',async e=>{
  if(b.dataset.order){const {error}=await db.rpc('admin_advance_order',{p_order_id:b.dataset.order,p_next_status:b.dataset.next,p_note:$('note-'+b.dataset.order)?.value.trim()||null});say('adminMsg',error?'অর্ডার আপডেট হয়নি: '+error.message:'অর্ডারের অবস্থা আপডেট হয়েছে।');return loadQueues();}
  if(b.dataset.seller){const approve=b.dataset.approve==='true';const note=document.getElementById('seller-review-note-'+b.dataset.seller)?.value.trim()||null;if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {error}=await db.rpc('review_seller_application',{p_application_id:b.dataset.seller,p_approve:approve,p_note:note});say('adminMsg',error?'বিক্রেতার সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'বিক্রেতার সিদ্ধান্ত সংরক্ষিত।');return loadQueues();}
  if(b.dataset.editProduct){
-  const id=b.dataset.editProduct,title=$('edit-title-'+id)?.value.trim()||'',category=$('edit-category-'+id)?.value.trim()||'',summary=$('edit-summary-'+id)?.value.trim()||'',description=$('edit-description-'+id)?.value.trim()||'',price=Number($('edit-price-'+id)?.value);
+  const id=b.dataset.editProduct,title=$('edit-title-'+id)?.value.trim()||'',category=$('edit-category-'+id)?.value.trim()||'',summary=$('edit-summary-'+id)?.value.trim()||'',description=$('edit-description-'+id)?.value.trim()||'',priceInput=$('edit-price-'+id)?.value.trim()||'',price=Number(priceInput);
   const priceMinor=Math.round(price*100);
   if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;}
-  const {error}=await db.from('products').update({title,slug:slug(title),category,summary,description,price_minor:priceMinor,status:'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']);
-  say('productMsg',error?'পণ্য পুনরায় জমা হয়নি: '+error.message:'সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
-  if(!error)await loadAccountActivity();return;
+  const {data,error}=await db.from('products').update({title,slug:slug(title),category,summary,description,price_minor:priceMinor,status:'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']).select('id').maybeSingle();
+  say('productMsg',error?'পণ্য পুনরায় জমা হয়নি: '+error.message:(!data?'পণ্যটি আর সম্পাদনযোগ্য নয়; অবস্থা বদলে থাকতে পারে। তালিকা নতুন করে দেখুন।':'সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।'));
+  if(!error&&data)await loadAccountActivity();return;
  }
  if(b.dataset.product){const approve=b.dataset.approve==='true';const note=document.getElementById('product-review-note-'+b.dataset.product)?.value.trim()||null;if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {error}=await db.rpc('review_product_listing',{p_product_id:b.dataset.product,p_approve:approve,p_note:note});say('adminMsg',error?'পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'পণ্যের সিদ্ধান্ত সংরক্ষিত।');await loadQueues();return loadCatalog();}
 });
