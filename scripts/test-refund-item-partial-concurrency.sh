@@ -2,9 +2,10 @@
 set -euo pipefail
 export PGPASSWORD=postgres
 DB=(psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -X -q)
-payment="71000000-0000-0000-0000-000000000001"
+order="71000000-0000-0000-0000-000000000001"
+payment="$("${DB[@]}" -At -c "select id from public.payment_records where order_id='71000000-0000-0000-0000-000000000001' order by created_at desc limit 1")"
 customer="21000000-0000-0000-0000-000000000001"
-item="$("${DB[@]}" -At -c "select id from public.order_items where order_id='71000000-0000-0000-0000-000000000001' order by id limit 1")"
+item="$("${DB[@]}" -At -c "select id from public.order_items where order_id='$order' order by id limit 1")"
 if [[ -z "$item" ]]; then echo "Refund concurrency fixture item is missing" >&2; exit 1; fi
 
 # The preceding runtime test reserves 2,500 of this 10,001 line. Two sessions
