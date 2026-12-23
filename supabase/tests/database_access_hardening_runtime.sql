@@ -148,13 +148,15 @@ insert into auth.users(id,raw_user_meta_data) values
  ('91000000-0000-0000-0000-000000000001','{"display_name":"Database security owner A"}'),
  ('92000000-0000-0000-0000-000000000001','{"display_name":"Database security owner B"}'),
  ('93000000-0000-0000-0000-000000000001','{"display_name":"Database security admin"}'),
- ('94000000-0000-0000-0000-000000000001','{"display_name":"Database security target"}')
+ ('94000000-0000-0000-0000-000000000001','{"display_name":"Database security target"}'),
+ ('95000000-0000-0000-0000-000000000001','{"display_name":"Database security owner C"}')
 on conflict(id) do nothing;
 
 update public.profiles set role='customer',is_active=true
  where id in ('91000000-0000-0000-0000-000000000001',
               '92000000-0000-0000-0000-000000000001',
-              '94000000-0000-0000-0000-000000000001');
+              '94000000-0000-0000-0000-000000000001',
+              '95000000-0000-0000-0000-000000000001');
 update public.profiles set role='admin',is_active=true
  where id='93000000-0000-0000-0000-000000000001';
 
@@ -167,6 +169,7 @@ declare
   v_owner_b constant uuid := '92000000-0000-0000-0000-000000000001';
   v_admin constant uuid := '93000000-0000-0000-0000-000000000001';
   v_target constant uuid := '94000000-0000-0000-0000-000000000001';
+  v_owner_c constant uuid := '95000000-0000-0000-0000-000000000001';
   v_approve_request uuid;
   v_reject_request uuid;
   v_cancel_request uuid;
@@ -176,6 +179,8 @@ declare
 begin
   perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_a::text,true);
   v_approve_request := public.request_account_deletion('Security test approval request');
+
+  perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_c::text,true);
   v_cancel_request := public.request_account_deletion('Security test cancellation request');
 
   -- Owner RLS cannot insert a request on behalf of a different customer.
@@ -278,7 +283,7 @@ begin
   end if;
   if not exists (
     select 1 from public.account_lifecycle_requests
-     where user_id='91000000-0000-0000-0000-000000000001'
+     where user_id='95000000-0000-0000-0000-000000000001'
        and request_type='deletion' and status='cancelled'
   ) then
     raise exception 'Owner cancellation did not persist';
