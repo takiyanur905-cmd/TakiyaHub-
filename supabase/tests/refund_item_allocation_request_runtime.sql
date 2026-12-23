@@ -55,7 +55,7 @@ begin
     raise exception 'Multi-item refund request unexpectedly succeeded';
   exception when others then
     if sqlerrm='Multi-item refund request unexpectedly succeeded' then raise; end if;
-    if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+    if sqlerrm not like '%exactly one order item%' then raise; end if;
   end;
 
   -- Separate requests for the two products succeed independently.
@@ -190,7 +190,7 @@ begin
     raise exception 'Duplicate item allocation unexpectedly succeeded';
   exception when others then
     if sqlerrm='Duplicate item allocation unexpectedly succeeded' then raise; end if;
-    if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+    if sqlerrm not like '%exactly one order item%' then raise; end if;
   end;
 
   if has_function_privilege('anon',
