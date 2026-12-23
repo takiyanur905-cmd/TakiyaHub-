@@ -217,6 +217,60 @@ $$;
 revoke all on function public.prepare_account_deletion(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.prepare_account_deletion(uuid,uuid) to service_role;
 
+-- Use an invoker-independent, backend-only reader instead of the older view:
+-- that view calls an internal refund helper whose direct EXECUTE grant is revoked.
+create or replace function public.get_account_deletion_product_files(p_seller_id uuid)
+returns table(bucket_id text,object_path text,product_id uuid)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Trusted backend required';
+  end if;
+  if p_seller_id is null then raise exception 'Seller account is required'; end if;
+  if pg_catalog.to_regclass('public.refund_requests') is null
+     or pg_catalog.to_regclass('public.refund_request_items') is null then
+    raise exception 'Refund schema is unavailable; account deletion is blocked';
+  end if;
+
+  return query execute $files$
+    select f.bucket_id,f.object_path,f.product_id
+      from public.product_files f
+      join public.products p on p.id=f.product_id
+     where p.seller_id=$1
+       and not exists (
+         select 1
+           from public.orders o
+           join public.order_items oi on oi.order_id=o.id
+          where oi.product_id=f.product_id
+            and o.status in ('paid','processing','completed')
+            and not (
+              exists (
+                select 1
+                  from public.refund_request_items rri
+                  join public.refund_requests rr on rr.id=rri.refund_request_id
+                 where rri.order_item_id=oi.id and rr.status='completed'
+              )
+              or exists (
+                select 1
+                  from public.refund_requests rr
+                 where rr.order_id=oi.order_id and rr.status='completed'
+                   and not exists (
+                     select 1 from public.refund_request_items rri
+                      where rri.refund_request_id=rr.id
+                   )
+              )
+            )
+       )
+     order by f.product_id
+  $files$ using p_seller_id;
+end
+$$;
+revoke all on function public.get_account_deletion_product_files(uuid) from public,anon,authenticated;
+grant execute on function public.get_account_deletion_product_files(uuid) to service_role;
+
 create or replace function public.complete_account_deletion(
   p_request_id uuid,p_claim_token uuid
 ) returns void
@@ -240,10 +294,40 @@ begin
    for update;
   if not found then raise exception 'A valid prepared worker claim is required'; end if;
 
-  delete from public.product_files f
-   using public.account_deletion_product_files_to_remove r
-   where f.product_id=r.product_id and f.object_path=r.object_path
-     and r.seller_id=v_user;
+  if pg_catalog.to_regclass('public.refund_requests') is null
+     or pg_catalog.to_regclass('public.refund_request_items') is null then
+    raise exception 'Refund schema is unavailable; account deletion is blocked';
+  end if;
+
+  execute $files$
+    delete from public.product_files f
+     using public.products p
+     where p.id=f.product_id and p.seller_id=$1
+       and not exists (
+         select 1
+           from public.orders o
+           join public.order_items oi on oi.order_id=o.id
+          where oi.product_id=f.product_id
+            and o.status in ('paid','processing','completed')
+            and not (
+              exists (
+                select 1
+                  from public.refund_request_items rri
+                  join public.refund_requests rr on rr.id=rri.refund_request_id
+                 where rri.order_item_id=oi.id and rr.status='completed'
+              )
+              or exists (
+                select 1
+                  from public.refund_requests rr
+                 where rr.order_id=oi.order_id and rr.status='completed'
+                   and not exists (
+                     select 1 from public.refund_request_items rri
+                      where rri.refund_request_id=rr.id
+                   )
+              )
+            )
+       )
+  $files$ using v_user;
 
   update public.account_lifecycle_requests
      set status='completed',completed_at=now()
