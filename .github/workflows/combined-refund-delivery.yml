@@ -42,6 +42,10 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230544_product_storage_mime_allowlist.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230546_seller_application_live_object_guard.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230549_product_listing_live_object_guard.sql
+      - name: Prepare historical delivery snapshot column for disposable fixtures
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "alter table public.order_items add column if not exists delivery_type_snapshot text not null default 'unknown' check (delivery_type_snapshot in ('digital_file','service','unknown'))"
       - name: Seed verified-payment fixtures before item Seller NET snapshot reconciliation
         env:
           PGPASSWORD: postgres
