@@ -251,7 +251,7 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $ begin
+do $$ begin
   -- This script runs both before and after the fail-closed digital-delivery
   -- migration. Validate buyer entitlement behavior while the RPC is enabled;
   -- after hardening, verify browser execution is revoked instead.
@@ -270,7 +270,7 @@ do $ begin
     -- Expected after fail-closed hardening: browser execution is revoked.
     null;
   end if;
-end $;
+end $$;
 
 reset role;
 select set_config('request.jwt.claim.role','service_role',true);
@@ -279,7 +279,7 @@ update public.profiles set is_active=false,updated_at=now()
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $ begin
+do $$ begin
   -- Before the fail-closed migration, the enabled RPC must reject inactive
   -- customers. After that migration, browser roles must not execute it at all.
   if has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
@@ -294,7 +294,7 @@ do $ begin
     -- Expected after fail-closed hardening: browser execution is revoked.
     null;
   end if;
-end $;
+end $$;
 
 reset role;
 
