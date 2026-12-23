@@ -4,8 +4,9 @@
 -- Admin approval/completion, provider execution, or money movement.
 --
 -- Contract:
--- * Every refund request records one or more positive allocations to immutable
---   order_items. Seller ownership is copied from order_items, never caller input.
+-- * Every refund request records exactly one positive allocation to one immutable
+--   order_item. Different products require separate requests. Seller ownership
+--   is copied from order_items, never caller input.
 -- * The request RPC must lock payment -> order -> ALL order_items in UUID order
 --   before validating/inserting allocations.
 -- * For each item, cumulative requested + approved + completed allocations
@@ -87,7 +88,8 @@ for each row execute function public.guard_refund_request_item_immutable();
 commit;
 
 -- Required request-RPC validation before inserting allocations:
--- 1. Reject null/non-array/empty JSON; reject duplicate or unknown item IDs.
+-- 1. Require a JSON array containing exactly one object; reject duplicate,
+--    unknown, or missing order_item_id values.
 -- 2. Lock payment, order, and all order_items in stable UUID order.
 -- 3. Resolve seller_id and line_total_minor from locked order_items.
 -- 4. Reject item lines whose delivery snapshot is unknown or not eligible for
