@@ -4,6 +4,7 @@ const html = fs.readFileSync('index.html','utf8');
 const sql = fs.readFileSync('supabase/migrations/20261222203109_account_lifecycle_controls.sql','utf8');
 const edge = fs.readFileSync('supabase/functions/process-account-deletion/index.ts','utf8');
 const leaseSql = fs.readFileSync('supabase/migrations/20261223082000_account_deletion_worker_atomic_lease.sql','utf8');
+const adminStatusSql = fs.readFileSync('supabase/ops/drafts/20261223111000_admin_set_account_status_security.sql.draft','utf8');
 const browserConfig = fs.readFileSync('config.js','utf8').split('\n').map(line=>line.split('//')[0]).join('\n');
 const requestRpcSection=sql.slice(sql.indexOf('create or replace function public.request_account_reactivation'),sql.indexOf('create or replace function public.cancel_account_deletion'));
 const failures=[];
@@ -18,6 +19,7 @@ const required=[
  [sql.includes('revoke all on function public.order_item_has_settled_refund(uuid) from public,anon,authenticated'),'optional item-refund helper must not be directly executable by browser roles'],
  [edge.includes('get_account_deletion_product_files'),'worker must enumerate private files through the trusted item-refund-aware RPC'],
  [sql.includes('The last active Admin account cannot be deactivated'),'the final active Admin must be protected'],
+ [adminStatusSql.includes('security definer') && adminStatusSql.includes('auth.uid() is null or not public.is_admin()') && adminStatusSql.includes('revoke all on function public.admin_set_account_status(uuid,boolean,text)') && adminStatusSql.includes('grant execute on function public.admin_set_account_status(uuid,boolean,text)'),'Admin status RPC must use owner privileges only after checking the current active Admin identity'],
  [!sql.includes('grant update (is_active) on public.profiles to authenticated'),'authenticated clients must not receive direct is_active column update privileges'],
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
  [sql.includes('process_account_lifecycle_request') && sql.includes('revoke all on function public.process_account_lifecycle_request() from public,anon,authenticated'),'status changes must be handled by a trigger-only function with no client EXECUTE and no profile column grant'],
