@@ -45,8 +45,6 @@ begin
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','reason','INSERT')
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','target_active','INSERT')
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_by','INSERT')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','INSERT')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_by','INSERT')
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','INSERT') then
     raise exception 'Required owner/Admin lifecycle INSERT column grants are missing';
   end if;
@@ -71,7 +69,7 @@ begin
   end if;
 
   if not (select prosecdef from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure)
-     or not (select 'search_path=""' = any(proconfig) from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure) then
+     or not coalesce((select 'search_path=""' = any(proconfig) from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure),false) then
     raise exception 'Lifecycle Admin review must be SECURITY DEFINER with an empty search_path';
   end if;
   if not has_function_privilege('authenticated','public.admin_review_account_lifecycle_request(uuid,text,text)','EXECUTE')
