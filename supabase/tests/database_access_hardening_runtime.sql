@@ -11,7 +11,8 @@ begin
      or not has_column_privilege('authenticated','public.profiles','phone','UPDATE') then
     raise exception 'Profile self-edit columns lost UPDATE';
   end if;
-  if has_column_privilege('authenticated','public.profiles','role','UPDATE')
+  if has_column_privilege('authenticated','public.profiles','id','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','role','UPDATE')
      or has_column_privilege('authenticated','public.profiles','is_active','UPDATE')
      or has_column_privilege('authenticated','public.profiles','created_at','UPDATE')
      or has_column_privilege('authenticated','public.profiles','updated_at','UPDATE') then
