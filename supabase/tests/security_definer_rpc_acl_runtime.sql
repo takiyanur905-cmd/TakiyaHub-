@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 -- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
+-- Includes the 14 live browser RPCs plus the delivery-evidence draft seller RPC; trusted backend RPCs include the live payment recorder and draft digital-access grant.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -20,7 +21,8 @@ declare
     to_regprocedure('public.is_admin()'),
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
-    to_regprocedure('public.review_seller_application(uuid,boolean,text)')
+    to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.capture_order_status_change()'),
@@ -31,6 +33,7 @@ declare
     to_regprocedure('public.process_account_lifecycle_request()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   actual_count integer;
@@ -99,7 +102,8 @@ declare
     to_regprocedure('public.is_admin()'),
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
-    to_regprocedure('public.review_seller_application(uuid,boolean,text)')
+    to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.capture_order_status_change()'),
@@ -110,6 +114,7 @@ declare
     to_regprocedure('public.process_account_lifecycle_request()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   bad record;
