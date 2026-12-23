@@ -249,6 +249,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_acl_runtime.sql
+      - name: Run all 14 SECURITY DEFINER RPC authorization matrix tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_authorization_runtime.sql
       - name: Apply Main-schema refund lifecycle draft to disposable database
         env:
           PGPASSWORD: postgres
