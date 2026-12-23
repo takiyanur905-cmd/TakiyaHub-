@@ -18,7 +18,7 @@ Canonical Supabase project: `sgtxegownblxckdxlmbs` (TakiyaHub only)
 - The reviewed 14 authenticated SECURITY DEFINER RPCs are documented in `docs/SECURITY_DEFINER_RPC_REVIEW_2026-12-23.md`. A fresh read-only ACL query showed 14/14 intended browser RPCs executable by `authenticated`, 0/14 by `anon`, 0/14 by `service_role`; all inspected functions have an empty fixed search_path. Do not blanket-revoke the 14 intended authenticated RPCs.
 - Live Storage inspection: both `seller-application-documents` and `takiya-product-files` buckets are private. Seller evidence allows PDF/JPEG/PNG up to 10 MiB; product files have an allowlist and 50 MiB limit. Owner/admin and entitlement-based Storage policies exist. Current live Storage object count is zero.
 - Live schema migration inventory contains migrations through `20261223005002_harden_public_function_default_privileges`, including the two production RPC ACL/default-privilege hardening migrations.
-- Live database counts at this review: 2 Auth users, 0 Storage objects, 0 orders, 0 products. Do not assume the two Auth users are disposable test accounts or delete them without owner confirmation.
+- Live database counts at this review: 2 Auth users, 1 confirmed email, 1 user with a recorded login, 0 users with a recorded recovery email, 0 Storage objects, 0 orders, 0 products. These counts do not prove a complete Auth lifecycle. Do not assume the two Auth users are disposable test accounts or delete them without owner confirmation.
 
 ## Gate-by-gate evidence and remaining work
 
