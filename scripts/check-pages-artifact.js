@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const artifact = path.resolve('_site');
-const expected = ['app.js', 'config.js', 'index.html'];
+const expected = ['app.js', 'config.js', 'index.html', 'navigation.js'];
 const actual = fs.readdirSync(artifact).sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   throw new Error(`Unexpected Pages artifact files: ${actual.join(', ')}`);

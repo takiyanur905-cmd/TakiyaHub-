@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html','utf8');
 const js = fs.readFileSync('app.js','utf8');
+const navigation = fs.readFileSync('navigation.js','utf8');
 const config = fs.readFileSync('config.js','utf8');
 const htmlIds = [...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 const duplicateIds = htmlIds.filter((id,i)=>htmlIds.indexOf(id)!==i);
@@ -15,7 +16,7 @@ if (missing.length) {
   console.error('Missing DOM IDs referenced by app.js:', missing.join(', '));
   process.exit(1);
 }
-if (!html.includes('./config.js') || !html.includes('./app.js')) {
+if (!html.includes('./config.js') || !html.includes('./app.js') || !html.includes('./navigation.js')) {
   console.error('Frontend script references are missing.');
   process.exit(1);
 }
@@ -411,3 +412,25 @@ if (/^\\s*(insert\\s+into|update\\s+[a-z_][a-z0-9_.]*\\s+set|delete\\s+from|trun
   process.exit(1);
 }
 console.log('Live wallet catalog gate is present and contains no direct database mutation statements.');
+
+const routePages = ['home','market','seller','account','help','admin'];
+for (const route of routePages) {
+  if (!html.includes('data-route-page="'+route+'"')) {
+    console.error('Missing route page:', route);
+    process.exit(1);
+  }
+}
+for (const required of ["window.addEventListener('hashchange',fromHash)","window.addEventListener('popstate',fromHash)","aria-expanded","adminAllowed()"]) {
+  if (!navigation.includes(required)) {
+    console.error('Navigation source contract missing:', required);
+    process.exit(1);
+  }
+}
+if (!html.includes('id="mobileNavToggle"') || !html.includes('id="primaryNav"')) {
+  console.error('Responsive primary navigation controls are missing.');
+  process.exit(1);
+}
+if (!/id="adminPanel"[^>]*class="[^"]*route-page[^\"]*hidden/.test(html)) {
+  console.error('Admin panel must participate in route visibility while remaining role-gated.');
+  process.exit(1);
+}

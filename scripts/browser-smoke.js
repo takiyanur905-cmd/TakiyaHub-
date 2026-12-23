@@ -55,7 +55,26 @@ async function main() {
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'networkidle' });
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
+      await page.locator('#market').waitFor({state:'hidden'});
+      if (viewport.name === 'mobile') {
+        await page.locator('#mobileNavToggle').click();
+        if (await page.locator('#primaryNav').isVisible() !== true) failures.push('mobile navigation toggle did not open the menu');
+      }
+      await page.locator('#primaryNav a[href="#market"]').click();
       await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
+      if (await page.locator('#market').isVisible() !== true) failures.push(viewport.name + ' market route did not become visible');
+      await page.goBack();
+      await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
+      if (viewport.name === 'mobile') {
+        await page.locator('#mobileNavToggle').click();
+        if (await page.locator('#primaryNav').isVisible() !== true) failures.push('mobile navigation toggle did not reopen the menu');
+        await page.locator('#primaryNav a[href="#help"]').click();
+        await page.locator('#help h2').waitFor({state:'visible'});
+        if (await page.locator('#primaryNav').isVisible()) failures.push('mobile navigation did not close after route selection');
+      }
+      await page.locator('header a.btn.primary[href="#account"]').click();
+      await page.locator('#authPanel').waitFor({state:'visible'});
+
       if (await page.locator('#customerRefundPanel').count() !== 1) failures.push(viewport.name + ' customer refund panel is missing');
       if (await page.locator('#adminRefundQueue').count() !== 1) failures.push(viewport.name + ' admin refund queue is missing');
       await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
