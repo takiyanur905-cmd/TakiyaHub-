@@ -201,7 +201,7 @@ begin
     raise exception 'A different customer cancelled owner A request';
   end if;
 
-  perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_a::text,true);
+  perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_c::text,true);
   if not public.cancel_account_deletion(v_cancel_request) then
     raise exception 'Owner could not cancel their own deletion request';
   end if;
