@@ -2,9 +2,10 @@ const fs = require('node:fs');
 
 const migrationPath = 'supabase/migrations/20261221230512_orders_delivery_ledger.sql';
 const approvalPath = 'supabase/migrations/20261221230520_storage_object_approval_guard.sql';
+const readHardeningPath = 'supabase/migrations/20261223140000_harden_inactive_seller_storage_reads.sql';
 const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
 
-for (const file of [migrationPath, approvalPath, matrixPath]) {
+for (const file of [migrationPath, approvalPath, readHardeningPath, matrixPath]) {
   if (!fs.existsSync(file)) {
     console.error('Storage contract check: required file missing:', file);
     process.exit(1);
@@ -13,6 +14,7 @@ for (const file of [migrationPath, approvalPath, matrixPath]) {
 
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const approval = fs.readFileSync(approvalPath, 'utf8');
+const readHardening = fs.readFileSync(readHardeningPath, 'utf8');
 const matrix = fs.readFileSync(matrixPath, 'utf8');
 
 function section(source, start, end) {
@@ -39,6 +41,12 @@ if (/^as \$$/m.test(migration) || /^end \$;$/m.test(migration)) {
 if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('private bucket restriction missing from read policy');
 if (!readPolicy.includes('p.seller_id=(select auth.uid())')) failures.push('seller ownership read path missing');
 if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path missing');
+if (!readHardening.includes("seller_profile.role='seller'") || !readHardening.includes('seller_profile.is_active=true')) {
+  failures.push('private product object seller read must require an active approved seller');
+}
+if (!readHardening.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
+  failures.push('hardened Storage read policy must preserve paid-customer entitlement');
+}
 for (const status of ["'paid'", "'processing'", "'completed'"]) {
   if (!readHelper.includes(status)) failures.push('Storage entitlement helper missing eligible order state ' + status);
   if (!entitlement.includes(status)) failures.push('download entitlement missing eligible order state ' + status);
