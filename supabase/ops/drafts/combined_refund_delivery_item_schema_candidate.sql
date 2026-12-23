@@ -883,8 +883,7 @@ revoke all on function public.calculate_refund_item_seller_net_deltas(uuid)
 
 revoke all on function public.request_order_refund(uuid,bigint,text)
   from public,anon,authenticated;
-grant execute on function public.request_order_refund(uuid,bigint,text)
-  to authenticated;
+-- Legacy amount-only refund RPC intentionally remains ungranted.
 revoke all on function public.admin_review_order_refund(uuid,text,text)
   from public,anon,authenticated;
 grant execute on function public.admin_review_order_refund(uuid,text,text)
