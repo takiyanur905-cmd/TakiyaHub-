@@ -104,6 +104,17 @@ begin
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
   perform public.admin_review_order_refund(v_refund_a,'approved','Approve Seller A item refund');
+  -- The approving Admin cannot complete the same request.
+  begin
+    perform public.admin_complete_order_refund(
+      v_refund_a,'ITEM-REFUND-PROVIDER-A-0001','proof:item-refund-A-0001',
+      'Same-admin completion must be rejected'
+    );
+    raise exception 'Approving administrator completed their own refund';
+  exception when others then
+    if sqlerrm='Approving administrator completed their own refund' then raise; end if;
+    if sqlerrm not like '%different administrator%' then raise; end if;
+  end;
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
   perform public.admin_complete_order_refund(
     v_refund_a,'ITEM-REFUND-PROVIDER-A-0001','proof:item-refund-A-0001',
