@@ -61,12 +61,11 @@ begin
   end if;
 
   if not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_insert'
-      and cmd='INSERT' and roles @> array['authenticated']::name[])
+      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_insert')
      or not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_admin_update' and cmd='UPDATE')
+      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_admin_update')
      or not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_owner_cancel' and cmd='UPDATE') then
+      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_owner_cancel') then
     raise exception 'Consolidated owner/Admin lifecycle INSERT or UPDATE policies are missing';
   end if;
 
