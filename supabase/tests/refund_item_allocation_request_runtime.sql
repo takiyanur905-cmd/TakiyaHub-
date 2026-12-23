@@ -9,16 +9,18 @@ insert into public.orders(
   'pending_payment','BDT',20001,0,20001
 );
 insert into public.order_items(
-  order_id,product_id,seller_id,product_title_snapshot,
+  id,order_id,product_id,seller_id,product_title_snapshot,
   unit_price_minor,quantity,line_total_minor,delivery_type_snapshot,seller_net_minor
 ) values
  (
+  '7f2a8c9d-4e6b-4d1a-9f03-8c6e5b4a2d11',
   '7f2a8c9d-4e6b-4d1a-9f03-8c6e5b4a2d10',
   '72000000-0000-0000-0000-000000000001',
   '11000000-0000-0000-0000-000000000001',
   'Seller A item refund fixture',10001,1,10001,'service',10001
  ),
  (
+  '7f2a8c9d-4e6b-4d1a-9f03-8c6e5b4a2d12',
   '7f2a8c9d-4e6b-4d1a-9f03-8c6e5b4a2d10',
   '72000000-0000-0000-0000-000000000002',
   '11000000-0000-0000-0000-000000000002',
