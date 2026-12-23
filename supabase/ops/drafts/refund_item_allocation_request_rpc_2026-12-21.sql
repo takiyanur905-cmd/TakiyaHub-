@@ -37,8 +37,10 @@ declare
   v_order public.orders%rowtype;
   v_refund_id uuid;
   v_amount bigint;
+  v_reserved_payment bigint;
   v_item_count integer;
   v_exception_count integer;
+  v_standard_count integer;
   v_unknown_count integer;
   v_review_class text;
   v_bad_count integer;
@@ -47,9 +49,8 @@ begin
   if length(trim(coalesce(p_reason,''))) not between 5 and 500
      or p_allocations is null
      or jsonb_typeof(p_allocations) is distinct from 'array'
-     or jsonb_array_length(p_allocations)<1
-     or jsonb_array_length(p_allocations)>20 then
-    raise exception 'A valid reason and 1–20 item allocations are required';
+     or jsonb_array_length(p_allocations)<1 then
+    raise exception 'A valid reason and at least one order-item allocation are required';
   end if;
 
   if exists (
@@ -64,6 +65,9 @@ begin
      <> (select count(distinct order_item_id) from jsonb_to_recordset(p_allocations)
         as x(order_item_id uuid,amount_minor bigint)) then
     raise exception 'Duplicate order item allocations are not allowed';
+  end if;
+  if jsonb_array_length(p_allocations)<>1 then
+    raise exception 'Each refund request must target exactly one order item';
   end if;
 
   select * into v_payment from public.payment_records
@@ -124,10 +128,30 @@ begin
     raise exception 'Legacy unknown-delivery items cannot be refunded automatically';
   end if;
 
-  -- An exception line is accepted only into an explicit exception-review
-  -- request. It is never silently treated as standard eligibility.
-  v_review_class:=case when v_exception_count>0
+  -- A request may contain only one eligibility class. Do not let an exception
+  -- line silently pull otherwise-standard items into the same review/refund.
+  v_standard_count:=v_item_count-v_exception_count;
+  if v_exception_count>0 and v_standard_count>0 then
+    raise exception 'Standard and exception-review item allocations cannot be mixed';
+  end if;
+  v_review_class:=case when v_exception_count=v_item_count
     then 'exception_review' else 'standard' end;
+
+  -- The approved seven-day digital-product deadline applies even when an
+  -- accessed file is routed to exception review. Exception review changes
+  -- the decision path, not the customer's filing deadline.
+  if exists (
+    select 1
+      from public.order_items oi
+      join jsonb_to_recordset(p_allocations)
+        as x(order_item_id uuid,amount_minor bigint)
+        on x.order_item_id=oi.id
+     where oi.order_id=v_order.id
+       and oi.delivery_type_snapshot='digital_file'
+  ) and (now() at time zone 'Asia/Dhaka')>
+        ((v_order.created_at at time zone 'Asia/Dhaka')+interval '7 days') then
+    raise exception 'Digital product refund requests must be submitted within 7 days';
+  end if;
 
   if v_review_class='standard' then
     if v_order.created_at>now()
@@ -162,8 +186,21 @@ begin
   select sum(amount_minor)::bigint into v_amount
   from jsonb_to_recordset(p_allocations)
     as x(order_item_id uuid,amount_minor bigint);
-  if v_amount is null or v_amount<=0 or v_amount>v_payment.amount_minor then
-    raise exception 'Total item allocation must be positive and within captured payment';
+  if v_amount is null or v_amount<=0 then
+    raise exception 'Total item allocation must be positive';
+  end if;
+
+  -- The payment row is already locked above, so this aggregate serializes
+  -- concurrent requests across different items on the same captured payment.
+  -- Requested/approved/completed refunds reserve captured funds; rejected
+  -- requests release the reservation.
+  select coalesce(sum(rr.amount_minor),0)::bigint
+    into v_reserved_payment
+    from public.refund_requests rr
+   where rr.payment_record_id=v_payment.id
+     and rr.status in ('requested','approved','completed');
+  if v_amount > v_payment.amount_minor-v_reserved_payment then
+    raise exception 'Refund allocation exceeds the remaining captured payment balance';
   end if;
 
   insert into public.refund_requests(
@@ -174,9 +211,18 @@ begin
   returning id into v_refund_id;
 
   insert into public.refund_request_items(
-    refund_request_id,order_item_id,seller_id,amount_minor
+    refund_request_id,order_item_id,seller_id,
+    delivery_type_snapshot,eligibility_class,amount_minor
   )
-  select v_refund_id,oi.id,oi.seller_id,x.amount_minor
+  select v_refund_id,oi.id,oi.seller_id,oi.delivery_type_snapshot,
+    case when exists(select 1 from public.digital_access_grants dag
+        where dag.order_item_id=oi.id)
+      or exists(select 1 from public.service_delivery_events sde
+        where sde.order_item_id=oi.id
+          and sde.event_type in ('started','completed'))
+      or (oi.delivery_type_snapshot='service' and v_order.status='completed')
+      then 'exception_review' else 'standard' end,
+    x.amount_minor
   from jsonb_to_recordset(p_allocations)
     as x(order_item_id uuid,amount_minor bigint)
   join public.order_items oi

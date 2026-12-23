@@ -6,7 +6,11 @@ declare
   v_payment uuid;
   v_item_a uuid;
   v_item_b uuid;
+  v_item_c uuid;
+  v_item_d uuid;
+  v_item_e uuid;
   v_refund uuid;
+  v_refund_b uuid;
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
@@ -15,52 +19,206 @@ begin
    where order_id='71000000-0000-0000-0000-000000000001';
   select id into v_item_a from public.order_items
    where order_id='71000000-0000-0000-0000-000000000001'
-   order by id limit 1;
+     and seller_id='11000000-0000-0000-0000-000000000001'
+   order by created_at,id limit 1;
   select id into v_item_b from public.order_items
    where order_id='71000000-0000-0000-0000-000000000001'
-   order by id offset 1 limit 1;
+     and seller_id='11000000-0000-0000-0000-000000000002'
+   order by created_at,id limit 1;
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
-  perform set_config('request.jwt.claim.role','authenticated',true);
-  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
-  v_payload:=jsonb_build_array(
-    jsonb_build_object('order_item_id',v_item_a,'amount_minor',2500),
-    jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)
+  -- Add separate, unused lines for payment-cap coverage and multi-seller NET
+  -- coverage. Start exception-review service lines before any refund request.
+  insert into public.products(
+    id,seller_id,title,slug,summary,description,category,price_minor,
+    currency,delivery_type,status
+  ) values (
+    '72000000-0000-0000-0000-000000000005',
+    '11000000-0000-0000-0000-000000000001',
+    'Second Seller A cap service','refund-seller-a-cap-second',
+    'Refund runtime fixture','Refund runtime fixture description',
+    'test',7501,'BDT','service','published'
   );
-  v_refund:=public.request_order_refund_items(v_payment,v_payload,'Item-level partial refund test');
-  select sum(amount_minor)::bigint into v_total
-    from public.refund_request_items where refund_request_id=v_refund;
-  if v_total<>5000 or
-     (select amount_minor from public.refund_requests where id=v_refund)<>5000 then
-    raise exception 'Item allocation sum does not equal refund request amount';
+  insert into public.products(
+    id,seller_id,title,slug,summary,description,category,price_minor,
+    currency,delivery_type,status
+  ) values (
+    '72000000-0000-0000-0000-000000000004',
+    '11000000-0000-0000-0000-000000000002',
+    'Second Seller B service','refund-seller-b-second',
+    'Refund runtime fixture','Refund runtime fixture description',
+    'test',1000,'BDT','service','published'
+  );
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+  ) values(
+    '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000003',
+    '11000000-0000-0000-0000-000000000001',
+    'Additional adversarial refund-cap line',7501,1,7501,'service'
+  ) returning id into v_item_c;
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+  ) values (
+    '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000005',
+    '11000000-0000-0000-0000-000000000001',
+    'Second Seller A cap service',7501,1,7501,'service'
+  ) returning id into v_item_e;
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+  ) values (
+    '71000000-0000-0000-0000-000000000001',
+    '72000000-0000-0000-0000-000000000004',
+    '11000000-0000-0000-0000-000000000002',
+    'Second Seller B service',1000,1,1000,'service'
+  ) returning id into v_item_d;
+
+  -- Mark seller A's two services as started. Those items must be exception-review;
+  -- seller B's untouched service remains standard-eligible.
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
+  perform public.seller_record_service_event(v_item_a,'started','Refund eligibility test start',null);
+  perform public.seller_record_service_event(v_item_c,'started','Refund eligibility test start',null);
+  perform public.seller_record_service_event(v_item_e,'started','Payment-cap test start',null);
+  perform set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',true);
+  perform public.seller_record_service_event(v_item_d,'started','Multi-seller NET test start',null);
+
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
+  begin
+    perform public.request_order_refund_items(v_payment,
+      jsonb_build_array(
+        jsonb_build_object('order_item_id',v_item_a,'amount_minor',100),
+        jsonb_build_object('order_item_id',v_item_b,'amount_minor',100)
+      ),'Mixed eligibility must be rejected');
+    raise exception 'Mixed standard and exception allocation unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Mixed standard and exception allocation unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%exactly one order item%' then raise; end if;
+  end;
+  begin
+    perform public.request_order_refund_items(v_payment,
+      jsonb_build_array(
+        jsonb_build_object('order_item_id',v_item_a,'amount_minor',100),
+        jsonb_build_object('order_item_id',v_item_c,'amount_minor',100)
+      ),'Two exception-review products still require separate requests');
+    raise exception 'Same-class multi-product refund request unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Same-class multi-product refund request unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%exactly one order item%' then raise; end if;
+  end;
+
+  -- Separate requests preserve the per-item eligibility class.
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)),
+    'Standard item partial refund test');
+  if (select review_class from public.refund_requests where id=v_refund)<>'standard'
+     or (select count(*) from public.refund_request_items
+         where refund_request_id=v_refund and eligibility_class='standard'
+           and delivery_type_snapshot='service')<>1 then
+    raise exception 'Standard item eligibility snapshot was not persisted';
   end if;
-  if (select count(*) from public.refund_request_items where refund_request_id=v_refund)<>2 then
-    raise exception 'Expected two item allocation rows';
+
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',2500)),
+    'Exception item partial refund test');
+  if (select review_class from public.refund_requests where id=v_refund)<>'exception_review'
+     or (select count(*) from public.refund_request_items
+         where refund_request_id=v_refund and eligibility_class='exception_review'
+           and delivery_type_snapshot='service')<>1 then
+    raise exception 'Exception item eligibility snapshot was not persisted';
   end if;
-  if (select count(distinct seller_id) from public.refund_request_items
-       where refund_request_id=v_refund)<>2
-     or (select count(*) from (
-       select seller_id,sum(amount_minor) as seller_refund_minor
-       from public.refund_request_items
-       where refund_request_id=v_refund
-       group by seller_id
-     ) seller_allocations where seller_refund_minor<>2500)<>0 then
-    raise exception 'Item allocations do not aggregate to the exact per-seller refund gross';
-  end if;
+
   if exists(select 1 from public.refund_request_items rri
     join public.order_items oi on oi.id=rri.order_item_id
-    where rri.refund_request_id=v_refund and rri.seller_id<>oi.seller_id) then
-    raise exception 'Seller snapshot does not match immutable order item seller';
+    where rri.seller_id<>oi.seller_id
+       or rri.delivery_type_snapshot<>oi.delivery_type_snapshot) then
+    raise exception 'Refund allocation snapshots do not match immutable order item data';
   end if;
   select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
     into v_seller_count,v_total
     from public.calculate_refund_item_seller_net_deltas(v_refund);
-  if v_seller_count<>2 or v_total<>5000
+  if v_seller_count<>1 or v_total<>2500
      or (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund)
          where seller_net_reversal_minor<>2500)<>0 then
     raise exception 'Internal item-level Seller NET reversal calculator returned incorrect per-seller deltas';
   end if;
+
+  -- Adversarially bypass the append-only trigger in this disposable test
+  -- schema to prove the internal calculator independently rejects tampering.
+  alter table public.refund_request_items disable trigger refund_request_items_immutable;
+  update public.refund_request_items
+     set delivery_type_snapshot='digital_file'
+   where refund_request_id=v_refund;
+  begin
+    perform public.calculate_refund_item_seller_net_deltas(v_refund);
+    raise exception 'Seller NET helper accepted a tampered delivery snapshot';
+  exception when others then
+    if sqlerrm='Seller NET helper accepted a tampered delivery snapshot' then raise; end if;
+    if sqlerrm not like '%snapshot, or eligibility linkage is inconsistent%' then raise; end if;
+  end;
+  update public.refund_request_items
+     set delivery_type_snapshot='service'
+   where refund_request_id=v_refund;
+  update public.refund_request_items
+     set eligibility_class='standard'
+   where refund_request_id=v_refund;
+  begin
+    perform public.calculate_refund_item_seller_net_deltas(v_refund);
+    raise exception 'Seller NET helper accepted a tampered eligibility class';
+  exception when others then
+    if sqlerrm='Seller NET helper accepted a tampered eligibility class' then raise; end if;
+    if sqlerrm not like '%snapshot, or eligibility linkage is inconsistent%' then raise; end if;
+  end;
+  update public.refund_request_items
+     set eligibility_class='exception_review'
+   where refund_request_id=v_refund;
+  alter table public.refund_request_items enable trigger refund_request_items_immutable;
+
+  -- Each seller's product requires its own refund request. The independent
+  -- per-request Seller NET calculations must still preserve both seller balances.
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',1000)),
+    'Seller A separate product refund');
+  v_refund_b:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_d,'amount_minor',1000)),
+    'Seller B separate product refund');
+  select count(*)::integer,coalesce(sum(seller_net_reversal_minor),0)::bigint
+    into v_seller_count,v_total
+    from (
+      select * from public.calculate_refund_item_seller_net_deltas(v_refund)
+      union all
+      select * from public.calculate_refund_item_seller_net_deltas(v_refund_b)
+    ) per_request;
+  if (select review_class from public.refund_requests where id=v_refund)<>'exception_review'
+     or (select review_class from public.refund_requests where id=v_refund_b)<>'exception_review'
+     or v_seller_count<>2 or v_total<>2000
+     or (select count(*) from (
+          select * from public.calculate_refund_item_seller_net_deltas(v_refund)
+          union all
+          select * from public.calculate_refund_item_seller_net_deltas(v_refund_b)
+        ) per_request where seller_net_reversal_minor<>1000)<>0 then
+    raise exception 'Separate product refund requests did not preserve each seller NET reversal';
+  end if;
+
+  -- Each product is requested separately. The first reservation fits, but the
+  -- second would exceed the captured payment's remaining balance.
+  perform public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_c,'amount_minor',7501)),
+    'First product within remaining captured balance');
+  begin
+    perform public.request_order_refund_items(v_payment,
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item_e,'amount_minor',7501)),
+      'Second product exceeds remaining captured payment balance');
+    raise exception 'Captured payment over-refund unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Captured payment over-refund unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%remaining captured payment balance%' then raise; end if;
+  end;
 
   begin
     perform public.request_order_refund_items(v_payment,
