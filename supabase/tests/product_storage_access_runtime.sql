@@ -288,4 +288,38 @@ do $$ begin
  end if;
 end $$;
 
-select 'Product Storage seller ownership, buyer entitlement and cross-user isolation tests passed' as result;
+
+-- Seller B cannot delete Seller A's private object; Seller A can remove their own.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000005',false);
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000041/storage-a.pdf';
+reset role;
+do $cross_owner_delete$
+begin
+ if not exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Seller B deleted Seller A product file';
+ end if;
+end $cross_owner_delete$;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000041/storage-a.pdf';
+reset role;
+do $owner_delete$
+begin
+ if exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Seller could not delete their own private product file';
+ end if;
+end $owner_delete$;
+
+select 'Product Storage seller ownership, upload/delete, buyer entitlement and cross-user isolation tests passed' as result;
