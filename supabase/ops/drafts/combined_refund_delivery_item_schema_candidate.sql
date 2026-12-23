@@ -929,8 +929,10 @@ begin
   end if;
   select * into v_order from public.orders
    where id=v_order_id for update;
-  if not found or v_payment.order_id<>v_order.id then
-    raise exception 'Refund payment/order linkage is inconsistent';
+  if not found or v_payment.order_id<>v_order.id
+     or v_order.status not in ('paid','processing','completed')
+     or v_order.currency<>'BDT' or v_payment.currency<>'BDT' then
+    raise exception 'Refund payment/order linkage, order state or BDT currency is ineligible';
   end if;
   perform oi.id from public.order_items oi
    where oi.order_id=v_order.id order by oi.id for update;
