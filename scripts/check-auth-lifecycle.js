@@ -15,7 +15,13 @@ const required = [
   [app.includes("db.auth.signOut()"), 'logout must call Supabase Auth signOut'],
   [app.includes("if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)"), 'app must fail closed when public Supabase config is absent'],
   [core.includes("references auth.users(id) on delete cascade") && core.includes("role public.account_role not null default 'customer'"), 'new Auth users must receive a customer profile by default'],
-  [core.includes("insert into public.profiles(id, display_name)") && core.includes("new.raw_user_meta_data ->> 'display_name'"), 'profile trigger must create the profile from signup metadata']
+  [core.includes("insert into public.profiles(id, display_name)") && core.includes("new.raw_user_meta_data ->> 'display_name'"), 'profile trigger must create the profile from signup metadata'],
+  [app.includes("db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}})"), 'unconfirmed users must be able to request a fresh signup confirmation email'],
+  [app.includes("db.auth.updateUser({email},{emailRedirectTo:location.origin+location.pathname})"), 'email changes must use Supabase Auth confirmation flow'],
+  [app.includes("user.email_confirmed_at") && app.includes("accountEmailStatus"), 'account UI must display verified/unverified email state'],
+  [app.includes("data.user.id!==expectedUserId") && app.includes("await db.auth.signOut()"), 'sensitive account lifecycle reauthentication must fail closed on identity mismatch'],
+  [app.includes("if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি।"), 'missing customer profiles must be surfaced rather than silently treated as complete'],
+  [app.includes("if(error){say('authMsg','লগআউট সম্পন্ন হয়নি: '+error.message);return;}"), 'logout errors must be surfaced and session state must not be falsely reported as cleared']
 ];
 for (const [ok, message] of required) if (!ok) failures.push(message);
 
