@@ -380,7 +380,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000009',false);
 do $$ begin
  if exists(select 1 from public.get_my_order_timeline('71000000-0000-0000-0000-000000000002')) then
-   raise exception 'another account can read a customer's order timeline';
+   raise exception 'another account can read a different customer's order timeline';
  end if;
 end $$;
 reset role;
