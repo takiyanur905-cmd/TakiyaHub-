@@ -1,8 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 function corsFor(req: Request): Record<string, string> | null {
-  const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\\/+$/, "");
-  const requestOrigin = req.headers.get("Origin")?.replace(/\\/+$/, "");
+  const configuredOrigin = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/, "");
+  const requestOrigin = req.headers.get("Origin")?.replace(/\/+$/, "");
   if (!configuredOrigin || !requestOrigin || requestOrigin !== configuredOrigin) return null;
   return {
     "Access-Control-Allow-Origin": configuredOrigin,
