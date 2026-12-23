@@ -22,7 +22,7 @@ select
   jsonb_build_array(jsonb_build_object('product_id','72000000-0000-0000-0000-000000000003','quantity',1)),
   'order-create-idempotency-0001'
  );
-do $ declare v_order uuid;
+do $$ declare v_order uuid;
 begin
  select first_id into v_order from order_idempotency_test;
  if v_order is null or (select second_id from order_idempotency_test)<>v_order then
@@ -42,7 +42,7 @@ begin
   if sqlerrm='changed cart payload reused an idempotency key' then raise; end if;
   if sqlerrm not like '%payload mismatch%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- A browser cannot read payment attempts/events or call trusted payment RPCs.
@@ -280,7 +280,7 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $ declare v_count integer;
+do $$ declare v_count integer;
 begin
   select count(*) into v_count from public.get_admin_payment_reconciliation_queue()
    where payment_attempt_id=(select id from payment_attempt_test_ids where kind='cancelled');
@@ -290,10 +290,10 @@ begin
     'externally_refunded','Provider confirmed external refund',
     'evidence:external-refund-0001'
   );
-end $;
+end $$;
 reset role;
 
-do $ begin
+do $$ begin
  if (select status from public.payment_attempts
       where id=(select id from payment_attempt_test_ids where kind='cancelled'))<>'cancelled'
     or (select status from public.orders where id='71000000-0000-0000-0000-000000000004')<>'cancelled'
@@ -304,7 +304,7 @@ do $ begin
         and evidence_reference='evidence:external-refund-0001') then
    raise exception 'Admin reconciliation resolution was not safely audited';
  end if;
-end $;
+end $$;
 
 -- A second late/mismatched event can be cleared as not captured while the
 -- order remains pending, permitting a new idempotent checkout attempt.
@@ -344,7 +344,7 @@ select public.admin_resolve_payment_attempt_reconciliation(
 );
 reset role;
 
-do $ begin
+do $$ begin
  if (select status from public.payment_attempts
       where id=(select id from payment_attempt_test_ids where kind='mismatch'))<>'failed'
     or (select status from public.orders where id='71000000-0000-0000-0000-000000000005')<>'pending_payment'
@@ -354,7 +354,7 @@ do $ begin
         and resolution='not_captured') then
    raise exception 'not-captured reconciliation did not preserve the pending order and audit actor';
  end if;
-end $;
+end $$;
 
 -- A separate active customer is used to prove cross-customer isolation.
 insert into auth.users(id,raw_user_meta_data)
@@ -377,7 +377,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000009',false);
-do $ begin
+do $$ begin
  if exists(select 1 from public.get_my_order_timeline('71000000-0000-0000-0000-000000000002')) then
    raise exception 'another account can read a customer's order timeline';
  end if;
