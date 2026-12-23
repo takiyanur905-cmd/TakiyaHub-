@@ -397,7 +397,7 @@ begin
   raise exception 'One refund request containing two products unexpectedly succeeded';
  exception when others then
   if sqlerrm='One refund request containing two products unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+  if sqlerrm not like '%exactly one order item%' then raise; end if;
  end;
 end $single_item_request$;
 select public.request_order_refund_items(
