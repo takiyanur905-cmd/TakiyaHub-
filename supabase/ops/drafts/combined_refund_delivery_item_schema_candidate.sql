@@ -10,9 +10,9 @@ begin;
 
 -- Immutable per-item Seller NET snapshot for item-level refund accounting.
 -- Under the currently approved 0% commission policy each new item Seller NET
--- equals its immutable line gross. Only historical paid orders whose captured
--- total exactly reconciles to their item lines are safely backfilled; all other
--- historical rows remain NULL and the refund calculator fails closed.
+-- equals its immutable line gross. Rows whose BDT order total exactly reconciles
+-- to the immutable item lines are safely backfilled; ambiguous rows remain NULL
+-- and the refund calculator fails closed.
 alter table public.order_items
   add column if not exists seller_net_minor bigint;
 
@@ -28,9 +28,7 @@ begin
     from public.orders o
    where o.id=oi.order_id
      and oi.seller_net_minor is null
-     and o.status in ('paid','processing','completed')
      and o.currency='BDT'
-     and o.commission_minor=o.total_minor
      and o.total_minor=o.subtotal_minor
      and (select coalesce(sum(x.line_total_minor),0)
             from public.order_items x where x.order_id=o.id)=o.total_minor;
