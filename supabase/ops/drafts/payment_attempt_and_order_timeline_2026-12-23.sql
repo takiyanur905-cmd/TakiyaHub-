@@ -222,6 +222,7 @@ begin
   if p_signature_verified is distinct from true then
     raise exception 'Provider webhook signature verification required';
   end if;
+  if p_success is null then raise exception 'Provider event outcome is required'; end if;
   if length(trim(coalesce(p_provider,''))) not between 2 and 40
      or length(trim(coalesce(p_provider_event_id,''))) not between 3 and 200
      or p_attempt_id is null
@@ -374,8 +375,8 @@ declare
 begin
   if v_actor is null then raise exception 'Authentication required'; end if;
   if not exists(select 1 from public.profiles p
-    where p.id=v_actor and p.is_active=true) then
-    raise exception 'Active account required';
+    where p.id=v_actor and p.role='customer' and p.is_active=true) then
+    raise exception 'Active customer account required';
   end if;
 
   return query
