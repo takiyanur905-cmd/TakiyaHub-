@@ -332,7 +332,7 @@ async function loadAdminUsers(append=false){
   .range(start,start+ADMIN_USER_PAGE_SIZE-1);
  if(query){
   if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query))request=request.eq('id',query);
-  else request=request.ilike('display_name','%'+query.replace(/[\\%_]/g,'\\if(query)request=request.ilike('display_name','%'+query+'%');')+'%');
+  else request=request.ilike('display_name','%'+query+'%');
  }
  const {data,error}=await request;
  if(error){
@@ -534,7 +534,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.editProduct){
   const id=b.dataset.editProduct,title=$('edit-title-'+id)?.value.trim()||'',category=$('edit-category-'+id)?.value.trim()||'',summary=$('edit-summary-'+id)?.value.trim()||'',description=$('edit-description-'+id)?.value.trim()||'',priceInput=$('edit-price-'+id)?.value.trim()||'',price=Number(priceInput);
   const priceMinor=Math.round(price*100);
-  if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;}
+  if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!priceInput||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;}
   const {data,error}=await db.from('products').update({title,slug:slug(title),category,summary,description,price_minor:priceMinor,status:'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']).select('id').maybeSingle();
   say('productMsg',error?'পণ্য পুনরায় জমা হয়নি: '+error.message:(!data?'পণ্যটি আর সম্পাদনযোগ্য নয়; অবস্থা বদলে থাকতে পারে। তালিকা নতুন করে দেখুন।':'সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।'));
   if(!error&&data)await loadAccountActivity();return;
