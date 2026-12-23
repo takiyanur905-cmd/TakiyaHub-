@@ -44,7 +44,7 @@ if (/grant execute on function public\.admin_complete_order_refund/i.test(sql)) 
 }
 if (!sql.includes('grant execute on function public.request_order_refund_items(uuid,jsonb,text)')) failures.push('Authenticated customer item-level refund request RPC must remain available in the draft');
 if (!sql.includes('revoke all on function public.request_order_refund(uuid,bigint,text)')) failures.push('Legacy amount-only refund request API must be revoked');
-if (/grant execute on function public\\.request_order_refund\\(uuid,bigint,text\\)/i.test(sql)) {
+if (/grant execute on function public\.request_order_refund\(uuid,bigint,text\)/i.test(sql)) {
   failures.push('Legacy amount-only refund request API must not have an EXECUTE grant');
 }
 requireText('grant execute on function public.admin_review_order_refund(uuid,text,text)', 'Admin refund review RPC must remain available for controlled review');
