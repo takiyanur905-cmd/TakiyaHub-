@@ -226,6 +226,87 @@ do $$ begin
  end if;
 end $$;
 
+-- Admin-only reconciliation: an externally refunded late success can be
+-- cleared only with a distinct evidence reference and an audited Admin actor.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+do $ declare v_count integer;
+begin
+  select count(*) into v_count from public.get_admin_payment_reconciliation_queue()
+   where payment_attempt_id=(select id from payment_attempt_test_ids where kind='cancelled');
+  if v_count<>1 then raise exception 'Admin reconciliation queue omitted late-success attempt'; end if;
+  perform public.admin_resolve_payment_attempt_reconciliation(
+    (select id from payment_attempt_test_ids where kind='cancelled'),
+    'externally_refunded','Provider confirmed external refund',
+    'evidence:external-refund-0001'
+  );
+end $;
+reset role;
+
+do $ begin
+ if (select status from public.payment_attempts
+      where id=(select id from payment_attempt_test_ids where kind='cancelled'))<>'cancelled'
+    or (select status from public.orders where id='71000000-0000-0000-0000-000000000004')<>'cancelled'
+    or not exists(select 1 from public.payment_attempt_reconciliation_events
+      where payment_attempt_id=(select id from payment_attempt_test_ids where kind='cancelled')
+        and actor_id='22000000-0000-0000-0000-000000000001'
+        and resolution='externally_refunded'
+        and evidence_reference='evidence:external-refund-0001') then
+   raise exception 'Admin reconciliation resolution was not safely audited';
+ end if;
+end $;
+
+-- A second late/mismatched event can be cleared as not captured while the
+-- order remains pending, permitting a new idempotent checkout attempt.
+insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
+values('71000000-0000-0000-0000-000000000005',
+ '21000000-0000-0000-0000-000000000001','pending_payment','BDT',5000,0,5000);
+insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot)
+values('71000000-0000-0000-0000-000000000005',
+ '72000000-0000-0000-0000-000000000003',
+ '11000000-0000-0000-0000-000000000001','Mismatch payment item',5000,1,5000,'service');
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into payment_attempt_test_ids
+select 'mismatch',public.create_payment_attempt(
+ '71000000-0000-0000-0000-000000000005',
+ '21000000-0000-0000-0000-000000000001',
+ 'test-provider','idempotency-mismatch-0001'
+);
+select public.record_payment_attempt_checkout(
+ (select id from payment_attempt_test_ids where kind='mismatch'),
+ 'CHECKOUT-SESSION-MISMATCH-0001',now()+interval '15 minutes'
+);
+select public.record_payment_provider_event(
+ 'test-provider','EVENT-MISMATCH-0001',
+ (select id from payment_attempt_test_ids where kind='mismatch'),
+ 'payment.succeeded',repeat('e',64),true,true,
+ 'PAYMENT-MISMATCH-0001',4999,'BDT'
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.admin_resolve_payment_attempt_reconciliation(
+ (select id from payment_attempt_test_ids where kind='mismatch'),
+ 'not_captured','Provider dashboard confirms no captured funds',null
+);
+reset role;
+
+do $ begin
+ if (select status from public.payment_attempts
+      where id=(select id from payment_attempt_test_ids where kind='mismatch'))<>'failed'
+    or (select status from public.orders where id='71000000-0000-0000-0000-000000000005')<>'pending_payment'
+    or not exists(select 1 from public.payment_attempt_reconciliation_events
+      where payment_attempt_id=(select id from payment_attempt_test_ids where kind='mismatch')
+        and actor_id='22000000-0000-0000-0000-000000000002'
+        and resolution='not_captured') then
+   raise exception 'not-captured reconciliation did not preserve the pending order and audit actor';
+ end if;
+end $;
+
 -- A separate active customer is used to prove cross-customer isolation.
 insert into auth.users(id,raw_user_meta_data)
 values('21000000-0000-0000-0000-000000000009','{"display_name":"Other Timeline Customer"}');
