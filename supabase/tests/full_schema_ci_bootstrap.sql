@@ -1,5 +1,5 @@
 -- Minimal Supabase-compatible platform stubs for disposable PostgreSQL CI only.
--- This bootstraps Auth and Storage catalog shapes required by active migrations 001–019.
+-- This bootstraps Auth and Storage catalog shapes required by migrations 001–016.
 -- Never run against a hosted Supabase project.
 \set ON_ERROR_STOP on
 create extension if not exists pgcrypto;
@@ -36,6 +36,8 @@ create table storage.objects(
  unique(bucket_id,name)
 );
 alter table storage.objects enable row level security;
+-- Supabase grants object reads to authenticated clients; RLS remains the row gate.
+grant select on storage.objects to authenticated;
 create or replace function storage.foldername(name text)
 returns text[] language sql immutable
 as $$ select case when name is null or name='' then array[]::text[] else string_to_array(name,'/') end $$;
