@@ -34,6 +34,7 @@ const expected = new Set([
   '20261223045958_revoke_service_role_from_user_lifecycle_rpcs.sql',
   '20261223052003_consolidate_account_lifecycle_insert_policy.sql',
   '20261223115543_account_deletion_worker_atomic_lease.sql',
+  '20261223130714_item_level_refund_delivery.sql',
   '20261223101736_add_admin_fk_indexes_concurrently.sql'
 ]);
 
@@ -56,4 +57,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed thirty-three-file allowlist.');
+console.log('Migration inventory matches the reviewed thirty-four-file allowlist.');
