@@ -42,6 +42,7 @@ declare
   v_refund uuid;
   v_refund_a uuid;
   v_refund_b uuid;
+  v_refund_a2 uuid;
   v_refund_tx uuid;
   v_adjustment_total bigint;
   v_payload jsonb;
@@ -174,6 +175,39 @@ begin
     raise exception 'Seller B item refund journal is missing or unbalanced';
   end if;
 
+  -- A second partial refund for the same product must reverse only the
+  -- cumulative incremental Seller NET delta, without rounding drift.
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
+  v_refund:=public.request_order_refund_items(v_payment,
+    jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',1500)),
+    'Additional partial refund for first product');
+  v_refund_a2:=v_refund;
+  select seller_id,seller_net_reversal_minor into v_delta_seller,v_delta_minor
+    from public.calculate_refund_item_seller_net_deltas(v_refund_a2);
+  if v_delta_seller is distinct from
+       (select seller_id from public.order_items where id=v_item_a)
+     or v_delta_minor<>1500 then
+    raise exception 'Cumulative same-item Seller NET delta is incorrect: seller %, delta %',
+      v_delta_seller,v_delta_minor;
+  end if;
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+  perform public.admin_review_order_refund(v_refund_a2,'approved','Approve additional first-item partial refund');
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+  perform public.admin_complete_order_refund(
+    v_refund_a2,'ITEM-REFUND-PROVIDER-A-0002','proof:item-refund-A-0002',
+    'Provider confirmed additional first-item partial refund'
+  );
+  if (select status from public.refund_requests where id=v_refund_a2)<>'completed'
+     or (select sum(amount_minor) from public.refund_seller_adjustments
+          where refund_request_id=v_refund_a2)<>1500 then
+    raise exception 'Additional same-item partial refund completion failed';
+  end if;
+  select id into v_refund_tx from public.ledger_transactions
+   where reference_type='order_refund' and reference_id=v_refund_a2;
+  if v_refund_tx is null or not public.ledger_transaction_is_balanced(v_refund_tx) then
+    raise exception 'Additional same-item partial refund journal is missing or unbalanced';
+  end if;
+
   -- Later over-allocation and duplicate-item attempts are customer actions.
   perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   if exists(select 1 from public.refund_request_items rri
@@ -223,19 +257,19 @@ begin
   end if;
   select coalesce(sum(amount_minor),0)::bigint into v_adjustment_total
     from public.refund_seller_adjustments
-   where refund_request_id in (v_refund_a,v_refund_b);
-  if v_adjustment_total<>5000
+   where refund_request_id in (v_refund_a,v_refund_b,v_refund_a2);
+  if v_adjustment_total<>6500
      or (select sum(amount_minor) from public.refund_seller_adjustments
           where seller_id='11000000-0000-0000-0000-000000000001'
-            and refund_request_id in (v_refund_a,v_refund_b))<>2500
+            and refund_request_id in (v_refund_a,v_refund_b,v_refund_a2))<>4000
      or (select sum(amount_minor) from public.refund_seller_adjustments
           where seller_id='11000000-0000-0000-0000-000000000002'
-            and refund_request_id in (v_refund_a,v_refund_b))<>2500 then
+            and refund_request_id in (v_refund_a,v_refund_b,v_refund_a2))<>2500 then
     raise exception 'Seller-specific refund adjustments do not match each refunded order item';
   end if;
   if (select status from public.payment_records where id=v_payment)<>'partially_refunded'
      or (select count(*) from public.ledger_transactions
-          where reference_type='order_refund' and reference_id in (v_refund_a,v_refund_b))<>2 then
+          where reference_type='order_refund' and reference_id in (v_refund_a,v_refund_b,v_refund_a2))<>3 then
     raise exception 'Item-level partial refund payment state or journals are inconsistent';
   end if;
 
