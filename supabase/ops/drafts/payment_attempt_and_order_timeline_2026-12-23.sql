@@ -362,7 +362,6 @@ returns table(
   order_created_at timestamptz,
   old_status public.order_status,
   new_status public.order_status,
-  note text,
   changed_at timestamptz
 )
 language plpgsql
@@ -381,7 +380,7 @@ begin
 
   return query
   select o.id,o.order_number,o.status,o.total_minor,o.currency,o.created_at,
-         e.old_status,e.new_status,e.note,e.changed_at
+         e.old_status,e.new_status,e.changed_at
     from public.orders o
     left join public.order_status_events e on e.order_id=o.id
    where o.id=p_order_id and o.customer_id=v_actor
