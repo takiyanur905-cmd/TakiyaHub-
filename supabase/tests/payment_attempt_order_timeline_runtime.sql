@@ -5,15 +5,60 @@
 create temporary table payment_attempt_test_ids(kind text primary key,id uuid);
 grant select,insert on payment_attempt_test_ids to service_role;
 
+-- Customer checkout retries reuse one idempotency key and cannot create
+-- duplicate orders; changed cart contents require a new key.
+create temporary table order_idempotency_test(first_id uuid,second_id uuid);
+grant select,insert on order_idempotency_test to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into order_idempotency_test
+select
+ public.create_order_idempotent(
+  jsonb_build_array(jsonb_build_object('product_id','72000000-0000-0000-0000-000000000003','quantity',1)),
+  'order-create-idempotency-0001'
+ ),
+ public.create_order_idempotent(
+  jsonb_build_array(jsonb_build_object('product_id','72000000-0000-0000-0000-000000000003','quantity',1)),
+  'order-create-idempotency-0001'
+ );
+do $ declare v_order uuid;
+begin
+ select first_id into v_order from order_idempotency_test;
+ if v_order is null or (select second_id from order_idempotency_test)<>v_order then
+   raise exception 'checkout retry did not return the original order';
+ end if;
+ if (select count(*) from public.orders where id=v_order)<>1
+    or (select count(*) from public.order_items where order_id=v_order)<>1 then
+   raise exception 'checkout retry created duplicate order rows or line items';
+ end if;
+ begin
+  perform public.create_order_idempotent(
+   jsonb_build_array(jsonb_build_object('product_id','72000000-0000-0000-0000-000000000003','quantity',2)),
+   'order-create-idempotency-0001'
+  );
+  raise exception 'changed cart payload reused an idempotency key';
+ exception when others then
+  if sqlerrm='changed cart payload reused an idempotency key' then raise; end if;
+  if sqlerrm not like '%payload mismatch%' then raise; end if;
+ end;
+end $;
+reset role;
+
 -- A browser cannot read payment attempts/events or call trusted payment RPCs.
 do $$ begin
- if has_table_privilege('anon','public.payment_attempts','select')
+ if has_table_privilege('anon','public.order_creation_requests','select')
+    or has_table_privilege('authenticated','public.order_creation_requests','select')
+    or has_table_privilege('anon','public.payment_attempts','select')
     or has_table_privilege('authenticated','public.payment_attempts','select')
     or has_table_privilege('anon','public.payment_provider_events','select')
     or has_table_privilege('authenticated','public.payment_provider_events','select') then
    raise exception 'browser roles can read private payment attempt/event records';
  end if;
- if has_function_privilege('anon','public.create_payment_attempt(uuid,uuid,text,text)','execute')
+ if has_function_privilege('anon','public.create_order_idempotent(jsonb,text)','execute')
+    or has_function_privilege('service_role','public.create_order_idempotent(jsonb,text)','execute')
+    or not has_function_privilege('authenticated','public.create_order_idempotent(jsonb,text)','execute')
+    or has_function_privilege('anon','public.create_payment_attempt(uuid,uuid,text,text)','execute')
     or has_function_privilege('authenticated','public.create_payment_attempt(uuid,uuid,text,text)','execute')
     or has_function_privilege('authenticated','public.record_payment_attempt_checkout(uuid,text,timestamptz)','execute')
     or has_function_privilege('authenticated','public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text)','execute')
