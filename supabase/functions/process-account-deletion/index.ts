@@ -142,8 +142,7 @@ Deno.serve(async (req: Request) => {
     }
 
     files = await fetchAll<{ bucket_id: string; object_path: string; product_id: string }>(
-      admin.from("account_deletion_product_files_to_remove")
-        .select("bucket_id,object_path,product_id").eq("seller_id", userId).order("product_id"),
+      admin.rpc("get_account_deletion_product_files", { p_seller_id: userId }).order("product_id"),
     );
   } catch {
     return failBeforePrepare(503, "Could not verify refund history or enumerate private account files");
