@@ -253,10 +253,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025734_align_digital_entitlement_payment_validation.sql
-      - name: Remove direct service-role execution from internal refund helper
+      - name: Revoke service-role execution from internal trigger helpers
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025750_revoke_service_role_from_internal_refund_helper.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223031243_restrict_service_role_internal_helpers.sql
+      - name: Revoke direct service-role execution from internal refund helper
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223031409_revoke_service_role_from_internal_refund_helper.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
