@@ -72,7 +72,7 @@ if (!sql[1].includes('pg_advisory_xact_lock') ||
   console.error('The final seller application RPC replacement must preserve serialization and duplicate-pending protection.');
   process.exit(1);
 }
-const clientPrivilegeMigration = sql[sql.length-2];
+const clientPrivilegeMigration = sql[migrations.findIndex(file => file.endsWith('20261222203112_client_table_privilege_hardening.sql'))];
 if (!clientPrivilegeMigration.includes('revoke all on table public.profiles') ||
     !clientPrivilegeMigration.includes('grant update (display_name, phone)') ||
     !clientPrivilegeMigration.includes('revoke all on table public.orders, public.order_items') ||
@@ -80,7 +80,7 @@ if (!clientPrivilegeMigration.includes('revoke all on table public.profiles') ||
   console.error('Client table privileges must remain least-privilege and match the browser UI contract.');
   process.exit(1);
 }
-const productWriteGrants = sql[sql.length-1];
+const productWriteGrants = sql[migrations.findIndex(file => file.endsWith('20261222203114_seller_product_client_write_grants.sql'))];
 if (!productWriteGrants.includes('grant insert (') ||
     !productWriteGrants.includes('grant update (') ||
     !productWriteGrants.includes('on table public.products to authenticated') ||
