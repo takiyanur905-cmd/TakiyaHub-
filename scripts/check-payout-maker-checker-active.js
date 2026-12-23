@@ -12,18 +12,18 @@ const draftPath = 'supabase/ops/drafts/main_schema_payout_maker_checker_010_draf
 const draft = fs.existsSync(draftPath) ? fs.readFileSync(draftPath, 'utf8') : '';
 
 const payoutFunctionMatches = [...activeSql.matchAll(
-  /create\\s+or\\s+replace\\s+function\\s+public\\.admin_review_seller_payout\\s*\\([\\s\\S]*?\\)\\s*returns[\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$/gi
+  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$/gi
 )];
 const payoutFunctionMatch = payoutFunctionMatches.at(-1) || null;
 const payoutFunction = payoutFunctionMatch ? payoutFunctionMatch[1] : '';
 const settlementDisabled =
-  /if\\s+p_action\\s*=\\s*'mark_paid'\\s+then\\s+raise\\s+exception\\s+'Payout settlement is disabled pending the independent Release Gate'/i.test(payoutFunction);
+  /if\s+p_action\s*=\s*'mark_paid'\s+then\s+raise\s+exception\s+'Payout settlement is disabled pending the independent Release Gate'/i.test(payoutFunction);
 
 const requiredColumns = settlementDisabled
   ? ['approved_by','approved_at','rejected_by','rejected_at','rejection_reason']
   : ['approved_by','approved_at','rejected_by','rejected_at','rejection_reason','paid_by','paid_at'];
 const missingActiveColumns = requiredColumns.filter(column =>
-  !new RegExp('\\\\b' + column + '\\\\b', 'i').test(activeSql)
+  !new RegExp('\\b' + column + '\\b', 'i').test(activeSql)
 );
 const releaseGateRequiresMakerChecker =
   releaseGate.includes('seller_payout_approval_actor_time_pair') &&
@@ -31,13 +31,13 @@ const releaseGateRequiresMakerChecker =
   releaseGate.includes('seller_payout_status_actor_consistency');
 
 const requiredFunctionGuards = [
-  ['approval actor attribution', /approved_by\\s*=\\s*(?:auth\\.uid\\(\\)|v_actor)/i],
-  ['mandatory rejection reason', /length\\(trim\\(p_admin_note\\)\\)\\s*<\\s*5/i]
+  ['approval actor attribution', /approved_by\s*=\s*(?:auth\.uid\(\)|v_actor)/i],
+  ['mandatory rejection reason', /length\(trim\(p_admin_note\)\)\s*<\s*5/i]
 ];
 if (!settlementDisabled) {
   requiredFunctionGuards.push(
-    ['distinct approver and payer', /approved_by\\s*(?:<>|!=)\\s*(?:auth\\.uid\\(\\)|v_actor)/i],
-    ['settlement actor attribution', /paid_by\\s*=\\s*(?:auth\\.uid\\(\\)|v_actor)/i]
+    ['distinct approver and payer', /approved_by\s*(?:<>|!=)\s*(?:auth\.uid\(\)|v_actor)/i],
+    ['settlement actor attribution', /paid_by\s*=\s*(?:auth\.uid\(\)|v_actor)/i]
   );
 }
 const missingFunctionGuards = requiredFunctionGuards
