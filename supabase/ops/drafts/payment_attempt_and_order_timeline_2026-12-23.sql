@@ -567,37 +567,7 @@ create table if not exists public.order_creation_requests (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references public.profiles(id) on delete restrict,
   idempotency_key text not null check (length(trim(idempotency_key)) between 8 and 200),
-  payload_hash text not null check (payload_hash ~ '^[0-9a-f]{32}(uuid,uuid,text,text)
-  from public,anon,authenticated,service_role;
-revoke all on function public.record_payment_attempt_checkout(uuid,text,timestamptz)
-  from public,anon,authenticated,service_role;
-revoke all on function public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text)
-  from public,anon,authenticated,service_role;
-revoke all on function public.get_my_order_timeline(uuid)
-  from public,anon,service_role;
-grant execute on function public.create_payment_attempt(uuid,uuid,text,text) to service_role;
-grant execute on function public.record_payment_attempt_checkout(uuid,text,timestamptz) to service_role;
-grant execute on function public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text) to service_role;
-grant execute on function public.get_my_order_timeline(uuid) to authenticated;
-
-
-revoke all on function public.get_admin_payment_reconciliation_queue()
-  from public,anon,service_role;
-revoke all on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
-  from public,anon,service_role;
-grant execute on function public.get_admin_payment_reconciliation_queue()
-  to authenticated;
-grant execute on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
-  to authenticated;
-
-
-revoke all on function public.create_order_idempotent(jsonb,text)
-  from public,anon,service_role;
-grant execute on function public.create_order_idempotent(jsonb,text)
-  to authenticated;
-
-commit;
-),
+  payload_hash text not null check (payload_hash ~ '^[0-9a-f]{32}$'),
   order_id uuid references public.orders(id) on delete restrict,
   created_at timestamptz not null default now(),
   completed_at timestamptz,
@@ -679,6 +649,11 @@ revoke all on function public.admin_resolve_payment_attempt_reconciliation(uuid,
 grant execute on function public.get_admin_payment_reconciliation_queue()
   to authenticated;
 grant execute on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
+  to authenticated;
+
+revoke all on function public.create_order_idempotent(jsonb,text)
+  from public,anon,service_role;
+grant execute on function public.create_order_idempotent(jsonb,text)
   to authenticated;
 
 commit;
