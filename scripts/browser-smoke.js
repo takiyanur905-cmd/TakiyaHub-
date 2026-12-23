@@ -66,7 +66,7 @@ async function main() {
       await page.locator('#authEmail').fill('browser-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#signupBtn').click();
-      await page.getByText('অ্যাকাউন্টের অনুরোধ গ্রহণ করা হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখে ইমেইল নিশ্চিত করুন।').waitFor();
+      await page.getByText('অ্যাকাউন্টের অনুরোধ গ্রহণ করা হয়েছে। Inbox ও Spam ফোল্ডার দেখে ইমেইল নিশ্চিত করুন।').waitFor();
       const calls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!calls.some(call => call[0] === 'signUp' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' signup button did not call Auth signUp');
       await page.locator('#loginBtn').click();
