@@ -27,10 +27,10 @@ declare
     to_regprocedure('public.capture_seller_payout_event()'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
-    to_regprocedure('public.order_item_has_settled_refund(uuid)'),
     to_regprocedure('public.process_account_lifecycle_request()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.order_item_has_settled_refund(uuid)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   actual_count integer;
