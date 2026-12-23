@@ -183,6 +183,8 @@ begin
     raise exception 'Seller snapshot does not match immutable order item seller';
   end if;
 
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   begin
     perform public.request_order_refund_items(v_payment,
       jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',7502)),
