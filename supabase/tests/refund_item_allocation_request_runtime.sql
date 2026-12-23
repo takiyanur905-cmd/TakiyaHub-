@@ -148,6 +148,30 @@ begin
        'public.request_order_refund(uuid,bigint,text)','execute') then
     raise exception 'Legacy amount-only refund API remains executable by browser roles';
   end if;
+  -- Refund completion must remain disabled at the database boundary until
+  -- maker-checker, item-level ledger posting, and provider execution are released.
+  if has_function_privilege('anon',
+       'public.admin_complete_order_refund(uuid,text,text,text)','execute')
+     or has_function_privilege('authenticated',
+       'public.admin_complete_order_refund(uuid,text,text,text)','execute')
+     or has_function_privilege('service_role',
+       'public.admin_complete_order_refund(uuid,text,text,text)','execute') then
+    raise exception 'A client or service role can execute disabled refund completion';
+  end if;
+  begin
+    perform public.admin_complete_order_refund(
+      '71000000-0000-0000-0000-000000000099',
+      'test-provider-reference','test-proof-reference',
+      'Attempt to verify disabled completion remains fail-closed'
+    );
+    raise exception 'Disabled refund completion unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Disabled refund completion unexpectedly succeeded' then raise; end if;
+    if sqlerrm not like '%Refund completion is disabled until item-level Seller NET reversal%' then
+      raise;
+    end if;
+  end;
+
 end $$;
 
 select 'item-level refund request runtime checks passed' as result;
