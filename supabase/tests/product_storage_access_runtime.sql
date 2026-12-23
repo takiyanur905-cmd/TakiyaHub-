@@ -5,7 +5,8 @@
 insert into auth.users(id,raw_user_meta_data) values
  ('11000000-0000-0000-0000-000000000004','{"display_name":"Storage Seller A"}'),
  ('11000000-0000-0000-0000-000000000005','{"display_name":"Storage Seller B"}'),
- ('21000000-0000-0000-0000-000000000004','{"display_name":"Storage Customer B"}');
+ ('21000000-0000-0000-0000-000000000004','{"display_name":"Storage Customer B"}'),
+ ('21000000-0000-0000-0000-000000000006','{"display_name":"Storage Customer A"}');
 
 update public.profiles set role='seller'::public.account_role
  where id in ('11000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000005');
@@ -230,7 +231,7 @@ create temporary table storage_test_order(order_id uuid not null);
 grant select,insert on storage_test_order to authenticated,service_role;
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000006',false);
 insert into storage_test_order select public.create_order(
  '[{"product_id":"72000000-0000-0000-0000-000000000041","quantity":1}]'::jsonb
 );
@@ -246,11 +247,14 @@ reset role;
 -- Only the paying customer receives the digital object entitlement.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000006',false);
 do $buyer_entitlement$
 begin
  if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
-  raise exception 'Paying customer can read a non-purchased product object or cannot read purchased object';
+  raise exception 'Storage entitlement diagnostic: visible_objects=%, purchased_predicate=%, purchased_rpc_rows=%',
+   (select count(*) from storage.objects where bucket_id='takiya-product-files'),
+   public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041'),
+   (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041'));
  end if;
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
   raise exception 'Entitled customer cannot resolve the purchased private product file';
@@ -284,4 +288,63 @@ do $$ begin
  end if;
 end $$;
 
-select 'Product Storage seller ownership, buyer entitlement and cross-user isolation tests passed' as result;
+
+-- A published listing is not editable: seller deletion must remain blocked.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000041/storage-a.pdf';
+reset role;
+do $published_delete_blocked$
+begin
+ if not exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Seller deleted a file from a published product';
+ end if;
+end $published_delete_blocked$;
+
+-- Simulate the listing returning to an editable state using the fixture owner.
+-- This is test setup only; production sellers cannot directly change listing status.
+set role postgres;
+update public.products
+   set status='pending_review'
+ where id='72000000-0000-0000-0000-000000000041';
+reset role;
+
+-- Seller B cannot delete Seller A's private object; Seller A can remove their own.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000005',false);
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000041/storage-a.pdf';
+reset role;
+do $cross_owner_delete$
+begin
+ if not exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Seller B deleted Seller A product file';
+ end if;
+end $cross_owner_delete$;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+delete from storage.objects
+ where bucket_id='takiya-product-files'
+   and name='72000000-0000-0000-0000-000000000041/storage-a.pdf';
+reset role;
+do $owner_delete$
+begin
+ if exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Seller could not delete their own private product file';
+ end if;
+end $owner_delete$;
+
+select 'Product Storage seller ownership, upload/delete, buyer entitlement and cross-user isolation tests passed' as result;
