@@ -66,6 +66,36 @@ begin
   end if;
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
+
+  -- Extend the authenticated SECURITY DEFINER authorization matrix to the
+  -- refund/lifecycle/service RPCs introduced after the original 14-RPC suite.
+  begin
+    perform public.admin_review_account_lifecycle_request(
+      '99999999-9999-9999-9999-999999999999','reject','Customer must be denied'
+    );
+    raise exception 'Customer invoked Admin account lifecycle review';
+  exception when others then
+    if sqlerrm='Customer invoked Admin account lifecycle review' then raise; end if;
+    if sqlerrm not like '%Admin permission required%' then raise; end if;
+  end;
+  begin
+    perform public.admin_review_order_refund(
+      '99999999-9999-9999-9999-999999999999','rejected','Customer must be denied'
+    );
+    raise exception 'Customer invoked Admin refund review';
+  exception when others then
+    if sqlerrm='Customer invoked Admin refund review' then raise; end if;
+    if sqlerrm not like '%Active administrator permission required%' then raise; end if;
+  end;
+  begin
+    perform public.seller_record_service_event(
+      v_item_a,'started','Customer is not the assigned seller',null
+    );
+    raise exception 'Customer recorded another seller service event';
+  exception when others then
+    if sqlerrm='Customer recorded another seller service event' then raise; end if;
+    if sqlerrm not like '%Only the assigned active seller or an admin%' then raise; end if;
+  end;
   -- A single request spanning two products must fail; the buyer must submit
   -- one request per order item, even when both items belong to one checkout.
   v_payload:=jsonb_build_array(
