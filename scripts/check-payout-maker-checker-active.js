@@ -12,10 +12,10 @@ const draftPath = 'supabase/ops/drafts/main_schema_payout_maker_checker_010_draf
 const draft = fs.existsSync(draftPath) ? fs.readFileSync(draftPath, 'utf8') : '';
 
 const payoutFunctionMatches = [...activeSql.matchAll(
-  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$\$([\s\S]*?)\$\$/gi
+  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$(\w*)\$([\s\S]*?)\$\1\$/gi
 )];
 const payoutFunctionMatch = payoutFunctionMatches.at(-1) || null;
-const payoutFunction = payoutFunctionMatch ? payoutFunctionMatch[1] : '';
+const payoutFunction = payoutFunctionMatch ? payoutFunctionMatch[2] : '';
 const settlementDisabled =
   /if\s+p_action\s*=\s*'mark_paid'\s+then\s+raise\s+exception\s+'Payout settlement is disabled pending the independent Release Gate'/i.test(payoutFunction);
 
