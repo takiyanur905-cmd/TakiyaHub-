@@ -21,13 +21,34 @@ declare
   v_delta_seller uuid;
   v_delta_minor bigint;
 begin
+  -- Isolated, deterministic order/payment fixture: earlier release-gate tests
+  -- may fully refund the shared payment fixture, so this test owns its own row.
+  insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
+  values('71000000-0000-0000-0000-000000000100',
+    '21000000-0000-0000-0000-000000000001','pending_payment','BDT',20001,0,20001);
+  insert into public.order_items(
+    order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,
+    quantity,line_total_minor,delivery_type_snapshot,seller_net_minor
+  ) values
+   ('71000000-0000-0000-0000-000000000100','72000000-0000-0000-0000-000000000001',
+    '11000000-0000-0000-0000-000000000001','Refund test seller A',10001,1,10001,'service',10001),
+   ('71000000-0000-0000-0000-000000000100','72000000-0000-0000-0000-000000000002',
+    '11000000-0000-0000-0000-000000000002','Refund test seller B',10000,1,10000,'service',10000);
+  perform set_config('request.jwt.claim.role','service_role',true);
+  perform public.record_verified_order_payment(
+    '71000000-0000-0000-0000-000000000100',
+    'test-provider','REFUND-ITEM-RUNTIME-0001',20001,20001,'BDT'
+  );
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
+
   select id into v_payment from public.payment_records
-   where order_id='71000000-0000-0000-0000-000000000001';
+   where order_id='71000000-0000-0000-0000-000000000100';
   select id into v_item_a from public.order_items
-   where order_id='71000000-0000-0000-0000-000000000001'
+   where order_id='71000000-0000-0000-0000-000000000100'
    order by id limit 1;
   select id into v_item_b from public.order_items
-   where order_id='71000000-0000-0000-0000-000000000001'
+   where order_id='71000000-0000-0000-0000-000000000100'
    order by id offset 1 limit 1;
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
