@@ -20,7 +20,8 @@ const expected = new Set([
   '20261221081100_product_listing_live_object_guard.sql',
   '20261222203109_account_lifecycle_controls.sql',
   '20261222203112_client_table_privilege_hardening.sql',
-  '20261222203114_seller_product_client_write_grants.sql'
+  '20261222203114_seller_product_client_write_grants.sql',
+  '20261223004834_restrict_service_role_rpc_execution.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
@@ -42,4 +43,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed nineteen-file allowlist.');
+console.log('Migration inventory matches the reviewed twenty-file allowlist.');
