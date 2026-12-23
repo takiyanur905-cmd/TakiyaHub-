@@ -1487,7 +1487,7 @@ begin
       and a.code in ('2200','4000')
       and e.credit_minor>0
   ) then
-    raise exception 'Original payment journal contains retained residual or Marketplace income contrary to the 0% policy';
+    raise exception 'Original payment journal contains retained residual or Marketplace income contrary to the 0%% policy';
   end if;
 
   select coalesce(sum(a.amount_minor),0)::bigint
