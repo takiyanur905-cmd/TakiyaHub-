@@ -37,6 +37,8 @@ jobs:
           node --check scripts/check-refund-aware-digital-entitlement.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
+          bash -n scripts/test-payout-concurrency.sh
+          bash -n scripts/test-payout-fail-closed-concurrency.sh
           node --check scripts/check-staging-rpc-auth-matrix.js
           node --check scripts/browser-smoke.js
           node --check scripts/check-payout-legacy-preflight.js
