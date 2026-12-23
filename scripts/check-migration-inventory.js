@@ -26,7 +26,12 @@ const expected = new Set([
   '20261223025702_database_access_hardening.sql',
   '20261223025734_align_digital_entitlement_payment_validation.sql',
   '20261223031243_restrict_service_role_internal_helpers.sql',
-  '20261223031409_revoke_service_role_from_internal_refund_helper.sql'
+  '20261223031409_revoke_service_role_from_internal_refund_helper.sql',
+  '20261223044730_fix_public_catalog_profile_rls.sql',
+  '20261223045725_restrict_profile_updates_to_self.sql',
+  '20261223045817_admin_workflow_rpc_only_guards.sql',
+  '20261223045856_fail_closed_digital_delivery_and_payout_settlement.sql',
+  '20261223045958_revoke_service_role_from_user_lifecycle_rpcs.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
@@ -48,4 +53,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed twenty-five-file allowlist.');
+console.log('Migration inventory matches the reviewed thirty-file allowlist.');
