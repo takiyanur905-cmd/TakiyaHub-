@@ -190,7 +190,7 @@ begin
     raise exception 'Duplicate item allocation unexpectedly succeeded';
   exception when others then
     if sqlerrm='Duplicate item allocation unexpectedly succeeded' then raise; end if;
-    if sqlerrm not like '%exactly one order item%' then raise; end if;
+    if sqlerrm not like '%Duplicate order item allocations are not allowed%' then raise; end if;
   end;
 
   if has_function_privilege('anon',
