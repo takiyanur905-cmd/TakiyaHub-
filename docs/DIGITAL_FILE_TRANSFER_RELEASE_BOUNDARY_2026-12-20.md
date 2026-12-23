@@ -60,3 +60,40 @@ The migration now introduces a narrowly scoped `SECURITY DEFINER` predicate, `ca
 The buyer Storage read policy calls this predicate. The separate entitlement RPC independently rechecks the same current-state conditions. The source checker and SQL Release Gate now assert the helper's security-definer/search-path/grant contract and that the Storage policy calls it.
 
 Still not validated: PostgreSQL parsing/application, actual function ownership and RLS bypass behavior, JWT user isolation, Storage signed-URL creation/expiry, and concurrent/refund-state tests. Digital transfer remains disabled. No database was changed.
+
+
+
+## Revision 4 — item-specific settled-refund revocation (2026-12-22)
+
+The refund-aware entitlement draft is now covered by disposable PostgreSQL runtime tests. The draft changes the buyer read predicate and entitlement RPC to match a completed refund to the exact `order_item_id`, rather than revoking every digital product in the same order. The payment row may remain `partially_refunded`; access is decided per item.
+
+Verified in the latest PR #54 CI at commit `41e4b9d24d0af3aeb650b414f9c13a22068ffd1e`:
+- Before refund, the isolated buyer can read both digital objects in one paid order through the test Storage RLS table.
+- After a simulated completed refund for the first item, the refunded item's object is denied by Storage RLS and its entitlement RPC returns no file.
+- The non-refunded sibling item's object remains readable and its entitlement RPC still returns the file.
+- The simulation updates only disposable CI fixtures; it does not call a payment provider or complete a real refund.
+- Combined refund/delivery runtime workflow passed 1/1; Quality workflow passed 7/7.
+
+This is stronger database-source/runtime evidence, but it is not hosted Supabase Storage API evidence. Still outstanding before activation:
+1. Apply the exact reviewed draft only to an approved, isolated hosted staging project after its schema/migration crosswalk and backup/restore are verified.
+2. Use two synthetic buyers and a two-item digital order to test real Storage API reads before and after refund; confirm only the selected item is revoked.
+3. Verify the entitlement RPC and Storage policy under real JWT identities, including anonymous, other-buyer, inactive-buyer, inactive-seller, and admin/seller paths.
+4. Test signed URL expiry and the documented exposure window for a URL issued before entitlement revocation.
+5. Independently review SECURITY DEFINER ownership, RLS bypass behavior, grants, and policy composition on the hosted target.
+
+The draft remains unmerged and unapplied. Digital upload/download remains disabled. No hosted database, Storage object, Auth account, deployment, provider, or payment was changed by this work.
+
+## Revision 5 — selected hosted project read-only policy cross-check (2026-12-22)
+
+A fresh read-only inspection of the selected project `sgtxegownblxckdxlmbs` confirms the release blocker is present in the hosted schema, not only in older notes:
+
+- The hosted `storage.objects` SELECT policy `takiyah_private_read` delegates buyer access to `can_read_digital_product_file(folder)`.
+- The hosted helper checks authenticated customer ownership, eligible order status, a verified payment whose amount/currency match the order, published digital product state, and active seller role.
+- The hosted helper does **not** check a settled refund against the exact `order_item_id`.
+- The hosted `get_entitled_product_file(uuid)` RPC repeats the order/payment/product/seller checks but also has no settled-refund or exact-item revocation check.
+- Both functions are owned by `postgres`, use an empty `search_path`, are not executable by `anon`, and are executable by `authenticated`.
+- The hosted payment-record read policy remains admin-only; the Storage policy uses the SECURITY DEFINER helper rather than a direct buyer-side payment-record join.
+
+This confirms the draft's item-specific refund-aware entitlement behavior is **not yet present on the selected hosted project**. The current policy therefore remains a release blocker. Do not manually edit the hosted functions or policies and do not apply the draft until the migration-version/checksum crosswalk, isolated staging target, backup/restore evidence, and separate approval are complete.
+
+This inspection was read-only. No DDL, migration, Auth, Storage object, data, deployment, payment, refund, or payout mutation was performed.

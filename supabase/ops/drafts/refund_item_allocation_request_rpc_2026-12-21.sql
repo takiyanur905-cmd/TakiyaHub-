@@ -47,9 +47,8 @@ begin
   if length(trim(coalesce(p_reason,''))) not between 5 and 500
      or p_allocations is null
      or jsonb_typeof(p_allocations) is distinct from 'array'
-     or jsonb_array_length(p_allocations)<1
-     or jsonb_array_length(p_allocations)>20 then
-    raise exception 'A valid reason and 1–20 item allocations are required';
+     or jsonb_array_length(p_allocations)<>1 then
+    raise exception 'Each refund request must contain exactly one order item allocation';
   end if;
 
   if exists (
