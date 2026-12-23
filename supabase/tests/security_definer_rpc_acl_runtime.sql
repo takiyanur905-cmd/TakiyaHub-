@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
--- Includes the 14 live browser RPCs plus the delivery-evidence draft seller RPC; trusted backend RPCs include the live payment recorder and draft digital-access grant.
+-- Includes 14 live browser RPCs, the draft-only seller event RPC, and the forward Admin status RPC draft; revoked entitlement helpers remain restricted.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -9,13 +9,14 @@ do $rpc_acl$
 declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
+    to_regprocedure('public.admin_set_account_status(uuid,boolean,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
     to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
-    to_regprocedure('public.can_read_digital_product_file(text)'),
+    to_regprocedure('public.cancel_account_deletion(uuid)'),
     to_regprocedure('public.cancel_seller_payout_request(uuid)'),
     to_regprocedure('public.cancel_unpaid_order(uuid)'),
     to_regprocedure('public.create_order(jsonb)'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.get_seller_order_items()'),
     to_regprocedure('public.get_seller_payable_summary()'),
     to_regprocedure('public.is_admin()'),
@@ -25,8 +26,10 @@ declare
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
+    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
@@ -90,13 +93,14 @@ do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
+    to_regprocedure('public.admin_set_account_status(uuid,boolean,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
     to_regprocedure('public.apply_as_seller(text,text,text,text,text,text)'),
-    to_regprocedure('public.can_read_digital_product_file(text)'),
+    to_regprocedure('public.cancel_account_deletion(uuid)'),
     to_regprocedure('public.cancel_seller_payout_request(uuid)'),
     to_regprocedure('public.cancel_unpaid_order(uuid)'),
     to_regprocedure('public.create_order(jsonb)'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.get_seller_order_items()'),
     to_regprocedure('public.get_seller_payable_summary()'),
     to_regprocedure('public.is_admin()'),
@@ -106,8 +110,10 @@ declare
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
+    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
@@ -165,6 +171,32 @@ begin
   end loop;
 end
 $all_definer_acl$;
+
+-- Function ownership is part of the SECURITY DEFINER trust boundary.
+-- In this Supabase schema, only the migration-owner roles may own public
+-- SECURITY DEFINER functions; API roles must never own privileged functions.
+do $definer_owner$
+declare
+  bad record;
+begin
+  for bad in
+    select p.oid::regprocedure as signature,
+           r.rolname as owner_name,
+           r.rolsuper as owner_superuser,
+           r.rolbypassrls as owner_bypasses_rls
+      from pg_proc p
+      join pg_namespace n on n.oid=p.pronamespace
+      join pg_roles r on r.oid=p.proowner
+     where n.nspname='public'
+       and p.prosecdef
+       and r.rolname not in ('postgres','supabase_admin')
+  loop
+    raise exception 'Unexpected SECURITY DEFINER owner: %, owner=%, superuser=%, bypassrls=%',
+      bad.signature,bad.owner_name,bad.owner_superuser,bad.owner_bypasses_rls;
+  end loop;
+end
+$definer_owner$;
+
 
 -- Verify future postgres-owned public functions default to owner-only EXECUTE.
 create function public.__rpc_default_acl_probe() returns integer language sql as 'select 1';

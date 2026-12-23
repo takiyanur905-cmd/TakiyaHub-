@@ -45,38 +45,43 @@ begin
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','reason','INSERT')
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','target_active','INSERT')
      or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_by','INSERT')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','INSERT')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','status','UPDATE')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','admin_note','UPDATE')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_by','UPDATE')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','UPDATE')
-     or not has_column_privilege('authenticated','public.account_lifecycle_requests','scheduled_for','UPDATE') then
-    raise exception 'Required owner/Admin lifecycle column grants are missing';
+     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','INSERT') then
+    raise exception 'Required owner/Admin lifecycle INSERT column grants are missing';
   end if;
   if has_column_privilege('authenticated','public.account_lifecycle_requests','user_id','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','request_type','UPDATE')
      or has_column_privilege('authenticated','public.account_lifecycle_requests','reason','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','status','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','admin_note','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_by','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','scheduled_for','UPDATE')
      or has_column_privilege('authenticated','public.account_lifecycle_requests','completed_at','UPDATE')
      or has_column_privilege('authenticated','public.account_lifecycle_requests','target_active','UPDATE') then
-    raise exception 'Lifecycle immutable or trigger-owned columns remain client-updatable';
+    raise exception 'Lifecycle state must not be directly client-updatable';
   end if;
 
   if not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_owner_insert' and cmd='INSERT')
-     or not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_admin_insert' and cmd='INSERT')
-     or not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_admin_update' and cmd='UPDATE')
-     or not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_owner_cancel' and cmd='UPDATE') then
-    raise exception 'Existing owner/Admin lifecycle RLS policies were removed';
+      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_insert')
+     or exists(select 1 from pg_policies where schemaname='public'
+      and tablename='account_lifecycle_requests' and cmd='UPDATE') then
+    raise exception 'Lifecycle INSERT policy missing or direct UPDATE RLS policy remains';
   end if;
 
-  if (select prosecdef from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure) then
-    raise exception 'Lifecycle Admin review must remain SECURITY INVOKER under the live RLS model';
+  if not (select prosecdef from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure)
+     or not coalesce((select 'search_path=""' = any(proconfig) from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure),false) then
+    raise exception 'Lifecycle Admin review must be SECURITY DEFINER with an empty search_path';
   end if;
   if not has_function_privilege('authenticated','public.admin_review_account_lifecycle_request(uuid,text,text)','EXECUTE')
-     or has_function_privilege('anon','public.admin_review_account_lifecycle_request(uuid,text,text)','EXECUTE') then
+     or has_function_privilege('anon','public.admin_review_account_lifecycle_request(uuid,text,text)','EXECUTE')
+     or has_function_privilege('service_role','public.admin_review_account_lifecycle_request(uuid,text,text)','EXECUTE') then
     raise exception 'Lifecycle Admin review RPC has unexpected EXECUTE grants';
+  end if;
+  if not (select prosecdef from pg_proc where oid='public.cancel_account_deletion(uuid)'::regprocedure)
+     or not has_function_privilege('authenticated','public.cancel_account_deletion(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.cancel_account_deletion(uuid)','EXECUTE')
+     or has_function_privilege('service_role','public.cancel_account_deletion(uuid)','EXECUTE') then
+    raise exception 'Owner cancellation must use an authenticated-only SECURITY DEFINER RPC';
   end if;
 
   if exists (
@@ -133,18 +138,14 @@ begin
   end;
   if not v_denied then raise exception 'Owner A inserted a lifecycle request for Owner B'; end if;
 
-  -- A customer cannot use the narrow status column grant to approve a request.
+  -- Lifecycle state transitions are RPC-only; even an owner cannot UPDATE the table.
   v_denied := false;
   begin
     update public.account_lifecycle_requests set status='approved' where id=v_a_request;
-    raise exception 'Owner A directly approved their own request';
-  exception when others then
-    if sqlerrm='Owner A directly approved their own request' then raise; end if;
-    if sqlerrm not like '%Only an owner may cancel their own pending deletion request%' then
-      raise;
-    end if;
+  exception when insufficient_privilege then
     v_denied := true;
   end;
+  if not v_denied then raise exception 'Owner A directly approved their own request'; end if;
 
   -- Table-level UPDATE is gone; protected profile fields cannot be changed.
   v_denied := false;

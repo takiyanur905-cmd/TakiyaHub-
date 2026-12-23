@@ -69,20 +69,18 @@ begin
   end loop;
 
   if public.is_admin() then raise exception 'Customer incorrectly identified as Admin'; end if;
-  if public.can_read_digital_product_file(missing_id::text) then
-    raise exception 'Customer got non-entitled Storage access';
+  -- Storage helper is deliberately backend-only after the fail-closed migration.
+  if has_function_privilege('authenticated','public.can_read_digital_product_file(text)','EXECUTE') then
+    raise exception 'Authenticated role retained direct Storage helper execution';
   end if;
   if public.cancel_seller_payout_request('82000000-0000-0000-0000-000000000011') then
     raise exception 'Customer cancelled Seller payout request';
   end if;
 
-  begin
-    perform public.get_entitled_product_file(missing_id);
-    raise exception 'Unexpected paid entitlement';
-  exception when others then
-    if sqlerrm='Unexpected paid entitlement' then raise; end if;
-    if sqlerrm not like '%No paid entitlement%' then raise; end if;
-  end;
+  -- Entitlement lookup is also backend-only; browser access is tested through the Storage policy path.
+  if has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
+    raise exception 'Authenticated role retained direct entitlement RPC execution';
+  end if;
 
   begin
     perform public.create_order('[{"product_id":"99999999-9999-9999-9999-999999999999","quantity":1}]'::jsonb);

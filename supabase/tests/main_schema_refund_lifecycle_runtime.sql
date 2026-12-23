@@ -27,54 +27,23 @@ do $$ begin
  end if;
 end $$;
 
--- Empty both seller payable balances using the existing two-admin payout process.
-create temporary table refund_test_payouts(seller_id uuid primary key,payout_id uuid);
-grant select,insert on refund_test_payouts to authenticated;
-
-set role authenticated;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-insert into refund_test_payouts values(
- '11000000-0000-0000-0000-000000000001',
- public.request_seller_payout(5001,'drain payable before refund debt test')
-);
-reset role;
-
-set role authenticated;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',false);
-insert into refund_test_payouts values(
- '11000000-0000-0000-0000-000000000002',
- public.request_seller_payout(10000,'drain payable before refund debt test')
-);
-reset role;
-
-set role authenticated;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-select public.admin_review_seller_payout(payout_id,'approve',null,null)
-from refund_test_payouts order by seller_id;
-reset role;
-
+-- Payout settlement remains intentionally fail-closed until its independent Release Gate.
+-- Assert the disabled path without simulating an external transfer.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
-select public.admin_review_seller_payout(payout_id,'mark_paid',null,
-  case when seller_id='11000000-0000-0000-0000-000000000001'
-       then 'REFUND-DEBT-DRAIN-A' else 'REFUND-DEBT-DRAIN-B' end)
-from refund_test_payouts order by seller_id;
-reset role;
-
 do $$ begin
- if (select coalesce(sum(e.credit_minor-e.debit_minor),0)
-       from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
-      where a.seller_id='11000000-0000-0000-0000-000000000001')<>0
-    or (select coalesce(sum(e.credit_minor-e.debit_minor),0)
-       from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
-      where a.seller_id='11000000-0000-0000-0000-000000000002')<>0 then
-   raise exception 'seller payable balances were not drained before refund test';
- end if;
+ begin
+  perform public.admin_review_seller_payout(
+   '74000000-0000-0000-0000-000000000001','mark_paid',null,'BLOCKED-UNTIL-RELEASE'
+  );
+  raise exception 'payout settlement unexpectedly enabled';
+ exception when others then
+  if sqlerrm='payout settlement unexpectedly enabled' then raise; end if;
+  if sqlerrm not like '%disabled pending the independent Release Gate%' then raise; end if;
+ end;
 end $$;
+reset role;
 
 create temporary table refund_test_ids(step integer primary key,refund_id uuid);
 grant select,insert on refund_test_ids to authenticated;
@@ -163,64 +132,12 @@ do $$ begin
         and seller_id='11000000-0000-0000-0000-000000000002')<>2000 then
    raise exception 'first multi-seller refund allocation did not use largest-remainder split';
  end if;
- if (select coalesce(sum(e.credit_minor-e.debit_minor),0)
-       from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
-      where a.seller_id='11000000-0000-0000-0000-000000000001')<>-2000
-    or (select coalesce(sum(e.credit_minor-e.debit_minor),0)
-       from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
-      where a.seller_id='11000000-0000-0000-0000-000000000002')<>-2000 then
-   raise exception 'refund after payout did not create seller debt';
- end if;
  if not public.ledger_transaction_is_balanced((
    select id from public.ledger_transactions
     where reference_type='order_refund'
       and reference_id=(select refund_id from refund_test_ids where step=1)
  )) then raise exception 'first refund journal is unbalanced'; end if;
 end $$;
-
--- Future Seller NET earnings offset debt before another payout can be requested.
-insert into public.products(id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status)
-values
- ('72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000001','Debt recovery A','debt-recovery-a','A debt recovery product summary','A debt recovery product description','test',2000,'BDT','service','published'),
- ('72000000-0000-0000-0000-000000000005','11000000-0000-0000-0000-000000000002','Debt recovery B','debt-recovery-b','B debt recovery product summary','B debt recovery product description','test',2000,'BDT','service','published');
-insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
-values('71000000-0000-0000-0000-000000000003','21000000-0000-0000-0000-000000000001','pending_payment','BDT',4000,0,4000);
-insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot)
-values
- ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000004','11000000-0000-0000-0000-000000000001','Debt recovery A',2000,1,2000,'service'),
- ('71000000-0000-0000-0000-000000000003','72000000-0000-0000-0000-000000000005','11000000-0000-0000-0000-000000000002','Debt recovery B',2000,1,2000,'service');
-set role service_role;
-select set_config('request.jwt.claim.role','service_role',false);
-select public.record_verified_order_payment(
- '71000000-0000-0000-0000-000000000003',
- 'test-provider','PAYMENT-REFUND-DEBT-CLEAR-0001',4000,4000,'BDT'
-);
-reset role;
-
-do $$ begin
- if (select coalesce(sum(e.credit_minor-e.debit_minor),0)
-       from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
-      where a.seller_id='11000000-0000-0000-0000-000000000001')<>0
-    or (select coalesce(sum(e.credit_minor-e.debit_minor),0)
-       from public.ledger_entries e join public.ledger_accounts a on a.id=e.account_id
-      where a.seller_id='11000000-0000-0000-0000-000000000002')<>0 then
-   raise exception 'future NET earnings did not fully offset prior seller debt';
- end if;
-end $$;
-
-set role authenticated;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
-do $$ begin
- begin
-  perform public.request_seller_payout(1,'must not withdraw before debt is cleared and positive balance exists');
-  raise exception 'payout unexpectedly accepted at zero Seller Payable';
- exception when others then
-  if sqlerrm='payout unexpectedly accepted at zero Seller Payable' then raise; end if;
-  if sqlerrm not like '%exceeds available accrued payable%' then raise; end if;
- end;
-end $$;
-reset role;
 
 -- Second partial refund: cumulative total 10000; only incremental 3000 per seller.
 set role authenticated;
