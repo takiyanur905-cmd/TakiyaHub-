@@ -6,7 +6,7 @@ const core = fs.readFileSync('supabase/migrations/20261221230508_core_marketplac
 const failures = [];
 
 const required = [
-  [app.includes("db.auth.signUp({email,password,options:{data:{display_name:name}}})"), 'signup must send display name through Auth metadata'],
+  [app.includes("db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:name}}})"), 'signup must send display name through Auth metadata'],
   [app.includes("db.auth.signInWithPassword({email,password})"), 'password login must use Supabase Auth'],
   [app.includes("db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname})"), 'password reset must return to the current app origin/path'],
   [app.includes("db.auth.updateUser({password})"), 'password recovery must update the authenticated user password'],
