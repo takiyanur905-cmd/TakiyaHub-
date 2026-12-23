@@ -21,6 +21,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check navigation.js
           node --check config.js
           node --check scripts/check.js
           node --check scripts/check-pages-artifact.js
@@ -45,7 +46,7 @@ jobs:
       - name: Check GitHub Pages public artifact
         run: |
           mkdir -p _site
-          cp index.html app.js config.js _site/
+          cp index.html app.js navigation.js config.js _site/
           node scripts/check-pages-artifact.js
           rm -rf _site
       - name: Check digital Storage access contract
