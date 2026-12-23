@@ -364,10 +364,6 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_delivery_fk_indexes_runtime.sql
-      - name: Verify authenticated SECURITY DEFINER and server-only release boundaries
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
       - name: Run item-level refund allocation and seller-specific NET regression tests
         env:
           PGPASSWORD: postgres
@@ -416,6 +412,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_atomic_lease_runtime.sql
+      - name: Apply explicit client-deny policy to worker queue
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223131937_worker_claims_explicit_deny_policy.sql
+      - name: Verify authenticated SECURITY DEFINER and server-only release boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
