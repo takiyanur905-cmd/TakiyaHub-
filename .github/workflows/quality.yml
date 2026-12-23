@@ -245,6 +245,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223005002_harden_public_function_default_privileges.sql
+      - name: Apply reconciled database access hardening migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025702_database_access_hardening.sql
+      - name: Apply reconciled digital entitlement payment validation migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025734_align_digital_entitlement_payment_validation.sql
       - name: Remove direct service-role execution from internal refund helper
         env:
           PGPASSWORD: postgres
