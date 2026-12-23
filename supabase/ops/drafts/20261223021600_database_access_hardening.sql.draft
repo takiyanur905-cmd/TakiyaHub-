@@ -1,0 +1,59 @@
+-- Draft only: least-privilege Data API grants and safe account-lifecycle RPC execution.
+-- Apply to a disposable database for CI review; do not apply to hosted Supabase yet.
+begin;
+
+-- Future tables/sequences created by the migration owner must not become
+-- automatically reachable by browser roles. Existing objects are handled below.
+alter default privileges for role postgres in schema public
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from public, anon, authenticated;
+
+-- Restore the intended profile field boundary if a later grant reintroduced
+-- table-wide UPDATE. Column-level display_name/phone updates remain available.
+revoke update on table public.profiles from public, anon, authenticated;
+grant update (display_name, phone) on table public.profiles to authenticated;
+
+-- Product reads and seller column-level INSERT/UPDATE remain unchanged.
+-- Browser roles do not need DELETE, TRUNCATE, REFERENCES or TRIGGER.
+revoke delete, truncate, references, trigger
+  on table public.products from public, anon, authenticated;
+
+-- All lifecycle writes already flow through dedicated RPCs in app.js.
+-- Make those RPCs the only browser write path; retain authenticated SELECT.
+revoke insert, update
+  on table public.account_lifecycle_requests from public, anon, authenticated;
+
+drop policy if exists account_lifecycle_owner_insert on public.account_lifecycle_requests;
+drop policy if exists account_lifecycle_admin_insert on public.account_lifecycle_requests;
+drop policy if exists account_lifecycle_admin_update on public.account_lifecycle_requests;
+drop policy if exists account_lifecycle_owner_cancel on public.account_lifecycle_requests;
+
+-- These five functions currently run as SECURITY INVOKER and depend on the
+-- broad table grants above. Their bodies already scope every write by auth.uid()
+-- or public.is_admin(), validate inputs, and use row/advisory locks where needed.
+-- Run them as the trusted postgres owner with a pinned empty search_path instead.
+alter function public.request_account_deletion(text) security definer;
+alter function public.request_account_deletion(text) set search_path = '';
+alter function public.request_account_reactivation(text) security definer;
+alter function public.request_account_reactivation(text) set search_path = '';
+alter function public.cancel_account_deletion(uuid) security definer;
+alter function public.cancel_account_deletion(uuid) set search_path = '';
+alter function public.admin_review_account_lifecycle_request(uuid,text,text) security definer;
+alter function public.admin_review_account_lifecycle_request(uuid,text,text) set search_path = '';
+alter function public.admin_set_account_status(uuid,boolean,text) security definer;
+alter function public.admin_set_account_status(uuid,boolean,text) set search_path = '';
+
+-- Only signed-in browser users may call their user-scoped or Admin-checked RPCs.
+revoke all on function public.request_account_deletion(text) from public, anon, service_role;
+grant execute on function public.request_account_deletion(text) to authenticated;
+revoke all on function public.request_account_reactivation(text) from public, anon, service_role;
+grant execute on function public.request_account_reactivation(text) to authenticated;
+revoke all on function public.cancel_account_deletion(uuid) from public, anon, service_role;
+grant execute on function public.cancel_account_deletion(uuid) to authenticated;
+revoke all on function public.admin_review_account_lifecycle_request(uuid,text,text) from public, anon, service_role;
+grant execute on function public.admin_review_account_lifecycle_request(uuid,text,text) to authenticated;
+revoke all on function public.admin_set_account_status(uuid,boolean,text) from public, anon, service_role;
+grant execute on function public.admin_set_account_status(uuid,boolean,text) to authenticated;
+
+commit;
