@@ -85,29 +85,18 @@ async function loadCustomerRefunds(orders){
  const enabled=profile?.role==='customer'&&profile?.is_active===true;
  panel.classList.toggle('hidden',!enabled);
  if(!enabled)return;
- const eligibleOrders=orders.filter(x=>['paid','processing','completed'].includes(x.status));
- const orderIds=eligibleOrders.map(x=>x.id);
- const payments=orderIds.length
-  ?await db.from('payment_records').select('id,order_id,amount_minor,status,currency,created_at').in('order_id',orderIds).order('created_at',{ascending:false})
-  :{data:[],error:null};
- if(payments.error){$('refundPaymentSelect').innerHTML='<option value="">পেমেন্ট লোড হয়নি</option>';say('refundMsg','পেমেন্টের তথ্য পড়া যায়নি: '+payments.error.message);return;}
- const paymentIds=(payments.data||[]).map(x=>x.id);
- const refunds=paymentIds.length
-  ?await db.from('refund_requests').select('id,payment_record_id,order_id,amount_minor,status,review_class,customer_reason,review_reason,created_at').in('payment_record_id',paymentIds).order('created_at',{ascending:false})
-  :{data:[],error:null};
- if(refunds.error){$('refundPaymentSelect').innerHTML='<option value="">রিফান্ডের অবস্থা লোড হয়নি</option>';say('refundMsg','রিফান্ডের তথ্য পড়া যায়নি: '+refunds.error.message);return;}
- const reserved=new Map();
- for(const r of refunds.data||[]){
-  if(['requested','approved','completed'].includes(r.status))reserved.set(r.payment_record_id,(reserved.get(r.payment_record_id)||0)+Number(r.amount_minor));
- }
- const orderMap=new Map(eligibleOrders.map(x=>[x.id,x]));
- const choices=(payments.data||[]).filter(p=>p.currency==='BDT'&&['verified','partially_refunded'].includes(p.status)).map(p=>{
-  const remaining=Math.max(0,Number(p.amount_minor)-(reserved.get(p.id)||0));
-  return {...p,remaining,order:orderMap.get(p.order_id)};
- }).filter(p=>p.remaining>0&&p.order);
- $('refundPaymentSelect').innerHTML=choices.length
-  ?choices.map(p=>'<option value="'+esc(p.id)+'" data-remaining="'+p.remaining+'">'+esc(p.order.order_number)+' · অবশিষ্ট '+money(p.remaining)+'</option>').join('')
-  :'<option value="">এখন রিফান্ডযোগ্য পেমেন্ট নেই</option>';
+ // payment_records is Admin-only. The SECURITY DEFINER read model returns
+ // only this customer's item lines and their remaining refundable balances.
+ const [items,refunds]=await Promise.all([
+  db.rpc('get_my_refundable_order_items'),
+  db.from('refund_requests').select('id,payment_record_id,order_id,amount_minor,status,review_class,customer_reason,review_reason,created_at').order('created_at',{ascending:false}).limit(20)
+ ]);
+ if(items.error){$('refundItemSelect').innerHTML='<option value="">রিফান্ডযোগ্য পণ্য লোড হয়নি</option>';say('refundMsg','রিফান্ডযোগ্য পণ্যের তথ্য পাওয়া যায়নি: '+items.error.message);return;}
+ if(refunds.error){$('refundItemSelect').innerHTML='<option value="">রিফান্ডের অবস্থা লোড হয়নি</option>';say('refundMsg','রিফান্ডের ইতিহাস পড়া যায়নি: '+refunds.error.message);return;}
+ const choices=items.data||[];
+ $('refundItemSelect').innerHTML=choices.length
+  ?choices.map(x=>'<option value="'+esc(x.order_item_id)+'" data-payment="'+esc(x.payment_record_id)+'" data-remaining="'+Number(x.remaining_minor)+'">'+esc(x.order_number)+' · '+esc(x.product_title)+' · অবশিষ্ট '+money(x.remaining_minor)+(x.review_class==='exception_review'?' · বিশেষ পর্যালোচনা':'')+'</option>').join('')
+  :'<option value="">এখন কোনো পণ্য রিফান্ডযোগ্য নয়</option>';
  $('requestRefundBtn').disabled=!choices.length;
  if(!refunds.data?.length){$('myRefundRequests').innerHTML='<p class="small">এখনো কোনো রিফান্ড অনুরোধ নেই।</p>';}
  else{$('myRefundRequests').innerHTML=refunds.data.map(r=>'<article class="tile"><b>'+money(r.amount_minor)+'</b><p>অবস্থা: '+esc(r.status)+' · '+esc(r.review_class==='exception_review'?'বিশেষ পর্যালোচনা':'সাধারণ পর্যালোচনা')+'</p><p>'+esc(r.customer_reason)+'</p>'+(r.review_reason?'<p>অ্যাডমিনের নোট: '+esc(r.review_reason)+'</p>':'')+'<p class="small">'+esc(new Date(r.created_at).toLocaleString('bn-BD'))+'</p></article>').join('');}
@@ -477,14 +466,17 @@ document.addEventListener('click',async e=>{
 
  if(b.id==='requestRefundBtn'){
   if(!REFUND_REQUESTS_ENABLED){say('refundMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund request বন্ধ আছে।');return;}
-  const paymentId=$('refundPaymentSelect').value;
+  const selected=$('refundItemSelect').selectedOptions[0];
+  const orderItemId=$('refundItemSelect').value;
+  const paymentId=selected?.dataset.payment||'';
   const amount=Number($('refundAmount').value);
   const reason=$('refundReason').value.trim();
-  const max=Number($('refundPaymentSelect').selectedOptions[0]?.dataset.remaining||0);
-  if(!paymentId||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)>max){say('refundMsg','সঠিক পেমেন্ট নির্বাচন করে অবশিষ্ট সীমার মধ্যে Refund amount লিখুন।');return;}
+  const max=Number(selected?.dataset.remaining||0);
+  const amountMinor=Math.round(amount*100);
+  if(!orderItemId||!paymentId||!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(amountMinor)||amountMinor>max){say('refundMsg','একটি পণ্য নির্বাচন করে তার অবশিষ্ট সীমার মধ্যে Refund amount লিখুন।');return;}
   if(reason.length<5||reason.length>500){say('refundMsg','Refund-এর কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
-  const {data,error}=await db.rpc('request_order_refund',{p_payment_record_id:paymentId,p_amount_minor:Math.round(amount*100),p_reason:reason});
-  say('refundMsg',error?'রিফান্ড অনুরোধ জমা হয়নি: '+error.message:'রিফান্ড অনুরোধ জমা হয়েছে। Admin পর্যালোচনা করবেন; এটি টাকা ফেরত পাঠানো নয়।');
+  const {data,error}=await db.rpc('request_order_refund_items',{p_payment_record_id:paymentId,p_allocations:[{order_item_id:orderItemId,amount_minor:amountMinor}],p_reason:reason});
+  say('refundMsg',error?'রিফান্ড অনুরোধ জমা হয়নি: '+error.message:'এই পণ্যের রিফান্ড অনুরোধ জমা হয়েছে। Admin পর্যালোচনা করবেন; এটি টাকা ফেরত পাঠানো নয়।');
   if(!error){$('refundAmount').value='';$('refundReason').value='';await loadAccountActivity();}
   return;
  }
