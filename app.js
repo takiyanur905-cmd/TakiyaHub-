@@ -307,7 +307,10 @@ async function applySeller(){
  }
  pendingSellerApplicationId=null;pendingSellerApplicationOwnerId=null;
  $('sellerPrimaryDoc').value='';if($('sellerExtraDocs'))$('sellerExtraDocs').value='';
- say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন।':'async function submitProduct(){
+ say('sellerMsg','ব্যবসায়িক কাগজপত্রসহ আবেদন জমা হয়েছে। Admin যাচাই করে সিদ্ধান্ত দেবেন।'+(extraFailures?' অতিরিক্ত '+extraFailures+'টি ফাইল যুক্ত হয়নি; একই আবেদনে আবার চেষ্টা করুন.':''));
+ await loadAccountActivity();
+}
+async function submitProduct(){
  if(productSubmissionInFlight){say('productMsg','আগের পণ্য জমার অনুরোধ চলছে। অনুগ্রহ করে অপেক্ষা করুন।');return;}
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
  const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),priceInput=$('productPrice').value.trim(),price=Number(priceInput),deliveryType=$('deliveryType').value;
