@@ -6,6 +6,7 @@ const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
 let productSubmissionInFlight=false;
 let sellerApplicationInFlight=false;
+let accountDeletionInFlight=false;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -413,7 +414,7 @@ async function loadAdminLifecycleRequests(){
   .select('id,user_id,request_type,status,reason,admin_note,scheduled_for,requested_at,reviewed_by,reviewed_at,completed_at')
   .order('requested_at',{ascending:false}).limit(100);
  if(error){host.textContent='অ্যাকাউন্ট অনুরোধ লোড হয়নি: '+error.message;return;}
- host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.admin_note?'<p>Admin সিদ্ধান্ত: '+esc(x.admin_note)+'</p>':'')+(x.reviewed_at?'<p>পর্যালোচনার সময়: '+esc(new Date(x.reviewed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.reviewed_by?'<p>পর্যালোচক ID: '+esc(x.reviewed_by)+'</p>':'')+(x.completed_at?'<p>সম্পন্নের সময়: '+esc(new Date(x.completed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&x.status==='approved'?'<button class="btn" data-process-account-deletion="'+x.id+'">নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান</button>':(x.status==='processing'?'<p class="small">মুছে ফেলার কাজ চলমান; ব্যর্থ হলে একই অনুরোধ পুনরায় চালানো যাবে।</p>':'')))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
+ host.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="tile"><b>'+esc(({reactivation:'পুনরায় চালুর অনুরোধ',deletion:'স্থায়ী মুছে ফেলার অনুরোধ',admin_status_change:'Admin অবস্থা পরিবর্তনের ইতিহাস'})[x.request_type]||x.request_type)+'</b><p>User ID: '+esc(x.user_id)+'</p><p>'+esc(x.reason)+'</p><p>অবস্থা: '+esc(x.status)+(x.scheduled_for?' · নির্ধারিত: '+esc(new Date(x.scheduled_for).toLocaleString('bn-BD')):'')+'</p>'+(x.admin_note?'<p>Admin সিদ্ধান্ত: '+esc(x.admin_note)+'</p>':'')+(x.reviewed_at?'<p>পর্যালোচনার সময়: '+esc(new Date(x.reviewed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.reviewed_by?'<p>পর্যালোচক ID: '+esc(x.reviewed_by)+'</p>':'')+(x.completed_at?'<p>সম্পন্নের সময়: '+esc(new Date(x.completed_at).toLocaleString('bn-BD'))+'</p>':'')+(x.status==='requested'?'<label class="field">Admin সিদ্ধান্তের কারণ<input id="lifecycle-review-reason-'+x.id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><div class="row"><button class="btn primary" data-lifecycle-review="'+x.id+'" data-decision="approve">অনুমোদন</button><button class="btn" data-lifecycle-review="'+x.id+'" data-decision="reject">প্রত্যাখ্যান</button></div>':(x.request_type==='deletion'&&['approved','processing'].includes(x.status)?'<button class="btn" data-process-account-deletion="'+x.id+'">'+(x.status==='processing'?'মুছে ফেলার প্রক্রিয়া আবার চালান':'নির্ধারিত সময় হলে মুছে ফেলার প্রক্রিয়া চালান')+'</button>':''))+'</article>').join(''):'কোনো অপেক্ষমাণ অ্যাকাউন্ট অনুরোধ নেই।';
 }
 async function loadQueues(){
  const a=await db.from('seller_applications').select('id,user_id,legal_name,shop_name,description,contact_phone,business_identifier_type,business_identifier_number,created_at').eq('status','pending').order('created_at');
@@ -493,10 +494,20 @@ document.addEventListener('click',async e=>{
   await loadAdminLifecycleRequests();return;
  }
  if(b.dataset.processAccountDeletion){
+  if(accountDeletionInFlight)return;
   if(!confirm('এই অ্যাকাউন্টের বাধ্যবাধকতা আবার যাচাই করে ব্যক্তিগত তথ্য মুছে ফেলার প্রক্রিয়া চালাবেন?'))return;
-  const {data,error}=await db.functions.invoke('process-account-deletion',{body:{requestId:b.dataset.processAccountDeletion}});
-  say('adminMsg',error?'মুছে ফেলার প্রক্রিয়া সম্পন্ন হয়নি: '+error.message:(data?.success?'অ্যাকাউন্টের Auth soft-delete ও anonymization সম্পন্ন হয়েছে।':'মুছে ফেলার ফলাফল যাচাই করুন।'));
-  await loadAdminLifecycleRequests();return;
+  accountDeletionInFlight=true;b.disabled=true;
+  try{
+   const {data,error}=await db.functions.invoke('process-account-deletion',{body:{requestId:b.dataset.processAccountDeletion}});
+   say('adminMsg',error?'মুছে ফেলার প্রক্রিয়া সম্পন্ন হয়নি: '+error.message:(data?.success?'অ্যাকাউন্টের Auth soft-delete ও anonymization সম্পন্ন হয়েছে।':'মুছে ফেলার ফলাফল যাচাই করুন।'));
+   await loadAdminLifecycleRequests();
+  }catch(error){
+   say('adminMsg','মুছে ফেলার প্রক্রিয়া সম্পন্ন হয়নি: '+(error?.message||'অজানা নেটওয়ার্ক/সার্ভার সমস্যা')+'। একই অনুরোধ আবার চেষ্টা করুন।');
+  }finally{
+   accountDeletionInFlight=false;
+   b.disabled=false;
+  }
+  return;
  }
 
  if(b.id==='requestRefundBtn'){
