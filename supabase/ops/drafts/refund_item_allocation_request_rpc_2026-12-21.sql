@@ -309,8 +309,8 @@ begin
      and oi.line_total_minor>coalesce(reserved.amount_minor,0)
      and (
        oi.delivery_type_snapshot<>'digital_file'
-       or now()<=(o.created_at at time zone 'Asia/Dhaka')::date::timestamp
-             at time zone 'Asia/Dhaka' + interval '7 days'
+       or (now() at time zone 'Asia/Dhaka')
+          <= (o.created_at at time zone 'Asia/Dhaka') + interval '7 days'
      )
    order by o.created_at desc,oi.id;
 end;
