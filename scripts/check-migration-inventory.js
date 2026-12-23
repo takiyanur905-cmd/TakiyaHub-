@@ -29,7 +29,8 @@ const expected = new Set([
   '20261223031409_revoke_service_role_from_internal_refund_helper.sql',
   '20261223044730_fix_public_catalog_profile_rls.sql',
   '20261223045725_restrict_profile_updates_to_self.sql',
-  '20261223045817_admin_workflow_rpc_only_guards.sql'
+  '20261223045817_admin_workflow_rpc_only_guards.sql',
+  '20261223045856_fail_closed_digital_delivery_and_payout_settlement.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
@@ -51,4 +52,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed twenty-eight-file allowlist.');
+console.log('Migration inventory matches the reviewed twenty-nine-file allowlist.');
