@@ -273,7 +273,7 @@ async function applySeller(){
  const extraBytes=extraFiles.reduce((sum,item)=>sum+item.size,0);
  if(legalName.length<3||shopName.length<2||sellerDescription.length<20||contactPhone.length<7||identifierNumber.length<3){say('sellerMsg','আইনগত নাম, দোকানের নাম, কমপক্ষে ২০ অক্ষরের বিবরণ, সঠিক ফোন ও পরিচয়পত্র নম্বর দিন।');return;}
  if(extraFiles.length>5||extraBytes>52428800||extraFiles.some(item=>!allowed.includes(item.type)||item.size<1||item.size>10485760)){say('sellerMsg','সর্বোচ্চ ৫টি অতিরিক্ত PDF/JPG/PNG ফাইল দিন; প্রতিটি ১০ MB এবং মোট ৫০ MB-এর মধ্যে হতে হবে।');return;}
- let applicationId=pendingSellerApplicationId;
+ let applicationId=pendingSellerApplicationOwnerId===user.id?pendingSellerApplicationId:null;
  if(!applicationId){
   const existing=await db.from('seller_applications').select('id,business_identifier_type').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(existing.error){say('sellerMsg','আগের আবেদন যাচাই করা যায়নি: '+existing.error.message);return;}
@@ -315,7 +315,7 @@ async function submitProduct(){
  if(deliveryType==='digital_file'){say('productMsg','ডিজিটাল ফাইল পণ্য জমা আপাতত বন্ধ। ফাইল আপলোড ও ডেলিভারি নিরাপত্তা পরীক্ষা শেষ হলে চালু হবে।');return;}
  if(deliveryType!=='service'){say('productMsg','এই মুহূর্তে শুধু সেবা ধরনের পণ্য জমা দেওয়া যাবে।');return;}
  const description=$('productDescription').value.trim(),category=$('productCategory').value.trim(),priceMinor=Math.round(price*100);
- if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!priceInput||!priceInput||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম ৩–১৬০, ক্যাটাগরি ২–১০০, সংক্ষিপ্ত বিবরণ ১০–৫০০ এবং বিস্তারিত ২০–১০,০০০ অক্ষরের মধ্যে দিন; মূল্যও সঠিক হতে হবে।');return;}
+ if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!priceInput||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম ৩–১৬০, ক্যাটাগরি ২–১০০, সংক্ষিপ্ত বিবরণ ১০–৫০০ এবং বিস্তারিত ২০–১০,০০০ অক্ষরের মধ্যে দিন; মূল্যও সঠিক হতে হবে।');return;}
  const payload={seller_id:user.id,title,slug:slug(title),summary,description,category,price_minor:priceMinor,delivery_type:deliveryType,status:'pending_review'};
  const {error}=await db.from('products').insert(payload);say('productMsg',error?'পণ্য জমা হয়নি: '+error.message:'পণ্য পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');if(!error)await loadAccountActivity();
 }
