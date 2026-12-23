@@ -315,6 +315,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/database_access_hardening_runtime.sql
+      - name: Apply atomic account deletion worker lease migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223082000_account_deletion_worker_atomic_lease.sql
+      - name: Run account deletion worker atomic lease runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_atomic_lease_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
