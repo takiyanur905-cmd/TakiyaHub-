@@ -501,7 +501,7 @@ begin
   if v_actor is null or not public.is_admin() then
     raise exception 'Active administrator permission required';
   end if;
-  if p_attempt_id is null
+  if p_attempt_id is null or p_resolution is null
      or p_resolution not in ('not_captured','externally_refunded')
      or length(trim(coalesce(p_reason,''))) not between 5 and 500
      or (p_resolution='externally_refunded'
