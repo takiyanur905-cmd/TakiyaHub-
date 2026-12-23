@@ -7,6 +7,12 @@ declare
   v_item_a uuid;
   v_item_b uuid;
   v_refund uuid;
+  v_refund_a uuid;
+  v_refund_b uuid;
+  v_tx uuid;
+  v_seller_a uuid;
+  v_seller_b uuid;
+  v_amount bigint;
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
@@ -44,6 +50,7 @@ begin
   v_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_a,'amount_minor',2500)),
     'First product partial refund');
+  v_refund_a:=v_refund;
   select sum(amount_minor)::bigint into v_total
     from public.refund_request_items where refund_request_id=v_refund;
   if v_total<>2500 or
@@ -60,9 +67,47 @@ begin
       v_delta_seller,v_delta_minor;
   end if;
 
+  -- Admin A approves; the same administrator must not complete their own refund.
+  set role authenticated;
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+  perform public.admin_review_order_refund(v_refund_a,'approved','Approve first seller item refund');
+  reset role;
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+  begin
+    perform public.admin_complete_order_refund(v_refund_a,'provider-refund-a','https://proof.example/refund-a','Same admin must be rejected');
+    raise exception 'Same finance administrator unexpectedly completed the refund';
+  exception when others then
+    if sqlerrm='Same finance administrator unexpectedly completed the refund' then raise; end if;
+    if sqlerrm not like '%maker-checker%' then raise; end if;
+  end;
+  -- Admin B completes after separate external-refund evidence is supplied.
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+  perform public.admin_complete_order_refund(v_refund_a,'provider-refund-a','https://proof.example/refund-a','External refund evidence checked by second admin');
+
+  select id into v_tx from public.ledger_transactions
+   where reference_type='order_refund' and reference_id=v_refund_a;
+  select seller_id into v_seller_a from public.order_items where id=v_item_a;
+  if v_tx is null or not public.ledger_transaction_is_balanced(v_tx)
+     or (select coalesce(sum(le.debit_minor),0) from public.ledger_entries le
+         join public.ledger_accounts la on la.id=le.account_id
+         where le.transaction_id=v_tx and la.seller_id=v_seller_a)<>2500
+     or exists(select 1 from public.ledger_entries le
+         join public.ledger_accounts la on la.id=le.account_id
+         where le.transaction_id=v_tx and la.seller_id is not null and la.seller_id<>v_seller_a)
+     or (select amount_minor from public.refund_seller_adjustments
+         where refund_request_id=v_refund_a and seller_id=v_seller_a)<>2500 then
+    raise exception 'First refund journal did not debit only Seller A by the item-level NET amount';
+  end if;
+  if (select status from public.refund_requests where id=v_refund_a)<>'completed'
+     or (select status from public.payment_records where id=v_payment)<>'partially_refunded' then
+    raise exception 'First item refund did not atomically update refund/payment state';
+  end if;
+
   v_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)),
     'Second product partial refund');
+  v_refund_b:=v_refund;
   select sum(amount_minor)::bigint into v_total
     from public.refund_request_items where refund_request_id=v_refund;
   if v_total<>2500 or
@@ -79,6 +124,33 @@ begin
      or v_delta_minor<>2500 then
     raise exception 'Second product Seller NET ledger attribution leaked across sellers: seller %, delta %',
       v_delta_seller,v_delta_minor;
+  end if;
+
+  -- Reverse the maker-checker direction for the second seller's product.
+  set role authenticated;
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+  perform public.admin_review_order_refund(v_refund_b,'approved','Approve second seller item refund');
+  reset role;
+  perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+  perform public.admin_complete_order_refund(v_refund_b,'provider-refund-b','https://proof.example/refund-b','External refund evidence checked by second admin');
+
+  select id into v_tx from public.ledger_transactions
+   where reference_type='order_refund' and reference_id=v_refund_b;
+  select seller_id into v_seller_b from public.order_items where id=v_item_b;
+  if v_tx is null or not public.ledger_transaction_is_balanced(v_tx)
+     or (select coalesce(sum(le.debit_minor),0) from public.ledger_entries le
+         join public.ledger_accounts la on la.id=le.account_id
+         where le.transaction_id=v_tx and la.seller_id=v_seller_b)<>2500
+     or exists(select 1 from public.ledger_entries le
+         join public.ledger_accounts la on la.id=le.account_id
+         where le.transaction_id=v_tx and la.seller_id is not null and la.seller_id<>v_seller_b)
+     or (select amount_minor from public.refund_seller_adjustments
+         where refund_request_id=v_refund_b and seller_id=v_seller_b)<>2500 then
+    raise exception 'Second refund journal did not debit only Seller B by the item-level NET amount';
+  end if;
+  if v_seller_a=v_seller_b then
+    raise exception 'Seller regression fixture must represent two different sellers';
   end if;
 
   if exists(select 1 from public.refund_request_items rri
