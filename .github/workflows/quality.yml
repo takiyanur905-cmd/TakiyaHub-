@@ -353,8 +353,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
-      - name: Run concurrent settlement race on full migration schema
-        run: bash scripts/test-payout-concurrency.sh
+      - name: Verify concurrent settlement remains fail-closed on full migration schema
+        run: bash scripts/test-payout-fail-closed-concurrency.sh
       - name: Apply database access hardening draft to disposable schema
         env:
           PGPASSWORD: postgres
