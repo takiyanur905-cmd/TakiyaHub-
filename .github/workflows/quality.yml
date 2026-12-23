@@ -231,14 +231,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_payment_earning_runtime.sql
-      - name: Run direct seller product submission INSERT/RLS regressions
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_submission_direct_insert_runtime.sql
       - name: Run Main-schema adversarial JWT/RLS/RPC runtime tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/main_schema_core_rls_rpc_runtime.sql
+      - name: Run direct seller product submission INSERT/RLS regressions
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_submission_direct_insert_runtime.sql
       - name: Run two-session profile-state concurrency regressions
         run: bash scripts/test-profile-state-concurrency.sh
       - name: Run account lifecycle RLS and workflow runtime tests
@@ -269,6 +269,24 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223031409_revoke_service_role_from_internal_refund_helper.sql
+      - name: Apply final catalog and profile RLS hardening migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223044730_fix_public_catalog_profile_rls.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223045725_restrict_profile_updates_to_self.sql
+      - name: Apply Admin RPC-only and fail-closed release migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223045817_admin_workflow_rpc_only_guards.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223045856_fail_closed_digital_delivery_and_payout_settlement.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223045958_revoke_service_role_from_user_lifecycle_rpcs.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223052003_consolidate_account_lifecycle_insert_policy.sql
+      - name: Re-run account lifecycle authorization after final RPC hardening
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_lifecycle_runtime.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
