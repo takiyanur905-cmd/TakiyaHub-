@@ -251,7 +251,7 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $ begin
+do $$ begin
   -- Exercise the public buyer-facing entitlement RPC only. The lower-level
   -- can_read_digital_product_file helper is intentionally not executable by
   -- browser roles after internal-helper ACL hardening.
@@ -274,7 +274,7 @@ update public.profiles set is_active=false,updated_at=now()
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','81000000-0000-0000-0000-000000000001',true);
-do $ begin
+do $$ begin
   -- The public entitlement RPC must deny inactive customers; do not call the
   -- revoked internal helper directly from this authenticated-role test.
   begin
