@@ -338,8 +338,8 @@ end $$;
 reset role;
 
 -- Mixed cart: one downloaded digital item plus one undelivered service item.
--- The current release draft must reject it rather than allocate refund value to
--- an ineligible line until item-level refund allocation is implemented.
+-- Each product must be refunded independently; the digital and service lines
+-- receive separate eligibility decisions and separate refund requests.
 insert into public.orders(
  id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor
 ) values(
@@ -397,7 +397,7 @@ begin
   raise exception 'One refund request containing two products unexpectedly succeeded';
  exception when others then
   if sqlerrm='One refund request containing two products unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+  if sqlerrm not like '%exactly one order item%' then raise; end if;
  end;
 end $single_item_request$;
 select public.request_order_refund_items(
