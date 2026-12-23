@@ -20,13 +20,16 @@ declare
     to_regprocedure('public.is_admin()'),
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
-    to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
-    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
+    to_regprocedure('public.review_seller_application(uuid,boolean,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
-    to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
-    to_regprocedure('public.order_item_has_settled_refund(uuid)')
+    to_regprocedure('public.capture_order_status_change()'),
+    to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.handle_new_user()'),
+    to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
+    to_regprocedure('public.order_item_has_settled_refund(uuid)'),
+    to_regprocedure('public.process_account_lifecycle_request()'),
+    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   actual_count integer;
   bad record;
