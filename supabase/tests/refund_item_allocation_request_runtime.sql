@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Disposable PostgreSQL runtime coverage for item-level refund request RPC.
--- Fixture order/payment is created by full_schema_payment_earning_runtime.sql.
+-- The test creates an isolated order/payment using canonical seller products.
 do $$
 declare
   v_payment uuid;
