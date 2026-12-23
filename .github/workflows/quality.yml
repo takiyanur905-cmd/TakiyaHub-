@@ -245,6 +245,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223005002_harden_public_function_default_privileges.sql
+      - name: Remove direct service-role execution from internal refund helper
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025750_revoke_service_role_from_internal_refund_helper.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
