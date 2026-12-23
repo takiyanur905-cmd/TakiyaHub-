@@ -23,16 +23,16 @@ const releaseGateRequiresMakerChecker = requiredConstraints.slice(0, 3)
   .every(name => releaseGate.includes(name));
 
 const matches = [...activeSql.matchAll(
-  /create\\s+or\\s+replace\\s+function\\s+public\\.admin_review_seller_payout\\s*\\([\\s\\S]*?\\)\\s*returns[\\s\\S]*?\\$function\\$([\\s\\S]*?)\\$function\\$/gi
+  /create\s+or\s+replace\s+function\s+public\.admin_review_seller_payout\s*\([\s\S]*?\)\s*returns[\s\S]*?\$function\$([\s\S]*?)\$function\$/gi
 )];
 const functionBody = matches.length ? matches.at(-1)[1] : '';
-const approvalActor = /approved_by\\s*=\\s*v_actor/i.test(functionBody);
-const rejectionReason = /length\\(trim\\(p_admin_note\\)\\)\\s*<\\s*5/i.test(functionBody);
+const approvalActor = /approved_by\s*=\s*v_actor/i.test(functionBody);
+const rejectionReason = /length\(trim\(p_admin_note\)\)\s*<\s*5/i.test(functionBody);
 const settlementDisabled =
-  /if\\s+p_action\\s*=\\s*'mark_paid'\\s+then\\s+raise\\s+exception\\s+'Payout settlement is disabled pending the independent Release Gate'/i.test(functionBody);
+  /if\s+p_action\s*=\s*'mark_paid'\s+then\s+raise\s+exception\s+'Payout settlement is disabled pending the independent Release Gate'/i.test(functionBody);
 const settlementEnabledGuards = [
-  /approved_by\\s*(?:<>|!=)\\s*(?:auth\\.uid\\(\\)|v_actor)/i.test(functionBody),
-  /paid_by\\s*=\\s*(?:auth\\.uid\\(\\)|v_actor)/i.test(functionBody)
+  /approved_by\s*(?:<>|!=)\s*(?:auth\.uid\(\)|v_actor)/i.test(functionBody),
+  /paid_by\s*=\s*(?:auth\.uid\(\)|v_actor)/i.test(functionBody)
 ];
 
 const errors = [];
@@ -45,7 +45,7 @@ if (!rejectionReason) errors.push('Rejection must require a reason of at least f
 if (functionBody && !settlementDisabled && !settlementEnabledGuards.every(Boolean)) {
   errors.push('Settlement is not explicitly disabled and lacks distinct-actor / paid_by attribution guards.');
 }
-if (functionBody && settlementDisabled && /update\\s+public\\.seller_payout_requests[\\s\\S]{0,500}status\\s*=\\s*'paid'/i.test(functionBody)) {
+if (functionBody && settlementDisabled && /update\s+public\.seller_payout_requests[\s\S]{0,500}status\s*=\s*'paid'/i.test(functionBody)) {
   errors.push('Disabled settlement function unexpectedly contains a paid-state update.');
 }
 
