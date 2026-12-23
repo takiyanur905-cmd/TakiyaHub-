@@ -229,6 +229,8 @@ end $$;
 -- A separate active customer is used to prove cross-customer isolation.
 insert into auth.users(id,raw_user_meta_data)
 values('21000000-0000-0000-0000-000000000009','{"display_name":"Other Timeline Customer"}');
+update public.profiles set role='customer'::public.account_role,is_active=true
+ where id='21000000-0000-0000-0000-000000000009';
 
 -- Customer timeline exposes only the authenticated customer's own order events.
 set role authenticated;
