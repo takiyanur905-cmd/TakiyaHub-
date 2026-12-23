@@ -46,8 +46,11 @@ begin
 
   select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
     into v_definition;
-  if position('Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released' in v_definition)=0 then
-    raise exception 'Refund completion RPC is missing the unconditional hard-disable';
+  if position('different administrator must confirm refund completion' in v_definition)=0
+     or position('calculate_refund_item_seller_net_deltas(v_refund.id)' in v_definition)=0
+     or position('ledger_transaction_is_balanced(v_refund_tx)' in v_definition)=0
+     or position('Refund completion is disabled until item-level Seller NET reversal' in v_definition)>0 then
+    raise exception 'Refund completion logic must include maker-checker, item Seller NET calculation and balanced-ledger verification without an unconditional stub';
   end if;
 
   select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
@@ -97,25 +100,7 @@ begin
   end if;
 end $dhaka_deadline$;
 
--- ACLs above intentionally deny every application role, including authenticated
--- admins. Invoke as the migration/test owner while preserving an authenticated
--- admin JWT claim to exercise the function's unconditional internal hard-disable.
-reset role;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
-do $$
-begin
-  begin
-    perform public.admin_complete_order_refund(
-      '00000000-0000-0000-0000-000000000001',null,null,null
-    );
-    raise exception 'Refund completion unexpectedly succeeded while disabled';
-  exception when others then
-    if sqlerrm='Refund completion unexpectedly succeeded while disabled' then raise; end if;
-    if sqlerrm not like '%Refund completion is disabled until item-level Seller NET reversal, maker-checker, and provider execution are independently released%' then
-      raise;
-    end if;
-  end;
-end $$;
-
-select 'combined delivery/refund fail-closed runtime checks passed' as result;
+-- The item-level runtime test exercises the full maker-checker completion
+-- transaction with two admins and real disposable ledger fixtures. This release
+-- guard verifies the function is implemented but remains ungranted to app roles.
+select 'combined delivery/refund completion logic present; API execution remains ungranted' as result;
