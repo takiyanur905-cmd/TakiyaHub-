@@ -55,7 +55,13 @@ async function main() {
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
 
       await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'networkidle' });
+
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
+      await page.locator('.hero a[href="./products.html"]').click();
+      await page.waitForURL('**/products.html');
+      await page.locator('#market').waitFor({state:'visible'});
+      await page.locator('header a.logo[href="./index.html"]').click();
+      await page.waitForURL('**/index.html');
       if (await page.locator('#market').isVisible()) failures.push(viewport.name + ' home route should not render the product workspace');
       for (const route of ['products.html', 'seller.html', 'account.html', 'help.html']) {
         if (await page.locator(`header nav a[href="./${route}"]`).count() !== 1) failures.push(viewport.name + ' navigation link missing: ' + route);
