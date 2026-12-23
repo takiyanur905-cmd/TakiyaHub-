@@ -107,9 +107,9 @@ async function storage(method, role, productId, filename, expected) {
   const response = await fetch(url, {
     method,
     headers: headers(anonKey, token, {
-      ...(method === 'POST' ? { 'Content-Type': 'application/pdf', 'x-upsert': 'false' } : {})
+      ...(method === 'POST' || method === 'PUT' ? { 'Content-Type': 'application/pdf', 'x-upsert': method === 'PUT' ? 'true' : 'false' } : {})
     }),
-    body: method === 'POST' ? bytes : undefined
+    body: method === 'POST' || method === 'PUT' ? bytes : undefined
   });
   const body = await response.text();
   if (!expected.includes(response.status)) {
@@ -165,6 +165,19 @@ try {
   });
   await check('Seller A cannot upload into Seller B folder', async () => {
     await storage('POST', 'seller-a', products['seller-b'], 'forged.pdf', [400, 401, 403]);
+  });
+  await check('Seller B uploads to own private product folder', async () => {
+    await storage('POST', 'seller-b', products['seller-b'], 'fixture.pdf', [200]);
+    objects.push({ bucket: 'takiya-product-files', path: pathB });
+  });
+  await check('Seller A cannot download Seller B object', async () => {
+    await storage('GET', 'seller-a', products['seller-b'], 'fixture.pdf', [400, 401, 403, 404]);
+  });
+  await check('Seller B cannot overwrite Seller A object', async () => {
+    await storage('PUT', 'seller-b', products['seller-a'], 'fixture.pdf', [400, 401, 403, 404]);
+  });
+  await check('Seller B cannot delete Seller A object', async () => {
+    await storage('DELETE', 'seller-b', products['seller-a'], 'fixture.pdf', [400, 401, 403, 404]);
   });
   await check('Seller B cannot download Seller A object', async () => {
     await storage('GET', 'seller-b', products['seller-a'], 'fixture.pdf', [400, 401, 403, 404]);
