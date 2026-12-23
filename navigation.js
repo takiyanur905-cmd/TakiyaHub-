@@ -23,7 +23,6 @@ function navigate(route,replace){
   document.querySelectorAll('[data-route-page]').forEach(el=>{
    const active=el.dataset.routePage===route;
    el.classList.toggle('is-active',active);
-   if(el.id==='adminPanel'&&!active)el.classList.add('hidden');
   });
   current=route;
  }
