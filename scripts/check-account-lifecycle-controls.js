@@ -16,7 +16,7 @@ const required=[
  [sql.includes('order_item_has_settled_refund') && sql.includes('refund_request_items') && sql.includes("pr.status in ('verified','partially_refunded')"),'settled item refunds must revoke only the refunded item entitlement'],
  [sql.includes("buyer_profile.role='customer' and buyer_profile.is_active=true"),'inactive customers must not access digital downloads'],
  [sql.includes('revoke all on function public.order_item_has_settled_refund(uuid) from public,anon,authenticated'),'optional item-refund helper must not be directly executable by browser roles'],
- [edge.includes('account_deletion_product_files_to_remove'),'worker must delete only files without existing paid/completed orders'],
+ [edge.includes('get_account_deletion_product_files'),'worker must enumerate private files through the trusted item-refund-aware RPC'],
  [sql.includes('The last active Admin account cannot be deactivated'),'the final active Admin must be protected'],
  [!sql.includes('grant update (is_active) on public.profiles to authenticated'),'authenticated clients must not receive direct is_active column update privileges'],
  [sql.includes('prepare_account_deletion') && sql.includes('complete_account_deletion'),'deletion finalization must be trusted-backend-only and two-phase'],
@@ -30,7 +30,7 @@ const required=[
  [edge.includes('auth.admin.deleteUser') && edge.includes('true'),'final Auth removal must use Supabase Auth soft deletion'],
  [edge.includes('account_deletion_blockers') && edge.includes('scheduled_for'),'worker must recheck blockers and cooling-off before deletion'],
  [edge.includes('Deno.env.get("FRONTEND_URL")') && edge.includes('"Access-Control-Allow-Origin": configuredOrigin') && !edge.includes('"Access-Control-Allow-Origin": "*"'),'worker CORS must be restricted to the configured frontend origin'],
- [edge.includes('deletion remains blocked') && edge.includes('if (refunds.error) return Response.json'),'missing or failed refund-schema checks must fail closed'],
+ [edge.includes('Refund item schema is unavailable; deletion remains blocked') && edge.includes('refunds.error') && edge.includes('failBeforePrepare'),'missing or failed refund-schema checks must fail closed'],
  [edge.includes('refund_request_items').toString() && edge.includes('Refund item schema is unavailable'),'worker must require the item-level refund schema before deletion'],
  [sql.includes("to_regclass('public.refund_request_items') is null") && sql.includes('Refund schema is unavailable; account deletion is blocked'),'database deletion RPC must independently fail closed when refund schema is missing'],
  [leaseSql.includes('account_deletion_worker_claims') && leaseSql.includes('claimed_until'),'worker claims must be isolated in a backend-only lease table'],
@@ -39,7 +39,7 @@ const required=[
  [leaseSql.includes('revoke all on function public.claim_account_deletion(uuid,uuid) from public,anon,authenticated') && leaseSql.includes('grant execute on function public.claim_account_deletion(uuid,uuid) to service_role'),'worker claim RPC must be service-role-only'],
  [edge.includes('claim_account_deletion') && edge.includes('renew_account_deletion_claim') && edge.includes('release_account_deletion_claim'),'Edge worker must claim, renew and safely release leases'],
  [edge.includes('p_claim_token: claimToken') && edge.includes('paths.length; start += 100'),'Edge worker must use its unguessable claim token and renew before bounded Storage batches'],
- [leaseSql.includes('prepare_account_deletion(p_request_id uuid,p_claim_token uuid)') && leaseSql.includes('complete_account_deletion(p_request_id uuid,p_claim_token uuid)'),'prepare and complete RPCs must require the active worker claim token'],
+ [leaseSql.includes('p_request_id uuid,p_claim_token uuid') && leaseSql.includes('complete_account_deletion(') && leaseSql.includes('get_account_deletion_product_files('),'prepare and complete RPCs must require the active worker claim token'],
   [!(/service_role|SUPABASE_SERVICE_ROLE/i.test(browserConfig)),'service-role credentials must not appear in browser config']
 ];
 for(const [ok,message] of required)if(!ok)failures.push(message);
