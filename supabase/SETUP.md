@@ -44,7 +44,7 @@ The product file delivery flow remains fail-closed. Before enabling it, verify p
 
 ## Remaining release gates
 
-- Reconcile the live migration-history version discrepancy against the authoritative deployment record; do not guess or rewrite history.
+- Migration history filename/version discrepancy was reconciled by PR #85; the 17-index migration is now registered as version `20261223101736`.
 - Hosted Auth lifecycle, email confirmation/recovery, email-change confirmation, and role isolation tested with controlled synthetic accounts.
 - Private Storage API and byte-signature validation tested end-to-end.
 - Deployed desktop/mobile browser journeys tested in clean browsers.
@@ -55,13 +55,13 @@ The product file delivery flow remains fail-closed. Before enabling it, verify p
 This document is a live release status reference. It does not authorize enabling real funds, provider connections, refund completion, payout transfers, or digital-file delivery.
 
 
-## Reviewed 17-index rollout plan (2026-12-23)
+## 17-index foreign-key performance remediation (2026-12-23)
 
-**Status: migration prepared on a review branch; NOT merged and NOT applied to hosted Supabase.** The live preflight confirmed all 17 target columns are actual foreign-key columns and no valid ready B-tree index currently has the same leading column. Current table sizes are small (16–80 kB each), but production index creation will still use `CONCURRENTLY` to avoid blocking ordinary writes.
+**Status: APPLIED AND VERIFIED on the hosted TakiyaHub Supabase project** (`sgtxegownblxckdxlmbs`). PR #87 added the reviewed migration and test; PR #88 added the Supabase CLI non-transaction directive. Both PRs are merged and their current-head CI passed.
+
+The migration `20261223101736_add_admin_fk_indexes_concurrently.sql` created exactly 17 indexes with sequential `CREATE INDEX CONCURRENTLY` statements. Each index was individually verified against its intended public table and leading column, with `pg_index.indisvalid = true` and `indisready = true`. Migration version `20261223101736` is present in `supabase_migrations.schema_migrations` and returned by the Supabase migration list.
 
 ### Scope
-
-The migration `20261223101736_add_admin_fk_indexes_concurrently.sql` adds exactly these 17 indexes:
 
 | Table | Column(s) |
 | --- | --- |
@@ -76,32 +76,20 @@ The migration `20261223101736_add_admin_fk_indexes_concurrently.sql` adds exactl
 | `seller_payout_events` | `actor_id`, `approved_by`, `paid_by`, `seller_id` |
 | `seller_payout_requests` | `approved_by`, `paid_by`, `rejected_by`, `reviewed_by` |
 
-No table data, rows, RLS policies, grants, RPCs, payment settings, or payout settings are changed.
+No table rows, RLS policies, grants, RPCs, payment settings, or payout settings were changed.
 
-### Pre-deployment checks
+### Post-deployment checks
 
-1. Confirm the canonical project is `sgtxegownblxckdxlmbs` and is healthy.
-2. Take/confirm a recent recoverable database backup and record its timestamp.
-3. Confirm migration history is still reconciled: live version `20261223052003` maps to the repository file of the same version (the PR #85 correction).
-4. Re-run the catalog preflight: each target is a foreign key; no valid/ready index already covers the target as its leading key; inspect `pg_index.indisvalid` and `indisready` for any same-name remnants.
-5. Merge the reviewed migration PR only after its current-head CI passes.
+- All 17 indexes exist on their expected table and leading column.
+- All 17 report `indisvalid = true` and `indisready = true`.
+- Supabase Performance Advisor no longer reports the missing foreign-key index warnings; the remaining returned findings are informational unused-index notices (expected immediately after creating new indexes).
+- Main Quality CI, including full-schema PostgreSQL Release Gate and browser smoke, passed after the migration directive was merged.
+- GitHub Pages deployment for the resulting main commit succeeded.
 
-### Production application
+### Backup and rollback note
 
-Use a current Supabase CLI, linked explicitly to the canonical project. Do not run this file through the Supabase GitHub SQL integration or wrap it in a transaction: `CREATE INDEX CONCURRENTLY` cannot run inside a transaction block. Apply with the CLI migration workflow (for example, `supabase db push --remote`) after checking `supabase migration list --remote` and confirming that only the reviewed new migration is pending. The CLI must recognize and execute the concurrent-index statements outside a transaction. Never use `apply_migration` for this file.
+The project is on the Free plan, which does not provide automatic daily backups. No manual logical backup was created during this operation because a database dump/CLI export was not available in the connected execution environment. This migration only adds indexes and does not modify table rows; each added index can be rolled back independently with `DROP INDEX CONCURRENTLY IF EXISTS public.<index_name>`, outside a transaction. A manual encrypted off-site backup and restore drill remain a separate production-readiness requirement.
 
-Run the migration in a low-traffic window, sequentially (one index build at a time). The file sets a 5-second lock timeout so it fails rather than waiting indefinitely for conflicting locks. Monitor database CPU, I/O, connections, and application latency throughout. Stop if latency or resource pressure becomes material.
+### Future execution guidance
 
-### Post-deployment verification
-
-- Confirm all 17 named indexes exist on the expected table and leading column.
-- Confirm every index has `indisvalid = true` and `indisready = true`.
-- Re-run Supabase Performance Advisor and confirm the 17 missing-FK-index findings are cleared (or document any remaining finding).
-- Check application smoke tests for Admin queues, seller pages, orders, and payout history.
-- Record migration version, index catalog output, Advisor output, and deployment time.
-
-### Failure and rollback
-
-A failed `CREATE INDEX CONCURRENTLY` can leave an invalid index. Do not blindly rerun because `IF NOT EXISTS` may see the leftover name and skip rebuilding it. Inspect the specific index first; if it is invalid/not-ready, remove only that invalid index with `DROP INDEX CONCURRENTLY IF EXISTS public.<index_name>` outside a transaction, then retry the migration. For rollback after successful deployment, drop only these 17 indexes with `DROP INDEX CONCURRENTLY`, one at a time, after confirming the application is healthy and measuring the performance impact. Dropping indexes does not alter table data but can return the database to slower FK-related operations.
-
-**Approval boundary:** this plan and migration do not authorize production application. Hosted Supabase remains unchanged until the reviewed PR is merged and the user separately confirms the production rollout.
+Keep the `-- pg-delta: transaction=false` directive. Use the Supabase CLI migration workflow for future environments; do not deploy this migration through the Supabase GitHub branching integration, which wraps migrations in transactions. If a concurrent build ever fails, inspect validity/readiness and remove only the invalid leftover index concurrently before retrying.
