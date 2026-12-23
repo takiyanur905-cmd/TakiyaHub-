@@ -140,7 +140,7 @@ begin
              and not (p.oid=any(expected_signatures)))
          or (p.oid=any(expected_backend_signatures)
              and (has_function_privilege('authenticated',p.oid,'EXECUTE')
-                  or has_function_privilege('service_role',p.oid,'EXECUTE')))
+                  or not has_function_privilege('service_role',p.oid,'EXECUTE')))
          or (p.oid<>all(expected_backend_signatures)
              and has_function_privilege('service_role',p.oid,'EXECUTE'))
        )
