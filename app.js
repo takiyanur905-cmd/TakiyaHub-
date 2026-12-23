@@ -8,6 +8,9 @@ let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicati
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
 const REFUND_REQUESTS_ENABLED = false;
+// Payment reconciliation Admin UI stays hidden until its reviewed SQL overlay
+// is released to the hosted database and the provider-specific backend exists.
+const PAYMENT_RECONCILIATION_ENABLED = false;
 // Fail closed: settlement recording stays disabled until the active database schema
 // enforces two-person approval and the isolated release gate has passed.
 const PAYOUT_SETTLEMENT_ENABLED = false;
@@ -394,6 +397,15 @@ async function loadQueues(){
  $('productQueue').innerHTML=p.error?'<p>'+esc(p.error.message)+'</p>':(p.data.length?p.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>'+esc(x.category)+' · '+(x.delivery_type==='service'?'সেবা':'ডিজিটাল ফাইল')+' · '+money(x.price_minor)+'</p><p>'+esc(x.summary)+'</p><details><summary>পূর্ণ বিবরণ ও জমার তথ্য</summary><p>'+esc(x.description||'বিস্তারিত দেওয়া হয়নি।')+'</p><p class="small">বিক্রেতা ID: '+esc(x.seller_id)+' · জমা: '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p></details><label class="field">পর্যালোচনার নোট<input id="product-review-note-'+x.id+'" maxlength="500" placeholder="প্রত্যাখ্যান করলে কমপক্ষে ৫ অক্ষরের কারণ লিখুন"></label><div class="row"><button class="btn primary" data-product="'+x.id+'" data-approve="true">প্রকাশ অনুমোদন</button><button class="btn" data-product="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো অপেক্ষমাণ পণ্য নেই।');
  const payouts=await db.from('seller_payout_requests').select('id,seller_id,amount_minor,status,seller_note,admin_note,created_at').in('status',['requested','approved']).order('created_at');
  $('adminPayouts').innerHTML=payouts.error?'<p>'+esc(payouts.error.message)+'</p>':(payouts.data?.length?payouts.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+'</b><p>বিক্রেতা: '+esc(x.seller_id)+' · '+esc(x.status)+'</p>'+(x.seller_note?'<p>'+esc(x.seller_note)+'</p>':'')+'<input class="field" id="payout-note-'+x.id+'" maxlength="500" placeholder="অ্যাডমিন নোট"><div class="row">'+(x.status==='requested'?'<button class="btn primary" data-payout="'+x.id+'" data-action="approve">অনুমোদন</button><button class="btn" data-payout="'+x.id+'" data-action="reject">প্রত্যাখ্যান</button>':(PAYOUT_SETTLEMENT_ENABLED?'<input class="field" id="transfer-ref-'+x.id+'" maxlength="200" placeholder="বাহ্যিক ট্রান্সফার রেফারেন্স"><button class="btn primary" data-payout="'+x.id+'" data-action="mark_paid">বাহ্যিক পেমেন্ট সম্পন্ন—রেকর্ড করুন</button>':'<p class="muted">দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও যাচাই না হওয়া পর্যন্ত পেমেন্ট সম্পন্ন রেকর্ড বন্ধ আছে।</p>'))+'</div></article>').join(''):'কোনো অপেক্ষমাণ পেআউট অনুরোধ নেই।');
+ if(PAYMENT_RECONCILIATION_ENABLED){
+  $('paymentReconciliationPanel')?.classList.remove('hidden');
+  const reconciliation=await db.rpc('get_admin_payment_reconciliation_queue');
+  $('adminPaymentReconciliation').innerHTML=reconciliation.error
+   ?'<p>পেমেন্ট যাচাই কিউ লোড হয়নি: '+esc(reconciliation.error.message)+'</p>'
+   :(reconciliation.data?.length?reconciliation.data.map(x=>'<article class="tile"><b>'+esc(x.order_number)+' · '+money(x.amount_minor)+'</b><p>গ্রাহক: '+esc(x.customer_id)+' · Provider: '+esc(x.provider)+' · অর্ডার: '+esc(x.order_status)+'</p>'+(x.checkout_reference?'<p>Checkout reference: '+esc(x.checkout_reference)+'</p>':'')+'<label class="field">অ্যাডমিনের যাচাই নোট<input id="payment-reconcile-reason-'+x.payment_attempt_id+'" maxlength="500" placeholder="কমপক্ষে ৫ অক্ষর"></label><label class="field">বাহ্যিক Refund evidence (শুধু টাকা ফেরত হলে)<input id="payment-reconcile-evidence-'+x.payment_attempt_id+'" maxlength="200" placeholder="প্রমাণ/রেফারেন্স"></label><div class="row"><button class="btn" data-payment-reconcile="'+x.payment_attempt_id+'" data-resolution="not_captured">টাকা কাটা হয়নি নিশ্চিত</button><button class="btn primary" data-payment-reconcile="'+x.payment_attempt_id+'" data-resolution="externally_refunded">বাহ্যিক Refund নিশ্চিত</button></div></article>').join(''):'কোনো পেমেন্ট reconciliation বাকি নেই।');
+ }else{
+  $('paymentReconciliationPanel')?.classList.add('hidden');
+ }
  if(REFUND_REQUESTS_ENABLED){
  const refunds=await db.from('refund_requests').select('id,order_id,customer_id,payment_record_id,amount_minor,status,review_class,customer_reason,review_reason,approved_by,created_at').in('status',['requested','approved']).order('created_at',{ascending:false}).limit(100);
  const refundOrderIds=(refunds.data||[]).map(x=>x.order_id);
@@ -486,6 +498,17 @@ document.addEventListener('click',async e=>{
   say('refundMsg',error?'রিফান্ড অনুরোধ জমা হয়নি: '+error.message:'এই পণ্যের রিফান্ড অনুরোধ জমা হয়েছে। Admin পর্যালোচনা করবেন; এটি টাকা ফেরত পাঠানো নয়।');
   if(!error){$('refundAmount').value='';$('refundReason').value='';await loadAccountActivity();}
   return;
+ }
+ if(b.dataset.paymentReconcile){
+  if(!PAYMENT_RECONCILIATION_ENABLED){say('adminMsg','পেমেন্ট reconciliation-এর Live Release Gate এখনো চালু হয়নি।');return;}
+  const id=b.dataset.paymentReconcile;
+  const reason=$('payment-reconcile-reason-'+id)?.value.trim()||'';
+  const evidence=$('payment-reconcile-evidence-'+id)?.value.trim()||null;
+  if(reason.length<5||reason.length>500){say('adminMsg','যাচাইয়ের কারণ ৫ থেকে ৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  if(b.dataset.resolution==='externally_refunded'&&(!evidence||evidence.length<8||evidence.length>200)){say('adminMsg','বাহ্যিক Refund-এর প্রমাণ রেফারেন্স দিন।');return;}
+  const {error}=await db.rpc('admin_resolve_payment_attempt_reconciliation',{p_attempt_id:id,p_resolution:b.dataset.resolution,p_reason:reason,p_evidence_reference:evidence});
+  say('adminMsg',error?'পেমেন্ট reconciliation সম্পন্ন হয়নি: '+error.message:'পেমেন্ট যাচাইয়ের সিদ্ধান্ত অডিটসহ সংরক্ষিত হয়েছে।');
+  return loadQueues();
  }
  if(b.dataset.refundReview){
   if(!REFUND_REQUESTS_ENABLED){say('adminMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund review বন্ধ আছে।');return;}
