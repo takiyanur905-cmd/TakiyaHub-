@@ -4,6 +4,7 @@
 
 create temporary table payment_attempt_test_ids(kind text primary key,id uuid);
 grant select,insert on payment_attempt_test_ids to service_role;
+grant select on payment_attempt_test_ids to authenticated;
 
 -- Customer checkout retries reuse one idempotency key and cannot create
 -- duplicate orders; changed cart contents require a new key.
