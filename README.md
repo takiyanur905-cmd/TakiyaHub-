@@ -7,14 +7,14 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Public website: https://takiyanur905-cmd.github.io/TakiyaHub-/
 - Hosting: GitHub Pages, deployed from `main`.
 - Canonical Supabase project: `sgtxegownblxckdxlmbs` (Postgres 17, ap-southeast-1).
-- Live database migration history: 20 Marketplace migrations applied and verified.
+- Live database migration history: 21 Marketplace migrations applied and verified.
 - Latest release commit: `cafb96e64e3b7a62792f0df535fa94c15807a8f7`.
 
 ## Repository implementation
 
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration: `config.js`.
 - Active Marketplace migrations are in `supabase/migrations/`. Historical game/demo-wallet migrations are preserved under `supabase/legacy_migrations/` and are not part of the active Marketplace chain.
-- Migrations 001–020 provide core schema, RLS, checkout/order workflows, private delivery metadata, ledger/Seller NET accounting, seller applications and moderation, payout maker-checker controls, account lifecycle, least-privilege client table grants, and backend-only RPC execution boundaries.
+- Migrations 001–021 provide core schema, RLS, checkout/order workflows, private delivery metadata, ledger/Seller NET accounting, seller applications and moderation, payout maker-checker controls, account lifecycle, least-privilege client table grants, backend-only RPC execution boundaries, and owner-only defaults for future public functions.
 - The final three migration filenames use the exact versions recorded by the canonical Live Supabase migration history. Do not rename them independently.
 - First-admin runbook: `supabase/ops/bootstrap_first_admin.template.sql`.
 - Reconciliation diagnostics: `supabase/ops/reconciliation_diagnostics.sql` (read-only).
@@ -52,7 +52,7 @@ The website is deployed and the canonical Marketplace schema is present, but do 
 - Payment confirmation, refund completion, seller payout transfer, and digital-file transfer remain fail-closed.
 - Live hosted Auth/email/JWT and full desktop/mobile end-to-end journeys still require controlled synthetic-account tests.
 - Full off-site backup/restore evidence and independent external security/accounting review remain outstanding.
-- Supabase Security Advisor reports 14 authenticated-callable SECURITY DEFINER functions. These are intentional application RPC entry points, reviewed function-by-function. Production migration `20261223004834` removed unnecessary `service_role` EXECUTE from those 14 while preserving authenticated access and the trusted payment RPC; the Security Advisor warning remains expected.
+- Supabase Security Advisor reports 14 authenticated-callable SECURITY DEFINER functions. These are intentional application RPC entry points, reviewed function-by-function. Production migrations `20261223004834` and `20261223005002` removed unnecessary `service_role` EXECUTE from those 14 and hardened future public-function defaults to owner-only, while preserving authenticated access and the trusted payment RPC; the Security Advisor warning remains expected.
 
 ## Operational safety
 
