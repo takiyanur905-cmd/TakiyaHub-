@@ -33,7 +33,7 @@ select public.record_verified_order_payment(
 reset role;
 
 -- Disposable PostgreSQL runtime coverage for item-level refund request RPC.
--- Fixture order/payment is created by full_schema_payment_earning_runtime.sql.
+-- This test creates its own paid fixture so earlier refund lifecycle tests cannot settle it.
 do $$
 declare
   v_payment uuid;
