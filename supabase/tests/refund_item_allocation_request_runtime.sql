@@ -10,6 +10,8 @@ declare
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
+  v_delta_seller uuid;
+  v_delta_minor bigint;
 begin
   select id into v_payment from public.payment_records
    where order_id='71000000-0000-0000-0000-000000000001';
@@ -49,9 +51,13 @@ begin
      or (select amount_minor from public.refund_requests where id=v_refund)<>2500 then
     raise exception 'First product refund request does not contain exactly its own allocation';
   end if;
-  if (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund))<>1
-     or (select sum(seller_net_reversal_minor) from public.calculate_refund_item_seller_net_deltas(v_refund))<>2500 then
-    raise exception 'First product Seller NET reversal is incorrect';
+  select seller_id,seller_net_reversal_minor into v_delta_seller,v_delta_minor
+    from public.calculate_refund_item_seller_net_deltas(v_refund);
+  if v_delta_seller is distinct from
+       (select seller_id from public.order_items where id=v_item_a)
+     or v_delta_minor<>2500 then
+    raise exception 'First product Seller NET ledger attribution is incorrect: seller %, delta %',
+      v_delta_seller,v_delta_minor;
   end if;
 
   v_refund:=public.request_order_refund_items(v_payment,
@@ -64,9 +70,15 @@ begin
      or (select amount_minor from public.refund_requests where id=v_refund)<>2500 then
     raise exception 'Second product refund request does not contain exactly its own allocation';
   end if;
-  if (select count(*) from public.calculate_refund_item_seller_net_deltas(v_refund))<>1
-     or (select sum(seller_net_reversal_minor) from public.calculate_refund_item_seller_net_deltas(v_refund))<>2500 then
-    raise exception 'Second product Seller NET reversal is incorrect';
+  select seller_id,seller_net_reversal_minor into v_delta_seller,v_delta_minor
+    from public.calculate_refund_item_seller_net_deltas(v_refund);
+  if v_delta_seller is distinct from
+       (select seller_id from public.order_items where id=v_item_b)
+     or v_delta_seller is not distinct from
+       (select seller_id from public.order_items where id=v_item_a)
+     or v_delta_minor<>2500 then
+    raise exception 'Second product Seller NET ledger attribution leaked across sellers: seller %, delta %',
+      v_delta_seller,v_delta_minor;
   end if;
 
   if exists(select 1 from public.refund_request_items rri
