@@ -10,6 +10,19 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Live database migration history: 21 Marketplace migrations applied and verified.
 - Latest release commit: `cafb96e64e3b7a62792f0df535fa94c15807a8f7`.
 
+## Public page routes (PR #72)
+
+The pending multi-page navigation change provides dedicated URLs while preserving the shared Supabase session and application logic:
+
+- `index.html` — Home
+- `products.html` — Products
+- `seller.html` — Seller workspace
+- `account.html` — Account and authentication
+- `help.html` — Help Centre
+- `admin.html` — Admin workspace (visible only after the active-admin authorization check)
+
+These routes are on the draft branch and are **not live yet**. The currently deployed `main` website remains at the public URL above until PR #72 is separately approved, merged, and deployed.
+
 ## Repository implementation
 
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration: `config.js`.
