@@ -6,7 +6,7 @@
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
-do $ declare v_count integer;
+do $$ declare v_count integer;
 begin
   select count(*) into v_count from public.get_my_refundable_order_items();
   if v_count<3 then
@@ -19,7 +19,7 @@ begin
     )) then
     raise exception 'customer refundable-item read model leaked another order';
   end if;
-end $;
+end $$;
 reset role;
 
 do $$
