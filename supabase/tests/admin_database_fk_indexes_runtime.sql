@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Verifies all 17 FK indexes exist, are valid/ready, and cover the intended
 -- table/column as the leading key in disposable PostgreSQL.
 do $fk_indexes$
