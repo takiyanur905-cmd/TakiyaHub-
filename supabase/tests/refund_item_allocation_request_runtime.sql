@@ -1,6 +1,27 @@
 \set ON_ERROR_STOP on
 -- Disposable PostgreSQL runtime coverage for item-level refund request RPC.
 -- Fixture order/payment is created by full_schema_payment_earning_runtime.sql.
+-- Customer-safe read model: buyers can see their own eligible line items
+-- without direct SELECT access to the Admin-only payment_records table.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $ declare v_count integer;
+begin
+  select count(*) into v_count from public.get_my_refundable_order_items();
+  if v_count<3 then
+    raise exception 'customer refundable-item read model omitted own paid order items';
+  end if;
+  if exists(select 1 from public.get_my_refundable_order_items()
+    where order_id not in (
+      '71000000-0000-0000-0000-000000000001',
+      '71000000-0000-0000-0000-000000000002'
+    )) then
+    raise exception 'customer refundable-item read model leaked another order';
+  end if;
+end $;
+reset role;
+
 do $$
 declare
   v_payment uuid;
