@@ -616,12 +616,29 @@ select public.request_order_refund_items(
 );
 reset role;
 
--- Simulate an externally settled refund in disposable CI only; no provider call.
-update public.refund_requests
- set status='completed',completed_at=now(),completion_reason='CI simulated settlement',
-     provider_reference='CI-STORAGE-REFUND-0001',proof_reference='CI-proof-storage-refund-0001'
- where order_id=(select order_id from delivery_test_orders where kind='two_digital')
-   and customer_reason='refund first digital product only';
+-- Simulate external settlement in disposable CI by exercising the actual
+-- item-level maker-checker completion RPC. No provider call or money transfer.
+do $settle_storage_refund$
+declare
+ v_refund uuid;
+begin
+ select id into v_refund from public.refund_requests
+  where order_id=(select order_id from delivery_test_orders where kind='two_digital')
+    and customer_reason='refund first digital product only';
+ if v_refund is null then raise exception 'Storage refund request fixture is missing'; end if;
+
+ perform set_config('role','authenticated',true);
+ perform set_config('request.jwt.claim.role','authenticated',true);
+ perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+ perform public.admin_review_order_refund(v_refund,'approved','Approve isolated Storage entitlement regression');
+ perform set_config('role','none',true);
+
+ perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+ perform public.admin_complete_order_refund(
+   v_refund,'CI-STORAGE-REFUND-0001','CI-proof-storage-refund-0001',
+   'CI simulated external refund after evidence check'
+ );
+end $settle_storage_refund$;
 
 
 -- Assert the refund-to-order-item relation and exact predicate independently
