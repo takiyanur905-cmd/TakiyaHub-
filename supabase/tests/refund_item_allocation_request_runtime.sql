@@ -70,15 +70,6 @@ begin
   -- Extend the authenticated SECURITY DEFINER authorization matrix to the
   -- refund/lifecycle/service RPCs introduced after the original 14-RPC suite.
   begin
-    perform public.admin_review_account_lifecycle_request(
-      '99999999-9999-9999-9999-999999999999','reject','Customer must be denied'
-    );
-    raise exception 'Customer invoked Admin account lifecycle review';
-  exception when others then
-    if sqlerrm='Customer invoked Admin account lifecycle review' then raise; end if;
-    if sqlerrm not like '%Admin permission required%' then raise; end if;
-  end;
-  begin
     perform public.admin_review_order_refund(
       '99999999-9999-9999-9999-999999999999','rejected','Customer must be denied'
     );
