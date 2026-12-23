@@ -22,8 +22,8 @@ const supabaseStub = `
 window.__takiyaAuthCalls = [];
 window.__takiyaSession = null;
 window.supabase = { createClient: () => {
-  const query = () => {
-    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+  const query = (table) => {
+    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:table==='profiles'?{display_name:'Smoke Customer',phone:null,role:'customer',is_active:true}:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
     return q;
   };
   return {
@@ -31,12 +31,13 @@ window.supabase = { createClient: () => {
       async getSession(){return {data:{session:window.__takiyaSession},error:null}},
       onAuthStateChange(callback){window.__takiyaAuthCallback=callback;return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
-      async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);const user={id:'smoke-user',email:args.email};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
+      async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);const user={id:'smoke-user',email:args.email,email_confirmed_at:null};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
       async resetPasswordForEmail(email,options){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email,options?.redirectTo]);return {data:{},error:null}},
-      async updateUser(args){window.__takiyaAuthCalls.push(['updateUser',args.password]);return {data:{},error:null}},
+      async resend(args){window.__takiyaAuthCalls.push(['resend',args.type,args.email]);return {data:{},error:null}},
+      async updateUser(args){window.__takiyaAuthCalls.push(['updateUser',args.password||null,args.email||null]);return {data:{},error:null}},
       async signOut(){window.__takiyaAuthCalls.push(['signOut']);window.__takiyaSession=null;return {error:null}}
     },
-    from(){return query()},
+    from(table){return query(table)},
     rpc:async()=>({data:null,error:null}),
     storage:{from(){return {upload:async()=>({data:null,error:null}),createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async()=>({data:[],error:null})}}}
   };
@@ -61,14 +62,22 @@ async function main() {
       await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
       await page.locator('header a.btn.primary[href="#account"]').click();
       await page.locator('#authPanel').waitFor({state:'visible'});
+      await page.locator('#authName').fill('Smoke Customer');
       await page.locator('#authEmail').fill('browser-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#signupBtn').click();
-      await page.getByText('অনুরোধ সম্পন্ন। ইমেইল কনফার্মেশন লাগতে পারে।').waitFor();
+      await page.getByText('অ্যাকাউন্টের অনুরোধ গ্রহণ করা হয়েছে। Inbox ও Spam ফোল্ডার দেখে ইমেইল নিশ্চিত করুন।').waitFor();
       const calls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!calls.some(call => call[0] === 'signUp' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' signup button did not call Auth signUp');
       await page.locator('#loginBtn').click();
       await page.locator('#logoutBtn').waitFor({state:'visible'});
+      await page.locator('#resendConfirmationBtn').waitFor({state:'visible'});
+      await page.locator('#resendConfirmationBtn').click();
+      await page.locator('#accountEmailInput').fill('new-smoke@example.invalid');
+      await page.locator('#requestEmailChangeBtn').click();
+      const accountCalls = await page.evaluate(() => window.__takiyaAuthCalls);
+      if (!accountCalls.some(call => call[0] === 'resend' && call[1] === 'signup' && call[2] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' resend confirmation did not call Auth resend');
+      if (!accountCalls.some(call => call[0] === 'updateUser' && call[2] === 'new-smoke@example.invalid')) failures.push(viewport.name + ' email change did not call Auth updateUser with the new address');
       const loginCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!loginCalls.some(call => call[0] === 'signInWithPassword' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' login button did not call Auth signInWithPassword');
       await page.locator('#logoutBtn').click();
