@@ -31,7 +31,7 @@ async function refresh(){
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
  $('accountActivity').classList.add('hidden');
- if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||''; $('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
+ if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  $('sellerApplicationPanel').classList.toggle('hidden',profile?.role==='seller'||profile?.role==='admin');
  $('sellerProductPanel').classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
  await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
@@ -255,13 +255,31 @@ async function completePasswordRecovery(){
 }
 async function auth(action){
  const email=$('authEmail').value.trim(),password=$('authPassword').value,name=$('authName').value.trim();
- if(!email){say('authMsg','ইমেইল লিখুন।');return;}
- let r;
- if(action==='signup'){if(password.length<8){say('authMsg','পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}r=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:name}}});}
- if(action==='login')r=await db.auth.signInWithPassword({email,password});
- if(action==='reset')r=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
- say('authMsg',r.error?'সমস্যা: '+r.error.message:(action==='reset'?'ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।':'অনুরোধ সম্পন্ন। ইমেইল কনফার্মেশন লাগতে পারে।'));
- await refresh();
+ if(!email||!$('authEmail').validity.valid){say('authMsg','সঠিক ইমেইল ঠিকানা লিখুন।');return;}
+ if(action==='signup'&&name.length<2){say('authMsg','নতুন অ্যাকাউন্টের জন্য নাম কমপক্ষে ২ অক্ষরের দিন।');return;}
+ if((action==='signup'||action==='login')&&password.length<8){say('authMsg','পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
+ try{
+  let r;
+  if(action==='signup')r=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:name}}});
+  if(action==='login')r=await db.auth.signInWithPassword({email,password});
+  if(action==='reset')r=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(r.error){say('authMsg','সমস্যা: '+r.error.message);return;}
+  say('authMsg',action==='reset'?'ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।':action==='signup'?(r.data?.session?'অ্যাকাউন্ট তৈরি হয়েছে এবং সেশন চালু হয়েছে।':'অ্যাকাউন্টের অনুরোধ গ্রহণ করা হয়েছে। Inbox ও Spam ফোল্ডার দেখে ইমেইল নিশ্চিত করুন।'):'লগইন সফল হয়েছে।');
+  await refresh();
+ }catch(error){say('authMsg','অনুরোধ সম্পন্ন হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।');}
+}
+async function resendConfirmation(){
+ const email=user?.email||$('authEmail').value.trim();
+ if(!email){say('authMsg','যে ইমেইল নিশ্চিত করতে চান সেটি লিখুন।');return;}
+ const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});
+ say('authMsg',error?'নিশ্চিতকরণ ইমেইল পাঠানো যায়নি: '+error.message:'নিশ্চিতকরণ ইমেইল পুনরায় পাঠানোর অনুরোধ হয়েছে। Inbox ও Spam ফোল্ডার দেখুন।');
+}
+async function requestEmailChange(){
+ const email=$('accountEmailInput').value.trim();
+ if(!email||!$('accountEmailInput').validity.valid){say('accountEmailMsg','সঠিক নতুন ইমেইল ঠিকানা লিখুন।');return;}
+ if(email.toLowerCase()===String(user?.email||'').toLowerCase()){say('accountEmailMsg','নতুন ইমেইলটি বর্তমান ইমেইলের মতোই।');return;}
+ const {error}=await db.auth.updateUser({email},{emailRedirectTo:location.origin+location.pathname});
+ say('accountEmailMsg',error?'ইমেইল পরিবর্তনের অনুরোধ হয়নি: '+error.message:'নতুন ইমেইল ঠিকানায় নিশ্চিতকরণ লিংক পাঠানোর অনুরোধ হয়েছে। নিশ্চিত না হওয়া পর্যন্ত বর্তমান ইমেইলই কার্যকর থাকবে।');
 }
 async function applySeller(){
  if(sellerApplicationInFlight){say('sellerMsg','আগের আবেদন জমার অনুরোধ চলছে। অনুগ্রহ করে অপেক্ষা করুন।');return;}
@@ -549,8 +567,8 @@ document.addEventListener('click',async e=>{
  if(b.id==='adminUsersSearchBtn')return loadAdminUsers(false);
  if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
  if(b.id==='saveProfileBtn')return saveProfile();
- if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
- if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
+ if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='resendConfirmationBtn')return resendConfirmation();if(b.id==='requestEmailChangeBtn')return requestEmailChange();if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
+ if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট সম্পন্ন হয়নি: '+error.message);return;}user=null;profile=null;recoveryMode=false;say('authMsg','নিরাপদে লগআউট হয়েছে।');return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
  if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
