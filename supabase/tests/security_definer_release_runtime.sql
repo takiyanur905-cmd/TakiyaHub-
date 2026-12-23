@@ -57,7 +57,10 @@ begin
   if not (select relrowsecurity from pg_class where oid='public.account_deletion_worker_claims'::regclass)
      or has_table_privilege('anon','public.account_deletion_worker_claims','select,insert,update,delete')
      or has_table_privilege('authenticated','public.account_deletion_worker_claims','select,insert,update,delete')
-     or not has_table_privilege('service_role','public.account_deletion_worker_claims','select,insert,update,delete') then
+     or not has_table_privilege('service_role','public.account_deletion_worker_claims','select,insert,update,delete')
+     or not exists(select 1 from pg_policies
+       where schemaname='public' and tablename='account_deletion_worker_claims'
+         and policyname='account_deletion_worker_claims_deny_client_roles') then
     raise exception 'Account-deletion worker table is not isolated to the trusted backend';
   end if;
 
