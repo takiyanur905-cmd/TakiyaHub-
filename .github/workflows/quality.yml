@@ -71,10 +71,6 @@ jobs:
         run: node scripts/check-auth-lifecycle.js
       - name: Check account lifecycle controls source contract
         run: node scripts/check-account-lifecycle-controls.js
-      - name: Check refund release boundary
-        run: node scripts/check-refund-release-guard.js
-      - name: Check digital transfer release boundary
-        run: node scripts/check-digital-transfer-release-guard.js
       - name: Check combined delivery and refund draft release boundary
         run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check refund-aware digital entitlement contract
@@ -83,6 +79,31 @@ jobs:
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
         run: node scripts/check-staging-rpc-auth-matrix.js
+
+  refund-release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify Refund remains independently fail-closed
+        run: |
+          node scripts/check-refund-release-guard.js
+          node scripts/check-combined-refund-delivery-draft.js
+          node scripts/check-refund-aware-digital-entitlement.js
+
+  digital-delivery-release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify Digital Delivery remains independently fail-closed
+        run: |
+          node scripts/check-digital-transfer-release-guard.js
+          node scripts/check-storage-contract.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
