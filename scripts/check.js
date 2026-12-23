@@ -430,3 +430,7 @@ if (!html.includes('id="mobileNavToggle"') || !html.includes('id="primaryNav"'))
   console.error('Responsive primary navigation controls are missing.');
   process.exit(1);
 }
+if (!/id="adminPanel"[^>]*class="[^"]*route-page[^\"]*hidden/.test(html)) {
+  console.error('Admin panel must participate in route visibility while remaining role-gated.');
+  process.exit(1);
+}
