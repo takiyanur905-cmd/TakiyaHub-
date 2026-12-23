@@ -1420,7 +1420,7 @@ begin
      or v_order.total_minor<>v_payment.amount_minor
      or v_order.subtotal_minor<>v_payment.amount_minor
      or v_order.commission_minor<>v_payment.amount_minor then
-    raise exception 'Refund is blocked: original payment does not satisfy the approved 0% Seller NET accounting contract';
+    raise exception 'Refund is blocked: original payment does not satisfy the approved 0%% Seller NET accounting contract';
   end if;
   if v_refund.amount_minor<=0 then
     raise exception 'Refund amount must be positive';
@@ -1478,7 +1478,7 @@ begin
      and a.account_type='liability'
      and a.currency='BDT';
   if v_original_seller_total<>v_payment.amount_minor then
-    raise exception 'Original Seller Payable credits do not equal captured gross under the approved 0% policy';
+    raise exception 'Original Seller Payable credits do not equal captured gross under the approved 0%% policy';
   end if;
   if exists(
     select 1 from public.ledger_entries e
