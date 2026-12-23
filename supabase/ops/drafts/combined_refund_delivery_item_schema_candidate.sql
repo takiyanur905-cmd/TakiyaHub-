@@ -159,7 +159,8 @@ begin
      or new.unit_price_minor is distinct from old.unit_price_minor
      or new.quantity is distinct from old.quantity
      or new.line_total_minor is distinct from old.line_total_minor
-     or new.delivery_type_snapshot is distinct from old.delivery_type_snapshot then
+     or new.delivery_type_snapshot is distinct from old.delivery_type_snapshot
+     or new.seller_net_minor is distinct from old.seller_net_minor then
     raise exception 'Order item purchase snapshots are immutable';
   end if;
   return new;
