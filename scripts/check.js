@@ -31,7 +31,9 @@ const userSellerChecks = [
   [js.includes(".eq('id',user.id).select('id').maybeSingle()") && js.includes('if(error||!data){say(\'profileMsg\''), 'profile edits must confirm that the owner row was actually updated'],
   [js.includes("request=request.eq('id',query)") && js.includes("request=request.ilike('display_name','%'+query+'%')"), 'Admin user search must support both exact User ID and display name'],
   [js.includes('reviewed_by,reviewed_at,completed_at') && js.includes('পর্যালোচনার সময়:') && js.includes('সম্পন্নের সময়:'), 'Admin lifecycle history must display decision and completion audit details'],
-  [js.includes('productSubmissionInFlight=true') && js.includes('if(productSubmissionInFlight)') && js.includes('if(button)button.disabled=true') && js.includes('if(button)button.disabled=false') && js.includes('}finally{'), 'seller product submission must prevent duplicate in-flight inserts and always restore the submit button']
+  [js.includes('productSubmissionInFlight=true') && js.includes('if(productSubmissionInFlight)') && js.includes('if(button)button.disabled=true') && js.includes('if(button)button.disabled=false') && js.includes('}finally{'), 'seller product submission must prevent duplicate in-flight inserts and always restore the submit button'],
+  [js.includes('sellerApplicationInFlight=true') && js.includes('if(sellerApplicationInFlight)') && js.includes('if(button)button.disabled=true') && js.includes('if(button)button.disabled=false') && js.includes('if(meta.error){const cleanup=await db.storage.from(\'seller-application-documents\').remove([path])') && js.includes('অস্থায়ী ফাইল পরিষ্কার করা যায়নি') && js.includes('}catch(error){'), 'seller application submission must prevent duplicate uploads, report network errors, and surface failed private-file cleanup'],
+  [js.includes("say('productMsg','পণ্য জমা সম্পন্ন হয়নি:") && js.includes('productSubmissionInFlight=false;'), 'seller product submission must report thrown network errors and always release its in-flight guard']
 ];
 for (const [ok, message] of userSellerChecks) if (!ok) {
   console.error('User/Seller source contract failed:', message);
