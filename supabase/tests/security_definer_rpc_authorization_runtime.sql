@@ -69,6 +69,18 @@ begin
   end loop;
 
   if public.is_admin() then raise exception 'Customer incorrectly identified as Admin'; end if;
+  rejected := false;
+  begin
+    perform public.admin_review_account_lifecycle_request(
+      missing_id,'reject','Customer must be denied'
+    );
+    raise exception 'Customer invoked Admin account lifecycle review';
+  exception when others then
+    if sqlerrm='Customer invoked Admin account lifecycle review' then raise; end if;
+    if sqlerrm not like '%Admin permission required%' then raise; end if;
+    rejected := true;
+  end;
+  if not rejected then raise exception 'Customer passed account lifecycle Admin gate'; end if;
   -- Storage helper is deliberately backend-only after the fail-closed migration.
   if has_function_privilege('authenticated','public.can_read_digital_product_file(text)','EXECUTE') then
     raise exception 'Authenticated role retained direct Storage helper execution';
