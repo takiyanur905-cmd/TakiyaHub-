@@ -14,6 +14,20 @@ begin;
 -- historical rows remain NULL and the refund calculator fails closed.
 alter table public.order_items
   add column if not exists seller_net_minor bigint;
+do $seller_net_constraint$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname='order_items_seller_net_minor_check'
+       and conrelid='public.order_items'::regclass
+  ) then
+    alter table public.order_items
+      add constraint order_items_seller_net_minor_check
+      check (seller_net_minor is null or
+             (seller_net_minor>=0 and seller_net_minor<=line_total_minor));
+  end if;
+end;
+$seller_net_constraint$;
 
 do $seller_net_snapshot$
 begin
@@ -159,7 +173,8 @@ begin
      or new.unit_price_minor is distinct from old.unit_price_minor
      or new.quantity is distinct from old.quantity
      or new.line_total_minor is distinct from old.line_total_minor
-     or new.delivery_type_snapshot is distinct from old.delivery_type_snapshot then
+     or new.delivery_type_snapshot is distinct from old.delivery_type_snapshot
+     or new.seller_net_minor is distinct from old.seller_net_minor then
     raise exception 'Order item purchase snapshots are immutable';
   end if;
   return new;
