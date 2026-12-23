@@ -4,7 +4,7 @@
 insert into public.orders(
   id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor
 ) values (
-  '71000000-0000-0000-0000-000000000005',
+  '71000000-0000-0000-0000-000000000099',
   '21000000-0000-0000-0000-000000000001',
   'pending_payment','BDT',20001,0,20001
 );
@@ -13,13 +13,13 @@ insert into public.order_items(
   unit_price_minor,quantity,line_total_minor,delivery_type_snapshot,seller_net_minor
 ) values
  (
-  '71000000-0000-0000-0000-000000000005',
+  '71000000-0000-0000-0000-000000000099',
   '72000000-0000-0000-0000-000000000001',
   '11000000-0000-0000-0000-000000000001',
   'Seller A item refund fixture',10001,1,10001,'service',10001
  ),
  (
-  '71000000-0000-0000-0000-000000000005',
+  '71000000-0000-0000-0000-000000000099',
   '72000000-0000-0000-0000-000000000002',
   '11000000-0000-0000-0000-000000000002',
   'Seller B item refund fixture',10000,1,10000,'service',10000
@@ -27,7 +27,7 @@ insert into public.order_items(
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 select public.record_verified_order_payment(
-  '71000000-0000-0000-0000-000000000005',
+  '71000000-0000-0000-0000-000000000099',
   'test-provider','PAYMENT-ITEM-REFUND-0005',20001,20001,'BDT'
 );
 reset role;
@@ -47,12 +47,12 @@ declare
   v_delta_minor bigint;
 begin
   select id into v_payment from public.payment_records
-   where order_id='71000000-0000-0000-0000-000000000005';
+   where order_id='71000000-0000-0000-0000-000000000099';
   select id into v_item_a from public.order_items
-   where order_id='71000000-0000-0000-0000-000000000005'
+   where order_id='71000000-0000-0000-0000-000000000099'
    order by id limit 1;
   select id into v_item_b from public.order_items
-   where order_id='71000000-0000-0000-0000-000000000005'
+   where order_id='71000000-0000-0000-0000-000000000099'
    order by id offset 1 limit 1;
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
