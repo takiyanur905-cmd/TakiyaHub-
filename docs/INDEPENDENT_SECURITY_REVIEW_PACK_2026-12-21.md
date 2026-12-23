@@ -79,3 +79,29 @@ Until an independent reviewer completes and signs this pack, the Independent Sec
 The latest fully green application-code regression baseline before the current documentation-only refresh is commit `406066d1aa0545f7d79a5b07f1a36a4cdbf7d481`: Quality run [50788928150](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928150) passed all seven jobs and Combined run [50788928467](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50788928467) passed. The documentation refresh commit `d09fe8d9d814a54a9d5f1be11685a8ade273520e` also passed Quality [50789607070](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607070) and Combined [50789607182](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/50789607182). Newer documentation-only commits are subject to their own CI; do not treat earlier results as validation of a later commit SHA.
 
 Disposable CI PostgreSQL creates Auth/Storage catalog stubs. Browser smoke uses mocked Supabase Auth and local serving. These checks do not substitute for real hosted JWT/session, Auth email, Storage HTTP/file-byte signature, deployed-domain browser, provider sandbox, backup/restore, or independent reviewer evidence. No reviewer has signed this pack. No live test users, provider, real Storage objects, or production migrations 015–016 have been created/applied by this work.
+
+
+## Read-only hosted parity findings — 2026-12-23
+
+The following checks were read-only against the canonical hosted Supabase project. They are evidence for an independent reviewer, not a sign-off by the implementer.
+
+### Hosted migration inventory and RPC ACL
+
+- Supabase migration history currently returns 33 versions, matching the 33 migration filenames in the repository. This confirms version/name inventory only; it does not prove that the SQL body currently in Git is byte-for-byte identical to the body originally applied.
+- The live catalog contains 23 public SECURITY DEFINER functions. All inspected functions pin an empty `search_path`. Fourteen are intentionally executable by `authenticated`; none of those 14 are executable by `anon` or `service_role`. The trusted payment-posting RPC remains service-role-only. This is a useful live ACL snapshot, not an independent review of the function bodies.
+- The live authenticated RPC set includes `admin_review_account_lifecycle_request(uuid,text,text)` and `cancel_account_deletion(uuid)`. The previous repository ACL runtime allowlist did not match that final hosted set: it included the revoked digital-entitlement helpers and a draft seller event RPC, while omitting the two lifecycle RPCs. The follow-up branch updates the allowlist and runs the final migrations before the ACL tests.
+- Hosted product privileges are column-scoped: authenticated users have no table-wide INSERT or UPDATE; seller-owned listing fields have the required INSERT/UPDATE privileges; `seller_id` and `published_at` cannot be client-updated or client-inserted. The follow-up branch restores the direct seller-submission positive/negative RLS regression that existed in PR #61.
+
+### Account-deletion worker migration drift — release blocker
+
+- Hosted migration history records version `20261223082000` (`account_deletion_worker_atomic_lease`), but the live catalog does not contain `public.account_deletion_worker_claims` or the two-argument lease-aware `prepare_account_deletion(uuid,uuid)` / `complete_account_deletion(uuid,uuid)` RPCs.
+- The live catalog still exposes the legacy single-argument `prepare_account_deletion(uuid)` and `complete_account_deletion(uuid)` signatures. The current repository migration with version `20261223082000` and the current Edge Worker source expect the separate atomic lease table and token-checked two-argument RPCs.
+- No Supabase Edge Functions are currently deployed in the project. Therefore the current repository worker implementation is not live, and account-deletion finalization must not be treated as operational.
+- Do not edit or delete the recorded migration-history row, and do not replay the old version. A forward reconciliation SQL draft is added under `supabase/ops/drafts/20261223110000_reconcile_account_deletion_worker_atomic_lease.sql.draft`; CI applies it only to disposable PostgreSQL and runs the existing atomic-lease runtime suite. It has not been applied to hosted Supabase.
+- The Quality workflow is also updated to apply migrations 026–031 before final RPC ACL tests; previously those final hardening migrations were absent from the full-schema sequence before the ACL check.
+
+### Independent-review and release decision
+
+- No independent external reviewer has signed this pack. The implementer cannot self-certify the independent review requirement.
+- Hosted lease reconciliation, Edge Function deployment and verification, real Auth/Storage/browser tests, backup/restore, and independent security/accounting review remain outstanding.
+- **Security/transaction Release Gate remains BLOCKED.** Do not enable payment acceptance, refunds, payouts, or digital-file delivery based on green CI alone.
