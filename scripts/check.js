@@ -30,7 +30,8 @@ const userSellerChecks = [
   [js.includes("||!priceInput||!Number.isFinite(price)||price<0") && js.includes("if(!error&&data)await loadAccountActivity()"), 'seller product edits must require a real updated row before reporting success'],
   [js.includes(".eq('id',user.id).select('id').maybeSingle()") && js.includes('if(error||!data){say(\'profileMsg\''), 'profile edits must confirm that the owner row was actually updated'],
   [js.includes("request=request.eq('id',query)") && js.includes("request=request.ilike('display_name','%'+query+'%')"), 'Admin user search must support both exact User ID and display name'],
-  [js.includes('reviewed_by,reviewed_at,completed_at') && js.includes('পর্যালোচনার সময়:') && js.includes('সম্পন্নের সময়:'), 'Admin lifecycle history must display decision and completion audit details']
+  [js.includes('reviewed_by,reviewed_at,completed_at') && js.includes('পর্যালোচনার সময়:') && js.includes('সম্পন্নের সময়:'), 'Admin lifecycle history must display decision and completion audit details'],
+  [js.includes('productSubmissionInFlight=true') && js.includes('if(productSubmissionInFlight)') && js.includes('if(button)button.disabled=true') && js.includes('if(button)button.disabled=false') && js.includes('}finally{'), 'seller product submission must prevent duplicate in-flight inserts and always restore the submit button']
 ];
 for (const [ok, message] of userSellerChecks) if (!ok) {
   console.error('User/Seller source contract failed:', message);
