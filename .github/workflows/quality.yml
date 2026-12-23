@@ -324,6 +324,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/main_schema_refund_lifecycle_2026-12-21.sql
+      - name: Apply canonical Production item-level refund and delivery migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223130714_item_level_refund_delivery.sql
+      - name: Apply Production refund and delivery foreign-key index migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223131659_refund_delivery_fk_indexes.sql
+      - name: Verify all eight refund and delivery foreign-key indexes
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_delivery_fk_indexes_runtime.sql
       - name: Run Main-schema refund lifecycle and seller-debt runtime tests
         env:
           PGPASSWORD: postgres
