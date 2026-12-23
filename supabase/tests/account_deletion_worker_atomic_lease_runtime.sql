@@ -126,6 +126,10 @@ begin
       raise exception 'Trusted backend cannot execute worker RPC: %',v_signature;
     end if;
   end loop;
+  if pg_catalog.to_regprocedure('public.prepare_account_deletion(uuid)') is not null
+     or pg_catalog.to_regprocedure('public.complete_account_deletion(uuid)') is not null then
+    raise exception 'Unleased legacy deletion RPC overloads remain callable';
+  end if;
   if has_table_privilege('authenticated','public.account_deletion_worker_claims','SELECT')
      or has_table_privilege('anon','public.account_deletion_worker_claims','SELECT') then
     raise exception 'Browser roles can inspect private worker claim tokens';
