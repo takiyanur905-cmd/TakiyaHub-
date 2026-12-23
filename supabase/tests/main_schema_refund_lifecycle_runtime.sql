@@ -45,6 +45,9 @@ do $$ begin
 end $$;
 reset role;
 
+create temporary table refund_test_ids(step integer primary key,refund_id uuid);
+grant select,insert on refund_test_ids to authenticated;
+
 -- The standard path rejects requests older than the inclusive seven-day window.
 update public.orders set created_at=now()-interval '8 days'
  where id='71000000-0000-0000-0000-000000000001';
