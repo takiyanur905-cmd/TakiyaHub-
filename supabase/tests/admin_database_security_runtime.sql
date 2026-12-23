@@ -22,7 +22,10 @@ begin
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
    where n.nspname='public' and p.prosecdef
      and (has_function_privilege('anon',p.oid,'EXECUTE')
-       or has_function_privilege('public',p.oid,'EXECUTE'));
+       or exists (
+         select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+          where acl.grantee=0 and acl.privilege_type='EXECUTE'
+       ));
   if v_count<>0 then
     raise exception '% public SECURITY DEFINER functions remain executable by anon/PUBLIC',v_count;
   end if;
