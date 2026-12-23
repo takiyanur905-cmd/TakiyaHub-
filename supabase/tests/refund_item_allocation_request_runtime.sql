@@ -131,6 +131,8 @@ begin
     raise exception 'Seller A item refund journal is missing or unbalanced';
   end if;
 
+  -- Return to the customer identity before submitting the next request.
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   v_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)),
     'Second product partial refund');
@@ -172,6 +174,8 @@ begin
     raise exception 'Seller B item refund journal is missing or unbalanced';
   end if;
 
+  -- Later over-allocation and duplicate-item attempts are customer actions.
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   if exists(select 1 from public.refund_request_items rri
     join public.order_items oi on oi.id=rri.order_item_id
     where rri.seller_id<>oi.seller_id) then
