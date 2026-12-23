@@ -251,7 +251,7 @@ async function auth(action){
  const email=$('authEmail').value.trim(),password=$('authPassword').value,name=$('authName').value.trim();
  if(!email){say('authMsg','ইমেইল লিখুন।');return;}
  let r;
- if(action==='signup'){if(password.length<8){say('authMsg','পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}r=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:name}}});}
+ if(action==='signup'){if(password.length<8){say('authMsg','পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}r=await db.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:location.origin+location.pathname}});}
  if(action==='login')r=await db.auth.signInWithPassword({email,password});
  if(action==='reset')r=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
  say('authMsg',r.error?'সমস্যা: '+r.error.message:(action==='reset'?'ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।':'অনুরোধ সম্পন্ন। ইমেইল কনফার্মেশন লাগতে পারে।'));
