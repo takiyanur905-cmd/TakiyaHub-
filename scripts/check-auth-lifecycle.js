@@ -2,7 +2,7 @@ const fs = require('node:fs');
 
 const app = fs.readFileSync('app.js', 'utf8');
 const config = fs.readFileSync('config.js', 'utf8');
-const core = fs.readFileSync('supabase/migrations/20261220000100_core_marketplace.sql', 'utf8');
+const core = fs.readFileSync('supabase/migrations/20261221230508_core_marketplace.sql', 'utf8');
 const failures = [];
 
 const required = [
