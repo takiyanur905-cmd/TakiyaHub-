@@ -421,6 +421,143 @@ revoke all on function public.cancel_unpaid_order(uuid)
   from public,anon,authenticated,service_role;
 grant execute on function public.cancel_unpaid_order(uuid) to authenticated;
 
+
+
+-- Admin-only reconciliation queue for late or contradictory provider events.
+-- Admin resolution never marks an order paid; only a verified provider event
+-- can post payment and Seller NET through record_verified_order_payment().
+create table if not exists public.payment_attempt_reconciliation_events (
+  id uuid primary key default gen_random_uuid(),
+  payment_attempt_id uuid not null references public.payment_attempts(id) on delete restrict,
+  actor_id uuid not null references public.profiles(id) on delete restrict,
+  resolution text not null check (resolution in ('not_captured','externally_refunded')),
+  reason text not null check (length(trim(reason)) between 5 and 500),
+  evidence_reference text,
+  created_at timestamptz not null default now(),
+  check (evidence_reference is null or length(trim(evidence_reference)) between 8 and 200),
+  check (resolution<>'externally_refunded' or evidence_reference is not null)
+);
+create index if not exists payment_attempt_reconciliation_events_attempt_idx
+  on public.payment_attempt_reconciliation_events(payment_attempt_id,created_at desc);
+alter table public.payment_attempt_reconciliation_events enable row level security;
+revoke all on public.payment_attempt_reconciliation_events from public,anon,authenticated;
+grant select on public.payment_attempt_reconciliation_events to authenticated;
+drop policy if exists payment_attempt_reconciliation_events_admin_read
+  on public.payment_attempt_reconciliation_events;
+create policy payment_attempt_reconciliation_events_admin_read
+  on public.payment_attempt_reconciliation_events
+  for select to authenticated using (public.is_admin());
+
+create or replace function public.get_admin_payment_reconciliation_queue()
+returns table(
+  payment_attempt_id uuid,
+  order_id uuid,
+  order_number text,
+  customer_id uuid,
+  order_status public.order_status,
+  provider text,
+  checkout_reference text,
+  amount_minor bigint,
+  currency char(3),
+  created_at timestamptz,
+  expires_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Active administrator permission required';
+  end if;
+  return query
+  select pa.id,o.id,o.order_number,o.customer_id,o.status,
+         pa.provider,pa.checkout_reference,pa.amount_minor,pa.currency,
+         pa.created_at,pa.expires_at
+    from public.payment_attempts pa
+    join public.orders o on o.id=pa.order_id
+   where pa.status='reconciliation_required'
+   order by pa.updated_at asc,pa.id;
+end;
+$function$;
+
+create or replace function public.admin_resolve_payment_attempt_reconciliation(
+  p_attempt_id uuid,
+  p_resolution text,
+  p_reason text,
+  p_evidence_reference text default null
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_order_id uuid;
+  v_order public.orders%rowtype;
+  v_attempt public.payment_attempts%rowtype;
+begin
+  if v_actor is null or not public.is_admin() then
+    raise exception 'Active administrator permission required';
+  end if;
+  if p_attempt_id is null
+     or p_resolution not in ('not_captured','externally_refunded')
+     or length(trim(coalesce(p_reason,''))) not between 5 and 500
+     or (p_resolution='externally_refunded'
+         and length(trim(coalesce(p_evidence_reference,''))) not between 8 and 200)
+     or (p_evidence_reference is not null
+         and length(trim(p_evidence_reference)) not between 8 and 200) then
+    raise exception 'A valid resolution, reason and required evidence reference are needed';
+  end if;
+
+  select order_id into v_order_id from public.payment_attempts
+   where id=p_attempt_id;
+  if v_order_id is null then raise exception 'Payment attempt not found'; end if;
+  select * into v_order from public.orders where id=v_order_id for update;
+  if not found then raise exception 'Payment attempt order is missing'; end if;
+  select * into v_attempt from public.payment_attempts
+   where id=p_attempt_id for update;
+  if not found or v_attempt.status<>'reconciliation_required' then
+    raise exception 'Payment attempt is not awaiting reconciliation';
+  end if;
+  if exists(select 1 from public.payment_records where order_id=v_order.id) then
+    raise exception 'A posted payment exists; use the payment/refund accounting workflow instead';
+  end if;
+
+  if p_resolution='not_captured' then
+    if v_order.status='pending_payment' then
+      update public.payment_attempts
+         set status='failed',updated_at=now()
+       where id=v_attempt.id;
+    elsif v_order.status='cancelled' then
+      update public.payment_attempts
+         set status='cancelled',updated_at=now()
+       where id=v_attempt.id;
+    else
+      raise exception 'Order state is not eligible for not-captured resolution';
+    end if;
+  else
+    if v_order.status='pending_payment' then
+      update public.orders set status='cancelled',updated_at=now()
+       where id=v_order.id;
+    elsif v_order.status<>'cancelled' then
+      raise exception 'Order state is not eligible for externally-refunded resolution';
+    end if;
+    update public.payment_attempts
+       set status='cancelled',updated_at=now()
+     where id=v_attempt.id;
+  end if;
+
+  insert into public.payment_attempt_reconciliation_events(
+    payment_attempt_id,actor_id,resolution,reason,evidence_reference
+  ) values (
+    v_attempt.id,v_actor,p_resolution,trim(p_reason),
+    nullif(trim(coalesce(p_evidence_reference,'')),'')
+  );
+end;
+$function$;
+
 revoke all on function public.create_payment_attempt(uuid,uuid,text,text)
   from public,anon,authenticated,service_role;
 revoke all on function public.record_payment_attempt_checkout(uuid,text,timestamptz)
@@ -433,5 +570,15 @@ grant execute on function public.create_payment_attempt(uuid,uuid,text,text) to 
 grant execute on function public.record_payment_attempt_checkout(uuid,text,timestamptz) to service_role;
 grant execute on function public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text) to service_role;
 grant execute on function public.get_my_order_timeline(uuid) to authenticated;
+
+
+revoke all on function public.get_admin_payment_reconciliation_queue()
+  from public,anon,service_role;
+revoke all on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
+  from public,anon,service_role;
+grant execute on function public.get_admin_payment_reconciliation_queue()
+  to authenticated;
+grant execute on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
+  to authenticated;
 
 commit;
