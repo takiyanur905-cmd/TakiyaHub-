@@ -5,6 +5,8 @@ begin;
 do $database_access_acl$
 declare
   v_oid oid;
+  v_expected_definer boolean;
+  v_actual_count integer;
 begin
   if has_table_privilege('authenticated','public.profiles','UPDATE') then
     raise exception 'Authenticated users still have table-wide UPDATE on profiles';
@@ -35,17 +37,40 @@ begin
 
   if has_table_privilege('authenticated','public.account_lifecycle_requests','INSERT')
      or has_table_privilege('authenticated','public.account_lifecycle_requests','UPDATE') then
-    raise exception 'Browser roles retain direct lifecycle INSERT/UPDATE';
+    raise exception 'Browser roles retain table-wide lifecycle INSERT/UPDATE';
   end if;
-  if not has_table_privilege('authenticated','public.account_lifecycle_requests','SELECT') then
-    raise exception 'Authenticated lifecycle history SELECT was removed';
+  if not has_table_privilege('authenticated','public.account_lifecycle_requests','SELECT')
+     or not has_column_privilege('authenticated','public.account_lifecycle_requests','user_id','INSERT')
+     or not has_column_privilege('authenticated','public.account_lifecycle_requests','request_type','INSERT')
+     or not has_column_privilege('authenticated','public.account_lifecycle_requests','status','INSERT')
+     or not has_column_privilege('authenticated','public.account_lifecycle_requests','reason','INSERT')
+     or not has_column_privilege('authenticated','public.account_lifecycle_requests','status','UPDATE') then
+    raise exception 'Owner lifecycle request/cancellation column grants are missing';
+  end if;
+  if has_column_privilege('authenticated','public.account_lifecycle_requests','target_active','INSERT')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_by','INSERT')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','reviewed_at','INSERT')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','admin_note','UPDATE')
+     or has_column_privilege('authenticated','public.account_lifecycle_requests','scheduled_for','UPDATE') then
+    raise exception 'Browser roles retain Admin-only lifecycle write columns';
   end if;
   if exists (
     select 1 from pg_policies
      where schemaname='public' and tablename='account_lifecycle_requests'
-       and cmd in ('INSERT','UPDATE','ALL')
+       and policyname in ('account_lifecycle_admin_insert','account_lifecycle_admin_update')
   ) then
-    raise exception 'Lifecycle write policies remain after moving writes to RPCs';
+    raise exception 'Direct Admin lifecycle write policies remain';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+     where schemaname='public' and tablename='account_lifecycle_requests'
+       and policyname='account_lifecycle_owner_insert' and cmd='INSERT'
+  ) or not exists (
+    select 1 from pg_policies
+     where schemaname='public' and tablename='account_lifecycle_requests'
+       and policyname='account_lifecycle_owner_cancel' and cmd='UPDATE'
+  ) then
+    raise exception 'Owner-scoped lifecycle RLS policies were removed';
   end if;
 
   if exists (
@@ -71,32 +96,48 @@ begin
     raise exception 'Future public sequences still receive browser-role default grants';
   end if;
 
+  select count(*) into v_actual_count
+    from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public'
+     and p.proname in ('request_account_deletion','request_account_reactivation',
+                       'cancel_account_deletion','admin_review_account_lifecycle_request',
+                       'admin_set_account_status');
+  if v_actual_count <> 5 then
+    raise exception 'Expected five lifecycle RPCs, found %',v_actual_count;
+  end if;
+
   for v_oid in
     select p.oid
       from pg_proc p
       join pg_namespace n on n.oid=p.pronamespace
      where n.nspname='public'
-       and p.oid = any(array[
-         'public.request_account_deletion(text)'::regprocedure,
-         'public.request_account_reactivation(text)'::regprocedure,
-         'public.cancel_account_deletion(uuid)'::regprocedure,
-         'public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure,
-         'public.admin_set_account_status(uuid,boolean,text)'::regprocedure
-       ])
+       and p.proname in ('request_account_deletion','request_account_reactivation',
+                         'cancel_account_deletion','admin_review_account_lifecycle_request',
+                         'admin_set_account_status')
   loop
-    if not (select p.prosecdef from pg_proc p where p.oid=v_oid) then
-      raise exception 'Lifecycle write RPC % is not SECURITY DEFINER',v_oid::regprocedure;
+    select p.prosecdef into v_expected_definer
+      from pg_proc p where p.oid=v_oid;
+    if v_oid::regprocedure::text in (
+      'admin_review_account_lifecycle_request(uuid,text,text)',
+      'admin_set_account_status(uuid,boolean,text)'
+    ) then
+      if not v_expected_definer then
+        raise exception 'Admin lifecycle RPC % must be SECURITY DEFINER',v_oid::regprocedure;
+      end if;
+    elsif v_expected_definer then
+      raise exception 'Owner lifecycle RPC % must remain SECURITY INVOKER',v_oid::regprocedure;
     end if;
     if not exists (
       select 1 from pg_proc p
        where p.oid=v_oid and p.proconfig @> array['search_path=""']
     ) then
-      raise exception 'Lifecycle write RPC % has no pinned empty search_path',v_oid::regprocedure;
+      raise exception 'Lifecycle RPC % has no pinned empty search_path',v_oid::regprocedure;
     end if;
     if has_function_privilege('anon',v_oid,'EXECUTE')
        or has_function_privilege('service_role',v_oid,'EXECUTE')
        or not has_function_privilege('authenticated',v_oid,'EXECUTE') then
-      raise exception 'Lifecycle write RPC % has an unexpected EXECUTE grant',v_oid::regprocedure;
+      raise exception 'Lifecycle RPC % has an unexpected EXECUTE grant',v_oid::regprocedure;
     end if;
   end loop;
 end
@@ -131,10 +172,19 @@ declare
   v_cancel_request uuid;
   v_reactivation_request uuid;
   v_denied boolean := false;
+  v_affected bigint;
 begin
   perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_a::text,true);
   v_approve_request := public.request_account_deletion('Security test approval request');
   v_cancel_request := public.request_account_deletion('Security test cancellation request');
+
+  -- Owner RLS cannot insert a request on behalf of a different customer.
+  insert into public.account_lifecycle_requests(user_id,request_type,status,reason)
+  values(v_owner_b,'deletion','requested','Cross-owner direct insert attempt');
+  get diagnostics v_affected = row_count;
+  if v_affected <> 0 then
+    raise exception 'Owner A directly inserted a lifecycle request for owner B';
+  end if;
 
   perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_b::text,true);
   v_reject_request := public.request_account_deletion('Security test rejection request');
@@ -147,6 +197,14 @@ begin
     raise exception 'Owner could not cancel their own deletion request';
   end if;
 
+  -- Owner A cannot approve their own request by writing the status column directly.
+  update public.account_lifecycle_requests set status='approved'
+   where id=v_approve_request;
+  get diagnostics v_affected = row_count;
+  if v_affected <> 0 then
+    raise exception 'Owner directly approved their own deletion request';
+  end if;
+
   perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_b::text,true);
   begin
     perform public.admin_review_account_lifecycle_request(v_reject_request,'reject','Customer must not review requests');
@@ -156,8 +214,33 @@ begin
   if not v_denied then
     raise exception 'A customer unexpectedly executed an Admin lifecycle review';
   end if;
+  v_denied := false;
+  begin
+    perform public.admin_set_account_status(v_target,false,'Customer must not deactivate another account');
+  exception when others then
+    v_denied := true;
+  end;
+  if not v_denied then
+    raise exception 'A customer unexpectedly executed the Admin account-status RPC';
+  end if;
 
   perform pg_catalog.set_config('request.jwt.claim.sub',v_admin::text,true);
+  -- Direct Admin INSERT/UPDATE is not an allowed path.
+  begin
+    insert into public.account_lifecycle_requests
+      (user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at)
+    values(v_target,'admin_status_change','requested','Direct Admin insert attempt',false,v_admin,now());
+    raise exception 'Admin unexpectedly inserted a status-change request directly';
+  exception when insufficient_privilege then
+    null;
+  end;
+  update public.account_lifecycle_requests set status='approved'
+   where id=v_reject_request;
+  get diagnostics v_affected = row_count;
+  if v_affected <> 0 then
+    raise exception 'Admin directly updated a lifecycle request';
+  end if;
+
   perform public.admin_review_account_lifecycle_request(v_approve_request,'approve','Approved in disposable security test');
   perform public.admin_review_account_lifecycle_request(v_reject_request,'reject','Rejected in disposable security test');
   perform public.admin_set_account_status(v_target,false,'Deactivate target in disposable security test');
