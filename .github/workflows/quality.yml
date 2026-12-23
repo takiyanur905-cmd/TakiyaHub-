@@ -3,7 +3,8 @@ on:
   push:
     branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls]
   pull_request:
-    branches: [main]
+    branches: [main, fix/connect-canonical-takiyahub-supabase]
+  workflow_dispatch:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
@@ -20,8 +21,10 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check navigation.js
           node --check config.js
           node --check scripts/check.js
+          node --check scripts/check-pages-artifact.js
           node --check scripts/check-storage-contract.js
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
@@ -41,6 +44,12 @@ jobs:
           node --check scripts/check-payout-runtime-coverage.js
       - name: Check frontend DOM references
         run: node scripts/check.js
+      - name: Check GitHub Pages public artifact
+        run: |
+          mkdir -p _site
+          cp index.html app.js navigation.js config.js _site/
+          node scripts/check-pages-artifact.js
+          rm -rf _site
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
       - name: Check payout maker-checker draft contract
@@ -120,7 +129,7 @@ jobs:
       - name: Apply active payout maker-checker migration to disposable database
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261220001000_seller_payout_maker_checker.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230534_seller_payout_maker_checker.sql
       - name: Run two-admin payout lifecycle and RLS tests
         env:
           PGPASSWORD: postgres
@@ -156,16 +165,16 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/full_schema_ci_bootstrap.sql
-      - name: Apply canonical migrations 001 through 016 in order
+      - name: Apply canonical migrations 001 through 019 and reviewed draft overlays in order
         env:
           PGPASSWORD: postgres
         run: |
-          for migration in supabase/migrations/20261220000{1,2,3,4,5,6,7,8,9}00_*.sql supabase/migrations/20261220001000_seller_payout_maker_checker.sql supabase/migrations/20261220001100_profiles_self_update_column_grants.sql supabase/migrations/20261220001200_seller_application_legal_documents.sql supabase/migrations/20261221080816_seller_net_payable_accounting.sql; do
+          for migration in supabase/migrations/202612212305{08,10,12,14,16,18,20,22,24,34,36,38,42}_*.sql; do
             echo "Applying $migration"
             psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$migration"
           done
-          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080926_product_storage_mime_allowlist.sql
-          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081000_seller_application_live_object_guard.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230544_product_storage_mime_allowlist.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230546_seller_application_live_object_guard.sql
       - name: Apply profile-state concurrency hardening draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -173,11 +182,27 @@ jobs:
       - name: Reapply canonical product object approval guard after concurrency draft
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221081100_product_listing_live_object_guard.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230549_product_listing_live_object_guard.sql
       - name: Apply account lifecycle controls migration to disposable schema
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_account_lifecycle_controls.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203109_account_lifecycle_controls.sql
+      - name: Apply client table privilege hardening to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203112_client_table_privilege_hardening.sql
+      - name: Verify client table privilege hardening and RLS
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/client_table_privilege_hardening_runtime.sql
+      - name: Apply seller product client write grants to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203114_seller_product_client_write_grants.sql
+      - name: Verify seller product column grants and RLS policies
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seller_product_client_write_grants_runtime.sql
       - name: Apply delivery evidence eligibility draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -216,10 +241,52 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_lifecycle_runtime.sql
+      - name: Apply production service-role RPC hardening migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223004834_restrict_service_role_rpc_execution.sql
+      - name: Apply public function default privilege hardening migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223005002_harden_public_function_default_privileges.sql
+      - name: Apply reconciled database access hardening migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025702_database_access_hardening.sql
+      - name: Apply reconciled digital entitlement payment validation migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223025734_align_digital_entitlement_payment_validation.sql
+      - name: Revoke service-role execution from internal trigger helpers
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223031243_restrict_service_role_internal_helpers.sql
+      - name: Revoke direct service-role execution from internal refund helper
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223031409_revoke_service_role_from_internal_refund_helper.sql
       - name: Run SECURITY DEFINER RPC ACL and search_path regression tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_acl_runtime.sql
+      - name: Run all 14 SECURITY DEFINER RPC authorization matrix tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_authorization_runtime.sql
+      - name: Verify Admin, RLS, SECURITY DEFINER and protected-table boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_database_security_runtime.sql
+      - name: Apply reviewed concurrent foreign-key index migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        # Run the file directly with psql, outside a transaction, matching
+        # the required production Supabase CLI behavior for CONCURRENTLY.
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223101736_add_admin_fk_indexes_concurrently.sql
+      - name: Verify all Admin database foreign-key indexes
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_database_fk_indexes_runtime.sql
       - name: Apply Main-schema refund lifecycle draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -258,6 +325,22 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_commission_delta_math.sql
       - name: Run concurrent settlement race on full migration schema
         run: bash scripts/test-payout-concurrency.sh
+      - name: Apply database access hardening draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223021600_database_access_hardening.sql.draft
+      - name: Run database access hardening and lifecycle RPC runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/database_access_hardening_runtime.sql
+      - name: Apply atomic account deletion worker lease migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223082000_account_deletion_worker_atomic_lease.sql
+      - name: Run account deletion worker atomic lease runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_atomic_lease_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
