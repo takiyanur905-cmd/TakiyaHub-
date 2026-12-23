@@ -121,6 +121,10 @@ $$;
 revoke all on function public.release_account_deletion_claim(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.release_account_deletion_claim(uuid,uuid) to service_role;
 
+-- Remove the former unleased RPC signatures so no stale worker path can bypass claims.
+drop function if exists public.prepare_account_deletion(uuid);
+drop function if exists public.complete_account_deletion(uuid);
+
 create or replace function public.prepare_account_deletion(
   p_request_id uuid,p_claim_token uuid
 ) returns uuid
