@@ -30,6 +30,18 @@ begin
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
+  if exists(select 1 from public.order_items
+    where id in (v_item_a,v_item_b)
+      and (seller_net_minor is null or seller_net_minor<>line_total_minor)) then
+    raise exception 'Item Seller NET snapshots were not safely initialized under the 0% policy';
+  end if;
+  begin
+    update public.order_items set seller_net_minor=seller_net_minor-1 where id=v_item_a;
+    raise exception 'Mutable item Seller NET snapshot unexpectedly changed';
+  exception when others then
+    if sqlerrm='Mutable item Seller NET snapshot unexpectedly changed' then raise; end if;
+    if sqlerrm not like '%purchase snapshots are immutable%' then raise; end if;
+  end;
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   -- A single request spanning two products must fail; the buyer must submit
