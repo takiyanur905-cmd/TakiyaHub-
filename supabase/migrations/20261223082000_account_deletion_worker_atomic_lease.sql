@@ -133,6 +133,7 @@ declare
   v_due timestamptz;
   v_claim_until timestamptz;
   v_claim_token uuid;
+  v_has_refunds boolean := false;
 begin
   if auth.role() is distinct from 'service_role' then
     raise exception 'Trusted backend required';
@@ -197,8 +198,8 @@ begin
          union
          select oi.order_id from public.order_items oi where oi.seller_id=$1
        )
-  )' into strict v_claimed using v_user;
-  if v_claimed then raise exception 'Open refund requests block account deletion'; end if;
+  )' into strict v_has_refunds using v_user;
+  if v_has_refunds then raise exception 'Open refund requests block account deletion'; end if;
 
   update public.profiles
      set display_name='Deleted account',phone=null,updated_at=now()
