@@ -187,12 +187,14 @@ function clearOrderCreationKey(items){
 async function checkoutCart(){
  if(!user){say('cartMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
  if(profile?.role!=='customer'||profile?.is_active!==true){say('cartMsg','সক্রিয় ক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
- const items=[...cart.entries()].map(([product_id,quantity])=>({product_id,quantity}));
+ const items=[...cart.entries()].map(([product_id,quantity])=>({product_id,quantity})).sort((a,b)=>a.product_id.localeCompare(b.product_id));
  if(!items.length)return;
  if(items.length>20){say('cartMsg','একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে। Cart থেকে কিছু পণ্য বাদ দিন।');return;}
  $('checkoutBtn').disabled=true;say('cartMsg','অর্ডার তৈরি হচ্ছে…');
- const {data,error}=await db.rpc('create_order',{p_items:items});
- if(error){say('cartMsg','অর্ডার তৈরি হয়নি: '+error.message);$('checkoutBtn').disabled=false;return;}
+ const idempotencyKey=getOrderCreationKey(items);
+ const {data,error}=await db.rpc('create_order_idempotent',{p_items:items,p_idempotency_key:idempotencyKey});
+ if(error){say('cartMsg','অর্ডার তৈরি হয়নি: '+error.message+'। একই Cart দিয়ে আবার চেষ্টা করলে একই নিরাপদ Key ব্যবহার হবে।');$('checkoutBtn').disabled=false;return;}
+ clearOrderCreationKey(items);
  cart.clear();renderCart();say('cartMsg','অপরিশোধিত অর্ডার তৈরি হয়েছে। পেমেন্ট এখনো চালু হয়নি; অর্ডার নিশ্চিত নয়।');
  await loadAccountActivity();location.hash='#account';
 }
