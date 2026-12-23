@@ -18,7 +18,11 @@ do $$ begin
     or has_function_privilege('authenticated','public.record_payment_attempt_checkout(uuid,text,timestamptz)','execute')
     or has_function_privilege('authenticated','public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text)','execute')
     or has_function_privilege('anon','public.get_my_order_timeline(uuid)','execute')
-    or has_function_privilege('service_role','public.get_my_order_timeline(uuid)','execute') then
+    or has_function_privilege('service_role','public.get_my_order_timeline(uuid)','execute')
+    or has_function_privilege('anon','public.get_admin_payment_reconciliation_queue()','execute')
+    or has_function_privilege('service_role','public.get_admin_payment_reconciliation_queue()','execute')
+    or has_function_privilege('anon','public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)','execute')
+    or has_function_privilege('service_role','public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)','execute') then
    raise exception 'payment/timeline RPC grants are broader than intended';
  end if;
  if not has_function_privilege('service_role','public.create_payment_attempt(uuid,uuid,text,text)','execute')
