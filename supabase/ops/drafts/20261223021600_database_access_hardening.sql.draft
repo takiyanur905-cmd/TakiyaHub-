@@ -1,62 +1,40 @@
--- Draft only: least-privilege Data API grants and safe account-lifecycle RPC execution.
--- Apply to a disposable database for CI review; do not apply to hosted Supabase yet.
+-- Draft only: live-schema least-privilege grants and safe future public objects.
+-- This is designed against the currently deployed TakiyaHub lifecycle model:
+-- owner/Admin RLS policies plus SECURITY INVOKER RPCs and a guarded status trigger.
+-- Apply only to a disposable database for CI review; never to hosted Supabase yet.
 begin;
 
--- Future tables/sequences created by the migration owner must not become
--- automatically reachable by browser roles. Existing objects are handled below.
+-- Existing functions already have owner-only defaults for postgres. Restrict only
+-- future public tables/sequences; keep service_role access for trusted workers.
 alter default privileges for role postgres in schema public
   revoke all on tables from public, anon, authenticated;
 alter default privileges for role postgres in schema public
   revoke all on sequences from public, anon, authenticated;
 
--- Restore the intended profile field boundary if a later grant reintroduced
--- table-wide UPDATE. Column-level display_name/phone updates remain available.
+-- Reassert the profile column boundary. RLS scopes rows; column grants scope fields.
 revoke update on table public.profiles from public, anon, authenticated;
 grant update (display_name, phone) on table public.profiles to authenticated;
 
--- Product reads and seller column-level INSERT/UPDATE remain unchanged.
--- Browser roles do not need DELETE, TRUNCATE, REFERENCES or TRIGGER.
+-- The public catalog is readable, but browser clients never need structural or
+-- destructive table privileges. Seller insert/update column grants are preserved.
 revoke delete, truncate, references, trigger
   on table public.products from public, anon, authenticated;
 
--- Lifecycle requests retain owner-scoped INSERT and cancellation through
--- column-level grants plus their RLS policies. Admin mutations must use the
--- authorization-checked RPCs; no direct Admin INSERT/UPDATE policy is retained.
+-- Lifecycle writes continue through existing SECURITY INVOKER RPCs and RLS:
+-- customers can submit their own requests; Admins can review and create audited
+-- status-change requests; owners can only cancel their own deletion request.
+-- Narrow column grants preserve those exact paths without broad table writes.
 revoke insert, update
   on table public.account_lifecycle_requests from public, anon, authenticated;
-grant insert (user_id, request_type, status, reason)
-  on table public.account_lifecycle_requests to authenticated;
-grant update (status)
-  on table public.account_lifecycle_requests to authenticated;
+grant insert (
+  user_id, request_type, status, reason,
+  target_active, reviewed_by, reviewed_at
+) on table public.account_lifecycle_requests to authenticated;
+grant update (
+  status, admin_note, reviewed_by, reviewed_at, scheduled_for
+) on table public.account_lifecycle_requests to authenticated;
 
-drop policy if exists account_lifecycle_admin_insert on public.account_lifecycle_requests;
-drop policy if exists account_lifecycle_admin_update on public.account_lifecycle_requests;
-
--- User-scoped functions remain SECURITY INVOKER and rely on the narrow grants
--- and owner RLS policies. Admin functions need definer rights because their
--- direct table-write policies are removed; each function checks public.is_admin()
--- and locks/validates the target request or profile before mutation.
-alter function public.request_account_deletion(text) security invoker;
-alter function public.request_account_deletion(text) set search_path = '';
-alter function public.request_account_reactivation(text) security invoker;
-alter function public.request_account_reactivation(text) set search_path = '';
-alter function public.cancel_account_deletion(uuid) security invoker;
-alter function public.cancel_account_deletion(uuid) set search_path = '';
-alter function public.admin_review_account_lifecycle_request(uuid,text,text) security definer;
-alter function public.admin_review_account_lifecycle_request(uuid,text,text) set search_path = '';
-alter function public.admin_set_account_status(uuid,boolean,text) security definer;
-alter function public.admin_set_account_status(uuid,boolean,text) set search_path = '';
-
--- Only signed-in browser users may call the lifecycle RPCs.
-revoke all on function public.request_account_deletion(text) from public, anon, service_role;
-grant execute on function public.request_account_deletion(text) to authenticated;
-revoke all on function public.request_account_reactivation(text) from public, anon, service_role;
-grant execute on function public.request_account_reactivation(text) to authenticated;
-revoke all on function public.cancel_account_deletion(uuid) from public, anon, service_role;
-grant execute on function public.cancel_account_deletion(uuid) to authenticated;
-revoke all on function public.admin_review_account_lifecycle_request(uuid,text,text) from public, anon, service_role;
-grant execute on function public.admin_review_account_lifecycle_request(uuid,text,text) to authenticated;
-revoke all on function public.admin_set_account_status(uuid,boolean,text) from public, anon, service_role;
-grant execute on function public.admin_set_account_status(uuid,boolean,text) to authenticated;
-
+-- Do not remove Admin/owner RLS policies or change lifecycle trigger semantics.
+-- Existing request_account_*, cancel_account_deletion and
+-- admin_review_account_lifecycle_request remain SECURITY INVOKER.
 commit;
