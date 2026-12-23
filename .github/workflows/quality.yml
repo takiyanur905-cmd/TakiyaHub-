@@ -36,6 +36,7 @@ jobs:
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
           bash -n scripts/test-staging-refund-concurrency.sh
+          bash -n scripts/test-refund-item-partial-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
           bash -n scripts/test-payout-concurrency.sh
           bash -n scripts/test-payout-fail-closed-concurrency.sh
@@ -334,6 +335,12 @@ jobs:
           # Apply the exact assembled candidate as one atomic SQL transaction.
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
+      - name: Run item-level refund allocation and seller-specific NET regression tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_item_allocation_request_runtime.sql
+      - name: Run concurrent item-level partial refund reservation race
+        run: bash scripts/test-refund-item-partial-concurrency.sh
       - name: Run item-level refund allocation contract regressions
         env:
           PGPASSWORD: postgres
