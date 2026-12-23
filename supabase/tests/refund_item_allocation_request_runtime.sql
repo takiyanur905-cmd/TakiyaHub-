@@ -124,6 +124,8 @@ begin
     raise exception 'First item refund did not atomically update refund/payment state';
   end if;
 
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',true);
   v_refund:=public.request_order_refund_items(v_payment,
     jsonb_build_array(jsonb_build_object('order_item_id',v_item_b,'amount_minor',2500)),
     'Second product partial refund');
