@@ -144,4 +144,24 @@ begin
 end
 $all_definer_acl$;
 
+-- Verify future postgres-owned public functions default to owner-only EXECUTE.
+create function public.__rpc_default_acl_probe() returns integer language sql as 'select 1';
+do $default_acl$
+begin
+  if has_function_privilege('anon','public.__rpc_default_acl_probe()','EXECUTE')
+     or has_function_privilege('authenticated','public.__rpc_default_acl_probe()','EXECUTE')
+     or has_function_privilege('service_role','public.__rpc_default_acl_probe()','EXECUTE')
+     or exists (
+       select 1
+         from pg_proc p,
+              lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+        where p.oid='public.__rpc_default_acl_probe()'::regprocedure
+          and a.grantee=0 and a.privilege_type='EXECUTE'
+     ) then
+    raise exception 'Future public function default ACL is not owner-only';
+  end if;
+end
+$default_acl$;
+drop function public.__rpc_default_acl_probe();
+
 select 'SECURITY DEFINER RPC ACL and search_path regression checks passed' as result;
