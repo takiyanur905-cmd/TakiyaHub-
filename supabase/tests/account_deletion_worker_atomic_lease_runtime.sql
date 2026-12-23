@@ -46,6 +46,9 @@ begin
   if v_claimed is distinct from v_user then
     raise exception 'Released request could not be claimed by the next worker';
   end if;
+  if exists(select 1 from public.get_account_deletion_product_files(v_user)) then
+    raise exception 'Unexpected private file found for empty lease test seller';
+  end if;
   if public.prepare_account_deletion(v_request,v_b) is distinct from v_user then
     raise exception 'Worker could not prepare account deletion';
   end if;
@@ -102,6 +105,7 @@ begin
     'public.claim_account_deletion(uuid,uuid)',
     'public.renew_account_deletion_claim(uuid,uuid)',
     'public.release_account_deletion_claim(uuid,uuid)',
+    'public.get_account_deletion_product_files(uuid)',
     'public.prepare_account_deletion(uuid,uuid)',
     'public.complete_account_deletion(uuid,uuid)'
   ] loop
