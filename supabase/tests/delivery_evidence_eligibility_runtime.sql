@@ -397,7 +397,7 @@ begin
   raise exception 'One refund request containing two products unexpectedly succeeded';
  exception when others then
   if sqlerrm='One refund request containing two products unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%exactly one order item allocation%' then raise; end if;
+  if sqlerrm not like '%exactly one order item%' then raise; end if;
  end;
 end $single_item_request$;
 select public.request_order_refund_items(
@@ -542,7 +542,7 @@ begin
   raise exception 'Refund request one microsecond after deadline unexpectedly succeeded';
  exception when others then
   if sqlerrm='Refund request one microsecond after deadline unexpectedly succeeded' then raise; end if;
-  if sqlerrm not like '%Standard refund requests must be submitted within 7 days%' then raise; end if;
+  if sqlerrm not like '%Digital product refund requests must be submitted within 7 days%' then raise; end if;
  end;
 end $expired_boundary$;
 reset role;
@@ -618,8 +618,14 @@ reset role;
 
 -- Simulate an externally settled refund in disposable CI only; no provider call.
 update public.refund_requests
- set status='completed',completed_at=now(),completion_reason='CI simulated settlement',
-     provider_reference='CI-STORAGE-REFUND-0001',proof_reference='CI-proof-storage-refund-0001'
+ set status='completed',
+     approved_by='22000000-0000-0000-0000-000000000001',
+     reviewed_at=now(),
+     completed_by='22000000-0000-0000-0000-000000000002',
+     completed_at=now(),
+     completion_reason='CI simulated settlement',
+     provider_reference='CI-STORAGE-REFUND-0001',
+     proof_reference='CI-proof-storage-refund-0001'
  where order_id=(select order_id from delivery_test_orders where kind='two_digital')
    and customer_reason='refund first digital product only';
 

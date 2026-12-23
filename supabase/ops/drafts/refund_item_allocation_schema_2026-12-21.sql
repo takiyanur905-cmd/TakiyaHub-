@@ -1,28 +1,5 @@
--- ITEM-LEVEL REFUND ALLOCATION — REVIEW DRAFT ONLY.
--- Apply only after the combined delivery/refund draft creates refund_requests.
--- DO NOT APPLY TO LIVE. This schema alone does not enable refund requests,
--- Admin approval/completion, provider execution, or money movement.
---
--- Contract:
--- * Every refund request records exactly one positive allocation to one immutable
---   order_item. Different products require separate requests. Seller ownership
---   is copied from order_items, never caller input.
--- * The request RPC must lock payment -> order -> ALL order_items in UUID order
---   before validating/inserting allocations.
--- * For each item, cumulative requested + approved + completed allocations
---   may not exceed line_total_minor. Rejected allocations do not reserve value.
--- * Only eligible item lines may be allocated in a standard request. Delivered,
---   accessed, completed-service, and unknown lines are not refundable by this
---   standard path. Exception review must be explicit and Admin-reasoned.
--- * Sum of allocations must equal refund_requests.amount_minor exactly.
--- * At the current 0% commission contract, item Seller NET equals item gross;
---   completion must reverse Seller NET by summing item allocations per seller.
---   Existing whole-payment proportional allocation is not valid for mixed carts.
---
--- This draft is intentionally schema-only. The existing refund completion RPC
--- remains hard-disabled. Do not enable the UI until the request/review/
--- completion RPCs and concurrency tests consume this table.
-
+-- ITEM-LEVEL REFUND ALLOCATION SCHEMA — DISPOSABLE RELEASE-GATE DRAFT.
+-- Creates immutable item snapshots; does not enable settlement or provider transfers.
 begin;
 
 create table if not exists public.refund_request_items (
@@ -33,10 +10,54 @@ create table if not exists public.refund_request_items (
     references public.order_items(id) on delete restrict,
   seller_id uuid not null
     references public.profiles(id) on delete restrict,
+  delivery_type_snapshot text not null
+    constraint refund_request_items_delivery_type_check
+    check (delivery_type_snapshot in ('digital_file','service')),
+  eligibility_class text not null
+    constraint refund_request_items_eligibility_class_check
+    check (eligibility_class in ('standard','exception_review')),
   amount_minor bigint not null check (amount_minor > 0),
   created_at timestamptz not null default now(),
   unique (refund_request_id, order_item_id)
 );
+
+-- Upgrade-safe for a disposable schema where an earlier version of this
+-- review draft may already have been applied. Never infer missing historical
+-- eligibility from a parent request: ambiguous rows fail closed.
+alter table public.refund_request_items
+  add column if not exists delivery_type_snapshot text;
+alter table public.refund_request_items
+  add column if not exists eligibility_class text;
+
+do $$
+begin
+  if exists(select 1 from public.refund_request_items
+    where delivery_type_snapshot not in ('digital_file','service')
+       or eligibility_class not in ('standard','exception_review')
+       or delivery_type_snapshot is null or eligibility_class is null) then
+    raise exception 'Existing refund allocations lack trustworthy delivery/eligibility snapshots';
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_request_items_delivery_type_check'
+      and conrelid='public.refund_request_items'::regclass) then
+    alter table public.refund_request_items
+      add constraint refund_request_items_delivery_type_check
+      check (delivery_type_snapshot in ('digital_file','service'));
+  end if;
+  if not exists(select 1 from pg_constraint
+    where conname='refund_request_items_eligibility_class_check'
+      and conrelid='public.refund_request_items'::regclass) then
+    alter table public.refund_request_items
+      add constraint refund_request_items_eligibility_class_check
+      check (eligibility_class in ('standard','exception_review'));
+  end if;
+end $$;
+alter table public.refund_request_items
+  alter column delivery_type_snapshot set not null,
+  alter column eligibility_class set not null;
+
+create unique index if not exists refund_request_items_one_item_per_request_idx
+  on public.refund_request_items(refund_request_id);
 
 create index if not exists refund_request_items_item_idx
   on public.refund_request_items(order_item_id, refund_request_id);
@@ -85,11 +106,9 @@ create trigger refund_request_items_immutable
 before update or delete on public.refund_request_items
 for each row execute function public.guard_refund_request_item_immutable();
 
-commit;
 
 -- Required request-RPC validation before inserting allocations:
--- 1. Require a JSON array containing exactly one object; reject duplicate,
---    unknown, or missing order_item_id values.
+-- 1. Reject null/non-array/empty JSON; reject duplicate or unknown item IDs.
 -- 2. Lock payment, order, and all order_items in stable UUID order.
 -- 3. Resolve seller_id and line_total_minor from locked order_items.
 -- 4. Reject item lines whose delivery snapshot is unknown or not eligible for
@@ -109,3 +128,32 @@ commit;
 -- * Verify total seller debits equal request amount and balanced journal.
 -- * Update payment/order cumulative refund states only after reconciliation.
 -- * Preserve maker-checker: completer differs from approver.
+
+-- ============================================================
+-- NEXT REVIEWED COMPONENT
+-- ============================================================
+
+-- ITEM-LEVEL REFUND REQUEST RPC — REVIEW DRAFT ONLY.
+-- Depends on combined_delivery_refund_request_review_2026-12-21.sql and
+-- refund_item_allocation_schema_2026-12-21.sql. Disposable DB only.
+-- Does not enable refund completion, call providers, or move money.
+
+
+-- Retire the amount-only API so clients cannot create unallocated refund rows.
+create or replace function public.request_order_refund(
+  p_payment_record_id uuid,
+  p_amount_minor bigint,
+  p_reason text
+) returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  raise exception 'Item-level refund allocations are required; amount-only refund requests are disabled';
+end;
+$$;
+revoke all on function public.request_order_refund(uuid,bigint,text)
+  from public,anon,authenticated;
+
+commit;

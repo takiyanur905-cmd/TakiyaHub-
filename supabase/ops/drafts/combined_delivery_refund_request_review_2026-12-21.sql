@@ -19,6 +19,44 @@ alter table public.order_items
   add column if not exists delivery_type_snapshot text not null default 'unknown'
   check (delivery_type_snapshot in ('digital_file','service','unknown'));
 
+alter table public.order_items
+  add column if not exists seller_net_minor bigint;
+do $seller_net_constraint$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname='order_items_seller_net_minor_check'
+       and conrelid='public.order_items'::regclass
+  ) then
+    alter table public.order_items
+      add constraint order_items_seller_net_minor_check
+      check (seller_net_minor is null or
+             (seller_net_minor>=0 and seller_net_minor<=line_total_minor));
+  end if;
+end;
+$seller_net_constraint$;
+
+do $seller_net_snapshot$
+begin
+  if exists(select 1 from public.order_items oi
+    where oi.seller_net_minor is not null
+      and (oi.seller_net_minor<0 or oi.seller_net_minor>oi.line_total_minor)) then
+    raise exception 'Existing item Seller NET snapshots are outside their immutable line gross';
+  end if;
+  update public.order_items oi
+     set seller_net_minor=oi.line_total_minor
+    from public.orders o
+   where o.id=oi.order_id
+     and oi.seller_net_minor is null
+     and o.status in ('paid','processing','completed')
+     and o.currency='BDT'
+     and o.commission_minor=o.total_minor
+     and o.total_minor=o.subtotal_minor
+     and (select coalesce(sum(x.line_total_minor),0)
+            from public.order_items x where x.order_id=o.id)=o.total_minor;
+end;
+$seller_net_snapshot$;
+
 -- Replace checkout creation so each new order item stores the immutable type
 -- read from the same published product row used for price/seller snapshots.
 create or replace function public.create_order(p_items jsonb)
@@ -94,10 +132,11 @@ begin
 
   insert into public.order_items(
     order_id,product_id,seller_id,product_title_snapshot,
-    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot
+    unit_price_minor,quantity,line_total_minor,delivery_type_snapshot,seller_net_minor
   )
   select v_order_id,p.id,p.seller_id,p.title,p.price_minor,x.quantity,
-         (p.price_minor::numeric*x.quantity)::bigint,p.delivery_type
+         (p.price_minor::numeric*x.quantity)::bigint,p.delivery_type,
+         (p.price_minor::numeric*x.quantity)::bigint
   from jsonb_to_recordset(p_items) as x(product_id uuid, quantity integer)
   join public.products p on p.id=x.product_id and p.status='published';
 
@@ -121,7 +160,8 @@ begin
      or new.unit_price_minor is distinct from old.unit_price_minor
      or new.quantity is distinct from old.quantity
      or new.line_total_minor is distinct from old.line_total_minor
-     or new.delivery_type_snapshot is distinct from old.delivery_type_snapshot then
+     or new.delivery_type_snapshot is distinct from old.delivery_type_snapshot
+     or new.seller_net_minor is distinct from old.seller_net_minor then
     raise exception 'Order item purchase snapshots are immutable';
   end if;
   return new;
