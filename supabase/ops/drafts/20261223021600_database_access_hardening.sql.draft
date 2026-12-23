@@ -1,0 +1,40 @@
+-- Draft only: live-schema least-privilege grants and safe future public objects.
+-- This is designed against the currently deployed TakiyaHub lifecycle model:
+-- owner/Admin RLS policies plus SECURITY INVOKER RPCs and a guarded status trigger.
+-- Apply only to a disposable database for CI review; never to hosted Supabase yet.
+begin;
+
+-- Existing functions already have owner-only defaults for postgres. Restrict only
+-- future public tables/sequences; keep service_role access for trusted workers.
+alter default privileges for role postgres in schema public
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from public, anon, authenticated;
+
+-- Reassert the profile column boundary. RLS scopes rows; column grants scope fields.
+revoke update on table public.profiles from public, anon, authenticated;
+grant update (display_name, phone) on table public.profiles to authenticated;
+
+-- The public catalog is readable, but browser clients never need structural or
+-- destructive table privileges. Seller insert/update column grants are preserved.
+revoke delete, truncate, references, trigger
+  on table public.products from public, anon, authenticated;
+
+-- Lifecycle writes continue through existing SECURITY INVOKER RPCs and RLS:
+-- customers can submit their own requests; Admins can review and create audited
+-- status-change requests; owners can only cancel their own deletion request.
+-- Narrow column grants preserve those exact paths without broad table writes.
+revoke insert, update
+  on table public.account_lifecycle_requests from public, anon, authenticated;
+grant insert (
+  user_id, request_type, status, reason,
+  target_active, reviewed_by, reviewed_at
+) on table public.account_lifecycle_requests to authenticated;
+grant update (
+  status, admin_note, reviewed_by, reviewed_at, scheduled_for
+) on table public.account_lifecycle_requests to authenticated;
+
+-- Do not remove Admin/owner RLS policies or change lifecycle trigger semantics.
+-- Existing request_account_*, cancel_account_deletion and
+-- admin_review_account_lifecycle_request remain SECURITY INVOKER.
+commit;

@@ -1,5 +1,5 @@
--- Future postgres-owned functions default to owner-only EXECUTE.
--- Public API functions must explicitly grant only their intended roles.
+-- Future postgres-owned public functions must start with owner-only EXECUTE.
+-- Application RPCs must explicitly grant only their intended roles.
 begin;
 alter default privileges for role postgres
   revoke execute on functions from public;

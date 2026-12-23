@@ -2,7 +2,7 @@
 -- Disposable PostgreSQL only. Simulates authenticated JWT subjects against the
 -- Canonical migrations including the forward-only live-object approval guard.
 -- No draft overlay, live users, uploads, or Supabase project are touched.
-\ir ../migrations/20261221081000_seller_application_live_object_guard.sql
+\ir ../migrations/20261221230546_seller_application_live_object_guard.sql
 
 insert into auth.users(id,raw_user_meta_data) values
  ('31000000-0000-0000-0000-000000000001','{"display_name":"Seller Evidence A"}'),

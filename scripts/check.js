@@ -24,22 +24,22 @@ if (/service_role\s*[:=]/i.test(config) || /service_role/i.test(config.replace(/
   process.exit(1);
 }
 const migrations = [
-  'supabase/migrations/20261220000100_core_marketplace.sql',
-  'supabase/migrations/20261220000200_security_hardening.sql',
-  'supabase/migrations/20261220000300_orders_delivery_ledger.sql',
-  'supabase/migrations/20261220000400_admin_order_operations.sql',
-  'supabase/migrations/20261220000500_seller_order_view.sql',
-  'supabase/migrations/20261220000600_admin_bootstrap_guard.sql',
-  'supabase/migrations/20261220000700_storage_object_approval_guard.sql',
-  'supabase/migrations/20261220000800_seller_payable_summary.sql',
-  'supabase/migrations/20261220000900_seller_payout_requests.sql',
-  'supabase/migrations/20261220001000_seller_payout_maker_checker.sql',
-  'supabase/migrations/20261220001100_profiles_self_update_column_grants.sql',
-  'supabase/migrations/20261220001200_seller_application_legal_documents.sql',
-  'supabase/migrations/20261221080816_seller_net_payable_accounting.sql',
-  'supabase/migrations/20261221080926_product_storage_mime_allowlist.sql',
-  'supabase/migrations/20261221081000_seller_application_live_object_guard.sql',
-  'supabase/migrations/20261221081100_product_listing_live_object_guard.sql',
+  'supabase/migrations/20261221230508_core_marketplace.sql',
+  'supabase/migrations/20261221230510_security_hardening.sql',
+  'supabase/migrations/20261221230512_orders_delivery_ledger.sql',
+  'supabase/migrations/20261221230514_admin_order_operations.sql',
+  'supabase/migrations/20261221230516_seller_order_view.sql',
+  'supabase/migrations/20261221230518_admin_bootstrap_guard.sql',
+  'supabase/migrations/20261221230520_storage_object_approval_guard.sql',
+  'supabase/migrations/20261221230522_seller_payable_summary.sql',
+  'supabase/migrations/20261221230524_seller_payout_requests.sql',
+  'supabase/migrations/20261221230534_seller_payout_maker_checker.sql',
+  'supabase/migrations/20261221230536_profiles_self_update_column_grants.sql',
+  'supabase/migrations/20261221230538_seller_application_legal_documents.sql',
+  'supabase/migrations/20261221230542_seller_net_payable_accounting.sql',
+  'supabase/migrations/20261221230544_product_storage_mime_allowlist.sql',
+  'supabase/migrations/20261221230546_seller_application_live_object_guard.sql',
+  'supabase/migrations/20261221230549_product_listing_live_object_guard.sql',
   'supabase/migrations/20261222203109_account_lifecycle_controls.sql',
   'supabase/migrations/20261222203112_client_table_privilege_hardening.sql',
   'supabase/migrations/20261222203114_seller_product_client_write_grants.sql'
@@ -353,7 +353,15 @@ if (!qualityWorkflow.includes('20261222203114_seller_product_client_write_grants
 console.log('Static checks passed: DOM integrity, public config, migration quoting, seller scope, admin audit, payment privileges and trusted first-admin bootstrap.');
 
 const migrationDir = 'supabase/migrations';
-const expectedMigrationFiles = new Set(migrations.map(file => file.split('/').pop()));
+const expectedMigrationFiles = new Set([
+  ...migrations.map(file => file.split('/').pop()),
+  '20261223004834_restrict_service_role_rpc_execution.sql',
+  '20261223005002_harden_public_function_default_privileges.sql',
+  '20261223025702_database_access_hardening.sql',
+  '20261223025734_align_digital_entitlement_payment_validation.sql',
+  '20261223031243_restrict_service_role_internal_helpers.sql',
+  '20261223031409_revoke_service_role_from_internal_refund_helper.sql'
+]);
 const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
 const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
 if (unexpectedMigrationFiles.length) {

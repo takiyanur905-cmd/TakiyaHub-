@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 -- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
+-- Includes the 14 live browser RPCs plus the delivery-evidence draft seller RPC; trusted backend RPCs include the live payment recorder and draft digital-access grant.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -24,9 +25,16 @@ declare
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
+    to_regprocedure('public.capture_order_status_change()'),
+    to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.handle_new_user()'),
+    to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
+    to_regprocedure('public.order_item_has_settled_refund(uuid)'),
+    to_regprocedure('public.process_account_lifecycle_request()')
+  ];
+  trusted_service_signatures regprocedure[] := array[
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
-    to_regprocedure('public.order_item_has_settled_refund(uuid)')
+    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   actual_count integer;
   bad record;
@@ -39,7 +47,8 @@ begin
      and p.prosecdef;
 
   if array_position(expected_signatures,null) is not null
-     or array_position(expected_backend_signatures,null) is not null then
+     or array_position(expected_backend_signatures,null) is not null
+     or array_position(trusted_service_signatures,null) is not null then
     raise exception 'SECURITY DEFINER signature allowlist contains an unresolved function';
   end if;
 
@@ -97,14 +106,22 @@ declare
     to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)'),
+    to_regprocedure('public.capture_order_status_change()'),
+    to_regprocedure('public.capture_seller_payout_event()'),
+    to_regprocedure('public.handle_new_user()'),
+    to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
+    to_regprocedure('public.order_item_has_settled_refund(uuid)'),
+    to_regprocedure('public.process_account_lifecycle_request()')
+  ];
+  trusted_service_signatures regprocedure[] := array[
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
-    to_regprocedure('public.order_item_has_settled_refund(uuid)')
+    to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   bad record;
 begin
   if array_position(expected_signatures,null) is not null
-     or array_position(expected_backend_signatures,null) is not null then
+     or array_position(expected_backend_signatures,null) is not null
+     or array_position(trusted_service_signatures,null) is not null then
     raise exception 'SECURITY DEFINER signature allowlist contains an unresolved function';
   end if;
 
@@ -133,8 +150,13 @@ begin
          or (has_function_privilege('authenticated',p.oid,'EXECUTE')
              and not (p.oid=any(expected_signatures)))
          or (p.oid=any(expected_backend_signatures)
-             and not has_function_privilege('service_role',p.oid,'EXECUTE'))
+             and (has_function_privilege('authenticated',p.oid,'EXECUTE')
+                  or has_function_privilege('service_role',p.oid,'EXECUTE')))
+         or (p.oid=any(trusted_service_signatures)
+             and (has_function_privilege('authenticated',p.oid,'EXECUTE')
+                  or not has_function_privilege('service_role',p.oid,'EXECUTE')))
          or (p.oid<>all(expected_backend_signatures)
+             and p.oid<>all(trusted_service_signatures)
              and has_function_privilege('service_role',p.oid,'EXECUTE'))
        )
   loop
