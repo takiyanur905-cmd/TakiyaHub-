@@ -618,8 +618,14 @@ reset role;
 
 -- Simulate an externally settled refund in disposable CI only; no provider call.
 update public.refund_requests
- set status='completed',completed_at=now(),completion_reason='CI simulated settlement',
-     provider_reference='CI-STORAGE-REFUND-0001',proof_reference='CI-proof-storage-refund-0001'
+ set status='completed',
+     approved_by='22000000-0000-0000-0000-000000000001',
+     reviewed_at=now(),
+     completed_by='22000000-0000-0000-0000-000000000002',
+     completed_at=now(),
+     completion_reason='CI simulated settlement',
+     provider_reference='CI-STORAGE-REFUND-0001',
+     proof_reference='CI-proof-storage-refund-0001'
  where order_id=(select order_id from delivery_test_orders where kind='two_digital')
    and customer_reason='refund first digital product only';
 
