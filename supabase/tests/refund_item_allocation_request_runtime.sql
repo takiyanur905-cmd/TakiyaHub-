@@ -13,6 +13,8 @@ declare
   v_seller_a uuid;
   v_seller_b uuid;
   v_amount bigint;
+  v_payment_status text;
+  v_payment_amount bigint;
   v_payload jsonb;
   v_total bigint;
   v_seller_count integer;
@@ -30,6 +32,10 @@ begin
   if v_payment is null or v_item_a is null or v_item_b is null then
     raise exception 'Refund item allocation fixtures are incomplete';
   end if;
+  select status,amount_minor into v_payment_status,v_payment_amount
+    from public.payment_records where id=v_payment;
+  raise notice 'Refund fixture payment before requests: status %, amount %',
+    v_payment_status,v_payment_amount;
   if exists(select 1 from public.order_items
     where id in (v_item_a,v_item_b)
       and (seller_net_minor is null or seller_net_minor<>line_total_minor)) then
@@ -96,6 +102,8 @@ begin
   -- Admin B completes after separate external-refund evidence is supplied.
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
   perform public.admin_complete_order_refund(v_refund_a,'provider-refund-a','https://proof.example/refund-a','External refund evidence checked by second admin');
+  select status,amount_minor into v_payment_status,v_payment_amount from public.payment_records where id=v_payment;
+  raise notice 'Refund fixture payment after first completion: status %, amount %',v_payment_status,v_payment_amount;
 
   select id into v_tx from public.ledger_transactions
    where reference_type='order_refund' and reference_id=v_refund_a;
@@ -146,6 +154,8 @@ begin
   perform set_config('role','none',true);
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
   perform public.admin_complete_order_refund(v_refund_b,'provider-refund-b','https://proof.example/refund-b','External refund evidence checked by second admin');
+  select status,amount_minor into v_payment_status,v_payment_amount from public.payment_records where id=v_payment;
+  raise notice 'Refund fixture payment after second completion: status %, amount %',v_payment_status,v_payment_amount;
 
   select id into v_tx from public.ledger_transactions
    where reference_type='order_refund' and reference_id=v_refund_b;
