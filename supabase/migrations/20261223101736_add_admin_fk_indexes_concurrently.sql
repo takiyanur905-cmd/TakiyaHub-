@@ -1,3 +1,4 @@
+-- pg-delta: transaction=false
 -- Add the 17 foreign-key indexes identified by the 2026-12-23
 -- Supabase Performance Advisor review.
 --
