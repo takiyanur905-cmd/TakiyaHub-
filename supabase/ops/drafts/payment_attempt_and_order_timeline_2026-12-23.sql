@@ -558,6 +558,106 @@ begin
 end;
 $function$;
 
+
+
+-- Idempotent customer order creation prevents duplicate orders on retry/double
+-- submission. The existing create_order() remains the authoritative price and
+-- seller resolver; this wrapper stores only a per-customer request key/hash.
+create table if not exists public.order_creation_requests (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references public.profiles(id) on delete restrict,
+  idempotency_key text not null check (length(trim(idempotency_key)) between 8 and 200),
+  payload_hash text not null check (payload_hash ~ '^[0-9a-f]{32}(uuid,uuid,text,text)
+  from public,anon,authenticated,service_role;
+revoke all on function public.record_payment_attempt_checkout(uuid,text,timestamptz)
+  from public,anon,authenticated,service_role;
+revoke all on function public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text)
+  from public,anon,authenticated,service_role;
+revoke all on function public.get_my_order_timeline(uuid)
+  from public,anon,service_role;
+grant execute on function public.create_payment_attempt(uuid,uuid,text,text) to service_role;
+grant execute on function public.record_payment_attempt_checkout(uuid,text,timestamptz) to service_role;
+grant execute on function public.record_payment_provider_event(text,text,uuid,text,text,boolean,boolean,text,bigint,text) to service_role;
+grant execute on function public.get_my_order_timeline(uuid) to authenticated;
+
+
+revoke all on function public.get_admin_payment_reconciliation_queue()
+  from public,anon,service_role;
+revoke all on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
+  from public,anon,service_role;
+grant execute on function public.get_admin_payment_reconciliation_queue()
+  to authenticated;
+grant execute on function public.admin_resolve_payment_attempt_reconciliation(uuid,text,text,text)
+  to authenticated;
+
+
+revoke all on function public.create_order_idempotent(jsonb,text)
+  from public,anon,service_role;
+grant execute on function public.create_order_idempotent(jsonb,text)
+  to authenticated;
+
+commit;
+),
+  order_id uuid references public.orders(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  unique(customer_id,idempotency_key),
+  check ((order_id is null and completed_at is null)
+      or (order_id is not null and completed_at is not null))
+);
+alter table public.order_creation_requests enable row level security;
+revoke all on public.order_creation_requests from public,anon,authenticated;
+
+create or replace function public.create_order_idempotent(
+  p_items jsonb,
+  p_idempotency_key text
+) returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_hash text;
+  v_request_id uuid;
+  v_order_id uuid;
+  v_existing public.order_creation_requests%rowtype;
+begin
+  if v_actor is null then raise exception 'Authentication required'; end if;
+  if p_items is null or jsonb_typeof(p_items) is distinct from 'array'
+     or jsonb_array_length(p_items)<1 or jsonb_array_length(p_items)>20
+     or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 200 then
+    raise exception 'A valid order item list and idempotency key are required';
+  end if;
+  v_hash:=md5(p_items::text);
+
+  insert into public.order_creation_requests(customer_id,idempotency_key,payload_hash)
+  values(v_actor,trim(p_idempotency_key),v_hash)
+  on conflict(customer_id,idempotency_key) do nothing
+  returning id into v_request_id;
+
+  if v_request_id is null then
+    select * into v_existing from public.order_creation_requests
+     where customer_id=v_actor and idempotency_key=trim(p_idempotency_key)
+     for update;
+    if not found then raise exception 'Order request could not be resolved; retry safely'; end if;
+    if v_existing.payload_hash<>v_hash then
+      raise exception 'Idempotency key payload mismatch; use a new key for changed cart contents';
+    end if;
+    if v_existing.order_id is null then
+      raise exception 'Order creation is still processing; retry with the same key';
+    end if;
+    return v_existing.order_id;
+  end if;
+
+  v_order_id:=public.create_order(p_items);
+  update public.order_creation_requests
+     set order_id=v_order_id,completed_at=now()
+   where id=v_request_id;
+  return v_order_id;
+end;
+$function$;
+
 revoke all on function public.create_payment_attempt(uuid,uuid,text,text)
   from public,anon,authenticated,service_role;
 revoke all on function public.record_payment_attempt_checkout(uuid,text,timestamptz)
