@@ -17,7 +17,7 @@ create table if not exists public.payment_attempts (
   status text not null default 'created'
     check (status in ('created','pending','succeeded','failed','expired','cancelled','reconciliation_required')),
   checkout_reference text,
-  expires_at timestamptz,
+  expires_at timestamptz not null default (now()+interval '15 minutes'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (checkout_reference is null or length(trim(checkout_reference)) between 3 and 200)
@@ -83,6 +83,14 @@ begin
     raise exception 'Valid order, customer, provider and idempotency key are required';
   end if;
 
+  -- Global lock order is order -> payment attempt. Cancellation and webhook
+  -- processing use the same order to avoid deadlocks and late-success races.
+  select * into v_order from public.orders
+   where id=p_order_id for update;
+  if not found or v_order.customer_id<>p_customer_id then
+    raise exception 'Order/customer ownership mismatch';
+  end if;
+
   select * into v_existing from public.payment_attempts
    where provider=trim(p_provider) and idempotency_key=trim(p_idempotency_key)
    for update;
@@ -93,11 +101,6 @@ begin
     return v_existing.id;
   end if;
 
-  select * into v_order from public.orders
-   where id=p_order_id for update;
-  if not found or v_order.customer_id<>p_customer_id then
-    raise exception 'Order/customer ownership mismatch';
-  end if;
   if v_order.status<>'pending_payment' then
     raise exception 'Only pending-payment orders can start checkout';
   end if;
@@ -108,6 +111,11 @@ begin
     where p.id=p_customer_id and p.role='customer' and p.is_active=true) then
     raise exception 'Active customer account required';
   end if;
+
+  update public.payment_attempts
+     set status='expired',updated_at=now()
+   where order_id=p_order_id and status in ('created','pending')
+     and expires_at<=now();
 
   insert into public.payment_attempts(
     order_id,customer_id,provider,idempotency_key,amount_minor,currency,status
@@ -217,6 +225,23 @@ begin
     raise exception 'Invalid provider event envelope';
   end if;
 
+  -- Lock order first, then attempt, matching customer cancellation and
+  -- checkout creation. Read order_id once, then revalidate after both locks.
+  select * into v_attempt from public.payment_attempts
+   where id=p_attempt_id and provider=trim(p_provider);
+  if not found then raise exception 'Unknown payment attempt or provider mismatch'; end if;
+
+  select * into v_order from public.orders
+   where id=v_attempt.order_id for update;
+  if not found then raise exception 'Payment attempt order is missing'; end if;
+
+  select * into v_attempt from public.payment_attempts
+   where id=p_attempt_id and provider=trim(p_provider)
+   for update;
+  if not found or v_attempt.order_id<>v_order.id then
+    raise exception 'Payment attempt changed during event processing';
+  end if;
+
   insert into public.payment_provider_events(
     provider,provider_event_id,payment_attempt_id,event_type,payload_sha256
   ) values (
@@ -237,29 +262,6 @@ begin
     return false;
   end if;
 
-  select * into v_attempt from public.payment_attempts
-   where id=p_attempt_id and provider=trim(p_provider)
-   for update;
-  if not found then
-    update public.payment_provider_events
-       set processing_status='rejected',
-           outcome_note='Unknown payment attempt or provider mismatch',
-           processed_at=now()
-     where id=v_event_id;
-    return false;
-  end if;
-
-  select * into v_order from public.orders
-   where id=v_attempt.order_id for update;
-  if not found then
-    update public.payment_provider_events
-       set processing_status='rejected',
-           outcome_note='Order missing',
-           processed_at=now()
-     where id=v_event_id;
-    return false;
-  end if;
-
   if p_success is true then
     if v_attempt.status<>'pending'
        or v_order.status<>'pending_payment'
@@ -267,7 +269,7 @@ begin
        or length(trim(p_provider_reference)) not between 3 and 200
        or p_amount_minor is distinct from v_attempt.amount_minor
        or upper(trim(coalesce(p_currency,'')))<>v_attempt.currency::text then
-      if v_attempt.status in ('created','pending') then
+      if v_attempt.status in ('created','pending','expired','cancelled') then
         update public.payment_attempts
            set status='reconciliation_required',updated_at=now()
          where id=v_attempt.id;
@@ -371,6 +373,38 @@ begin
    order by e.changed_at nulls first;
 end;
 $function$;
+
+-- Customer cancellation marks all active checkout attempts cancelled in the
+-- same transaction. The webhook path locks order then attempt and will flag a
+-- later provider success for manual reconciliation instead of reviving the order.
+create or replace function public.cancel_unpaid_order(p_order_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  update public.orders
+     set status='cancelled',updated_at=now()
+   where id=p_order_id
+     and customer_id=auth.uid()
+     and status='pending_payment';
+  get diagnostics v_count = row_count;
+  if v_count=1 then
+    update public.payment_attempts
+       set status='cancelled',updated_at=now()
+     where order_id=p_order_id and status in ('created','pending');
+  end if;
+  return v_count=1;
+end;
+$function$;
+
+revoke all on function public.cancel_unpaid_order(uuid)
+  from public,anon,authenticated,service_role;
+grant execute on function public.cancel_unpaid_order(uuid) to authenticated;
 
 revoke all on function public.create_payment_attempt(uuid,uuid,text,text)
   from public,anon,authenticated,service_role;
