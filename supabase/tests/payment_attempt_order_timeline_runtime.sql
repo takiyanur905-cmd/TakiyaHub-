@@ -310,17 +310,17 @@ end $$;
 -- A second late/mismatched event can be cleared as not captured while the
 -- order remains pending, permitting a new idempotent checkout attempt.
 insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
-values('71000000-0000-0000-0000-000000000005',
+values('71000000-0000-0000-0000-000000000008',
  '21000000-0000-0000-0000-000000000001','pending_payment','BDT',5000,0,5000);
 insert into public.order_items(order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor,delivery_type_snapshot)
-values('71000000-0000-0000-0000-000000000005',
+values('71000000-0000-0000-0000-000000000008',
  '72000000-0000-0000-0000-000000000003',
  '11000000-0000-0000-0000-000000000001','Mismatch payment item',5000,1,5000,'service');
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
 insert into payment_attempt_test_ids
 select 'mismatch',public.create_payment_attempt(
- '71000000-0000-0000-0000-000000000005',
+ '71000000-0000-0000-0000-000000000008',
  '21000000-0000-0000-0000-000000000001',
  'test-provider','idempotency-mismatch-0001'
 );
@@ -348,7 +348,7 @@ reset role;
 do $$ begin
  if (select status from public.payment_attempts
       where id=(select id from payment_attempt_test_ids where kind='mismatch'))<>'failed'
-    or (select status from public.orders where id='71000000-0000-0000-0000-000000000005')<>'pending_payment'
+    or (select status from public.orders where id='71000000-0000-0000-0000-000000000008')<>'pending_payment'
     or not exists(select 1 from public.payment_attempt_reconciliation_events
       where payment_attempt_id=(select id from payment_attempt_test_ids where kind='mismatch')
         and actor_id='22000000-0000-0000-0000-000000000002'
