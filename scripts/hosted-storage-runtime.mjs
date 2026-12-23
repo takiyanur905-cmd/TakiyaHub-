@@ -107,9 +107,9 @@ async function storage(method, role, productId, filename, expected) {
   const response = await fetch(url, {
     method,
     headers: headers(anonKey, token, {
-      ...(method === 'PUT' ? { 'Content-Type': 'application/pdf', 'x-upsert': 'false' } : {})
+      ...(method === 'POST' ? { 'Content-Type': 'application/pdf', 'x-upsert': 'false' } : {})
     }),
-    body: method === 'PUT' ? bytes : undefined
+    body: method === 'POST' ? bytes : undefined
   });
   const body = await response.text();
   if (!expected.includes(response.status)) {
@@ -160,11 +160,11 @@ try {
   const pathB = `${products['seller-b']}/fixture.pdf`;
 
   await check('Seller A uploads to own private product folder', async () => {
-    await storage('PUT', 'seller-a', products['seller-a'], 'fixture.pdf', [200]);
+    await storage('POST', 'seller-a', products['seller-a'], 'fixture.pdf', [200]);
     objects.push({ bucket: 'takiya-product-files', path: pathA });
   });
   await check('Seller A cannot upload into Seller B folder', async () => {
-    await storage('PUT', 'seller-a', products['seller-b'], 'forged.pdf', [400, 401, 403]);
+    await storage('POST', 'seller-a', products['seller-b'], 'forged.pdf', [400, 401, 403]);
   });
   await check('Seller B cannot download Seller A object', async () => {
     await storage('GET', 'seller-b', products['seller-a'], 'fixture.pdf', [400, 401, 403, 404]);
