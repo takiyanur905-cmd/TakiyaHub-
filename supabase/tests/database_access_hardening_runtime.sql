@@ -179,10 +179,14 @@ begin
   v_cancel_request := public.request_account_deletion('Security test cancellation request');
 
   -- Owner RLS cannot insert a request on behalf of a different customer.
-  insert into public.account_lifecycle_requests(user_id,request_type,status,reason)
-  values(v_owner_b,'deletion','requested','Cross-owner direct insert attempt');
-  get diagnostics v_affected = row_count;
-  if v_affected <> 0 then
+  v_denied := false;
+  begin
+    insert into public.account_lifecycle_requests(user_id,request_type,status,reason)
+    values(v_owner_b,'deletion','requested','Cross-owner direct insert attempt');
+  exception when insufficient_privilege then
+    v_denied := true;
+  end;
+  if not v_denied then
     raise exception 'Owner A directly inserted a lifecycle request for owner B';
   end if;
 
@@ -199,7 +203,7 @@ begin
 
   -- Owner A cannot approve their own request by writing the status column directly.
   update public.account_lifecycle_requests set status='approved'
-   where id=v_approve_request;
+   where id=v_cancel_request;
   get diagnostics v_affected = row_count;
   if v_affected <> 0 then
     raise exception 'Owner directly approved their own deletion request';
