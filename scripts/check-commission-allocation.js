@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 
-const migrationPath = 'supabase/migrations/20261221080816_seller_net_payable_accounting.sql';
+const migrationPath = 'supabase/migrations/20261221230542_seller_net_payable_accounting.sql';
 const source = fs.readFileSync(migrationPath, 'utf8');
 const start = source.indexOf('create or replace function public.record_verified_order_payment');
 const end = source.indexOf('revoke all on function public.record_verified_order_payment', start);
