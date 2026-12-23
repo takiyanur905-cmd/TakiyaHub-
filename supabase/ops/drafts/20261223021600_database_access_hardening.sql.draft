@@ -20,18 +20,15 @@ grant update (display_name, phone) on table public.profiles to authenticated;
 revoke delete, truncate, references, trigger
   on table public.products from public, anon, authenticated;
 
--- Lifecycle writes continue through existing SECURITY INVOKER RPCs and RLS:
--- customers can submit their own requests; Admins can review and create audited
--- status-change requests; owners can only cancel their own deletion request.
--- Narrow column grants preserve those exact paths without broad table writes.
+-- Lifecycle writes are RPC-only after the final Admin workflow guard:
+-- authenticated users may submit owner/Admin requests through the INSERT policy,
+-- but every state transition is performed by the audited SECURITY DEFINER RPCs.
+-- Do not restore direct UPDATE column grants or UPDATE RLS policies.
 revoke insert, update
   on table public.account_lifecycle_requests from public, anon, authenticated;
 grant insert (
   user_id, request_type, status, reason,
   target_active, reviewed_by, reviewed_at
-) on table public.account_lifecycle_requests to authenticated;
-grant update (
-  status, admin_note, reviewed_by, reviewed_at, scheduled_for
 ) on table public.account_lifecycle_requests to authenticated;
 
 -- Do not remove Admin/owner RLS policies or change lifecycle trigger semantics.
