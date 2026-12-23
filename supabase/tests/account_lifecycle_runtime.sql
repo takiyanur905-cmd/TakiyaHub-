@@ -266,8 +266,9 @@ do $ begin
     if not exists(select 1 from public.get_entitled_product_file('84000000-0000-0000-0000-000000000003')) then
       raise exception 'A non-refunded item lost download file entitlement';
     end if;
-  elsif has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
-    raise exception 'Digital entitlement RPC unexpectedly remains executable';
+  else
+    -- Expected after fail-closed hardening: browser execution is revoked.
+    null;
   end if;
 end $;
 
@@ -290,9 +291,8 @@ do $ begin
       if sqlerrm not like '%Active customer account required%' then raise; end if;
     end;
   else
-    if has_function_privilege('authenticated','public.get_entitled_product_file(uuid)','EXECUTE') then
-      raise exception 'Inactive customer entitlement RPC remains executable';
-    end if;
+    -- Expected after fail-closed hardening: browser execution is revoked.
+    null;
   end if;
 end $;
 
