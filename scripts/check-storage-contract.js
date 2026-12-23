@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 
-const migrationPath = 'supabase/migrations/20261220000300_orders_delivery_ledger.sql';
-const approvalPath = 'supabase/migrations/20261220000700_storage_object_approval_guard.sql';
+const migrationPath = 'supabase/migrations/20261221230512_orders_delivery_ledger.sql';
+const approvalPath = 'supabase/migrations/20261221230520_storage_object_approval_guard.sql';
 const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
 
 for (const file of [migrationPath, approvalPath, matrixPath]) {
