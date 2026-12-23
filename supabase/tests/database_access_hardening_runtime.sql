@@ -61,14 +61,13 @@ begin
   end if;
 
   if not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_owner_insert' and cmd='INSERT')
-     or not exists(select 1 from pg_policies where schemaname='public'
-      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_admin_insert' and cmd='INSERT')
+      and tablename='account_lifecycle_requests' and policyname='account_lifecycle_insert'
+      and cmd='INSERT' and roles @> array['authenticated']::name[])
      or not exists(select 1 from pg_policies where schemaname='public'
       and tablename='account_lifecycle_requests' and policyname='account_lifecycle_admin_update' and cmd='UPDATE')
      or not exists(select 1 from pg_policies where schemaname='public'
       and tablename='account_lifecycle_requests' and policyname='account_lifecycle_owner_cancel' and cmd='UPDATE') then
-    raise exception 'Existing owner/Admin lifecycle RLS policies were removed';
+    raise exception 'Consolidated owner/Admin lifecycle INSERT or UPDATE policies are missing';
   end if;
 
   if (select prosecdef from pg_proc where oid='public.admin_review_account_lifecycle_request(uuid,text,text)'::regprocedure) then
