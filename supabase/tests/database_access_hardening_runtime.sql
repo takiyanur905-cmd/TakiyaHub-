@@ -192,7 +192,7 @@ begin
     v_denied := true;
   end;
   if not v_denied then
-    raise exception 'Owner A directly inserted a lifecycle request for owner B';
+    raise exception 'Owner C directly inserted a lifecycle request for owner B';
   end if;
 
   perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_b::text,true);
@@ -206,7 +206,7 @@ begin
     raise exception 'Owner could not cancel their own deletion request';
   end if;
 
-  -- Owner A cannot approve their own request by writing the status column directly.
+  -- Owner C cannot approve their own request by writing the status column directly.
   update public.account_lifecycle_requests set status='approved'
    where id=v_cancel_request;
   get diagnostics v_affected = row_count;
@@ -215,6 +215,7 @@ begin
   end if;
 
   perform pg_catalog.set_config('request.jwt.claim.sub',v_owner_b::text,true);
+  v_denied := false;
   begin
     perform public.admin_review_account_lifecycle_request(v_reject_request,'reject','Customer must not review requests');
   exception when others then
