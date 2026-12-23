@@ -28,7 +28,7 @@ do $$ begin
 end $$;
 
 -- Payout settlement remains intentionally fail-closed until its independent Release Gate.
--- Assert the disabled path without fabricating an external transfer or seller debt.
+-- Assert the disabled path without simulating an external transfer.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
@@ -44,6 +44,97 @@ do $$ begin
  end;
 end $$;
 reset role;
+
+-- The standard path rejects requests older than the inclusive seven-day window.
+update public.orders set created_at=now()-interval '8 days'
+ where id='71000000-0000-0000-0000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $$ begin
+ begin
+  perform public.request_order_refund(
+   (select payment_id from refund_test_payment),100,'outside seven day window'
+  );
+  raise exception 'refund request outside seven days unexpectedly succeeded';
+ exception when others then
+  if sqlerrm='refund request outside seven days unexpectedly succeeded' then raise; end if;
+  if sqlerrm not like '%within 7 days%' then raise; end if;
+ end;
+end $$;
+reset role;
+update public.orders set created_at=now()
+ where id='71000000-0000-0000-0000-000000000001';
+
+-- First partial refund: $40.00 (4000 paisa), reviewed by Admin A,
+-- completed by Admin B. Admin A must not complete their own approval.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into refund_test_ids
+select 1,public.request_order_refund(
+ (select payment_id from refund_test_payment),4000,'first partial refund test'
+);
+reset role;
+
+do $$ begin
+ if (select review_class from public.refund_requests
+      where id=(select refund_id from refund_test_ids where step=1))<>'standard' then
+   raise exception 'undelivered service order was not classified as standard eligible';
+ end if;
+ if (select eligibility_checked_at from public.refund_requests
+      where id=(select refund_id from refund_test_ids where step=1))
+      > (select created_at+interval '168 hours' from public.orders
+          where id='71000000-0000-0000-0000-000000000001') then
+   raise exception 'standard refund eligibility timestamp exceeded seven-day window';
+ end if;
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+select public.admin_review_order_refund((select refund_id from refund_test_ids where step=1),'approved','reviewed first refund');
+do $$ begin
+ begin
+  perform public.admin_complete_order_refund(
+   (select refund_id from refund_test_ids where step=1),
+   'REFUND-PROVIDER-0001','evidence:refund-0001','attempt by approving admin'
+  );
+  raise exception 'same admin completed own refund approval';
+ exception when others then
+  if sqlerrm='same admin completed own refund approval' then raise; end if;
+  if sqlerrm not like '%different administrator%' then raise; end if;
+ end;
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',false);
+select public.admin_complete_order_refund(
+ (select refund_id from refund_test_ids where step=1),
+ 'REFUND-PROVIDER-0001','evidence:refund-0001','provider transfer confirmed'
+);
+reset role;
+
+do $$ begin
+ if (select status from public.refund_requests where id=(select refund_id from refund_test_ids where step=1))<>'completed' then
+   raise exception 'first refund did not complete';
+ end if;
+ if (select amount_minor from public.refund_seller_adjustments
+      where refund_request_id=(select refund_id from refund_test_ids where step=1)
+        and seller_id='11000000-0000-0000-0000-000000000001')<>2000
+    or (select amount_minor from public.refund_seller_adjustments
+      where refund_request_id=(select refund_id from refund_test_ids where step=1)
+        and seller_id='11000000-0000-0000-0000-000000000002')<>2000 then
+   raise exception 'first multi-seller refund allocation did not use largest-remainder split';
+ end if;
+ if not public.ledger_transaction_is_balanced((
+   select id from public.ledger_transactions
+    where reference_type='order_refund'
+      and reference_id=(select refund_id from refund_test_ids where step=1)
+ )) then raise exception 'first refund journal is unbalanced'; end if;
+end $$;
 
 -- Second partial refund: cumulative total 10000; only incremental 3000 per seller.
 set role authenticated;
