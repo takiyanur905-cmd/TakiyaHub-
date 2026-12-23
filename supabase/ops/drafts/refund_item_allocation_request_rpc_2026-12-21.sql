@@ -246,4 +246,79 @@ revoke all on function public.request_order_refund_items(uuid,jsonb,text)
 grant execute on function public.request_order_refund_items(uuid,jsonb,text)
   to authenticated;
 
+
+-- Customer-safe read model: payment_records is Admin-only, so customers must
+-- not query it directly. This RPC returns only their own refundable item lines,
+-- remaining per-item reservation, and whether special review is required.
+create or replace function public.get_my_refundable_order_items()
+returns table(
+  order_item_id uuid,
+  payment_record_id uuid,
+  order_id uuid,
+  order_number text,
+  product_title text,
+  line_total_minor bigint,
+  reserved_minor bigint,
+  remaining_minor bigint,
+  review_class text,
+  order_created_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+begin
+  if v_actor is null then raise exception 'Authentication required'; end if;
+  if not exists(select 1 from public.profiles p
+    where p.id=v_actor and p.role='customer' and p.is_active=true) then
+    raise exception 'Active customer account required';
+  end if;
+
+  return query
+  select oi.id,p.id,o.id,o.order_number,oi.product_title_snapshot,
+         oi.line_total_minor,
+         coalesce(reserved.amount_minor,0)::bigint,
+         (oi.line_total_minor-coalesce(reserved.amount_minor,0))::bigint,
+         case when
+           exists(select 1 from public.digital_access_grants dag
+             where dag.order_item_id=oi.id)
+           or exists(select 1 from public.service_delivery_events sde
+             where sde.order_item_id=oi.id
+               and sde.event_type in ('started','completed'))
+           or (oi.delivery_type_snapshot='service' and o.status='completed')
+           then 'exception_review' else 'standard' end,
+         o.created_at
+    from public.orders o
+    join public.payment_records p on p.order_id=o.id
+    join public.order_items oi on oi.order_id=o.id
+    left join lateral (
+      select sum(rri.amount_minor)::bigint as amount_minor
+        from public.refund_request_items rri
+        join public.refund_requests rr on rr.id=rri.refund_request_id
+       where rri.order_item_id=oi.id
+         and rr.status in ('requested','approved','completed')
+    ) reserved on true
+   where o.customer_id=v_actor
+     and o.status in ('paid','processing','completed')
+     and p.status in ('verified','partially_refunded')
+     and p.currency='BDT'
+     and oi.delivery_type_snapshot in ('digital_file','service')
+     and oi.line_total_minor>coalesce(reserved.amount_minor,0)
+     and (
+       oi.delivery_type_snapshot<>'digital_file'
+       or now()<=(o.created_at at time zone 'Asia/Dhaka')::date::timestamp
+             at time zone 'Asia/Dhaka' + interval '7 days'
+     )
+   order by o.created_at desc,oi.id;
+end;
+$function$;
+
+revoke all on function public.get_my_refundable_order_items()
+  from public,anon,service_role;
+grant execute on function public.get_my_refundable_order_items()
+  to authenticated;
+
 commit;
