@@ -568,7 +568,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='adminUsersMoreBtn')return loadAdminUsers(true);
  if(b.id==='saveProfileBtn')return saveProfile();
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='resendConfirmationBtn')return resendConfirmation();if(b.id==='requestEmailChangeBtn')return requestEmailChange();if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
- if(b.id==='logoutBtn'){await db.auth.signOut();return refresh();}
+ if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট সম্পন্ন হয়নি: '+error.message);return;}user=null;profile=null;recoveryMode=false;say('authMsg','নিরাপদে লগআউট হয়েছে।');return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
  if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
