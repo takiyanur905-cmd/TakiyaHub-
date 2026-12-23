@@ -53,13 +53,30 @@ async function main() {
       page.on('pageerror', error => failures.push(viewport.name + ' uncaught page error: ' + error.message));
       page.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' console error: ' + msg.text()); });
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+
       await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'networkidle' });
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
-      await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
+      if (await page.locator('#market').isVisible()) failures.push(viewport.name + ' home route should not render the product workspace');
+      for (const route of ['products.html', 'seller.html', 'account.html', 'help.html']) {
+        if (await page.locator(`header nav a[href="./${route}"]`).count() !== 1) failures.push(viewport.name + ' navigation link missing: ' + route);
+      }
+      await page.goto('http://127.0.0.1:4173/products.html', { waitUntil: 'networkidle' });
+      await page.locator('#market').waitFor({state:'visible'});
+      if (await page.locator('.hero').isVisible()) failures.push(viewport.name + ' products route should hide the home hero');
+      await page.goto('http://127.0.0.1:4173/seller.html', { waitUntil: 'networkidle' });
+      await page.locator('#seller').waitFor({state:'visible'});
+      if (await page.locator('#market').isVisible()) failures.push(viewport.name + ' seller route should hide the product workspace');
+      await page.goto('http://127.0.0.1:4173/help.html', { waitUntil: 'networkidle' });
+      await page.locator('#help').waitFor({state:'visible'});
+      await page.goto('http://127.0.0.1:4173/admin.html', { waitUntil: 'networkidle' });
+      await page.locator('#authPanel').waitFor({state:'visible'});
+      if (await page.locator('#adminPanel').isVisible()) failures.push(viewport.name + ' admin route exposed the admin panel before authentication');
+      await page.goto('http://127.0.0.1:4173/account.html', { waitUntil: 'networkidle' });
+      await page.locator('#authPanel').waitFor({state:'visible'});
+
       if (await page.locator('#customerRefundPanel').count() !== 1) failures.push(viewport.name + ' customer refund panel is missing');
       if (await page.locator('#adminRefundQueue').count() !== 1) failures.push(viewport.name + ' admin refund queue is missing');
       await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
-      await page.locator('header a.btn.primary[href="#account"]').click();
       await page.locator('#authPanel').waitFor({state:'visible'});
       await page.locator('#authEmail').fill('browser-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
@@ -101,6 +118,6 @@ async function main() {
     console.error('Browser smoke checks failed:\n' + failures.map(x => ' - ' + x).join('\n'));
     process.exit(1);
   }
-  console.log('Browser smoke checks passed at desktop and mobile viewports, including mocked signup, login session, logout, password reset and recovery. Supabase Auth remains mocked; this is not a live Auth/email or provider test.');
+  console.log('Browser smoke checks passed at desktop and mobile viewports across Home, Products, Seller, Account, Help and protected Admin routes, including mocked signup, login, logout, password reset and recovery. Supabase Auth remains mocked; this is not a live Auth/email or provider test.');
 }
 main().catch(error => { console.error(error); process.exit(1); });
