@@ -27,6 +27,15 @@ insert into public.order_items(id,order_id,product_id,seller_id,product_title_sn
 values('99200000-0000-0000-0000-000000000003','99200000-0000-0000-0000-000000000002','99200000-0000-0000-0000-000000000001','99100000-0000-0000-0000-000000000002','Demo Design Service',10000,1,10000);
 insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
 values('99200000-0000-0000-0000-000000000002','ci-fixture','phase3-service-review-verified',10000,'BDT','verified');
+-- A refund request for a different line item must not block this service review.
+insert into public.order_items(id,order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+values('99200000-0000-0000-0000-000000000013','99200000-0000-0000-0000-000000000002','99200000-0000-0000-0000-000000000001','99100000-0000-0000-0000-000000000002','Other service line',1000,1,1000);
+insert into public.refund_requests(id,payment_record_id,order_id,customer_id,amount_minor,status,customer_reason)
+values('99200000-0000-0000-0000-000000000014',
+ (select id from public.payment_records where provider_reference='phase3-service-review-verified'),
+ '99200000-0000-0000-0000-000000000002','99100000-0000-0000-0000-000000000001',500,'requested','Refund for other line item');
+insert into public.refund_request_items(refund_request_id,order_item_id,seller_id,delivery_type_snapshot,eligibility_class,amount_minor)
+values('99200000-0000-0000-0000-000000000014','99200000-0000-0000-0000-000000000013','99100000-0000-0000-0000-000000000002','service','standard',500);
 insert into public.service_delivery_events(order_item_id,seller_id,actor_id,event_type,note)
 values
  ('99200000-0000-0000-0000-000000000003','99100000-0000-0000-0000-000000000002','99100000-0000-0000-0000-000000000002','started','Synthetic service work started'),
