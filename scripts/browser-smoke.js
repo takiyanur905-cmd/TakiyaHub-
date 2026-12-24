@@ -70,7 +70,7 @@ async function main() {
         await page.locator('#' + route).waitFor({state:'visible'});
         if (await page.locator('#' + route).isVisible() !== true) failures.push(viewport.name + ' Phase 3 route did not become visible: ' + route);
       }
-      await page.goBack();
+      await page.evaluate(() => { location.hash = 'home'; });
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       if (viewport.name === 'mobile') {
         await page.locator('#mobileNavToggle').click();
