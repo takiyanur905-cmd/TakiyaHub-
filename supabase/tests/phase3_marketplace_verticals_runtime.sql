@@ -226,6 +226,31 @@ end
 $workflow_status_guards$;
 reset role;
 
+-- Applicants may withdraw their own applications but cannot set employer workflow states.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $applicant_withdrawal_guard$
+declare v_message text;
+begin
+  update public.job_applications set status='withdrawn'
+  where applicant_id=auth.uid();
+  if not found then raise exception 'Applicant could not withdraw their own application'; end if;
+
+  begin
+    update public.job_applications set status='reviewing'
+    where applicant_id=auth.uid();
+    if found then raise exception 'Applicant unexpectedly set an employer-only application state'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Applicants may only withdraw their own applications' then
+      raise exception 'Applicant status guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+end
+$applicant_withdrawal_guard$;
+reset role;
+
 -- The lead submitter may request erasure but cannot impersonate the business owner.
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
