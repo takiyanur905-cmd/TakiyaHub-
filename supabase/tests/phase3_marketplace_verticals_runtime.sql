@@ -180,6 +180,10 @@ begin
     or not has_function_privilege('authenticated','public.review_service_rating(uuid,boolean,text)','EXECUTE') then
   raise exception 'Service review RPC execution ACL is not least-privilege';
  end if;
+ begin
+  perform public.review_service_rating('99200000-0000-0000-0000-000000000099',true,null);
+  raise exception 'Non-admin service review moderation was unexpectedly accepted';
+ exception when others then if sqlerrm='Non-admin service review moderation was unexpectedly accepted' then raise; end if; end;
 end $review_privacy$;
 reset role;
 set local role authenticated;
@@ -220,6 +224,10 @@ begin
     or not has_function_privilege('authenticated','public.review_marketplace_report(uuid,text,text)','EXECUTE') then
   raise exception 'Marketplace report RPC execution ACL is not least-privilege';
  end if;
+ begin
+  perform public.review_marketplace_report('99200000-0000-0000-0000-000000000099','dismissed','Non-admin attempt');
+  raise exception 'Non-admin report moderation was unexpectedly accepted';
+ exception when others then if sqlerrm='Non-admin report moderation was unexpectedly accepted' then raise; end if; end;
 end $report_privacy$;
 reset role;
 set local role authenticated;
