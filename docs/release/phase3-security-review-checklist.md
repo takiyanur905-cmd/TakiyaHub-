@@ -18,7 +18,7 @@ Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), and PR #1
 | Job/business association guard | `supabase/migrations/20261224180000_phase3_job_business_ownership_guard.sql` and `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Employer cannot attach a draft job to another seller's published business listing; own published business association remains allowed | Verified in Run #2852 on application-code SHA `7330139269e865045f0a8ec3d5121573fcae467a`; independent review remains pending |
 | PR #101 CI | [Run #2786](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51527956157) | Required CI passed for head `76d2958a03b40a256a078c808d240599c349912c` | PR remains Draft and unmerged |
 | PR #102 CI | [Run #2788](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528003402) | Required CI passed for head `db3d382b136b5177318e3fcf67cf7f28d7019ec3` | PR remains Draft and unmerged |
-| PR #103 CI | [Run #2827](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51530755226) | All 9 jobs passed on application-code commit `8b4dbf7edea2aec254d3bed7b531fd0e7ebbda28`, including static checks, full-schema PostgreSQL, migration inventory, review/listing column grants, refund/digital-delivery/payout fail-closed gates, seller ledger, staging payout/refund race suite and desktop/mobile browser smoke | PR head is now documentation-only commit `d76fe75c353b190836d9cc2bb4f9187dd110ab85`; application code is unchanged from the tested commit. Browser smoke uses mocked Supabase Auth; no hosted Auth/email or provider verification. This is disposable CI, not independent approval or release authorization |
+| PR #103 CI | [Run #2852](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51533237363) | All 9 jobs passed on application-code commit `7330139269e865045f0a8ec3d5121573fcae467a`, including the Phase 3 cross-seller job/business association guard and runtime regression | Current PR head may include a later documentation-only evidence update; browser smoke uses mocked Supabase Auth and is not hosted Auth/provider verification |
 | Prior regression result | [Run #2798](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51529101636) | Exposed that the submitter erasure path was blocked by RLS; the follow-up migration adds the narrow submitter-only erasure policy and stronger error-specific tests | Historical failed run; corrected implementation passed in Run #2827 |
 | Earlier full-schema baseline | [Run #2794](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528708519) | Full-schema disposable PostgreSQL, migration gates, browser smoke and static checks passed before the final submitter-specific guard refinement | Historical baseline; Run #2827 is the later evidence |
 
@@ -54,10 +54,10 @@ Independent decision: **Pending**
 - [x] PR #102 required CI successful on final head `db3d382b136b5177318e3fcf67cf7f28d7019ec3` — [Run #2788](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528003402).
 - [x] PR #103 application-code CI successful on `7330139269e865045f0a8ec3d5121573fcae467a` — [Run #2852](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51533237363), all 9 jobs passed, including Phase 3 ownership-guard runtime tests.
 - [x] PR #101 and PR #102 CI results verified against their current final head SHAs.
-- [x] Full-schema migration application succeeds in disposable PostgreSQL in canonical order on Run #2827.
-- [x] Public review and public marketplace listing column-level privilege assertions pass in the disposable runtime suite on Run #2827.
+- [x] Full-schema migration application succeeds in disposable PostgreSQL in canonical order on Run #2852.
+- [x] Public review and public marketplace listing column-level privilege assertions pass in the disposable runtime suite on Run #2852.
 - [x] Marketplace RLS, RPC authorization, moderation, lead consent, job application, report, review, account-erasure and cross-seller job/business association runtime tests pass on Run #2852.
-- [x] Foreign-key index runtime checks pass on Run #2827.
+- [x] Foreign-key index runtime checks pass on Run #2852.
 - [x] Static checks, migration inventory, GitHub Pages artifact checks and desktop/mobile browser smoke tests pass on Run #2852.
 - [x] Existing refund, digital-delivery and payout gates remain fail-closed; seller-ledger and staging refund/payout race regression suites pass on Run #2852.
 
