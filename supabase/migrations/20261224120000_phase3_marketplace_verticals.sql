@@ -79,6 +79,8 @@ create table if not exists public.job_applications (
   applicant_id uuid not null references public.profiles(id) on delete restrict,
   cover_note text not null check (length(trim(cover_note)) between 20 and 4000),
   contact_email text not null check (length(trim(contact_email)) between 5 and 254),
+  consent_text text not null check (consent_text='আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।'),
+  consented_at timestamptz not null default now(),
   status text not null default 'submitted' check (status in ('submitted','reviewing','shortlisted','rejected','withdrawn')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -237,7 +239,7 @@ begin
      or length(trim(coalesce(p_contact_email,''))) not between 5 and 254
      or p_contact_email !~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
      or length(trim(coalesce(p_message,''))) not between 10 and 3000
-     or length(trim(coalesce(p_consent_text,''))) not between 10 and 1000 then
+     or trim(coalesce(p_consent_text,'')) <> 'আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।' then
     raise exception 'Valid contact details, message and explicit consent are required';
   end if;
   if not exists(select 1 from public.business_directory_listings b
