@@ -29,6 +29,7 @@ window.supabase = { createClient: () => {
   return {
     auth: {
       async getSession(){return {data:{session:window.__takiyaSession},error:null}},
+      async getUser(){return {data:{user:window.__takiyaSession?.user||null},error:null}},
       onAuthStateChange(callback){window.__takiyaAuthCallback=callback;return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
       async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);const user={id:'smoke-user',email:args.email,email_confirmed_at:null};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
@@ -64,6 +65,11 @@ async function main() {
       await page.locator('#primaryNav a[href="#market"]').click();
       await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
       if (await page.locator('#market').isVisible() !== true) failures.push(viewport.name + ' market route did not become visible');
+      for (const route of ['services','classifieds','directory','jobs','leads']) {
+        await page.evaluate(value => { location.hash = value; }, route);
+        await page.locator('#' + route).waitFor({state:'visible'});
+        if (await page.locator('#' + route).isVisible() !== true) failures.push(viewport.name + ' Phase 3 route did not become visible: ' + route);
+      }
       await page.goBack();
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       if (viewport.name === 'mobile') {
