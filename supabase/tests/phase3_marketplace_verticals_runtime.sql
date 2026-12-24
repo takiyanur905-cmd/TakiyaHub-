@@ -115,6 +115,42 @@ begin
 end $isolation$;
 reset role;
 
+
+-- Marketplace abuse reports: authenticated submissions, self-report prevention, privacy and Admin resolution.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $report_submit$
+declare v_business uuid; v_report uuid;
+begin
+ select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ v_report:=public.submit_marketplace_report('business',v_business,'misleading','The public listing details appear inaccurate.');
+ if not exists(select 1 from public.marketplace_reports where id=v_report and reporter_id=auth.uid() and status='open' and reason='misleading') then raise exception 'Marketplace report was not recorded privately'; end if;
+ begin
+  perform public.submit_marketplace_report('business',v_business,'spam','Self-report attempt should fail');
+  raise exception 'Self-report was unexpectedly accepted';
+ exception when others then if sqlerrm='Self-report was unexpectedly accepted' then raise; end if; end;
+end $report_submit$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
+do $report_privacy$
+begin
+ if (select count(*) from public.marketplace_reports)<>0 then raise exception 'Unrelated customer can read another reporter private report'; end if;
+ if has_table_privilege('authenticated','public.marketplace_reports','INSERT') or has_table_privilege('authenticated','public.marketplace_reports','UPDATE') then raise exception 'Clients must submit and resolve reports only through guarded RPCs'; end if;
+end $report_privacy$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
+do $report_admin$
+declare v_report uuid;
+begin
+ select id into v_report from public.marketplace_reports where reason='misleading';
+ if v_report is null then raise exception 'Admin cannot read marketplace report queue'; end if;
+ perform public.review_marketplace_report(v_report,'actioned','Reviewed and listing owner contacted.');
+ if not exists(select 1 from public.marketplace_reports where id=v_report and status='actioned' and reviewed_by=auth.uid() and reviewed_at is not null) then raise exception 'Admin report resolution audit was not recorded'; end if;
+end $report_admin$;
+reset role;
+
 -- Public catalog can read approved listings, but cannot write them.
 set local role anon;
 select set_config('request.jwt.claim.role','anon',true);
