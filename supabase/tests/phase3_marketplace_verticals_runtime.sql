@@ -191,12 +191,17 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
 do $workflow_status_guards$
+declare v_message text;
 begin
   begin
     update public.job_applications set status='withdrawn'
     where applicant_id='99100000-0000-0000-0000-000000000001';
-    raise exception 'Employer unexpectedly marked an application withdrawn';
-  exception when insufficient_privilege then null;
+    if found then raise exception 'Employer unexpectedly marked an application withdrawn'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Employers may only set reviewing, shortlisted, or rejected application states' then
+      raise exception 'Application status guard failed for an unexpected reason: %',v_message;
+    end if;
   end;
 
   update public.job_applications set status='reviewing'
@@ -206,8 +211,12 @@ begin
   begin
     update public.business_leads set status='erasure_requested'
     where business_listing_id=(select id from public.business_directory_listings where business_name='Demo Design Studio');
-    raise exception 'Business owner unexpectedly set a submitter-only erasure state';
-  exception when insufficient_privilege then null;
+    if found then raise exception 'Business owner unexpectedly set a submitter-only erasure state'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Business owners may not set submitter-only lead states' then
+      raise exception 'Business-owner lead status guard failed for an unexpected reason: %',v_message;
+    end if;
   end;
 
   update public.business_leads set status='contacted'
@@ -222,12 +231,21 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
 do $lead_submitter_status_guard$
+declare v_message text;
 begin
+  if (select count(*) from public.business_leads where contact_email='customer@example.test')<>1 then
+    raise exception 'Lead submitter cannot read the synthetic lead used for the erasure request';
+  end if;
+
   begin
     update public.business_leads set status='contacted'
     where contact_email='customer@example.test';
-    raise exception 'Lead submitter unexpectedly marked their lead contacted';
-  exception when insufficient_privilege then null;
+    if found then raise exception 'Lead submitter unexpectedly marked their lead contacted'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Lead submitters may only request erasure of their own lead' then
+      raise exception 'Lead submitter status guard failed for an unexpected reason: %',v_message;
+    end if;
   end;
 
   update public.business_leads set status='erasure_requested'
@@ -242,12 +260,17 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
 do $business_owner_erasure_guard$
+declare v_message text;
 begin
   begin
     update public.business_leads set status='erasure_requested'
     where contact_email='customer@example.test';
-    raise exception 'Business owner unexpectedly forged a lead erasure request';
-  exception when insufficient_privilege then null;
+    if found then raise exception 'Business owner unexpectedly forged a lead erasure request'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Business owners may not set submitter-only lead states' then
+      raise exception 'Business-owner erasure guard failed for an unexpected reason: %',v_message;
+    end if;
   end;
 end
 $business_owner_erasure_guard$;
