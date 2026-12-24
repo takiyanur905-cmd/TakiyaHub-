@@ -501,8 +501,23 @@ begin
   exception when insufficient_privilege then
     if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
   end;
+  begin
+    truncate table public.business_lead_erasure_events;
+    raise exception 'Expected append-only trigger to reject TRUNCATE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
+  end;
   if (select count(*) from public.business_lead_erasure_events where business_lead_id=v_lead_id)<>2 then
     raise exception 'Append-only audit mutation attempt changed retained event history';
+  end if;
+  if exists (
+    select 1
+      from pg_constraint c
+      join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey)
+     where c.conrelid='public.business_lead_erasure_events'::regclass
+       and c.contype='f' and a.attname='actor_id'
+  ) then
+    raise exception 'Audit actor attribution must not use a mutable ON DELETE foreign-key action';
   end if;
 end
 $lead_erasure_audit_immutable$;
@@ -648,6 +663,9 @@ reset role;
 -- A display-name choice must never be interpreted as account deletion or erase user content.
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000006';
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000005';
+-- Historical audit attribution must survive deletion of the actor's profile.
+insert into public.business_lead_erasure_events(business_lead_id,event_type,actor_id)
+values('99300000-0000-0000-0000-000000000001','erasure_requested','99100000-0000-0000-0000-000000000006');
 do $no_false_erasure$
 begin
  if not exists(select 1 from public.classified_listings where owner_id='99100000-0000-0000-0000-000000000005' and title='Seller test listing') then
@@ -657,6 +675,17 @@ end $no_false_erasure$;
 -- Exercise the actual BEFORE DELETE trigger rather than calling the internal scrub helper directly.
 delete from public.profiles where id='99100000-0000-0000-0000-000000000006';
 delete from public.profiles where id='99100000-0000-0000-0000-000000000005';
+do $audit_actor_retention$
+begin
+  if not exists (
+    select 1 from public.business_lead_erasure_events
+    where business_lead_id='99300000-0000-0000-0000-000000000001'
+      and actor_id='99100000-0000-0000-0000-000000000006'
+  ) then
+    raise exception 'Deleting a profile must not rewrite immutable historical audit attribution';
+  end if;
+end
+$audit_actor_retention$;
 do $report_erasure_check$
 begin
  if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
