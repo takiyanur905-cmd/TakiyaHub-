@@ -324,4 +324,71 @@ for each row execute function public.set_updated_at();
 create trigger business_leads_updated_at before update on public.business_leads
 for each row execute function public.set_updated_at();
 
+
+-- Private abuse-report workflow for public Marketplace listings.
+create table if not exists public.marketplace_reports (
+ id uuid primary key default gen_random_uuid(),
+ target_type text not null check(target_type in ('service','classified','business','job')),
+ target_id uuid not null, reporter_id uuid not null references public.profiles(id) on delete restrict,
+ reason text not null check(reason in ('fraud','spam','prohibited','misleading','harassment','other')),
+ details text check(details is null or length(trim(details))<=1000),
+ status text not null default 'open' check(status in ('open','reviewing','actioned','dismissed')),
+ resolution_note text, reviewed_by uuid references public.profiles(id) on delete restrict,
+ reviewed_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index if not exists marketplace_reports_admin_queue_idx on public.marketplace_reports(status,created_at) where status in ('open','reviewing');
+create index if not exists marketplace_reports_reporter_idx on public.marketplace_reports(reporter_id,created_at desc);
+create unique index if not exists marketplace_reports_one_open_per_reporter_target on public.marketplace_reports(target_type,target_id,reporter_id) where status in ('open','reviewing');
+alter table public.marketplace_reports enable row level security;
+drop policy if exists marketplace_reports_reporter_admin_read on public.marketplace_reports;
+create policy marketplace_reports_reporter_admin_read on public.marketplace_reports for select to authenticated using(reporter_id=(select auth.uid()) or public.is_admin());
+create or replace function public.submit_marketplace_report(p_target_type text,p_target_id uuid,p_reason text,p_details text default null)
+returns uuid language plpgsql security definer set search_path = '' as $
+declare v_report_id uuid; v_owner_id uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true) then raise exception 'Active account required'; end if;
+ if p_target_type not in ('service','classified','business','job') then raise exception 'Unsupported report target'; end if;
+ if p_reason not in ('fraud','spam','prohibited','misleading','harassment','other') then raise exception 'Unsupported report reason'; end if;
+ if p_details is not null and length(trim(p_details))>1000 then raise exception 'Report details must be 1000 characters or fewer'; end if;
+ if p_target_type='service' then
+  select seller_id into v_owner_id from public.products where id=p_target_id and delivery_type='service' and status='published';
+ elsif p_target_type='classified' then
+  select owner_id into v_owner_id from public.classified_listings where id=p_target_id and status='published';
+ elsif p_target_type='business' then
+  select b.owner_id into v_owner_id from public.business_directory_listings b join public.profiles owner on owner.id=b.owner_id
+   where b.id=p_target_id and b.status='published' and owner.role='seller' and owner.is_active=true;
+ else
+  select employer_id into v_owner_id from public.job_posts where id=p_target_id and status='published' and (application_deadline is null or application_deadline>=current_date);
+ end if;
+ if v_owner_id is null then raise exception 'Published report target not found'; end if;
+ if v_owner_id=auth.uid() then raise exception 'You cannot report your own listing'; end if;
+ insert into public.marketplace_reports(target_type,target_id,reporter_id,reason,details)
+ values(p_target_type,p_target_id,auth.uid(),p_reason,nullif(trim(coalesce(p_details,'')),'')) returning id into v_report_id;
+ return v_report_id;
+end $;
+revoke all on function public.submit_marketplace_report(text,uuid,text,text) from public,anon,service_role;
+grant execute on function public.submit_marketplace_report(text,uuid,text,text) to authenticated;
+create or replace function public.review_marketplace_report(p_report_id uuid,p_resolution text,p_note text default null)
+returns void language plpgsql security definer set search_path = '' as $
+declare v_status text;
+begin
+ if not public.is_admin() then raise exception 'Admin permission required'; end if;
+ if p_resolution not in ('actioned','dismissed') then raise exception 'Unsupported report resolution'; end if;
+ if length(trim(coalesce(p_note,'')))<5 or length(trim(p_note))>500 then raise exception 'A resolution note of 5 to 500 characters is required'; end if;
+ select status into v_status from public.marketplace_reports where id=p_report_id for update;
+ if not found or v_status not in ('open','reviewing') then raise exception 'Open marketplace report not found'; end if;
+ update public.marketplace_reports set status=p_resolution,resolution_note=trim(p_note),reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_report_id;
+end $;
+revoke all on function public.review_marketplace_report(uuid,text,text) from public,anon,service_role;
+grant execute on function public.review_marketplace_report(uuid,text,text) to authenticated;
+grant select on public.marketplace_reports to authenticated;
+revoke insert,update,delete,truncate,references,trigger on public.marketplace_reports from anon,authenticated;
+revoke all on public.marketplace_reports from anon;
+revoke all on function public.submit_marketplace_report(text,uuid,text,text) from public,anon,service_role;
+revoke all on function public.review_marketplace_report(uuid,text,text) from public,anon,service_role;
+grant execute on function public.submit_marketplace_report(text,uuid,text,text) to authenticated;
+grant execute on function public.review_marketplace_report(uuid,text,text) to authenticated;
+create trigger marketplace_reports_updated_at before update on public.marketplace_reports for each row execute function public.set_updated_at();
+
 commit;
