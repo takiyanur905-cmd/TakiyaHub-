@@ -52,7 +52,7 @@ async function loadLeadInbox(){
  const {data,error}=await db.from('business_leads').select('id,contact_name,contact_email,contact_phone,message,consent_text,consented_at,status,business_directory_listings!inner(owner_id,business_name)').order('created_at',{ascending:false}).limit(100);
  if(error){el.textContent='Lead inbox লোড হয়নি: '+error.message;return;}
  const own=(data||[]).filter(x=>isAdmin()||x.business_directory_listings?.owner_id===currentUser.id);
- el.innerHTML=own.length?own.map(x=>'<article class="tile stack"><b>'+esc(x.business_directory_listings.business_name)+' · '+esc(x.contact_name)+'</b><span class="small">'+esc(x.contact_email)+' '+esc(x.contact_phone||'')+'</span><p>'+esc(x.message)+'</p><span class="small">সম্মতি: '+esc(x.consented_at)+' · '+esc(x.status)+'</span></article>').join(''):'এখনো কোনো Lead নেই।';
+ el.innerHTML=own.length?own.map(x=>'<article class="tile stack"><b>'+esc(x.business_directory_listings.business_name)+' · '+esc(x.contact_name)+'</b><span class="small">'+esc(x.contact_email)+' '+esc(x.contact_phone||'')+'</span><p>'+esc(x.message)+'</p><span class="small">সম্মতি: '+esc(x.consented_at)+' · '+esc(x.status)+'</span><div class="row"><button class="btn" data-lead-status="'+esc(x.id)+'" data-status="contacted">যোগাযোগ হয়েছে</button><button class="btn" data-lead-status="'+esc(x.id)+'" data-status="qualified">Qualified</button><button class="btn" data-lead-status="'+esc(x.id)+'" data-status="closed">বন্ধ</button></div></article>').join(''):'এখনো কোনো Lead নেই।';
 }
 async function loadOwnerDashboards(){
  if(!active())return;
