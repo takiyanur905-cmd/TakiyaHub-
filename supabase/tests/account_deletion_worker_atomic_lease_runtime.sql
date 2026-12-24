@@ -78,7 +78,61 @@ begin
   if public.prepare_account_deletion(v_request,v_c) is distinct from v_user then
     raise exception 'New lease owner could not safely retry preparation';
   end if;
-  perform public.complete_account_deletion(v_request,v_c);
+
+  -- A stale token must not prepare or complete after another worker owns
+  -- the lease, even when the current worker has already prepared the request.
+  begin
+    perform public.prepare_account_deletion(v_request,v_b);
+    raise exception 'Stale worker unexpectedly prepared account deletion';
+  exception when others then
+    if sqlerrm='Stale worker unexpectedly prepared account deletion' then raise; end if;
+    if sqlerrm not like '%valid active deletion worker claim%' then raise; end if;
+  end;
+  begin
+    perform public.complete_account_deletion(v_request,v_b);
+    raise exception 'Stale worker unexpectedly completed account deletion';
+  exception when others then
+    if sqlerrm='Stale worker unexpectedly completed account deletion' then raise; end if;
+    if sqlerrm not like '%valid prepared worker claim%' then raise; end if;
+  end;
+  if not exists (
+    select 1
+      from public.account_lifecycle_requests r
+      join public.account_deletion_worker_claims c on c.request_id=r.id
+     where r.id=v_request and r.status='processing'
+       and c.claim_token=v_c and c.prepared_at is not null
+  ) then
+    raise exception 'Stale worker changed the active prepared lease';
+  end if;
+
+  -- Even the matching token must not complete after its lease expires.
+  update public.account_deletion_worker_claims
+     set claimed_until=now()-interval '1 second'
+   where request_id=v_request and claim_token=v_c;
+  begin
+    perform public.complete_account_deletion(v_request,v_c);
+    raise exception 'Expired worker unexpectedly completed account deletion';
+  exception when others then
+    if sqlerrm='Expired worker unexpectedly completed account deletion' then raise; end if;
+    if sqlerrm not like '%valid prepared worker claim%' then raise; end if;
+  end;
+  if not exists (
+    select 1
+      from public.account_lifecycle_requests r
+      join public.account_deletion_worker_claims c on c.request_id=r.id
+     where r.id=v_request and r.status='processing'
+       and c.claim_token=v_c and c.prepared_at is not null
+       and c.claimed_until<=now()
+  ) then
+    raise exception 'Expired completion changed the request or lease state';
+  end if;
+
+  -- A new worker can reclaim the expired prepared lease and safely finalize it.
+  v_claimed := public.claim_account_deletion(v_request,v_a);
+  if v_claimed is distinct from v_user then
+    raise exception 'Expired prepared lease could not be reclaimed after rejection';
+  end if;
+  perform public.complete_account_deletion(v_request,v_a);
 
   if not exists (
     select 1 from public.account_lifecycle_requests
