@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
--- Includes 14 live browser RPCs, the draft-only seller event RPC, and the forward Admin status RPC draft; revoked entitlement helpers remain restricted.
+-- Includes all explicitly authorized browser RPCs and separately allowlisted backend/service helpers; revoked entitlement helpers remain restricted.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -9,6 +9,7 @@ do $rpc_acl$
 declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
     to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.admin_set_account_status(uuid,boolean,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
@@ -103,6 +104,7 @@ do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
     to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.admin_set_account_status(uuid,boolean,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
