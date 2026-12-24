@@ -343,7 +343,7 @@ alter table public.marketplace_reports enable row level security;
 drop policy if exists marketplace_reports_reporter_admin_read on public.marketplace_reports;
 create policy marketplace_reports_reporter_admin_read on public.marketplace_reports for select to authenticated using(reporter_id=(select auth.uid()) or public.is_admin());
 create or replace function public.submit_marketplace_report(p_target_type text,p_target_id uuid,p_reason text,p_details text default null)
-returns uuid language plpgsql security definer set search_path = '' as $
+returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_report_id uuid; v_owner_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -366,11 +366,11 @@ begin
  insert into public.marketplace_reports(target_type,target_id,reporter_id,reason,details)
  values(p_target_type,p_target_id,auth.uid(),p_reason,nullif(trim(coalesce(p_details,'')),'')) returning id into v_report_id;
  return v_report_id;
-end $;
+end $$;
 revoke all on function public.submit_marketplace_report(text,uuid,text,text) from public,anon,service_role;
 grant execute on function public.submit_marketplace_report(text,uuid,text,text) to authenticated;
 create or replace function public.review_marketplace_report(p_report_id uuid,p_resolution text,p_note text default null)
-returns void language plpgsql security definer set search_path = '' as $
+returns void language plpgsql security definer set search_path = '' as $$
 declare v_status text;
 begin
  if not public.is_admin() then raise exception 'Admin permission required'; end if;
@@ -379,7 +379,7 @@ begin
  select status into v_status from public.marketplace_reports where id=p_report_id for update;
  if not found or v_status not in ('open','reviewing') then raise exception 'Open marketplace report not found'; end if;
  update public.marketplace_reports set status=p_resolution,resolution_note=trim(p_note),reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_report_id;
-end $;
+end $$;
 revoke all on function public.review_marketplace_report(uuid,text,text) from public,anon,service_role;
 grant execute on function public.review_marketplace_report(uuid,text,text) to authenticated;
 grant select on public.marketplace_reports to authenticated;
@@ -418,7 +418,7 @@ create policy service_reviews_public_owner_admin_read on public.service_reviews 
 create or replace function public.get_my_reviewable_service_items(p_product_id uuid)
 returns table(order_item_id uuid,product_title text)
 language sql stable security definer set search_path = ''
-as $
+as $$
  select oi.id,oi.product_title_snapshot
  from public.order_items oi
  join public.orders o on o.id=oi.order_id
@@ -430,12 +430,12 @@ as $
   and not exists(select 1 from public.refund_requests rr where rr.order_id=o.id and rr.status in ('requested','approved','completed'))
   and not exists(select 1 from public.service_reviews sr where sr.order_item_id=oi.id)
  order by oi.created_at desc;
-$;
+$$;
 revoke all on function public.get_my_reviewable_service_items(uuid) from public,anon,service_role;
 grant execute on function public.get_my_reviewable_service_items(uuid) to authenticated;
 
 create or replace function public.submit_service_review(p_order_item_id uuid,p_rating integer,p_review_text text)
-returns uuid language plpgsql security definer set search_path = '' as $
+returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_id uuid; v_product uuid; v_order uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -453,12 +453,12 @@ begin
  insert into public.service_reviews(product_id,order_item_id,reviewer_id,rating,review_text)
  values(v_product,p_order_item_id,auth.uid(),p_rating,trim(p_review_text)) returning id into v_id;
  return v_id;
-end $;
+end $$;
 revoke all on function public.submit_service_review(uuid,integer,text) from public,anon,service_role;
 grant execute on function public.submit_service_review(uuid,integer,text) to authenticated;
 
 create or replace function public.review_service_rating(p_review_id uuid,p_approve boolean,p_note text default null)
-returns void language plpgsql security definer set search_path = '' as $
+returns void language plpgsql security definer set search_path = '' as $$
 declare v_status text;
 begin
  if not public.is_admin() then raise exception 'Admin permission required'; end if;
@@ -470,7 +470,7 @@ begin
  update public.service_reviews set status=case when p_approve then 'published' else 'rejected' end,
   moderation_note=case when p_approve then null else trim(p_note) end,
   reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_review_id;
-end $;
+end $$;
 revoke all on function public.review_service_rating(uuid,boolean,text) from public,anon,service_role;
 grant execute on function public.review_service_rating(uuid,boolean,text) to authenticated;
 grant select on public.service_reviews to anon,authenticated;
@@ -485,14 +485,14 @@ create trigger service_reviews_updated_at before update on public.service_review
 -- Account erasure: retain moderation/audit rows without retaining the deleted user's free-text content.
 create or replace function public.phase3_anonymize_deleted_profile_content()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
  update public.marketplace_reports set details='[বিবরণ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
   where reporter_id=old.id and details is not null;
  update public.service_reviews set review_text='[রিভিউ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
   where reviewer_id=old.id;
  return old;
-end $;
+end $$;
 revoke all on function public.phase3_anonymize_deleted_profile_content() from public,anon,authenticated,service_role;
 drop trigger if exists phase3_anonymize_deleted_profile_content on public.profiles;
 create trigger phase3_anonymize_deleted_profile_content before delete on public.profiles
