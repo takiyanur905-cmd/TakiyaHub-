@@ -95,7 +95,7 @@ The Release Gate remains blocked until all of the following have evidence:
 
 | Gate | Current state |
 |---|---|
-| Disposable PostgreSQL / CI | PR #105 security-test head 1d192f34395fac7e42dd52833626f073618ae6ca — Run #2916, 9/9 jobs passed. Documentation refresh commit e35634ddc05d7746741a0f2e71bd6c73356ecfd9 — Run #2918, 9/9 jobs passed. Latest run #2919 for recovery-runbook evidence refresh is still in progress; do not treat it as passed until all jobs complete. |
+| Disposable PostgreSQL / CI | PR #105 security-test head 1d192f34395fac7e42dd52833626f073618ae6ca — Run #2916, 9/9 jobs passed. Documentation refresh commit e35634ddc05d7746741a0f2e71bd6c73356ecfd9 — Run #2918, 9/9 jobs passed. Recovery-runbook evidence commit 91b4b4b01d4d2f4edaa294fa11c6d4980ce21250 — Run #2919, 9/9 jobs passed, including full-schema PostgreSQL, browser smoke, payout maker-checker, seller NET payable, and refund/digital-delivery fail-closed checks. Follow-up documentation-only commit 5a5631d620d548ab2f7b04ccbf1d612c4a33fcb9 has been read back; no CI run is currently reported for that exact SHA. |
 | Independent security review | Pending |
 | Hosted Auth/Storage staging | Not run |
 | Backup/restore rehearsal | Not run |
