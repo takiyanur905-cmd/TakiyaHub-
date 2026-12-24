@@ -88,6 +88,18 @@ begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
  select id into v_job from public.job_posts where title='Junior Graphic Designer';
  select id into v_classified from public.classified_listings where title='Used study desk';
+ -- NULL listing type must not fall through to the job-post moderation branch.
+ begin
+  perform public.review_phase3_listing(null,v_job,true,null);
+  raise exception 'NULL listing type unexpectedly accepted';
+ exception when others then if sqlerrm='NULL listing type unexpectedly accepted' then raise; end if; end;
+ if not exists(select 1 from public.job_posts where id=v_job and status='pending_review') then
+  raise exception 'NULL listing type changed a job listing';
+ end if;
+ begin
+  perform public.review_phase3_listing('job',v_job,null,null);
+  raise exception 'NULL approval decision unexpectedly accepted';
+ exception when others then if sqlerrm='NULL approval decision unexpectedly accepted' then raise; end if; end;
  perform public.review_phase3_listing('business',v_business,true,null);
  perform public.review_phase3_listing('job',v_job,true,null);
  perform public.review_phase3_listing('classified',v_classified,true,null);
