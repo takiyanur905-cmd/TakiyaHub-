@@ -327,6 +327,34 @@ end
 $lead_submitter_status_guard$;
 reset role;
 
+-- The request transition creates a private audit event without copying lead PII.
+do $lead_erasure_request_audit$
+declare v_lead_id uuid;
+begin
+  select id into v_lead_id from public.business_leads where contact_email='customer@example.test';
+  if v_lead_id is null or not exists (
+    select 1 from public.business_lead_erasure_events
+    where business_lead_id=v_lead_id and event_type='erasure_requested'
+      and actor_id='99100000-0000-0000-0000-000000000001'
+  ) then
+    raise exception 'Submitter erasure request was not recorded with the authenticated actor';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.business_lead_erasure_events'::regclass) then
+    raise exception 'Lead erasure audit table must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.business_lead_erasure_events','SELECT')
+     or has_table_privilege('anon','public.business_lead_erasure_events','INSERT')
+     or has_table_privilege('authenticated','public.business_lead_erasure_events','SELECT')
+     or has_table_privilege('authenticated','public.business_lead_erasure_events','INSERT')
+     or has_table_privilege('authenticated','public.business_lead_erasure_events','UPDATE')
+     or has_table_privilege('authenticated','public.business_lead_erasure_events','DELETE')
+     or has_table_privilege('service_role','public.business_lead_erasure_events','SELECT')
+     or has_table_privilege('service_role','public.business_lead_erasure_events','INSERT') then
+    raise exception 'Client/service roles must not access the private append-only lead erasure audit';
+  end if;
+end
+$lead_erasure_request_audit$;
+
 -- A business owner cannot forge a submitter's erasure request.
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
@@ -412,6 +440,29 @@ begin
 end
 $lead_erasure_admin$;
 reset role;
+
+-- The completion transition is attributed to the approving Admin; request history remains intact.
+do $lead_erasure_completion_audit$
+declare v_lead_id uuid;
+begin
+  select id into v_lead_id from public.business_leads
+  where contact_email='deleted@redacted.invalid';
+  if v_lead_id is null then raise exception 'Redacted lead row missing for audit verification'; end if;
+  if (select count(*) from public.business_lead_erasure_events where business_lead_id=v_lead_id)<>2
+     or not exists (
+       select 1 from public.business_lead_erasure_events
+       where business_lead_id=v_lead_id and event_type='erasure_requested'
+         and actor_id='99100000-0000-0000-0000-000000000001'
+     )
+     or not exists (
+       select 1 from public.business_lead_erasure_events
+       where business_lead_id=v_lead_id and event_type='erasure_completed'
+         and actor_id='99100000-0000-0000-0000-000000000003'
+     ) then
+    raise exception 'Lead erasure audit must preserve both submitter request and Admin completion actors';
+  end if;
+end
+$lead_erasure_completion_audit$;
 
 -- A different authenticated user cannot see another user's lead or job application.
 set local role authenticated;
