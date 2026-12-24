@@ -391,4 +391,73 @@ grant execute on function public.submit_marketplace_report(text,uuid,text,text) 
 grant execute on function public.review_marketplace_report(uuid,text,text) to authenticated;
 create trigger marketplace_reports_updated_at before update on public.marketplace_reports for each row execute function public.set_updated_at();
 
+
+-- Verified-customer service ratings: only completed, delivered and payment-verified services are eligible.
+create table if not exists public.service_reviews (
+ id uuid primary key default gen_random_uuid(),
+ product_id uuid not null references public.products(id) on delete restrict,
+ order_item_id uuid not null unique references public.order_items(id) on delete restrict,
+ reviewer_id uuid not null references public.profiles(id) on delete restrict,
+ rating smallint not null check(rating between 1 and 5),
+ review_text text not null check(length(trim(review_text)) between 10 and 2000),
+ status text not null default 'pending_review' check(status in ('pending_review','published','rejected','hidden')),
+ moderation_note text,
+ reviewed_by uuid references public.profiles(id) on delete restrict,
+ reviewed_at timestamptz,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+create index if not exists service_reviews_public_idx on public.service_reviews(product_id,status,created_at desc);
+create index if not exists service_reviews_reviewer_idx on public.service_reviews(reviewer_id,created_at desc);
+alter table public.service_reviews enable row level security;
+drop policy if exists service_reviews_public_owner_admin_read on public.service_reviews;
+create policy service_reviews_public_owner_admin_read on public.service_reviews for select to anon,authenticated
+ using(status='published' or reviewer_id=(select auth.uid()) or public.is_admin());
+
+create or replace function public.submit_service_review(p_order_item_id uuid,p_rating integer,p_review_text text)
+returns uuid language plpgsql security definer set search_path = '' as $
+declare v_id uuid; v_product uuid; v_order uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if not exists(select 1 from public.profiles where id=auth.uid() and role='customer' and is_active=true) then raise exception 'Active customer account required'; end if;
+ if p_rating not between 1 and 5 or length(trim(coalesce(p_review_text,''))) not between 10 and 2000 then raise exception 'A 1-5 rating and review of 10-2000 characters are required'; end if;
+ select oi.product_id,oi.order_id into v_product,v_order
+ from public.order_items oi join public.orders o on o.id=oi.order_id
+ join public.products p on p.id=oi.product_id
+ where oi.id=p_order_item_id and o.customer_id=auth.uid() and o.status='completed'
+  and p.delivery_type='service' and p.status='published'
+  and exists(select 1 from public.payment_records pr where pr.order_id=o.id and pr.status in ('verified','partially_refunded'))
+  and exists(select 1 from public.service_delivery_events de where de.order_item_id=oi.id and de.event_type='completed')
+  and not exists(select 1 from public.refund_requests rr where rr.order_id=o.id and rr.status in ('requested','approved','completed'));
+ if v_product is null then raise exception 'Only completed, delivered, payment-verified services without an open or completed refund are reviewable'; end if;
+ insert into public.service_reviews(product_id,order_item_id,reviewer_id,rating,review_text)
+ values(v_product,p_order_item_id,auth.uid(),p_rating,trim(p_review_text)) returning id into v_id;
+ return v_id;
+end $;
+revoke all on function public.submit_service_review(uuid,integer,text) from public,anon,service_role;
+grant execute on function public.submit_service_review(uuid,integer,text) to authenticated;
+
+create or replace function public.review_service_rating(p_review_id uuid,p_approve boolean,p_note text default null)
+returns void language plpgsql security definer set search_path = '' as $
+declare v_status text;
+begin
+ if not public.is_admin() then raise exception 'Admin permission required'; end if;
+ if p_note is not null and length(trim(p_note))>500 then raise exception 'Moderation note too long'; end if;
+ if not p_approve and length(trim(coalesce(p_note,'')))<5 then raise exception 'A rejection reason of at least 5 characters is required'; end if;
+ select status into v_status from public.service_reviews where id=p_review_id for update;
+ if not found or v_status<>'pending_review' then raise exception 'Pending service review not found'; end if;
+ update public.service_reviews set status=case when p_approve then 'published' else 'rejected' end,
+  moderation_note=case when p_approve then null else trim(p_note) end,
+  reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_review_id;
+end $;
+revoke all on function public.review_service_rating(uuid,boolean,text) from public,anon,service_role;
+grant execute on function public.review_service_rating(uuid,boolean,text) to authenticated;
+grant select on public.service_reviews to anon,authenticated;
+revoke insert,update,delete,truncate,references,trigger on public.service_reviews from anon,authenticated;
+revoke all on function public.submit_service_review(uuid,integer,text) from public,anon,service_role;
+revoke all on function public.review_service_rating(uuid,boolean,text) from public,anon,service_role;
+grant execute on function public.submit_service_review(uuid,integer,text) to authenticated;
+grant execute on function public.review_service_rating(uuid,boolean,text) to authenticated;
+create trigger service_reviews_updated_at before update on public.service_reviews for each row execute function public.set_updated_at();
+
 commit;
