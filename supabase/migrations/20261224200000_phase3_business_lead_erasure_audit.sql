@@ -22,11 +22,11 @@ create or replace function public.phase3_reject_business_lead_erasure_event_muta
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   raise insufficient_privilege using message = 'Lead erasure audit events are append-only';
 end
-$;
+$$;
 
 revoke all on function public.phase3_reject_business_lead_erasure_event_mutation()
   from public,anon,authenticated,service_role;
