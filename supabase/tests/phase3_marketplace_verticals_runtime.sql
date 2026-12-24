@@ -519,6 +519,20 @@ begin
   ) then
     raise exception 'Audit actor attribution must not use a mutable ON DELETE foreign-key action';
   end if;
+  if not (select attnotnull from pg_attribute
+          where attrelid='public.business_lead_erasure_events'::regclass
+            and attname='actor_id' and not attisdropped) then
+    raise exception 'Every erasure audit event must retain a non-null actor UUID';
+  end if;
+  begin
+    update public.business_leads set status='erasure_requested' where id=v_lead_id;
+    raise exception 'Expected unauthenticated status transition to be rejected';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Authenticated actor required for lead erasure audit' then raise; end if;
+  end;
+  if not exists(select 1 from public.business_leads where id=v_lead_id and status='erasure_completed') then
+    raise exception 'Unauthenticated audit attempt changed the completed lead status';
+  end if;
 end
 $lead_erasure_audit_immutable$;
 
