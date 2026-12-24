@@ -7,21 +7,35 @@
  * them up. Never point this at the canonical production project.
  *
  * Required environment:
- *   SUPABASE_URL
+ *   SUPABASE_URL (must match STAGING_SUPABASE_PROJECT_REF exactly)
+ *   STAGING_SUPABASE_PROJECT_REF (20-character disposable project ref)
  *   SUPABASE_ANON_KEY
  *   SUPABASE_SERVICE_ROLE_KEY
  */
 import { randomUUID } from 'node:crypto';
 
 const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const stagingProjectRef = process.env.STAGING_SUPABASE_PROJECT_REF || '';
 const anonKey = process.env.SUPABASE_ANON_KEY || '';
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-if (!base || !anonKey || !serviceKey) {
-  console.error('Missing SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_SERVICE_ROLE_KEY.');
+if (!base || !stagingProjectRef || !anonKey || !serviceKey) {
+  console.error('Missing SUPABASE_URL, STAGING_SUPABASE_PROJECT_REF, SUPABASE_ANON_KEY, or SUPABASE_SERVICE_ROLE_KEY.');
   process.exit(2);
 }
-if (!/^https:\/\//.test(base)) {
-  console.error('SUPABASE_URL must be HTTPS.');
+let target;
+try { target = new URL(base); } catch {
+  console.error('SUPABASE_URL must be a valid HTTPS project URL.');
+  process.exit(2);
+}
+if (!/^[a-z0-9]{20}$/.test(stagingProjectRef) ||
+    target.protocol !== 'https:' ||
+    target.hostname !== `${stagingProjectRef}.supabase.co` ||
+    target.pathname !== '/' || target.search || target.hash) {
+  console.error('SUPABASE_URL does not exactly match the allowlisted disposable staging project ref.');
+  process.exit(2);
+}
+if (['sgtxegownblxckdxlmbs', 'kqmntqjskwcoxkhcssat'].includes(stagingProjectRef)) {
+  console.error('Protected non-staging Supabase project ref is forbidden.');
   process.exit(2);
 }
 
