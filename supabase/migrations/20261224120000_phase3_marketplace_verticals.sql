@@ -374,7 +374,7 @@ end $$;
 revoke all on function public.submit_marketplace_report(text,uuid,text,text) from public,anon,service_role;
 grant execute on function public.submit_marketplace_report(text,uuid,text,text) to authenticated;
 create or replace function public.review_marketplace_report(p_report_id uuid,p_resolution text,p_note text default null)
-returns void language plpgsql security definer set search_path = '' as $
+returns void language plpgsql security definer set search_path = '' as $$
 declare v_report public.marketplace_reports%rowtype; v_changed integer;
 begin
  if not public.is_admin() then raise exception 'Admin permission required'; end if;
@@ -400,7 +400,7 @@ begin
   if v_changed<>1 then raise exception 'Reported public listing is no longer available for moderation'; end if;
  end if;
  update public.marketplace_reports set status=p_resolution,resolution_note=trim(p_note),reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_report_id;
-end $;
+end $$;
 revoke all on function public.review_marketplace_report(uuid,text,text) from public,anon,service_role;
 grant execute on function public.review_marketplace_report(uuid,text,text) to authenticated;
 grant select on public.marketplace_reports to authenticated;
