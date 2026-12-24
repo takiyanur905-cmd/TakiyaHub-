@@ -93,7 +93,7 @@ if (!hostedWorkflow.includes('environment: disposable-supabase-staging') ||
     !hostedWorkflow.includes('DISPOSABLE-STAGING')) {
   failures.push('hosted Storage workflow must use protected staging environment, explicit project-ref allowlist, and manual confirmation');
 }
-for (const phrase of ["target.hostname !== `${stagingProjectRef}.supabase.co`", "target.protocol !== 'https:'", "'sgtxegownblxckdxlmbs'", "'kqmntqjskwcoxkhcssat'"]) {
+for (const phrase of ["target.origin !== `https://${stagingProjectRef}.supabase.co`", "target.protocol !== 'https:'", "'sgtxegownblxckdxlmbs'", "'kqmntqjskwcoxkhcssat'"]) {
   if (!hostedRunner.includes(phrase)) failures.push('hosted Storage runner missing project-target safety guard: ' + phrase);
 }
 
