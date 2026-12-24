@@ -1,0 +1,47 @@
+-- Append-only, non-PII audit trail for submitter-requested business-lead erasure.
+-- The lead UUID is retained for audit correlation; no contact data is copied here.
+begin;
+
+create table if not exists public.business_lead_erasure_events (
+  id uuid primary key default gen_random_uuid(),
+  business_lead_id uuid not null,
+  event_type text not null check (event_type in ('erasure_requested','erasure_completed')),
+  actor_id uuid references public.profiles(id) on delete set null,
+  occurred_at timestamptz not null default clock_timestamp(),
+  unique (business_lead_id,event_type)
+);
+
+create index if not exists business_lead_erasure_events_actor_idx
+  on public.business_lead_erasure_events(actor_id,occurred_at desc);
+
+alter table public.business_lead_erasure_events enable row level security;
+revoke all on public.business_lead_erasure_events from public,anon,authenticated,service_role;
+
+create or replace function public.phase3_record_business_lead_erasure_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status is distinct from new.status
+     and new.status in ('erasure_requested','erasure_completed') then
+    insert into public.business_lead_erasure_events(
+      business_lead_id,event_type,actor_id
+    ) values (
+      new.id,new.status,auth.uid()
+    );
+  end if;
+  return new;
+end
+$$;
+
+revoke all on function public.phase3_record_business_lead_erasure_event()
+  from public,anon,authenticated,service_role;
+
+drop trigger if exists phase3_record_business_lead_erasure_event on public.business_leads;
+create trigger phase3_record_business_lead_erasure_event
+after update of status on public.business_leads
+for each row execute function public.phase3_record_business_lead_erasure_event();
+
+commit;
