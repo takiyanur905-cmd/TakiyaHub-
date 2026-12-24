@@ -445,6 +445,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224180000_phase3_job_business_ownership_guard.sql
+      - name: Apply Phase 3 Admin lead erasure completion to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224190000_phase3_admin_lead_erasure_completion.sql
       - name: Run Phase 3 marketplace moderation, lead consent, job application and privacy tests
         env:
           PGPASSWORD: postgres
