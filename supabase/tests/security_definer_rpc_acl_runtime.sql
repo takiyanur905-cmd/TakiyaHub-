@@ -34,7 +34,6 @@ declare
     to_regprocedure('public.admin_complete_business_lead_erasure(uuid)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
     to_regprocedure('public.get_entitled_product_file(uuid)'),
@@ -129,7 +128,6 @@ declare
     to_regprocedure('public.admin_complete_business_lead_erasure(uuid)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
     to_regprocedure('public.get_entitled_product_file(uuid)'),
