@@ -402,7 +402,7 @@ create table if not exists public.service_reviews (
  review_text text not null check(length(trim(review_text)) between 10 and 2000),
  status text not null default 'pending_review' check(status in ('pending_review','published','rejected','hidden')),
  moderation_note text,
- reviewed_by uuid references public.profiles(id) on delete restrict,
+ reviewed_by uuid references public.profiles(id) on delete set null,
  reviewed_at timestamptz,
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
