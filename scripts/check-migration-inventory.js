@@ -42,7 +42,8 @@ const expected = new Set([
   '20261224120000_phase3_marketplace_verticals.sql',
   '20261224130000_phase3_foreign_key_indexes.sql',
   '20261224140000_phase3_workflow_status_guards.sql',
-  '20261224150000_phase3_public_review_column_privileges.sql'
+  '20261224150000_phase3_public_review_column_privileges.sql',
+  '20261224160000_phase3_public_listing_column_privileges.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
