@@ -348,6 +348,56 @@ end
 $business_owner_erasure_guard$;
 reset role;
 
+-- Only Admin may complete a pending erasure request; completion removes PII and submitter linkage.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $lead_erasure_non_admin$
+declare v_message text;
+begin
+  begin
+    perform public.admin_complete_business_lead_erasure((select id from public.business_leads where contact_email='customer@example.test'));
+    raise exception 'Non-Admin unexpectedly completed lead erasure';
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Admin permission required' then
+      raise exception 'Non-Admin lead erasure denial was unexpected: %',v_message;
+    end if;
+  end;
+end
+$lead_erasure_non_admin$;
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
+do $lead_erasure_admin$
+declare v_id uuid;
+begin
+  select id into v_id from public.business_leads where contact_email='customer@example.test';
+  if v_id is null then raise exception 'Pending lead erasure request was not available to Admin'; end if;
+  perform public.admin_complete_business_lead_erasure(v_id);
+  if not exists(
+    select 1 from public.business_leads
+    where id=v_id and status='erasure_completed' and submitter_id is null
+      and contact_name='তথ্য মুছে ফেলা হয়েছে'
+      and contact_email='deleted@redacted.invalid'
+      and contact_phone is null
+      and message='Lead content removed after approved erasure request.'
+      and consented_at is not null
+  ) then
+    raise exception 'Admin lead erasure did not redact personal data while preserving non-identifying consent evidence';
+  end if;
+  begin
+    perform public.admin_complete_business_lead_erasure(v_id);
+    raise exception 'Admin unexpectedly replayed an already completed lead erasure';
+  exception when others then
+    if sqlerrm<>'Pending lead erasure request not found' then raise; end if;
+  end;
+end
+$lead_erasure_admin$;
+reset role;
+
 -- A different authenticated user cannot see another user's lead or job application.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
