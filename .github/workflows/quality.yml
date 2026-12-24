@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24, hardening/phase3-foreign-key-indexes-2026-12-24]
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
   workflow_dispatch:
@@ -429,6 +429,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/phase3_marketplace_verticals_runtime.sql
+      - name: Apply Phase 3 foreign-key indexes to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224130000_phase3_foreign_key_indexes.sql
+      - name: Verify all Phase 3 foreign-key indexes
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/phase3_foreign_key_indexes_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
