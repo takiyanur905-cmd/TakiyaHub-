@@ -278,6 +278,16 @@ try {
     await patch('profiles', `id=eq.${users['seller-a'].id}`, { is_active: false });
     await storage('GET', 'seller-a', products['seller-a'], 'fixture.pdf', [400, 401, 403, 404]);
   });
+  await check('Paid Customer A retains access after seller deactivation', async () => {
+    await storage('GET', 'customer-a', products['seller-a'], 'fixture.pdf', [200]);
+  });
+  await check('Demoted Seller A cannot read previously uploaded object', async () => {
+    await patch('profiles', `id=eq.${users['seller-a'].id}`, { role: 'customer', is_active: true });
+    await storage('GET', 'seller-a', products['seller-a'], 'fixture.pdf', [400, 401, 403, 404]);
+  });
+  await check('Paid Customer A retains access after seller demotion', async () => {
+    await storage('GET', 'customer-a', products['seller-a'], 'fixture.pdf', [200]);
+  });
 
   console.log(`Hosted Storage/Auth integration passed: ${checks.length} checks.`);
 } catch (error) {
