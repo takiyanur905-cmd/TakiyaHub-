@@ -344,6 +344,10 @@ begin
       raise exception 'Business-owner erasure guard failed for an unexpected reason: %',v_message;
     end if;
   end;
+
+  if exists(select 1 from public.business_leads where contact_email='customer@example.test') then
+    raise exception 'Business owner can still read lead PII after the submitter requested erasure';
+  end if;
 end
 $business_owner_erasure_guard$;
 reset role;
