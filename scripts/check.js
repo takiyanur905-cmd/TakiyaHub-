@@ -394,7 +394,8 @@ const expectedMigrationFiles = new Set([
   '20261223101736_add_admin_fk_indexes_concurrently.sql',
   '20261223115543_account_deletion_worker_atomic_lease.sql',
   '20261223130714_item_level_refund_delivery.sql',
-  '20261224120000_phase3_marketplace_verticals.sql'
+  '20261224120000_phase3_marketplace_verticals.sql',
+  '20261224130000_phase3_foreign_key_indexes.sql'
 ]);
 const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
 const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
