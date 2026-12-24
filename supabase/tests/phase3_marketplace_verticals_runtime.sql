@@ -357,17 +357,17 @@ begin
   if not (select relrowsecurity from pg_class where oid='public.business_lead_erasure_events'::regclass) then
     raise exception 'Lead erasure audit table must have RLS enabled';
   end if;
-  if has_table_privilege('anon','public.business_lead_erasure_events','SELECT')
-     or has_table_privilege('anon','public.business_lead_erasure_events','INSERT')
-     or has_table_privilege('authenticated','public.business_lead_erasure_events','SELECT')
-     or has_table_privilege('authenticated','public.business_lead_erasure_events','INSERT')
-     or has_table_privilege('authenticated','public.business_lead_erasure_events','UPDATE')
-     or has_table_privilege('authenticated','public.business_lead_erasure_events','DELETE')
-     or has_table_privilege('service_role','public.business_lead_erasure_events','SELECT')
-     or has_table_privilege('service_role','public.business_lead_erasure_events','INSERT')
-     or has_table_privilege('service_role','public.business_lead_erasure_events','UPDATE')
-     or has_table_privilege('service_role','public.business_lead_erasure_events','DELETE') then
-    raise exception 'Client/service roles must not access the private append-only lead erasure audit';
+  if exists (
+    select 1
+      from unnest(array['anon','authenticated','service_role']::name[]) as roles(role_name)
+      cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']::text[]) as privileges(privilege_name)
+     where has_table_privilege(
+       roles.role_name,
+       'public.business_lead_erasure_events',
+       privileges.privilege_name
+     )
+  ) then
+    raise exception 'Client/service roles must have no table privileges on the private append-only lead erasure audit';
   end if;
 end
 $lead_erasure_request_audit$;
