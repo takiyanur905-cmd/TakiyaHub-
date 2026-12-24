@@ -8,11 +8,18 @@ on:
         type: string
 jobs:
   hosted-storage-runtime:
-    if: ${{ inputs.confirm_disposable_staging == 'DISPOSABLE-STAGING' }}
     runs-on: ubuntu-latest
     environment: disposable-supabase-staging
     timeout-minutes: 15
     steps:
+      - name: Validate explicit disposable-staging confirmation
+        env:
+          CONFIRM_DISPOSABLE_STAGING: ${{ inputs.confirm_disposable_staging }}
+        run: |
+          test "$CONFIRM_DISPOSABLE_STAGING" = "DISPOSABLE-STAGING" || {
+            echo "::error::Type DISPOSABLE-STAGING exactly; no hosted test was run."
+            exit 1
+          }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
