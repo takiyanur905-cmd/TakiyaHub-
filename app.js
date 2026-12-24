@@ -612,7 +612,7 @@ document.addEventListener('click',async e=>{
 async function start(){
  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$('configNotice').classList.remove('hidden');$('configNotice').textContent='সংযোগ সেটআপ বাকি: config.js-এ সঠিক Supabase Project URL ও public anon/publishable key দিতে হবে। Service-role key কখনো এখানে দেবেন না।';$('catalog').innerHTML='<div class="tile">Supabase সংযোগ কনফিগার না হওয়া পর্যন্ত বাস্তব ক্যাটালগ বন্ধ।</div>';return;}
  if(!window.supabase?.createClient){$('configNotice').classList.remove('hidden');$('configNotice').textContent='Supabase client library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';return;}
- db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+ db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);window.TAKIYAHUB_DB=db;
  db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}if(event!=='INITIAL_SESSION')setTimeout(()=>refresh().catch(e=>say('authMsg','অ্যাকাউন্ট আপডেট লোড হয়নি: '+e.message)),0);});await refresh();
 }
 start().catch(e=>{say('authMsg','অ্যাপ চালু হয়নি: '+e.message);});
