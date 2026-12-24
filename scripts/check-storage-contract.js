@@ -4,8 +4,10 @@ const migrationPath = 'supabase/migrations/20261221230512_orders_delivery_ledger
 const approvalPath = 'supabase/migrations/20261221230520_storage_object_approval_guard.sql';
 const readHardeningPath = 'supabase/migrations/20261223140000_harden_inactive_seller_storage_reads.sql';
 const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
+const hostedWorkflowPath = '.github/workflows/hosted-storage-runtime.yml';
+const hostedRunnerPath = 'scripts/hosted-storage-runtime.mjs';
 
-for (const file of [migrationPath, approvalPath, readHardeningPath, matrixPath]) {
+for (const file of [migrationPath, approvalPath, readHardeningPath, matrixPath, hostedWorkflowPath, hostedRunnerPath]) {
   if (!fs.existsSync(file)) {
     console.error('Storage contract check: required file missing:', file);
     process.exit(1);
@@ -16,6 +18,8 @@ const migration = fs.readFileSync(migrationPath, 'utf8');
 const approval = fs.readFileSync(approvalPath, 'utf8');
 const readHardening = fs.readFileSync(readHardeningPath, 'utf8');
 const matrix = fs.readFileSync(matrixPath, 'utf8');
+const hostedWorkflow = fs.readFileSync(hostedWorkflowPath, 'utf8');
+const hostedRunner = fs.readFileSync(hostedRunnerPath, 'utf8');
 
 function section(source, start, end) {
   const a = source.indexOf(start);
@@ -82,6 +86,15 @@ if (!approval.includes('join storage.objects o') || !approval.includes('o.name=f
 }
 for (const phrase of ['Inactive seller object read', 'Metadata spoofing', 'MIME spoofing', 'Signed URL expiry']) {
   if (!matrix.includes(phrase)) failures.push('runtime test matrix missing: ' + phrase);
+}
+
+if (!hostedWorkflow.includes('environment: disposable-supabase-staging') ||
+    !hostedWorkflow.includes('STAGING_SUPABASE_PROJECT_REF') ||
+    !hostedWorkflow.includes('DISPOSABLE-STAGING')) {
+  failures.push('hosted Storage workflow must use protected staging environment, explicit project-ref allowlist, and manual confirmation');
+}
+for (const phrase of ["target.hostname !== `${stagingProjectRef}.supabase.co`", "target.protocol !== 'https:'", "'sgtxegownblxckdxlmbs'", "'kqmntqjskwcoxkhcssat'"]) {
+  if (!hostedRunner.includes(phrase)) failures.push('hosted Storage runner missing project-target safety guard: ' + phrase);
 }
 
 if (failures.length) {
