@@ -88,6 +88,11 @@ for (const phrase of ['Inactive seller object read', 'Metadata spoofing', 'MIME 
   if (!matrix.includes(phrase)) failures.push('runtime test matrix missing: ' + phrase);
 }
 
+if (hostedWorkflow.includes("if: ${{ inputs.confirm_disposable_staging") ||
+    !hostedWorkflow.includes('Validate explicit disposable-staging confirmation') ||
+    !hostedWorkflow.includes('test "$CONFIRM_DISPOSABLE_STAGING" = "DISPOSABLE-STAGING"')) {
+  failures.push('hosted Storage workflow must fail (not silently skip) when manual staging confirmation is missing or incorrect');
+}
 if (!hostedWorkflow.includes('environment: disposable-supabase-staging') ||
     !hostedWorkflow.includes('STAGING_SUPABASE_PROJECT_REF') ||
     !hostedWorkflow.includes('DISPOSABLE-STAGING')) {
