@@ -2,7 +2,7 @@
 
 Status: **Draft evidence pack — not an independent approval or release authorization.**
 
-Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), and PR #103 (workflow status guards). All SQL runtime evidence must come from disposable PostgreSQL. No canonical/hosted database changes are permitted as part of this review.
+Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), PR #103 (workflow status guards), and PR #104 (submitter history and Admin-reviewed lead erasure). All SQL runtime evidence must come from disposable PostgreSQL. No canonical/hosted database changes are permitted as part of this review.
 
 ## Evidence index
 
@@ -18,6 +18,7 @@ Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), and PR #1
 | Job/business association guard | `supabase/migrations/20261224180000_phase3_job_business_ownership_guard.sql` and `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Employer cannot attach a draft job to another seller's published business listing; own published business association remains allowed | Verified in Run #2852 on application-code SHA `7330139269e865045f0a8ec3d5121573fcae467a`; independent review remains pending |
 | Admin lead erasure completion | `supabase/migrations/20261224190000_phase3_admin_lead_erasure_completion.sql` and `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Admin-only locked completion RPC redacts lead name/email/phone/message and submitter linkage; preserves non-identifying consent timestamp; repeat completion fails closed | Added in PR #104; CI evidence pending |
 | Pending erasure PII lockout | Migration `20261224190000_phase3_admin_lead_erasure_completion.sql` and Phase 3 runtime tests | Immediately after a submitter requests erasure, the business owner can no longer read or update that lead; only submitter and Admin can see the pending request | Added in PR #104; CI evidence pending |
+| PR #104 complete Phase 3 privacy flow | `phase3.js`, `index.html`, `20261224190000_phase3_admin_lead_erasure_completion.sql`, runtime tests and browser smoke | Submitter history/request UI, immediate owner PII lockout, Admin review queue and confirmed redaction completion | All 9 CI jobs passed on head `a94991348ad7cfee9bd8be20871be909e11835d8` — [Run #2870](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51538625002); hosted Auth remains unverified |
 | PR #101 CI | [Run #2786](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51527956157) | Required CI passed for head `76d2958a03b40a256a078c808d240599c349912c` | PR remains Draft and unmerged |
 | PR #102 CI | [Run #2788](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528003402) | Required CI passed for head `db3d382b136b5177318e3fcf67cf7f28d7019ec3` | PR remains Draft and unmerged |
 | PR #103 CI | [Run #2852](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51533237363) | All 9 jobs passed on application-code commit `7330139269e865045f0a8ec3d5121573fcae467a`, including the Phase 3 cross-seller job/business association guard and runtime regression | Current PR head may include a later documentation-only evidence update; browser smoke uses mocked Supabase Auth and is not hosted Auth/provider verification |
@@ -56,6 +57,7 @@ Independent decision: **Pending**
 - [x] PR #101 required CI successful on final head `76d2958a03b40a256a078c808d240599c349912c` — [Run #2786](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51527956157).
 - [x] PR #102 required CI successful on final head `db3d382b136b5177318e3fcf67cf7f28d7019ec3` — [Run #2788](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528003402).
 - [x] PR #103 application-code CI successful on `7330139269e865045f0a8ec3d5121573fcae467a` — [Run #2852](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51533237363), all 9 jobs passed, including Phase 3 ownership-guard runtime tests.
+- [x] PR #104 CI successful on `a94991348ad7cfee9bd8be20871be909e11835d8` — [Run #2870](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51538625002), all 9 jobs passed, including Admin lead-erasure runtime, least-privilege ACL, owner PII lockout, migration inventory and browser smoke.
 - [x] PR #101 and PR #102 CI results verified against their current final head SHAs.
 - [x] Full-schema migration application succeeds in disposable PostgreSQL in canonical order on Run #2852.
 - [x] Public review and public marketplace listing column-level privilege assertions pass in the disposable runtime suite on Run #2852.
@@ -72,11 +74,20 @@ Independent decision: **Pending**
 - [ ] Production rollback plan, backup/restore evidence, monitoring and incident ownership are documented.
 - [ ] Project owner explicitly approves each intended merge/deployment separately after reviewing the evidence.
 
+
+
+### Hosted staging execution plan
+
+- PR #97 provides the manual-only hosted Auth/Storage isolation workflow. PR #99 extends it with seller-demotion revocation and paid-buyer entitlement-retention checks.
+- These workflows require dedicated disposable Supabase staging project credentials and real synthetic-user JWTs. They must reject the canonical project ref and must never target Production.
+- Required evidence: workflow run URL, staging project ref (non-production), test timestamp, synthetic fixture cleanup result, and pass/fail for anonymous, unpaid, cross-seller, cross-customer, entitled-buyer and demoted-seller access cases.
+- Current status: **not run**; no staging credentials or independently authorized disposable project were supplied in this work session. Do not substitute mocked browser tests for this evidence.
+
 ## Release safety restrictions
 
 Until every applicable gate above is complete and the project owner gives separate explicit approval:
 
-- Keep PRs #101, #102 and #103 Draft; do not merge or deploy.
+- Keep PRs #101, #102, #103 and #104 Draft; do not merge or deploy.
 - Do not apply these migrations to any hosted or canonical database.
 - Keep Refund Completion, Digital Delivery, payment execution, refunds and payouts disabled.
 - Do not interpret green disposable CI as production readiness or independent security sign-off.
