@@ -114,10 +114,12 @@ alter table public.job_applications enable row level security;
 alter table public.business_leads enable row level security;
 
 drop policy if exists classified_public_owner_admin_read on public.classified_listings;
-create policy classified_public_owner_admin_read on public.classified_listings
-for select to anon,authenticated using (
-  status='published' or owner_id=(select auth.uid()) or public.is_admin()
-);
+drop policy if exists classified_public_read on public.classified_listings;
+drop policy if exists classified_authenticated_owner_admin_read on public.classified_listings;
+create policy classified_public_read on public.classified_listings
+for select to anon using (status='published');
+create policy classified_authenticated_owner_admin_read on public.classified_listings
+for select to authenticated using (status='published' or owner_id=(select auth.uid()) or public.is_admin());
 drop policy if exists classified_owner_insert on public.classified_listings;
 create policy classified_owner_insert on public.classified_listings
 for insert to authenticated with check (
@@ -133,10 +135,12 @@ for update to authenticated using (
 );
 
 drop policy if exists business_directory_public_owner_admin_read on public.business_directory_listings;
-create policy business_directory_public_owner_admin_read on public.business_directory_listings
-for select to anon,authenticated using (
-  status='published' or owner_id=(select auth.uid()) or public.is_admin()
-);
+drop policy if exists business_directory_public_read on public.business_directory_listings;
+drop policy if exists business_directory_authenticated_owner_admin_read on public.business_directory_listings;
+create policy business_directory_public_read on public.business_directory_listings
+for select to anon using (status='published');
+create policy business_directory_authenticated_owner_admin_read on public.business_directory_listings
+for select to authenticated using (status='published' or owner_id=(select auth.uid()) or public.is_admin());
 drop policy if exists business_directory_owner_insert on public.business_directory_listings;
 create policy business_directory_owner_insert on public.business_directory_listings
 for insert to authenticated with check (
@@ -152,8 +156,12 @@ for update to authenticated using (
 );
 
 drop policy if exists job_posts_public_owner_admin_read on public.job_posts;
-create policy job_posts_public_owner_admin_read on public.job_posts
-for select to anon,authenticated using (
+drop policy if exists job_posts_public_read on public.job_posts;
+drop policy if exists job_posts_authenticated_owner_admin_read on public.job_posts;
+create policy job_posts_public_read on public.job_posts
+for select to anon using (status='published' and (application_deadline is null or application_deadline>=current_date));
+create policy job_posts_authenticated_owner_admin_read on public.job_posts
+for select to authenticated using (
   (status='published' and (application_deadline is null or application_deadline>=current_date))
   or employer_id=(select auth.uid()) or public.is_admin()
 );
