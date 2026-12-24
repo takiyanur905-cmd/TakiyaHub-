@@ -425,6 +425,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224120000_phase3_marketplace_verticals.sql
+      - name: Apply Phase 3 workflow status guards to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224140000_phase3_workflow_status_guards.sql
       - name: Run Phase 3 marketplace moderation, lead consent, job application and privacy tests
         env:
           PGPASSWORD: postgres
@@ -437,10 +441,6 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/phase3_foreign_key_indexes_runtime.sql
-      - name: Apply Phase 3 workflow status guards to disposable schema
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224140000_phase3_workflow_status_guards.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
