@@ -299,5 +299,15 @@ begin
 end $report_admin$;
 reset role;
 
+-- A verified public review is retained anonymously after its author requests account erasure.
+update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000001';
+do $service_review_erasure$
+begin
+ if not exists(select 1 from public.service_reviews where reviewer_id is null
+   and review_text='[রিভিউ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]' and status='published') then
+  raise exception 'Service review content and reviewer identity were not anonymized on account erasure';
+ end if;
+end $service_review_erasure$;
+
 rollback;
 select 'Phase 3 marketplace verticals: listing moderation, lead consent, job applications, privacy and public catalog tests passed' as result;
