@@ -329,11 +329,11 @@ for each row execute function public.set_updated_at();
 create table if not exists public.marketplace_reports (
  id uuid primary key default gen_random_uuid(),
  target_type text not null check(target_type in ('service','classified','business','job')),
- target_id uuid not null, reporter_id uuid not null references public.profiles(id) on delete restrict,
+ target_id uuid not null, reporter_id uuid references public.profiles(id) on delete set null,
  reason text not null check(reason in ('fraud','spam','prohibited','misleading','harassment','other')),
  details text check(details is null or length(trim(details))<=1000),
  status text not null default 'open' check(status in ('open','reviewing','actioned','dismissed')),
- resolution_note text, reviewed_by uuid references public.profiles(id) on delete restrict,
+ resolution_note text, reviewed_by uuid references public.profiles(id) on delete set null,
  reviewed_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create index if not exists marketplace_reports_admin_queue_idx on public.marketplace_reports(status,created_at) where status in ('open','reviewing');
@@ -397,7 +397,7 @@ create table if not exists public.service_reviews (
  id uuid primary key default gen_random_uuid(),
  product_id uuid not null references public.products(id) on delete restrict,
  order_item_id uuid not null unique references public.order_items(id) on delete restrict,
- reviewer_id uuid not null references public.profiles(id) on delete restrict,
+ reviewer_id uuid references public.profiles(id) on delete set null,
  rating smallint not null check(rating between 1 and 5),
  review_text text not null check(length(trim(review_text)) between 10 and 2000),
  status text not null default 'pending_review' check(status in ('pending_review','published','rejected','hidden')),
@@ -413,6 +413,26 @@ alter table public.service_reviews enable row level security;
 drop policy if exists service_reviews_public_owner_admin_read on public.service_reviews;
 create policy service_reviews_public_owner_admin_read on public.service_reviews for select to anon,authenticated
  using(status='published' or reviewer_id=(select auth.uid()) or public.is_admin());
+
+
+create or replace function public.get_my_reviewable_service_items(p_product_id uuid)
+returns table(order_item_id uuid,product_title text)
+language sql stable security definer set search_path = ''
+as $
+ select oi.id,oi.product_title_snapshot
+ from public.order_items oi
+ join public.orders o on o.id=oi.order_id
+ join public.products p on p.id=oi.product_id
+ where o.customer_id=auth.uid() and o.status='completed'
+  and p.id=p_product_id and p.delivery_type='service' and p.status='published'
+  and exists(select 1 from public.payment_records pr where pr.order_id=o.id and pr.status in ('verified','partially_refunded'))
+  and exists(select 1 from public.service_delivery_events de where de.order_item_id=oi.id and de.event_type='completed')
+  and not exists(select 1 from public.refund_requests rr where rr.order_id=o.id and rr.status in ('requested','approved','completed'))
+  and not exists(select 1 from public.service_reviews sr where sr.order_item_id=oi.id)
+ order by oi.created_at desc;
+$;
+revoke all on function public.get_my_reviewable_service_items(uuid) from public,anon,service_role;
+grant execute on function public.get_my_reviewable_service_items(uuid) to authenticated;
 
 create or replace function public.submit_service_review(p_order_item_id uuid,p_rating integer,p_review_text text)
 returns uuid language plpgsql security definer set search_path = '' as $
@@ -446,6 +466,7 @@ begin
  if not p_approve and length(trim(coalesce(p_note,'')))<5 then raise exception 'A rejection reason of at least 5 characters is required'; end if;
  select status into v_status from public.service_reviews where id=p_review_id for update;
  if not found or v_status<>'pending_review' then raise exception 'Pending service review not found'; end if;
+ if p_approve and not exists(select 1 from public.service_reviews sr join public.products p on p.id=sr.product_id join public.profiles seller on seller.id=p.seller_id where sr.id=p_review_id and p.status='published' and seller.role='seller' and seller.is_active=true) then raise exception 'Only reviews for active published service listings can be published'; end if;
  update public.service_reviews set status=case when p_approve then 'published' else 'rejected' end,
   moderation_note=case when p_approve then null else trim(p_note) end,
   reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_review_id;
@@ -459,5 +480,22 @@ revoke all on function public.review_service_rating(uuid,boolean,text) from publ
 grant execute on function public.submit_service_review(uuid,integer,text) to authenticated;
 grant execute on function public.review_service_rating(uuid,boolean,text) to authenticated;
 create trigger service_reviews_updated_at before update on public.service_reviews for each row execute function public.set_updated_at();
+
+
+-- Account erasure: retain moderation/audit rows without retaining the deleted user's free-text content.
+create or replace function public.phase3_anonymize_deleted_profile_content()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+ update public.marketplace_reports set details='[বিবরণ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
+  where reporter_id=old.id and details is not null;
+ update public.service_reviews set review_text='[রিভিউ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
+  where reviewer_id=old.id;
+ return old;
+end $;
+revoke all on function public.phase3_anonymize_deleted_profile_content() from public,anon,authenticated,service_role;
+drop trigger if exists phase3_anonymize_deleted_profile_content on public.profiles;
+create trigger phase3_anonymize_deleted_profile_content before delete on public.profiles
+for each row execute function public.phase3_anonymize_deleted_profile_content();
 
 commit;
