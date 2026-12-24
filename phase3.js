@@ -24,27 +24,27 @@ async function loadServices(){
  const el=$('phase3Services');if(!el)return;
  const {data,error}=await db.from('products').select('id,title,summary,category,price_minor').eq('delivery_type','service').eq('status','published').order('created_at',{ascending:false}).limit(60);
  if(error){el.textContent='সেবা লোড করা যায়নি: '+error.message;return;}
- el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">অর্ডার ও পেমেন্ট এখনো বন্ধ।</span></article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
+ el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">অর্ডার ও পেমেন্ট এখনো বন্ধ।</span><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
 }
 async function loadClassifieds(){
  const el=$('classifiedCatalog');if(!el)return;
  const {data,error}=await db.from('classified_listings').select('id,title,description,category,district,price_minor,price_negotiable,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60);
  if(error){el.textContent='বিজ্ঞাপন লোড হয়নি: '+error.message;return;}
- el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><b>'+money(x.price_minor)+(x.price_negotiable?' · আলোচনা সাপেক্ষ':'')+'</b></article>').join(''):'<div class="panel">কোনো অনুমোদিত বিজ্ঞাপন নেই।</div>';
+ el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><b>'+money(x.price_minor)+(x.price_negotiable?' · আলোচনা সাপেক্ষ':'')+'</b><button class="btn" data-report-target="classified" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>').join(''):'<div class="panel">কোনো অনুমোদিত বিজ্ঞাপন নেই।</div>';
 }
 async function loadBusinesses(){
  const el=$('businessCatalog');if(!el)return;
  const {data,error}=await db.from('business_directory_listings').select('id,business_name,category,description,district,address,public_phone,public_email,website_url').eq('status','published').order('created_at',{ascending:false}).limit(100);
  if(error){el.textContent='ব্যবসার তালিকা লোড হয়নি: '+error.message;return;}
  businesses=data||[];
- el.innerHTML=businesses.length?businesses.map(x=>'<article class="panel stack"><b>'+esc(x.business_name)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><span class="small">'+esc(x.address||'')+'</span><span class="small">'+esc(x.public_phone||'')+' '+esc(x.public_email||'')+'</span>'+(x.website_url?'<a rel="noopener noreferrer" target="_blank" href="'+esc(x.website_url)+'">ওয়েবসাইট</a>':'')+'</article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত ব্যবসা তালিকাভুক্ত হয়নি।</div>';
+ el.innerHTML=businesses.length?businesses.map(x=>'<article class="panel stack"><b>'+esc(x.business_name)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><span class="small">'+esc(x.address||'')+'</span><span class="small">'+esc(x.public_phone||'')+' '+esc(x.public_email||'')+'</span>'+(x.website_url?'<a rel="noopener noreferrer" target="_blank" href="'+esc(x.website_url)+'">ওয়েবসাইট</a>':'')+'<button class="btn" data-report-target="business" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত ব্যবসা তালিকাভুক্ত হয়নি।</div>';
  const select=$('leadBusiness');if(select)select.innerHTML='<option value="">ব্যবসা নির্বাচন করুন</option>'+businesses.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.business_name)+'</option>').join('');
 }
 async function loadJobs(){
  const el=$('jobCatalog');if(!el)return;
  const {data,error}=await db.from('job_posts').select('id,title,description,employment_type,workplace,district,salary_min_minor,salary_max_minor,application_deadline').eq('status','published').order('created_at',{ascending:false}).limit(60);
  if(error){el.textContent='চাকরির তালিকা লোড হয়নি: '+error.message;return;}
- el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.employment_type)+' · '+esc(x.workplace)+' · '+esc(x.district||'')+'</span><p>'+esc(x.description)+'</p><b>'+(x.salary_min_minor==null?'বেতন আলোচনা সাপেক্ষ':money(x.salary_min_minor)+' – '+money(x.salary_max_minor))+'</b><span class="small">শেষ তারিখ: '+esc(x.application_deadline||'উল্লেখ নেই')+'</span><button class="btn primary" data-apply-job="'+esc(x.id)+'" type="button">আবেদন করুন</button></article>').join(''):'<div class="panel">এখনো কোনো চাকরি প্রকাশিত হয়নি।</div>';
+ el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.employment_type)+' · '+esc(x.workplace)+' · '+esc(x.district||'')+'</span><p>'+esc(x.description)+'</p><b>'+(x.salary_min_minor==null?'বেতন আলোচনা সাপেক্ষ':money(x.salary_min_minor)+' – '+money(x.salary_max_minor))+'</b><span class="small">শেষ তারিখ: '+esc(x.application_deadline||'উল্লেখ নেই')+'</span><button class="btn primary" data-apply-job="'+esc(x.id)+'" type="button">আবেদন করুন</button><button class="btn" data-report-target="job" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>').join(''):'<div class="panel">এখনো কোনো চাকরি প্রকাশিত হয়নি।</div>';
 }
 async function loadLeadInbox(){
  const el=$('businessLeadInbox');if(!el)return;
@@ -99,7 +99,27 @@ async function loadModeration(){
  }
  el.innerHTML=rows.length?rows.map(x=>'<article class="tile stack"><b>'+esc(x.type)+' · '+esc(x.title)+'</b><span class="small">'+esc(x.location||'')+'</span><div class="row"><button class="btn primary" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="true">অনুমোদন</button><button class="btn" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'পর্যালোচনার জন্য নতুন Listing নেই।';
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadOwnerDashboards(),loadEmployerApplications()]);}
+
+async function loadReportQueue(){
+ const el=$('phase3ReportQueue');if(!el)return;if(!isAdmin()){el.textContent='';return;}
+ const {data,error}=await db.from('marketplace_reports').select('id,target_type,target_id,reporter_id,reason,details,status,created_at').in('status',['open','reviewing']).order('created_at',{ascending:true}).limit(100);
+ if(error){el.textContent='রিপোর্ট কিউ লোড হয়নি: '+error.message;return;}
+ el.innerHTML=data?.length?data.map(x=>'<article class="tile stack"><b>'+esc(x.target_type)+' · '+esc(x.reason)+'</b><span class="small">Target: '+esc(x.target_id)+' · Reporter: '+esc(x.reporter_id)+' · '+esc(x.created_at)+'</span><p>'+esc(x.details||'বিস্তারিত দেওয়া হয়নি')+'</p><div class="row"><button class="btn primary" data-resolve-report="'+esc(x.id)+'" data-resolution="actioned">ব্যবস্থা নেওয়া হয়েছে</button><button class="btn" data-resolve-report="'+esc(x.id)+'" data-resolution="dismissed">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো খোলা রিপোর্ট নেই।';
+}
+async function submitMarketplaceReport(button){
+ if(!active()){say('phase3Status','রিপোর্ট করতে লগইন করুন।');return;}
+ const reason=window.prompt('রিপোর্টের কারণ লিখুন: fraud, spam, prohibited, misleading, harassment, other','misleading');if(!reason)return;
+ const details=window.prompt('বিস্তারিত (ঐচ্ছিক, সর্বোচ্চ ১০০০ অক্ষর):','');if(details===null)return;
+ const {error}=await db.rpc('submit_marketplace_report',{p_target_type:button.dataset.reportTarget,p_target_id:button.dataset.reportId,p_reason:reason.trim().toLowerCase(),p_details:details.trim()||null});
+ say('phase3Status',error?'রিপোর্ট জমা হয়নি: '+error.message:'রিপোর্ট গোপনীয়ভাবে Admin পর্যালোচনার জন্য জমা হয়েছে।');
+}
+async function resolveMarketplaceReport(button){
+ if(!isAdmin())return;const note=window.prompt('সিদ্ধান্তের নোট (৫–৫০০ অক্ষর):');if(!note||note.trim().length<5)return;
+ const {error}=await db.rpc('review_marketplace_report',{p_report_id:button.dataset.resolveReport,p_resolution:button.dataset.resolution,p_note:note.trim()});
+ say('phase3Status',error?'রিপোর্টের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'রিপোর্টের সিদ্ধান্ত ও audit সংরক্ষিত হয়েছে。');if(!error)await loadReportQueue();
+}
+
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -150,6 +170,8 @@ async function reviewListing(button){
  say('phase3Status',error?'পর্যালোচনা ব্যর্থ: '+error.message:'Listing সিদ্ধান্ত সংরক্ষিত হয়েছে।');if(!error)await loadModeration();
 }
 document.addEventListener('click',event=>{
+ const report=event.target.closest('[data-report-target]');if(report){submitMarketplaceReport(report);return;}
+ const resolve=event.target.closest('[data-resolve-report]');if(resolve){resolveMarketplaceReport(resolve);return;}
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
