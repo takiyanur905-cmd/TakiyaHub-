@@ -336,13 +336,13 @@ create or replace function public.phase3_stamp_job_application_consent()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   new.consented_at := statement_timestamp();
   new.created_at := statement_timestamp();
   new.updated_at := statement_timestamp();
   return new;
-end $;
+end $$;
 revoke all on function public.phase3_stamp_job_application_consent() from public,anon,authenticated,service_role;
 drop trigger if exists phase3_stamp_job_application_consent on public.job_applications;
 create trigger phase3_stamp_job_application_consent
