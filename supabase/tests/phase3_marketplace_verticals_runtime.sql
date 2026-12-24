@@ -222,10 +222,16 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000006',true);
 do $report_erasure_submit$
-declare v_business uuid;
+declare v_business uuid; v_report uuid; v_job uuid;
 begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
- perform public.submit_marketplace_report('business',v_business,'other','Synthetic personal details to erase: erasure@example.test');
+ v_report:=public.submit_marketplace_report('business',v_business,'other','Synthetic personal details to erase: erasure@example.test');
+ perform public.submit_business_lead(v_business,'Erasure Customer','erasure@example.test','01711111111',
+  'Synthetic lead content containing erasure@example.test','আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।');
+ select id into v_job from public.job_posts where title='Junior Graphic Designer';
+ insert into public.job_applications(job_id,applicant_id,cover_note,contact_email,consent_text)
+ values(v_job,'99100000-0000-0000-0000-000000000006','Synthetic application containing erasure@example.test','erasure@example.test',
+  'আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।');
 end $report_erasure_submit$;
 reset role;
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000006';
@@ -234,6 +240,12 @@ do $report_erasure_check$
 begin
  if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
   raise exception 'Account erasure did not scrub report free text and reporter identity';
+ end if;
+ if exists(select 1 from public.business_leads where contact_email='erasure@example.test' or message like '%erasure@example.test%' or submitter_id='99100000-0000-0000-0000-000000000006') then
+  raise exception 'Account erasure did not scrub lead contact data and submitter identity';
+ end if;
+ if exists(select 1 from public.job_applications where contact_email='erasure@example.test' or cover_note like '%erasure@example.test%' or applicant_id='99100000-0000-0000-0000-000000000006') then
+  raise exception 'Account erasure did not scrub job application PII and applicant identity';
  end if;
  if exists(select 1 from public.classified_listings where owner_id='99100000-0000-0000-0000-000000000005' or title='Seller test listing' and status<>'archived') then raise exception 'Seller classified listing was not anonymized and archived'; end if;
  if exists(select 1 from public.business_directory_listings where owner_id='99100000-0000-0000-0000-000000000005' or business_name='Erasure Test Studio' and status<>'archived') then raise exception 'Seller business listing was not anonymized and archived'; end if;
