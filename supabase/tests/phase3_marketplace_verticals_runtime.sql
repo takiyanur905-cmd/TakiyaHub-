@@ -14,6 +14,21 @@ update public.profiles set role='seller' where id='99100000-0000-0000-0000-00000
 update public.profiles set role='admin' where id='99100000-0000-0000-0000-000000000003';
 alter table public.profiles enable trigger guard_profile_update_takiyahub;
 
+
+-- Synthetic verified service order fixture; disposable PostgreSQL transaction only.
+insert into public.products(id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status,published_at)
+values('99200000-0000-0000-0000-000000000001','99100000-0000-0000-0000-000000000002','Demo Design Service','demo-design-service','A verified demo design service','A synthetic service fixture for service review release gate.','design',10000,'BDT','service','published',now());
+insert into public.orders(id,customer_id,status,currency,subtotal_minor,commission_minor,total_minor)
+values('99200000-0000-0000-0000-000000000002','99100000-0000-0000-0000-000000000001','completed','BDT',10000,0,10000);
+insert into public.order_items(id,order_id,product_id,seller_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor)
+values('99200000-0000-0000-0000-000000000003','99200000-0000-0000-0000-000000000002','99200000-0000-0000-0000-000000000001','99100000-0000-0000-0000-000000000002','Demo Design Service',10000,1,10000);
+insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
+values('99200000-0000-0000-0000-000000000002','ci-fixture','phase3-service-review-verified',10000,'BDT','verified');
+insert into public.service_delivery_events(order_item_id,seller_id,actor_id,event_type,note)
+values
+ ('99200000-0000-0000-0000-000000000003','99100000-0000-0000-0000-000000000002','99100000-0000-0000-0000-000000000002','started','Synthetic service work started'),
+ ('99200000-0000-0000-0000-000000000003','99100000-0000-0000-0000-000000000002','99100000-0000-0000-0000-000000000002','completed','Synthetic service work completed');
+
 -- Customer can submit a classified listing for moderation; it is not public before Admin approval.
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
@@ -115,6 +130,41 @@ begin
 end $isolation$;
 reset role;
 
+
+
+-- Only the actual customer of a completed, delivered and verified service can review once.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $review_submit$
+declare v_review uuid;
+begin
+ v_review:=public.submit_service_review('99200000-0000-0000-0000-000000000003',5,'The completed design service was delivered as agreed.');
+ if not exists(select 1 from public.service_reviews where id=v_review and reviewer_id=auth.uid() and status='pending_review') then raise exception 'Verified service review was not stored for moderation'; end if;
+ begin
+  perform public.submit_service_review('99200000-0000-0000-0000-000000000003',5,'Duplicate review should not be accepted');
+  raise exception 'Duplicate service review was unexpectedly accepted';
+ exception when unique_violation then null;
+ end;
+end $review_submit$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
+do $review_privacy$
+begin
+ if (select count(*) from public.service_reviews)<>0 then raise exception 'Unrelated customer can read pending service reviews'; end if;
+ if has_table_privilege('authenticated','public.service_reviews','INSERT') or has_table_privilege('authenticated','public.service_reviews','UPDATE') then raise exception 'Service reviews must use guarded RPCs'; end if;
+end $review_privacy$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
+do $review_admin$
+declare v_review uuid;
+begin
+ select id into v_review from public.service_reviews where reviewer_id='99100000-0000-0000-0000-000000000001';
+ perform public.review_service_rating(v_review,true,null);
+ if not exists(select 1 from public.service_reviews where id=v_review and status='published' and reviewed_by=auth.uid() and reviewed_at is not null) then raise exception 'Admin service review moderation audit missing'; end if;
+end $review_admin$;
+reset role;
 
 -- Marketplace abuse reports: authenticated submissions, self-report prevention, privacy and Admin resolution.
 set local role authenticated;
