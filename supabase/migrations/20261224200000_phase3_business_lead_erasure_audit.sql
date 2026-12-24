@@ -6,7 +6,8 @@ create table if not exists public.business_lead_erasure_events (
   id uuid primary key default gen_random_uuid(),
   business_lead_id uuid not null,
   event_type text not null check (event_type in ('erasure_requested','erasure_completed')),
-  actor_id uuid references public.profiles(id) on delete set null,
+  -- Keep the actor UUID as historical attribution after profile deletion; no FK mutation.
+  actor_id uuid,
   occurred_at timestamptz not null default clock_timestamp(),
   unique (business_lead_id,event_type)
 );
@@ -35,6 +36,12 @@ drop trigger if exists phase3_business_lead_erasure_events_immutable on public.b
 create trigger phase3_business_lead_erasure_events_immutable
 before update or delete on public.business_lead_erasure_events
 for each row execute function public.phase3_reject_business_lead_erasure_event_mutation();
+
+-- TRUNCATE is statement-level and is not covered by row UPDATE/DELETE triggers.
+drop trigger if exists phase3_business_lead_erasure_events_no_truncate on public.business_lead_erasure_events;
+create trigger phase3_business_lead_erasure_events_no_truncate
+before truncate on public.business_lead_erasure_events
+for each statement execute function public.phase3_reject_business_lead_erasure_event_mutation();
 
 create or replace function public.phase3_record_business_lead_erasure_event()
 returns trigger
