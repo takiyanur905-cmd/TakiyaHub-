@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+-- Execute after the Phase 3 base migration and the Phase 3 FK-index migration.
 begin;
 
 do $$
