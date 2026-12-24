@@ -305,6 +305,21 @@ select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001'
 do $lead_submitter_status_guard$
 declare v_message text;
 begin
+  -- Lead owners/submitters can update only the workflow status; identity,
+  -- consent and contact fields remain server-controlled and immutable to clients.
+  if not has_column_privilege('authenticated','public.business_leads','status','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','submitter_id','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','business_listing_id','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','contact_name','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','contact_phone','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','message','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','consent_text','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','consented_at','UPDATE')
+     or has_table_privilege('authenticated','public.business_leads','DELETE') then
+    raise exception 'Business lead client grants must expose only status updates, never identity/contact/consent mutation or deletion';
+  end if;
+
   if (select count(*) from public.business_leads where contact_email='customer@example.test')<>1 then
     raise exception 'Lead submitter cannot read the synthetic lead used for the erasure request';
   end if;
