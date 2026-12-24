@@ -7,7 +7,7 @@ create table if not exists public.business_lead_erasure_events (
   business_lead_id uuid not null,
   event_type text not null check (event_type in ('erasure_requested','erasure_completed')),
   -- Keep the actor UUID as historical attribution after profile deletion; no FK mutation.
-  actor_id uuid,
+  actor_id uuid not null,
   occurred_at timestamptz not null default clock_timestamp(),
   unique (business_lead_id,event_type)
 );
@@ -52,6 +52,9 @@ as $$
 begin
   if old.status is distinct from new.status
      and new.status in ('erasure_requested','erasure_completed') then
+    if auth.uid() is null then
+      raise insufficient_privilege using message = 'Authenticated actor required for lead erasure audit';
+    end if;
     insert into public.business_lead_erasure_events(
       business_lead_id,event_type,actor_id
     ) values (
