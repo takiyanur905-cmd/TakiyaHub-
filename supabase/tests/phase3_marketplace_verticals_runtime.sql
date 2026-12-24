@@ -524,6 +524,8 @@ begin
             and attname='actor_id' and not attisdropped) then
     raise exception 'Every erasure audit event must retain a non-null actor UUID';
   end if;
+  -- Clear the transaction-local JWT subject after earlier authenticated fixtures.
+  perform set_config('request.jwt.claim.sub','',true);
   begin
     update public.business_leads set status='erasure_requested' where id=v_lead_id;
     raise exception 'Expected unauthenticated status transition to be rejected';
