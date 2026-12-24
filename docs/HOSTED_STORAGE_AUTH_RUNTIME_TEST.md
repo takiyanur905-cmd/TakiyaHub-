@@ -11,7 +11,7 @@ disposable Supabase staging project containing the reviewed Marketplace schema.
 - `STAGING_SUPABASE_ANON_KEY`
 - `STAGING_SUPABASE_SERVICE_ROLE_KEY`
 
-The workflow is manual-only, requires the exact input `DISPOSABLE-STAGING`, and runs inside the protected GitHub Environment `disposable-supabase-staging` (configure required reviewers before adding secrets). It requires the URL hostname to exactly match the allowlisted project ref, rejects non-HTTPS/custom hosts and URL paths, and refuses the known canonical TakiyaHub and separate Takiya Win project refs. The runner repeats these checks itself, so local invocation cannot bypass the target guard. The service-role key is used only by the runner for
+The workflow is manual-only, requires the exact input `DISPOSABLE-STAGING` (an incorrect or missing value fails the workflow instead of silently skipping the test), and runs inside the protected GitHub Environment `disposable-supabase-staging` (configure required reviewers before adding secrets). It requires the URL hostname to exactly match the allowlisted project ref, rejects non-HTTPS/custom hosts and URL paths, and refuses the known canonical TakiyaHub and separate Takiya Win project refs. The runner repeats these checks itself, so local invocation cannot bypass the target guard. The service-role key is used only by the runner for
 synthetic fixture setup and cleanup; it is never written to the repository or
 used by the browser.
 
