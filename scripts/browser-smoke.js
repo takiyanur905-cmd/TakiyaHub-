@@ -30,7 +30,7 @@ window.supabase = { createClient: () => {
     auth: {
       async getSession(){return {data:{session:window.__takiyaSession},error:null}},
       async getUser(){return {data:{user:window.__takiyaSession?.user||null},error:null}},
-      onAuthStateChange(callback){window.__takiyaAuthCallback=callback;return {data:{subscription:{unsubscribe(){}}}}},
+      onAuthStateChange(callback){window.__takiyaAuthCallbacks ||= [];window.__takiyaAuthCallbacks.push(callback);return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
       async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);const user={id:'smoke-user',email:args.email,email_confirmed_at:null};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
       async resetPasswordForEmail(email,options){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email,options?.redirectTo]);return {data:{},error:null}},
@@ -115,7 +115,7 @@ async function main() {
       const lifecycleCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       const resetCall = lifecycleCalls.find(call => call[0] === 'resetPasswordForEmail');
       if (!resetCall || resetCall[1] !== 'browser-smoke@example.invalid' || !resetCall[2]?.startsWith('http://127.0.0.1:4173/')) failures.push(viewport.name + ' password reset did not request an app-origin recovery redirect');
-      await page.evaluate(() => window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } }));
+      await page.evaluate(() => (window.__takiyaAuthCallbacks||[]).forEach(callback => callback('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } })));
       await page.locator('#recoveryPanel').waitFor({state:'visible'});
       await page.locator('#newPassword').fill('NewSmokePassword123!');
       await page.locator('#saveNewPasswordBtn').click();
