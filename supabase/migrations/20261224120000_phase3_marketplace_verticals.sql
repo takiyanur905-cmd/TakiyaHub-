@@ -516,39 +516,47 @@ create trigger service_reviews_updated_at before update on public.service_review
 
 
 -- Account erasure: retain moderation/audit rows without retaining the deleted user's free-text content.
+-- The reusable scrub routine is service-role-only; a profile DELETE is the only automatic trigger.
+create or replace function public.phase3_anonymize_profile_content(p_user_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+ update public.marketplace_reports set reporter_id=null,details=case when details is null then null else '[বিবরণ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]' end,updated_at=now()
+  where reporter_id=p_user_id;
+ update public.marketplace_reports set reviewed_by=null,updated_at=now() where reviewed_by=p_user_id;
+ update public.service_reviews set reviewer_id=null,review_text='[রিভিউ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
+  where reviewer_id=p_user_id;
+ update public.service_reviews set reviewed_by=null,updated_at=now() where reviewed_by=p_user_id;
+ update public.job_applications set applicant_id=null,cover_note='Application content removed after account erasure.',contact_email='deleted@redacted.invalid',updated_at=now()
+  where applicant_id=p_user_id;
+ update public.business_leads set submitter_id=null,contact_name='Deleted account',contact_email='deleted@redacted.invalid',
+  contact_phone=null,message='Lead content removed after account erasure.',updated_at=now() where submitter_id=p_user_id;
+ update public.classified_listings set owner_id=null,status='archived',title='Removed listing',
+  description='Content removed after account erasure.',category='archived',district='Removed',price_minor=null,
+  price_negotiable=false,moderation_note=null,published_at=null,updated_at=now() where owner_id=p_user_id;
+ update public.business_directory_listings set owner_id=null,status='archived',business_name='Removed business',
+  category='archived',description='Content removed after account erasure.',district='Removed',address=null,
+  public_phone=null,public_email=null,website_url=null,verified_at=null,moderation_note=null,published_at=null,updated_at=now()
+  where owner_id=p_user_id;
+ update public.job_posts set employer_id=null,status='archived',title='Archived job post',
+  description='Content removed after account erasure.',district=null,salary_min_minor=null,salary_max_minor=null,
+  application_deadline=null,moderation_note=null,published_at=null,business_listing_id=null,updated_at=now()
+  where employer_id=p_user_id;
+end $$;
+revoke all on function public.phase3_anonymize_profile_content(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.phase3_anonymize_profile_content(uuid) to service_role;
+
 create or replace function public.phase3_anonymize_deleted_profile_content()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
- update public.marketplace_reports set reporter_id=null,details=case when details is null then null else '[বিবরণ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]' end,updated_at=now()
-  where reporter_id=old.id;
- update public.marketplace_reports set reviewed_by=null,updated_at=now() where reviewed_by=old.id;
- update public.service_reviews set reviewer_id=null,review_text='[রিভিউ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
-  where reviewer_id=old.id;
- update public.service_reviews set reviewed_by=null,updated_at=now() where reviewed_by=old.id;
- update public.job_applications set applicant_id=null,cover_note='Application content removed after account erasure.',contact_email='deleted@redacted.invalid',updated_at=now()
-  where applicant_id=old.id;
- update public.business_leads set submitter_id=null,contact_name='Deleted account',contact_email='deleted@redacted.invalid',
-  contact_phone=null,message='Lead content removed after account erasure.',updated_at=now() where submitter_id=old.id;
- update public.classified_listings set owner_id=null,status='archived',title='Removed listing',
-  description='Content removed after account erasure.',category='archived',district='Removed',price_minor=null,
-  price_negotiable=false,moderation_note=null,published_at=null,updated_at=now() where owner_id=old.id;
- update public.business_directory_listings set owner_id=null,status='archived',business_name='Removed business',
-  category='archived',description='Content removed after account erasure.',district='Removed',address=null,
-  public_phone=null,public_email=null,website_url=null,verified_at=null,moderation_note=null,published_at=null,updated_at=now()
-  where owner_id=old.id;
- update public.job_posts set employer_id=null,status='archived',title='Archived job post',
-  description='Content removed after account erasure.',district=null,salary_min_minor=null,salary_max_minor=null,
-  application_deadline=null,moderation_note=null,published_at=null,business_listing_id=null,updated_at=now()
-  where employer_id=old.id;
+ perform public.phase3_anonymize_profile_content(old.id);
  return old;
 end $$;
 revoke all on function public.phase3_anonymize_deleted_profile_content() from public,anon,authenticated,service_role;
 drop trigger if exists phase3_anonymize_deleted_profile_content on public.profiles;
+drop trigger if exists phase3_anonymize_updated_profile_content on public.profiles;
 create trigger phase3_anonymize_deleted_profile_content before delete on public.profiles
 for each row execute function public.phase3_anonymize_deleted_profile_content();
-create trigger phase3_anonymize_updated_profile_content after update of display_name on public.profiles
-for each row when (new.display_name='Deleted account' and old.display_name is distinct from new.display_name)
-execute function public.phase3_anonymize_deleted_profile_content();
 
 commit;
