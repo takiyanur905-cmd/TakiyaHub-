@@ -217,6 +217,42 @@ end
 $workflow_status_guards$;
 reset role;
 
+-- The lead submitter may request erasure but cannot impersonate the business owner.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $lead_submitter_status_guard$
+begin
+  begin
+    update public.business_leads set status='contacted'
+    where contact_email='customer@example.test';
+    raise exception 'Lead submitter unexpectedly marked their lead contacted';
+  exception when insufficient_privilege then null;
+  end;
+
+  update public.business_leads set status='erasure_requested'
+  where contact_email='customer@example.test';
+  if not found then raise exception 'Lead submitter could not request erasure of their own lead'; end if;
+end
+$lead_submitter_status_guard$;
+reset role;
+
+-- A business owner cannot forge a submitter's erasure request.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $business_owner_erasure_guard$
+begin
+  begin
+    update public.business_leads set status='erasure_requested'
+    where contact_email='customer@example.test';
+    raise exception 'Business owner unexpectedly forged a lead erasure request';
+  exception when insufficient_privilege then null;
+  end;
+end
+$business_owner_erasure_guard$;
+reset role;
+
 -- A different authenticated user cannot see another user's lead or job application.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
