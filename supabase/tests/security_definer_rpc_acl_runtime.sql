@@ -8,6 +8,7 @@
 do $rpc_acl$
 declare
   expected_signatures regprocedure[] := array[
+    to_regprocedure('public.request_order_refund_items(uuid,jsonb,text)'),
     to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
     to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
@@ -103,6 +104,7 @@ $rpc_acl$;
 do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
+    to_regprocedure('public.request_order_refund_items(uuid,jsonb,text)'),
     to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
     to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
