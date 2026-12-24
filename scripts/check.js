@@ -66,8 +66,7 @@ const migrations = [
   'supabase/migrations/20261221230549_product_listing_live_object_guard.sql',
   'supabase/migrations/20261222203109_account_lifecycle_controls.sql',
   'supabase/migrations/20261222203112_client_table_privilege_hardening.sql',
-  'supabase/migrations/20261222203114_seller_product_client_write_grants.sql',
-  'supabase/migrations/20261224140000_phase3_workflow_status_guards.sql'
+  'supabase/migrations/20261222203114_seller_product_client_write_grants.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
