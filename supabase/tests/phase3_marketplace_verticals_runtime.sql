@@ -238,6 +238,17 @@ begin
   if not found then raise exception 'Applicant could not withdraw their own application'; end if;
 
   begin
+    update public.job_applications set status='withdrawn'
+    where applicant_id=auth.uid();
+    if found then raise exception 'Applicant unexpectedly re-applied a withdrawal transition'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Applicants may only withdraw their own applications' then
+      raise exception 'Repeated applicant withdrawal guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+
+  begin
     update public.job_applications set status='reviewing'
     where applicant_id=auth.uid();
     if found then raise exception 'Applicant unexpectedly set an employer-only application state'; end if;
