@@ -481,6 +481,32 @@ begin
 end
 $lead_erasure_completion_audit$;
 
+-- Defense in depth: even a privileged SQL session cannot update/delete audit rows.
+do $lead_erasure_audit_immutable$
+declare v_lead_id uuid;
+begin
+  select id into v_lead_id from public.business_leads
+  where contact_email='deleted@redacted.invalid';
+  begin
+    update public.business_lead_erasure_events set event_type='erasure_requested'
+    where business_lead_id=v_lead_id and event_type='erasure_completed';
+    raise exception 'Expected append-only trigger to reject UPDATE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
+  end;
+  begin
+    delete from public.business_lead_erasure_events
+    where business_lead_id=v_lead_id and event_type='erasure_completed';
+    raise exception 'Expected append-only trigger to reject DELETE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
+  end;
+  if (select count(*) from public.business_lead_erasure_events where business_lead_id=v_lead_id)<>2 then
+    raise exception 'Append-only audit mutation attempt changed retained event history';
+  end if;
+end
+$lead_erasure_audit_immutable$;
+
 -- A different authenticated user cannot see another user's lead or job application.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
