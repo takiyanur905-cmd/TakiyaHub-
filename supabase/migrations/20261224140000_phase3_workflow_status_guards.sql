@@ -45,4 +45,26 @@ create trigger phase3_guard_business_lead_status
 before update of status on public.business_leads
 for each row execute function public.phase3_guard_workflow_status_update();
 
+-- Permit a lead submitter to request erasure of their own record, but no
+-- operational status changes. The trigger above enforces actor-specific states.
+drop policy if exists business_leads_business_status_update on public.business_leads;
+create policy business_leads_business_status_update on public.business_leads
+for update to authenticated
+using (
+  public.is_admin()
+  or submitter_id=(select auth.uid())
+  or exists(
+    select 1 from public.business_directory_listings b
+    where b.id=business_listing_id and b.owner_id=(select auth.uid())
+  )
+)
+with check (
+  public.is_admin()
+  or (submitter_id=(select auth.uid()) and status='erasure_requested')
+  or exists(
+    select 1 from public.business_directory_listings b
+    where b.id=business_listing_id and b.owner_id=(select auth.uid())
+  )
+);
+
 commit;
