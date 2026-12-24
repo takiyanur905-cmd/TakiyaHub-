@@ -70,6 +70,9 @@ async function main() {
         await page.locator('#' + route).waitFor({state:'visible'});
         if (await page.locator('#' + route).isVisible() !== true) failures.push(viewport.name + ' Phase 3 route did not become visible: ' + route);
       }
+      await page.locator('#myBusinessLeads').waitFor({state:'visible'});
+      if (await page.locator('#myBusinessLeads').count() !== 1) failures.push(viewport.name + ' submitter lead history / erasure request panel is missing');
+      if (!(await page.locator('#leads').innerText()).includes('তথ্য মুছে ফেলার অনুরোধ Admin পর্যালোচনা করবে')) failures.push(viewport.name + ' lead erasure flow does not explain the review boundary');
       await page.evaluate(() => { location.hash = 'home'; });
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       if (viewport.name === 'mobile') {
