@@ -440,7 +440,11 @@ create index if not exists service_reviews_public_idx on public.service_reviews(
 create index if not exists service_reviews_reviewer_idx on public.service_reviews(reviewer_id,created_at desc);
 alter table public.service_reviews enable row level security;
 drop policy if exists service_reviews_public_owner_admin_read on public.service_reviews;
-create policy service_reviews_public_owner_admin_read on public.service_reviews for select to anon,authenticated
+drop policy if exists service_reviews_public_read on public.service_reviews;
+drop policy if exists service_reviews_authenticated_owner_admin_read on public.service_reviews;
+create policy service_reviews_public_read on public.service_reviews for select to anon
+ using(status='published');
+create policy service_reviews_authenticated_owner_admin_read on public.service_reviews for select to authenticated
  using(status='published' or reviewer_id=(select auth.uid()) or public.is_admin());
 
 
