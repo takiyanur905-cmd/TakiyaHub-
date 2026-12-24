@@ -24,7 +24,9 @@ async function loadServices(){
  const el=$('phase3Services');if(!el)return;
  const {data,error}=await db.from('products').select('id,title,summary,category,price_minor').eq('delivery_type','service').eq('status','published').order('created_at',{ascending:false}).limit(60);
  if(error){el.textContent='সেবা লোড করা যায়নি: '+error.message;return;}
- el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">অর্ডার ও পেমেন্ট এখনো বন্ধ।</span><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
+ const ids=(data||[]).map(x=>x.id);let reviewMap={};
+ if(ids.length){const {data:reviews}=await db.from('service_reviews').select('product_id,rating').in('product_id',ids).eq('status','published');for(const r of reviews||[]){reviewMap[r.product_id]??={sum:0,count:0};reviewMap[r.product_id].sum+=r.rating;reviewMap[r.product_id].count++;}}
+ el.innerHTML=data?.length?data.map(x=>{const r=reviewMap[x.id];const rating=r?'রেটিং '+(r.sum/r.count).toFixed(1)+'/5 · '+r.count+'টি রিভিউ':'এখনো রিভিউ নেই';return '<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">'+rating+' · অর্ডার ও পেমেন্ট এখনো বন্ধ।</span><button class="btn" data-review-service="'+esc(x.id)+'" type="button">সেবা রিভিউ দিন</button><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>';}).join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
 }
 async function loadClassifieds(){
  const el=$('classifiedCatalog');if(!el)return;
@@ -100,6 +102,29 @@ async function loadModeration(){
  el.innerHTML=rows.length?rows.map(x=>'<article class="tile stack"><b>'+esc(x.type)+' · '+esc(x.title)+'</b><span class="small">'+esc(x.location||'')+'</span><div class="row"><button class="btn primary" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="true">অনুমোদন</button><button class="btn" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'পর্যালোচনার জন্য নতুন Listing নেই।';
 }
 
+
+async function loadServiceReviewQueue(){
+ const el=$('phase3ReviewQueue');if(!el)return;if(!isAdmin()){el.textContent='';return;}
+ const {data,error}=await db.from('service_reviews').select('id,product_id,reviewer_id,rating,review_text,created_at').eq('status','pending_review').order('created_at',{ascending:true}).limit(100);
+ if(error){el.textContent='রিভিউ কিউ লোড হয়নি: '+error.message;return;}
+ el.innerHTML=data?.length?data.map(x=>'<article class="tile stack"><b>'+esc(x.rating)+'/5 · '+esc(x.product_id)+'</b><span class="small">Reviewer: '+esc(x.reviewer_id)+' · '+esc(x.created_at)+'</span><p>'+esc(x.review_text)+'</p><div class="row"><button class="btn primary" data-review-moderate="'+esc(x.id)+'" data-approve="true">প্রকাশ</button><button class="btn" data-review-moderate="'+esc(x.id)+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'কোনো নতুন রিভিউ নেই।';
+}
+async function submitServiceReview(button){
+ if(!active()||currentProfile.role!=='customer'){say('phase3Status','রিভিউ দিতে সক্রিয় Customer অ্যাকাউন্টে লগইন করুন।');return;}
+ const itemId=window.prompt('সম্পন্ন সেবা অর্ডারের Order Item ID দিন:');if(!itemId)return;
+ const rating=Number(window.prompt('১ থেকে ৫-এর মধ্যে রেটিং দিন:','5'));
+ if(!Number.isInteger(rating)||rating<1||rating>5){say('phase3Status','রেটিং ১–৫-এর মধ্যে হতে হবে।');return;}
+ const review=window.prompt('আপনার অভিজ্ঞতা লিখুন (১০–২০০০ অক্ষর):');if(!review)return;
+ const {error}=await db.rpc('submit_service_review',{p_order_item_id:itemId.trim(),p_rating:rating,p_review_text:review.trim()});
+ say('phase3Status',error?'রিভিউ জমা হয়নি: '+error.message:'যাচাইকৃত সেবা রিভিউ Admin অনুমোদনের জন্য জমা হয়েছে।');
+ if(!error)await loadServices();
+}
+async function moderateServiceReview(button){
+ if(!isAdmin())return;let note=null;if(button.dataset.approve==='false'){note=window.prompt('প্রত্যাখ্যানের কারণ (কমপক্ষে ৫ অক্ষর):');if(!note||note.trim().length<5)return;}
+ const {error}=await db.rpc('review_service_rating',{p_review_id:button.dataset.reviewModerate,p_approve:button.dataset.approve==='true',p_note:note});
+ say('phase3Status',error?'রিভিউ moderation ব্যর্থ: '+error.message:'রিভিউ moderation সংরক্ষিত হয়েছে।');if(!error)await loadServiceReviewQueue();
+}
+
 async function loadReportQueue(){
  const el=$('phase3ReportQueue');if(!el)return;if(!isAdmin()){el.textContent='';return;}
  const {data,error}=await db.from('marketplace_reports').select('id,target_type,target_id,reporter_id,reason,details,status,created_at').in('status',['open','reviewing']).order('created_at',{ascending:true}).limit(100);
@@ -119,7 +144,7 @@ async function resolveMarketplaceReport(button){
  say('phase3Status',error?'রিপোর্টের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'রিপোর্টের সিদ্ধান্ত ও audit সংরক্ষিত হয়েছে。');if(!error)await loadReportQueue();
 }
 
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -170,6 +195,8 @@ async function reviewListing(button){
  say('phase3Status',error?'পর্যালোচনা ব্যর্থ: '+error.message:'Listing সিদ্ধান্ত সংরক্ষিত হয়েছে।');if(!error)await loadModeration();
 }
 document.addEventListener('click',event=>{
+ const serviceReview=event.target.closest('[data-review-service]');if(serviceReview){submitServiceReview(serviceReview);return;}
+ const reviewModeration=event.target.closest('[data-review-moderate]');if(reviewModeration){moderateServiceReview(reviewModeration);return;}
  const report=event.target.closest('[data-report-target]');if(report){submitMarketplaceReport(report);return;}
  const resolve=event.target.closest('[data-resolve-report]');if(resolve){resolveMarketplaceReport(resolve);return;}
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
