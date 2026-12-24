@@ -26,6 +26,7 @@ jobs:
           node --check scripts/check.js
           node --check scripts/check-pages-artifact.js
           node --check scripts/check-storage-contract.js
+          node --check scripts/hosted-storage-runtime.mjs
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
           node --check scripts/check-auth-lifecycle.js
@@ -207,6 +208,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261221230549_product_listing_live_object_guard.sql
+      - name: Apply inactive-seller Storage read hardening to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223140000_harden_inactive_seller_storage_reads.sql
       - name: Apply account lifecycle controls migration to disposable schema
         env:
           PGPASSWORD: postgres
@@ -356,6 +361,10 @@ jobs:
           # Apply the exact assembled candidate as one atomic SQL transaction.
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
+      - name: Reapply inactive-seller Storage read hardening after refund-aware entitlement policy
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223140000_harden_inactive_seller_storage_reads.sql
       - name: Apply Production refund and delivery foreign-key index migration
         env:
           PGPASSWORD: postgres

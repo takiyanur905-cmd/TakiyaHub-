@@ -1,0 +1,51 @@
+name: Hosted Storage Auth and isolation (disposable staging only)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable_staging:
+        description: "Type DISPOSABLE-STAGING to confirm this is not Production"
+        required: true
+        type: string
+jobs:
+  hosted-storage-runtime:
+    runs-on: ubuntu-latest
+    environment: disposable-supabase-staging
+    timeout-minutes: 15
+    steps:
+      - name: Validate explicit disposable-staging confirmation
+        env:
+          CONFIRM_DISPOSABLE_STAGING: ${{ inputs.confirm_disposable_staging }}
+        run: |
+          test "$CONFIRM_DISPOSABLE_STAGING" = "DISPOSABLE-STAGING" || {
+            echo "::error::Type DISPOSABLE-STAGING exactly; no hosted test was run."
+            exit 1
+          }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate isolated staging secrets are configured
+        env:
+          SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PROJECT_REF: ${{ secrets.STAGING_SUPABASE_PROJECT_REF }}
+          SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || (echo "::error::Missing STAGING_SUPABASE_URL"; exit 1)
+          test -n "$STAGING_SUPABASE_PROJECT_REF" || (echo "::error::Missing STAGING_SUPABASE_PROJECT_REF"; exit 1)
+          test -n "$SUPABASE_ANON_KEY" || (echo "::error::Missing STAGING_SUPABASE_ANON_KEY"; exit 1)
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || (echo "::error::Missing STAGING_SUPABASE_SERVICE_ROLE_KEY"; exit 1)
+          node --input-type=module -e '
+            const url = new URL(process.env.SUPABASE_URL);
+            const ref = process.env.STAGING_SUPABASE_PROJECT_REF;
+            if (!/^[a-z0-9]{20}$/.test(ref)) throw new Error("Staging project ref must be a 20-character Supabase project ref");
+            if (url.protocol !== "https:" || url.origin !== "https://" + ref + ".supabase.co" || url.pathname !== "/" || url.search || url.hash) throw new Error("STAGING_SUPABASE_URL must exactly match the allowlisted HTTPS project ref");
+            if (["sgtxegownblxckdxlmbs","kqmntqjskwcoxkhcssat"].includes(ref)) throw new Error("A protected non-staging project ref is forbidden");
+          '
+      - name: Exercise real Auth JWTs and private Storage API
+        env:
+          SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PROJECT_REF: ${{ secrets.STAGING_SUPABASE_PROJECT_REF }}
+          SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/hosted-storage-runtime.mjs
