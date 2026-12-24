@@ -88,6 +88,10 @@ begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
  select id into v_job from public.job_posts where title='Junior Graphic Designer';
  select id into v_classified from public.classified_listings where title='Used study desk';
+ if has_function_privilege('anon','public.review_phase3_listing(text,uuid,boolean,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.review_phase3_listing(text,uuid,boolean,text)','EXECUTE') then
+  raise exception 'Phase 3 listing moderation RPC execution ACL is not least-privilege';
+ end if;
  -- NULL listing type must not fall through to the job-post moderation branch.
  begin
   perform public.review_phase3_listing(null,v_job,true,null);
@@ -122,6 +126,10 @@ do $lead_submit$
 declare v_business uuid; v_lead uuid;
 begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ if has_function_privilege('anon','public.submit_business_lead(uuid,text,text,text,text,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.submit_business_lead(uuid,text,text,text,text,text)','EXECUTE') then
+  raise exception 'Business lead RPC execution ACL is not least-privilege';
+ end if;
  v_lead:=public.submit_business_lead(v_business,'Demo Customer','customer@example.test','01711111111',
    'Please contact me about a branding project.','আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।');
  if not exists(select 1 from public.business_leads where id=v_lead
@@ -201,6 +209,10 @@ select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004'
 do $review_privacy$
 begin
  if (select count(*) from public.service_reviews)<>0 then raise exception 'Unrelated customer can read pending service reviews'; end if;
+ if has_function_privilege('anon','public.get_my_reviewable_service_items(uuid)','EXECUTE')
+    or not has_function_privilege('authenticated','public.get_my_reviewable_service_items(uuid)','EXECUTE') then
+  raise exception 'Review eligibility RPC execution ACL is not least-privilege';
+ end if;
  if has_table_privilege('authenticated','public.service_reviews','INSERT') or has_table_privilege('authenticated','public.service_reviews','UPDATE') then raise exception 'Service reviews must use guarded RPCs'; end if;
  if exists(select 1 from public.get_my_reviewable_service_items('99200000-0000-0000-0000-000000000001')) then raise exception 'Unrelated customer can enumerate another customer reviewable service orders'; end if;
  begin
