@@ -29,7 +29,7 @@ try { target = new URL(base); } catch {
 }
 if (!/^[a-z0-9]{20}$/.test(stagingProjectRef) ||
     target.protocol !== 'https:' ||
-    target.hostname !== `${stagingProjectRef}.supabase.co` ||
+    target.origin !== `https://${stagingProjectRef}.supabase.co` ||
     target.pathname !== '/' || target.search || target.hash) {
   console.error('SUPABASE_URL does not exactly match the allowlisted disposable staging project ref.');
   process.exit(2);
@@ -110,8 +110,10 @@ async function createProduct(role) {
     category: 'test', price_minor: 500, currency: 'BDT',
     delivery_type: 'digital_file', status: 'draft'
   };
-  await insert('products', row);
+  // Register the deterministic fixture ID before the network write so a
+  // committed insert followed by a lost response can still be cleaned up.
   products[role] = id;
+  await insert('products', row);
   return id;
 }
 async function storage(method, role, productId, filename, expected) {
@@ -191,15 +193,16 @@ try {
   const pathB = `${products['seller-b']}/fixture.pdf`;
 
   await check('Seller A uploads to own private product folder', async () => {
-    await storage('POST', 'seller-a', products['seller-a'], 'fixture.pdf', [200]);
+    // Register before upload: a timed-out response may still mean the object was stored.
     objects.push({ bucket: 'takiya-product-files', path: pathA });
+    await storage('POST', 'seller-a', products['seller-a'], 'fixture.pdf', [200]);
   });
   await check('Seller A cannot upload into Seller B folder', async () => {
     await storage('POST', 'seller-a', products['seller-b'], 'forged.pdf', [400, 401, 403]);
   });
   await check('Seller B uploads to own private product folder', async () => {
-    await storage('POST', 'seller-b', products['seller-b'], 'fixture.pdf', [200]);
     objects.push({ bucket: 'takiya-product-files', path: pathB });
+    await storage('POST', 'seller-b', products['seller-b'], 'fixture.pdf', [200]);
   });
   await check('Seller A cannot download Seller B object', async () => {
     await storage('GET', 'seller-a', products['seller-b'], 'fixture.pdf', [400, 401, 403, 404]);
