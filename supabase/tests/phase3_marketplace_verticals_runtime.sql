@@ -69,9 +69,9 @@ declare v_business uuid; v_lead uuid;
 begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
  v_lead:=public.submit_business_lead(v_business,'Demo Customer','customer@example.test','01711111111',
-   'Please contact me about a branding project.','I consent to share my contact details with this business.');
+   'Please contact me about a branding project.','আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।');
  if not exists(select 1 from public.business_leads where id=v_lead
-   and consented_at is not null and length(consent_text)>=10 and submitter_id=auth.uid()) then
+   and consented_at is not null and consent_text='আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।' and submitter_id=auth.uid()) then
    raise exception 'Lead consent evidence was not persisted';
  end if;
 end $lead_submit$;
@@ -80,8 +80,8 @@ reset role;
 -- Customer can apply to a published job; application PII is not publicly readable.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
-insert into public.job_applications(job_id,applicant_id,cover_note,contact_email)
-select id,'99100000-0000-0000-0000-000000000001','I have relevant experience and would like to apply.','customer@example.test'
+insert into public.job_applications(job_id,applicant_id,cover_note,contact_email,consent_text)
+select id,'99100000-0000-0000-0000-000000000001','I have relevant experience and would like to apply.','customer@example.test','আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।'
 from public.job_posts where title='Junior Graphic Designer';
 do $private_data$
 begin
