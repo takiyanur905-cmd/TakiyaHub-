@@ -5,7 +5,7 @@ begin;
 
 create table if not exists public.classified_listings (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id) on delete restrict,
+  owner_id uuid references public.profiles(id) on delete set null,
   title text not null check (length(trim(title)) between 5 and 160),
   description text not null check (length(trim(description)) between 20 and 5000),
   category text not null check (length(trim(category)) between 2 and 80),
@@ -51,7 +51,7 @@ create index if not exists business_directory_owner_idx
 
 create table if not exists public.job_posts (
   id uuid primary key default gen_random_uuid(),
-  employer_id uuid not null references public.profiles(id) on delete restrict,
+  employer_id uuid references public.profiles(id) on delete set null,
   business_listing_id uuid references public.business_directory_listings(id) on delete set null,
   title text not null check (length(trim(title)) between 5 and 160),
   description text not null check (length(trim(description)) between 30 and 8000),
@@ -76,7 +76,7 @@ create index if not exists job_posts_employer_idx
 create table if not exists public.job_applications (
   id uuid primary key default gen_random_uuid(),
   job_id uuid not null references public.job_posts(id) on delete restrict,
-  applicant_id uuid not null references public.profiles(id) on delete restrict,
+  applicant_id uuid references public.profiles(id) on delete set null,
   cover_note text not null check (length(trim(cover_note)) between 20 and 4000),
   contact_email text not null check (length(trim(contact_email)) between 5 and 254),
   consent_text text not null check (consent_text='আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।'),
@@ -92,7 +92,7 @@ create index if not exists job_applications_job_idx on public.job_applications(j
 create table if not exists public.business_leads (
   id uuid primary key default gen_random_uuid(),
   business_listing_id uuid not null references public.business_directory_listings(id) on delete restrict,
-  submitter_id uuid not null references public.profiles(id) on delete restrict,
+  submitter_id uuid references public.profiles(id) on delete set null,
   contact_name text not null check (length(trim(contact_name)) between 2 and 120),
   contact_email text not null check (length(trim(contact_email)) between 5 and 254),
   contact_phone text,
@@ -493,6 +493,21 @@ begin
  update public.service_reviews set reviewer_id=null,review_text='[রিভিউ মুছে ফেলা হয়েছে: অ্যাকাউন্ট erasure]',updated_at=now()
   where reviewer_id=old.id;
  update public.service_reviews set reviewed_by=null,updated_at=now() where reviewed_by=old.id;
+ update public.job_applications set applicant_id=null,cover_note='Application content removed after account erasure.',contact_email='deleted@redacted.invalid',updated_at=now()
+  where applicant_id=old.id;
+ update public.business_leads set submitter_id=null,contact_name='Deleted account',contact_email='deleted@redacted.invalid',
+  contact_phone=null,message='Lead content removed after account erasure.',updated_at=now() where submitter_id=old.id;
+ update public.classified_listings set owner_id=null,status='archived',title='Removed listing',
+  description='Content removed after account erasure.',category='archived',district='Removed',price_minor=null,
+  price_negotiable=false,moderation_note=null,published_at=null,updated_at=now() where owner_id=old.id;
+ update public.business_directory_listings set owner_id=null,status='archived',business_name='Removed business',
+  category='archived',description='Content removed after account erasure.',district='Removed',address=null,
+  public_phone=null,public_email=null,website_url=null,verified_at=null,moderation_note=null,published_at=null,updated_at=now()
+  where owner_id=old.id;
+ update public.job_posts set employer_id=null,status='archived',title='Archived job post',
+  description='Content removed after account erasure.',district=null,salary_min_minor=null,salary_max_minor=null,
+  application_deadline=null,moderation_note=null,published_at=null,business_listing_id=null,updated_at=now()
+  where employer_id=old.id;
  return old;
 end $$;
 revoke all on function public.phase3_anonymize_deleted_profile_content() from public,anon,authenticated,service_role;
