@@ -429,6 +429,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224140000_phase3_workflow_status_guards.sql
+      - name: Apply Phase 3 public review column privileges to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224150000_phase3_public_review_column_privileges.sql
       - name: Run Phase 3 marketplace moderation, lead consent, job application and privacy tests
         env:
           PGPASSWORD: postgres
