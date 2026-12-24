@@ -11,7 +11,7 @@ begin
   if current_user = 'authenticated' and not public.is_admin() then
     if tg_table_name = 'job_applications' then
       if new.applicant_id = (select auth.uid()) then
-        if new.status <> 'withdrawn' then
+        if new.status <> 'withdrawn' or old.status not in ('submitted','reviewing','shortlisted') then
           raise insufficient_privilege
             using message = 'Applicants may only withdraw their own applications';
         end if;
