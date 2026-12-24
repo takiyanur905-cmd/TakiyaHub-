@@ -138,6 +138,7 @@ select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001'
 do $review_submit$
 declare v_review uuid;
 begin
+ if not exists(select 1 from public.get_my_reviewable_service_items('99200000-0000-0000-0000-000000000001') where order_item_id='99200000-0000-0000-0000-000000000003') then raise exception 'Completed verified service item is not offered for review'; end if;
  v_review:=public.submit_service_review('99200000-0000-0000-0000-000000000003',5,'The completed design service was delivered as agreed.');
  if not exists(select 1 from public.service_reviews where id=v_review and reviewer_id=auth.uid() and status='pending_review') then raise exception 'Verified service review was not stored for moderation'; end if;
  begin
