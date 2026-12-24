@@ -66,8 +66,7 @@ create table if not exists public.job_posts (
   published_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (salary_min_minor is null or salary_max_minor is null or salary_max_minor>=salary_min_minor),
-  check (application_deadline is null or application_deadline>=current_date)
+  check (salary_min_minor is null or salary_max_minor is null or salary_max_minor>=salary_min_minor)
 );
 create index if not exists job_posts_public_search_idx
   on public.job_posts(status,workplace,employment_type,district,created_at desc);
@@ -172,9 +171,9 @@ for insert to authenticated with check (
 drop policy if exists job_posts_employer_update on public.job_posts;
 create policy job_posts_employer_update on public.job_posts
 for update to authenticated using (
-  (employer_id=(select auth.uid()) and status in ('draft','rejected','published')) or public.is_admin()
+  (employer_id=(select auth.uid()) and status in ('draft','rejected')) or public.is_admin()
 ) with check (
-  (employer_id=(select auth.uid()) and status in ('draft','pending_review','rejected','published','closed')) or public.is_admin()
+  (employer_id=(select auth.uid()) and status in ('draft','pending_review','rejected')) or public.is_admin()
 );
 
 drop policy if exists job_applications_applicant_employer_admin_read on public.job_applications;
