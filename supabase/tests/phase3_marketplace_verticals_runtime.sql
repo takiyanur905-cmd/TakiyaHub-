@@ -359,6 +359,11 @@ select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002'
 do $lead_erasure_non_admin$
 declare v_message text;
 begin
+  if has_function_privilege('anon','public.admin_complete_business_lead_erasure(uuid)','EXECUTE')
+     or has_function_privilege('service_role','public.admin_complete_business_lead_erasure(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_complete_business_lead_erasure(uuid)','EXECUTE') then
+    raise exception 'Admin lead erasure RPC EXECUTE ACL is not least-privilege';
+  end if;
   begin
     perform public.admin_complete_business_lead_erasure((select id from public.business_leads where contact_email='customer@example.test'));
     raise exception 'Non-Admin unexpectedly completed lead erasure';
