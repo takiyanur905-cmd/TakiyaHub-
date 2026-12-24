@@ -1,9 +1,9 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24, hardening/phase3-foreign-key-indexes-2026-12-24]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24, hardening/phase3-foreign-key-indexes-2026-12-24, hardening/phase3-workflow-status-guards-2026-12-24]
   pull_request:
-    branches: [main, fix/connect-canonical-takiyahub-supabase]
+    branches: [main, fix/connect-canonical-takiyahub-supabase, hardening/phase3-foreign-key-indexes-2026-12-24]
   workflow_dispatch:
 jobs:
   static-checks:
@@ -437,6 +437,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/phase3_foreign_key_indexes_runtime.sql
+      - name: Apply Phase 3 workflow status guards to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224140000_phase3_workflow_status_guards.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
