@@ -8,8 +8,11 @@ values
  ('99100000-0000-0000-0000-000000000003','{"display_name":"Phase 3 Admin"}'),
  ('99100000-0000-0000-0000-000000000004','{"display_name":"Other Customer"}')
 on conflict(id) do nothing;
+-- This is disposable fixture setup: assign synthetic roles before testing client RLS.
+alter table public.profiles disable trigger guard_profile_update_takiyahub;
 update public.profiles set role='seller' where id='99100000-0000-0000-0000-000000000002';
 update public.profiles set role='admin' where id='99100000-0000-0000-0000-000000000003';
+alter table public.profiles enable trigger guard_profile_update_takiyahub;
 
 -- Customer can create a classified draft, but it is not public until Admin approval.
 set local role authenticated;
