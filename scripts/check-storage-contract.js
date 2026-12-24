@@ -97,6 +97,15 @@ for (const phrase of ["target.hostname !== `${stagingProjectRef}.supabase.co`", 
   if (!hostedRunner.includes(phrase)) failures.push('hosted Storage runner missing project-target safety guard: ' + phrase);
 }
 
+const hostedCleanup = section(hostedRunner, 'async function cleanup() {', '\n}\n\ntry {');
+if (!hostedCleanup.includes('failures.push') ||
+    !hostedCleanup.includes('if (failures.length)') ||
+    hostedRunner.includes('catch {}') ||
+    !hostedRunner.includes("console.error('Synthetic fixture cleanup failed:") ||
+    !hostedRunner.includes('process.exitCode = 1')) {
+  failures.push('hosted Storage runner must fail the workflow when synthetic fixture cleanup is incomplete');
+}
+
 if (failures.length) {
   console.error('Storage contract check failed:');
   for (const failure of failures) console.error(' - ' + failure);
