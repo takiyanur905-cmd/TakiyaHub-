@@ -8,6 +8,7 @@
 do $rpc_acl$
 declare
   expected_signatures regprocedure[] := array[
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
     to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
     to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
@@ -37,7 +38,6 @@ declare
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
@@ -103,6 +103,7 @@ $rpc_acl$;
 do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
     to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
     to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
@@ -132,7 +133,6 @@ declare
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
