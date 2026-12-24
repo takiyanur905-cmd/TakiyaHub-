@@ -465,6 +465,27 @@ begin
     or (select count(*) from public.job_posts where status='published')<>1 then
    raise exception 'Approved public listings are not visible to anonymous catalog visitors';
  end if;
+ if has_table_privilege('anon','public.classified_listings','SELECT')
+    or has_table_privilege('anon','public.business_directory_listings','SELECT')
+    or has_table_privilege('anon','public.job_posts','SELECT') then
+   raise exception 'Anonymous visitors still have table-wide SELECT on public listing tables';
+ end if;
+ if not has_column_privilege('anon','public.classified_listings','title','SELECT')
+    or not has_column_privilege('anon','public.classified_listings','description','SELECT')
+    or not has_column_privilege('anon','public.business_directory_listings','business_name','SELECT')
+    or not has_column_privilege('anon','public.business_directory_listings','public_phone','SELECT')
+    or not has_column_privilege('anon','public.job_posts','title','SELECT')
+    or not has_column_privilege('anon','public.job_posts','description','SELECT') then
+   raise exception 'Anonymous visitors are missing approved public listing display fields';
+ end if;
+ if has_column_privilege('anon','public.classified_listings','owner_id','SELECT')
+    or has_column_privilege('anon','public.classified_listings','moderation_note','SELECT')
+    or has_column_privilege('anon','public.business_directory_listings','owner_id','SELECT')
+    or has_column_privilege('anon','public.business_directory_listings','moderation_note','SELECT')
+    or has_column_privilege('anon','public.job_posts','employer_id','SELECT')
+    or has_column_privilege('anon','public.job_posts','moderation_note','SELECT') then
+   raise exception 'Anonymous visitors can read owner identities or internal moderation notes';
+ end if;
  if has_table_privilege('anon','public.classified_listings','INSERT')
     or has_table_privilege('anon','public.job_posts','INSERT')
     or has_table_privilege('anon','public.business_directory_listings','INSERT') then
