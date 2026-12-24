@@ -1,0 +1,124 @@
+(()=> {
+'use strict';
+const $=id=>document.getElementById(id);
+const db=window.TAKIYAHUB_DB;
+if(!db)return;
+let currentUser=null,currentProfile=null,businesses=[];
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=minor=>minor==null?'আলোচনা সাপেক্ষ':'৳'+(Number(minor)/100).toLocaleString('bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
+const say=(id,message)=>{const el=$(id);if(el)el.textContent=message;};
+const active=()=>!!currentUser&&currentProfile?.is_active===true;
+const isSeller=()=>active()&&currentProfile?.role==='seller';
+const isAdmin=()=>active()&&currentProfile?.role==='admin';
+async function context(){
+ const {data:{user}}=await db.auth.getUser();currentUser=user||null;currentProfile=null;
+ if(user){const {data}=await db.from('profiles').select('id,role,is_active,display_name').eq('id',user.id).maybeSingle();currentProfile=data||null;}
+ renderAccess();
+}
+function renderAccess(){
+ const sellerOnly=['businessSubmit','jobSubmit'];
+ for(const id of sellerOnly){const el=$(id);if(el)el.disabled=!isSeller();}
+ for(const id of ['classifiedSubmit','leadSubmit']){const el=$(id);if(el)el.disabled=!active();}
+}
+async function loadServices(){
+ const el=$('phase3Services');if(!el)return;
+ const {data,error}=await db.from('products').select('id,title,summary,category,price_minor').eq('delivery_type','service').eq('status','published').order('created_at',{ascending:false}).limit(60);
+ if(error){el.textContent='সেবা লোড করা যায়নি: '+error.message;return;}
+ el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">অর্ডার ও পেমেন্ট এখনো বন্ধ।</span></article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
+}
+async function loadClassifieds(){
+ const el=$('classifiedCatalog');if(!el)return;
+ const {data,error}=await db.from('classified_listings').select('id,title,description,category,district,price_minor,price_negotiable,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60);
+ if(error){el.textContent='বিজ্ঞাপন লোড হয়নি: '+error.message;return;}
+ el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><b>'+money(x.price_minor)+(x.price_negotiable?' · আলোচনা সাপেক্ষ':'')+'</b></article>').join(''):'<div class="panel">কোনো অনুমোদিত বিজ্ঞাপন নেই।</div>';
+}
+async function loadBusinesses(){
+ const el=$('businessCatalog');if(!el)return;
+ const {data,error}=await db.from('business_directory_listings').select('id,business_name,category,description,district,address,public_phone,public_email,website_url').eq('status','published').order('created_at',{ascending:false}).limit(100);
+ if(error){el.textContent='ব্যবসার তালিকা লোড হয়নি: '+error.message;return;}
+ businesses=data||[];
+ el.innerHTML=businesses.length?businesses.map(x=>'<article class="panel stack"><b>'+esc(x.business_name)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><span class="small">'+esc(x.address||'')+'</span><span class="small">'+esc(x.public_phone||'')+' '+esc(x.public_email||'')+'</span>'+(x.website_url?'<a rel="noopener noreferrer" target="_blank" href="'+esc(x.website_url)+'">ওয়েবসাইট</a>':'')+'</article>').join(''):'<div class="panel">এখনো কোনো অনুমোদিত ব্যবসা তালিকাভুক্ত হয়নি।</div>';
+ const select=$('leadBusiness');if(select)select.innerHTML='<option value="">ব্যবসা নির্বাচন করুন</option>'+businesses.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.business_name)+'</option>').join('');
+}
+async function loadJobs(){
+ const el=$('jobCatalog');if(!el)return;
+ const {data,error}=await db.from('job_posts').select('id,title,description,employment_type,workplace,district,salary_min_minor,salary_max_minor,application_deadline').eq('status','published').order('created_at',{ascending:false}).limit(60);
+ if(error){el.textContent='চাকরির তালিকা লোড হয়নি: '+error.message;return;}
+ el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.employment_type)+' · '+esc(x.workplace)+' · '+esc(x.district||'')+'</span><p>'+esc(x.description)+'</p><b>'+(x.salary_min_minor==null?'বেতন আলোচনা সাপেক্ষ':money(x.salary_min_minor)+' – '+money(x.salary_max_minor))+'</b><span class="small">শেষ তারিখ: '+esc(x.application_deadline||'উল্লেখ নেই')+'</span><button class="btn primary" data-apply-job="'+esc(x.id)+'" type="button">আবেদন করুন</button></article>').join(''):'<div class="panel">এখনো কোনো চাকরি প্রকাশিত হয়নি।</div>';
+}
+async function loadLeadInbox(){
+ const el=$('businessLeadInbox');if(!el)return;
+ if(!isSeller()&&!isAdmin()){el.textContent='অনুমোদিত Seller অ্যাকাউন্টে লগইন করুন।';return;}
+ const {data,error}=await db.from('business_leads').select('id,contact_name,contact_email,contact_phone,message,consent_text,consented_at,status,business_directory_listings!inner(owner_id,business_name)').order('created_at',{ascending:false}).limit(100);
+ if(error){el.textContent='Lead inbox লোড হয়নি: '+error.message;return;}
+ const own=(data||[]).filter(x=>isAdmin()||x.business_directory_listings?.owner_id===currentUser.id);
+ el.innerHTML=own.length?own.map(x=>'<article class="tile stack"><b>'+esc(x.business_directory_listings.business_name)+' · '+esc(x.contact_name)+'</b><span class="small">'+esc(x.contact_email)+' '+esc(x.contact_phone||'')+'</span><p>'+esc(x.message)+'</p><span class="small">সম্মতি: '+esc(x.consented_at)+' · '+esc(x.status)+'</span></article>').join(''):'এখনো কোনো Lead নেই।';
+}
+async function loadModeration(){
+ const panel=$('phase3AdminQueue'),el=$('phase3ModerationQueue');if(!panel||!el)return;
+ panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
+ const specs=[
+  ['classified','classified_listings','title','district'],
+  ['business','business_directory_listings','business_name','district'],
+  ['job','job_posts','title','district']
+ ];
+ const rows=[];
+ for(const [type,table,title,location] of specs){
+  const {data,error}=await db.from(table).select('id,'+title+','+location+',created_at').eq('status','pending_review').order('created_at',{ascending:true}).limit(50);
+  if(error){say('phase3Status','Moderation queue ত্রুটি: '+error.message);continue;}
+  for(const item of data||[])rows.push({type,id:item.id,title:item[title],location:item[location]});
+ }
+ el.innerHTML=rows.length?rows.map(x=>'<article class="tile stack"><b>'+esc(x.type)+' · '+esc(x.title)+'</b><span class="small">'+esc(x.location||'')+'</span><div class="row"><button class="btn primary" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="true">অনুমোদন</button><button class="btn" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'পর্যালোচনার জন্য নতুন Listing নেই।';
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration()]);}
+async function submitClassified(){
+ if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
+ const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
+ const {error}=await db.from('classified_listings').insert({owner_id:currentUser.id,title,description,category,district,price_minor:price===''?null:Math.round(Number(price)*100),price_negotiable:$('classifiedNegotiable').checked,status:'pending_review'});
+ say('classifiedMsg',error?'জমা হয়নি: '+error.message:'বিজ্ঞাপন Admin পর্যালোচনায় জমা হয়েছে।');if(!error){$('classifiedTitle').value='';$('classifiedDescription').value='';await loadClassifieds();}
+}
+async function submitBusiness(){
+ if(!isSeller()){say('businessMsg','ব্যবসা জমা দিতে অনুমোদিত Seller অ্যাকাউন্ট প্রয়োজন।');return;}
+ const payload={owner_id:currentUser.id,business_name:$('businessName').value.trim(),category:$('businessCategory').value.trim(),district:$('businessDistrict').value.trim(),public_phone:$('businessPhone').value.trim()||null,public_email:$('businessEmail').value.trim()||null,website_url:$('businessWebsite').value.trim()||null,address:$('businessAddress').value.trim()||null,description:$('businessDescription').value.trim(),status:'pending_review'};
+ const {error}=await db.from('business_directory_listings').insert(payload);
+ say('businessMsg',error?'জমা হয়নি: '+error.message:'ব্যবসার তথ্য Admin যাচাইয়ের জন্য জমা হয়েছে।');
+}
+async function submitJob(){
+ if(!isSeller()){say('jobMsg','চাকরি পোস্ট করতে অনুমোদিত Seller/Employer অ্যাকাউন্ট প্রয়োজন।');return;}
+ const min=$('jobSalaryMin').value,max=$('jobSalaryMax').value;
+ const payload={employer_id:currentUser.id,title:$('jobTitle').value.trim(),description:$('jobDescription').value.trim(),district:$('jobDistrict').value.trim()||null,employment_type:$('jobType').value,workplace:$('jobWorkplace').value,salary_min_minor:min===''?null:Math.round(Number(min)*100),salary_max_minor:max===''?null:Math.round(Number(max)*100),application_deadline:$('jobDeadline').value||null,status:'pending_review'};
+ const {error}=await db.from('job_posts').insert(payload);
+ say('jobMsg',error?'জমা হয়নি: '+error.message:'চাকরির পোস্ট Admin পর্যালোচনায় জমা হয়েছে।');
+}
+async function submitLead(){
+ if(!active()){say('leadMsg','Lead পাঠাতে লগইন করুন।');return;}
+ if(!$('leadConsent').checked){say('leadMsg','Lead পাঠাতে সম্মতি দিতে হবে।');return;}
+ const consent='আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।';
+ const {error}=await db.rpc('submit_business_lead',{p_business_listing_id:$('leadBusiness').value,p_contact_name:$('leadName').value.trim(),p_contact_email:$('leadEmail').value.trim(),p_contact_phone:$('leadPhone').value.trim(),p_message:$('leadMessage').value.trim(),p_consent_text:consent});
+ say('leadMsg',error?'Lead পাঠানো যায়নি: '+error.message:'সম্মতিসহ Lead সফলভাবে পাঠানো হয়েছে।');
+}
+async function applyJob(id){
+ if(!active()||currentProfile.role!=='customer'){say('phase3Status','চাকরিতে আবেদন করতে Customer অ্যাকাউন্টে লগইন করুন।');return;}
+ const cover=window.prompt('আপনার আবেদন/অভিজ্ঞতা ২০–৪০০০ অক্ষরে লিখুন:');if(!cover)return;
+ const email=window.prompt('যোগাযোগের ইমেইল দিন:',currentUser.email||'');if(!email)return;
+ const {error}=await db.from('job_applications').insert({job_id:id,applicant_id:currentUser.id,cover_note:cover.trim(),contact_email:email.trim(),status:'submitted'});
+ say('phase3Status',error?'আবেদন জমা হয়নি: '+error.message:'চাকরির আবেদন জমা হয়েছে।');
+}
+async function reviewListing(button){
+ if(!isAdmin())return;
+ let note=null;if(button.dataset.approve==='false'){note=window.prompt('প্রত্যাখ্যানের কারণ (কমপক্ষে ৫ অক্ষর):');if(!note||note.trim().length<5)return;}
+ const {error}=await db.rpc('review_phase3_listing',{p_listing_type:button.dataset.type,p_listing_id:button.dataset.reviewPhase3,p_approve:button.dataset.approve==='true',p_note:note});
+ say('phase3Status',error?'পর্যালোচনা ব্যর্থ: '+error.message:'Listing সিদ্ধান্ত সংরক্ষিত হয়েছে।');if(!error)await loadModeration();
+}
+document.addEventListener('click',event=>{
+ const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
+ const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
+});
+$('classifiedSubmit')?.addEventListener('click',submitClassified);
+$('businessSubmit')?.addEventListener('click',submitBusiness);
+$('jobSubmit')?.addEventListener('click',submitJob);
+$('leadSubmit')?.addEventListener('click',submitLead);
+db.auth.onAuthStateChange(()=>setTimeout(()=>loadAll().catch(e=>say('phase3Status',e.message)),0));
+window.addEventListener('hashchange',()=>{if(['services','classifieds','directory','jobs','leads'].includes(location.hash.slice(1)))loadAll().catch(e=>say('phase3Status',e.message));});
+loadAll().catch(e=>say('phase3Status','Phase 3 লোড হয়নি: '+e.message));
+})();
