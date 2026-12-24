@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, fix/account-deletion-lease-ci-migration-reconcile]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, fix/account-deletion-lease-ci-migration-reconcile, phase2/lease-stale-expired-token-runtime-2026-12-24]
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
   workflow_dispatch:
