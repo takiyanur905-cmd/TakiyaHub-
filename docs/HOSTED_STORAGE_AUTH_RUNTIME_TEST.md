@@ -23,7 +23,7 @@ used by the browser.
   unpaid-customer denial, paid-entitlement download, and cross-customer denial.
 - Verifies the item-level entitlement RPC returns only the purchased product.
 - Confirms a deactivated seller cannot read their previously uploaded object.
-- Removes synthetic objects, rows, and Auth users in a cleanup block.
+- Removes synthetic objects, rows, and Auth users in a cleanup block. Every cleanup operation is checked; any failed deletion is reported and makes the workflow fail rather than silently leaving fixtures behind.
 
 The script does not activate refunds, payouts, payment providers, or customer
 transactions. Its `payment_records` row is a synthetic verified fixture in the
