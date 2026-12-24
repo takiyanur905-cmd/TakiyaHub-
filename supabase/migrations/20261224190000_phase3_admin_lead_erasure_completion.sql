@@ -8,6 +8,48 @@ alter table public.business_leads
   add constraint business_leads_status_check
   check (status in ('new','contacted','qualified','closed','spam','erasure_requested','erasure_completed'));
 
+-- Once a submitter asks for erasure, the business owner immediately loses
+-- access to the lead PII; only the submitter and Admin can see the pending request.
+drop policy if exists business_leads_owner_admin_read on public.business_leads;
+create policy business_leads_owner_admin_read on public.business_leads
+for select to authenticated using (
+  public.is_admin()
+  or submitter_id=(select auth.uid())
+  or (
+    status <> 'erasure_requested'
+    and exists(
+      select 1 from public.business_directory_listings b
+      where b.id=business_listing_id and b.owner_id=(select auth.uid())
+    )
+  )
+);
+
+drop policy if exists business_leads_business_status_update on public.business_leads;
+create policy business_leads_business_status_update on public.business_leads
+for update to authenticated
+using (
+  public.is_admin()
+  or submitter_id=(select auth.uid())
+  or (
+    status <> 'erasure_requested'
+    and exists(
+      select 1 from public.business_directory_listings b
+      where b.id=business_listing_id and b.owner_id=(select auth.uid())
+    )
+  )
+)
+with check (
+  public.is_admin()
+  or (submitter_id=(select auth.uid()) and status='erasure_requested')
+  or (
+    status <> 'erasure_requested'
+    and exists(
+      select 1 from public.business_directory_listings b
+      where b.id=business_listing_id and b.owner_id=(select auth.uid())
+    )
+  )
+);
+
 create or replace function public.admin_complete_business_lead_erasure(p_lead_id uuid)
 returns void
 language plpgsql
