@@ -230,17 +230,7 @@ begin
  exception when others then if sqlerrm='Non-admin report moderation was unexpectedly accepted' then raise; end if; end;
 end $report_privacy$;
 reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
-do $report_admin$
-declare v_report uuid;
-begin
- select id into v_report from public.marketplace_reports where reason='misleading';
- if v_report is null then raise exception 'Admin cannot read marketplace report queue'; end if;
- perform public.review_marketplace_report(v_report,'actioned','Reviewed and listing owner contacted.');
- if not exists(select 1 from public.marketplace_reports where id=v_report and status='actioned' and reviewed_by=auth.uid() and reviewed_at is not null) then raise exception 'Admin report resolution audit was not recorded'; end if;
-end $report_admin$;
-reset role;
+
 
 
 -- Account erasure/anonymization scrubs free-text PII and unlinks report identity.
@@ -293,6 +283,20 @@ begin
    raise exception 'Anonymous users must not create public marketplace listings';
  end if;
 end $public_catalog$;
+reset role;
+
+-- Admin action on a report archives the reported listing and records an audit decision.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
+do $report_admin$
+declare v_report uuid;
+begin
+ select id into v_report from public.marketplace_reports where reason='misleading';
+ if v_report is null then raise exception 'Admin cannot read marketplace report queue'; end if;
+ perform public.review_marketplace_report(v_report,'actioned','Reviewed and listing archived after report.');
+ if not exists(select 1 from public.marketplace_reports where id=v_report and status='actioned' and reviewed_by=auth.uid() and reviewed_at is not null) then raise exception 'Admin report resolution audit was not recorded'; end if;
+ if not exists(select 1 from public.business_directory_listings where business_name='Demo Design Studio' and status='archived') then raise exception 'Actioned abuse report did not archive the reported public listing'; end if;
+end $report_admin$;
 reset role;
 
 rollback;
