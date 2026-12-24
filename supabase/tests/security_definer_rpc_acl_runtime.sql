@@ -23,7 +23,15 @@ declare
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
     to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
-    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)'),
+    to_regprocedure('public.submit_business_lead(uuid,text,text,text,text,text)'),
+    to_regprocedure('public.review_phase3_listing(text,uuid,boolean,text)'),
+    to_regprocedure('public.submit_marketplace_report(text,uuid,text,text)'),
+    to_regprocedure('public.review_marketplace_report(uuid,text,text)'),
+    to_regprocedure('public.get_my_reviewable_service_items(uuid)'),
+    to_regprocedure('public.submit_service_review(uuid,integer,text)'),
+    to_regprocedure('public.review_service_rating(uuid,boolean,text)'),
+    to_regprocedure('public.admin_complete_business_lead_erasure(uuid)')
   ];
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.can_read_digital_product_file(text)'),
@@ -33,7 +41,10 @@ declare
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
-    to_regprocedure('public.process_account_lifecycle_request()')
+    to_regprocedure('public.process_account_lifecycle_request()'),
+    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
+    to_regprocedure('public.phase3_anonymize_deleted_profile_content()'),
+    to_regprocedure('public.phase3_record_business_lead_erasure_event()')
   ];
   trusted_service_signatures regprocedure[] := array[
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
@@ -107,7 +118,15 @@ declare
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
     to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
-    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)'),
+    to_regprocedure('public.submit_business_lead(uuid,text,text,text,text,text)'),
+    to_regprocedure('public.review_phase3_listing(text,uuid,boolean,text)'),
+    to_regprocedure('public.submit_marketplace_report(text,uuid,text,text)'),
+    to_regprocedure('public.review_marketplace_report(uuid,text,text)'),
+    to_regprocedure('public.get_my_reviewable_service_items(uuid)'),
+    to_regprocedure('public.submit_service_review(uuid,integer,text)'),
+    to_regprocedure('public.review_service_rating(uuid,boolean,text)'),
+    to_regprocedure('public.admin_complete_business_lead_erasure(uuid)')
   ];
   expected_backend_signatures regprocedure[] := array[
     to_regprocedure('public.can_read_digital_product_file(text)'),
@@ -117,7 +136,10 @@ declare
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
-    to_regprocedure('public.process_account_lifecycle_request()')
+    to_regprocedure('public.process_account_lifecycle_request()'),
+    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
+    to_regprocedure('public.phase3_anonymize_deleted_profile_content()'),
+    to_regprocedure('public.phase3_record_business_lead_erasure_event()')
   ];
   trusted_service_signatures regprocedure[] := array[
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
