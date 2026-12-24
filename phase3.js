@@ -54,6 +54,35 @@ async function loadLeadInbox(){
  const own=(data||[]).filter(x=>isAdmin()||x.business_directory_listings?.owner_id===currentUser.id);
  el.innerHTML=own.length?own.map(x=>'<article class="tile stack"><b>'+esc(x.business_directory_listings.business_name)+' · '+esc(x.contact_name)+'</b><span class="small">'+esc(x.contact_email)+' '+esc(x.contact_phone||'')+'</span><p>'+esc(x.message)+'</p><span class="small">সম্মতি: '+esc(x.consented_at)+' · '+esc(x.status)+'</span></article>').join(''):'এখনো কোনো Lead নেই।';
 }
+async function loadOwnerDashboards(){
+ if(!active())return;
+ const tasks=[];
+ if($('myClassifieds'))tasks.push((async()=>{
+  const {data,error}=await db.from('classified_listings').select('id,title,status,district').eq('owner_id',currentUser.id).order('created_at',{ascending:false}).limit(50);
+  $('myClassifieds').innerHTML=error?'লোড হয়নি: '+esc(error.message):(data?.length?data.map(x=>'<div class="tile"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.district)+' · '+esc(x.status)+'</span></div>').join(''):'আপনার কোনো বিজ্ঞাপন নেই।');
+ })());
+ if($('myBusinessListings')&&isSeller())tasks.push((async()=>{
+  const {data,error}=await db.from('business_directory_listings').select('id,business_name,status,district').eq('owner_id',currentUser.id).order('created_at',{ascending:false}).limit(50);
+  $('myBusinessListings').innerHTML=error?'লোড হয়নি: '+esc(error.message):(data?.length?data.map(x=>'<div class="tile"><b>'+esc(x.business_name)+'</b><span class="small">'+esc(x.district)+' · '+esc(x.status)+'</span></div>').join(''):'আপনার কোনো ব্যবসা তালিকাভুক্ত নেই।');
+ })());
+ if($('myJobPosts')&&isSeller())tasks.push((async()=>{
+  const {data,error}=await db.from('job_posts').select('id,title,status,district').eq('employer_id',currentUser.id).order('created_at',{ascending:false}).limit(50);
+  $('myJobPosts').innerHTML=error?'লোড হয়নি: '+esc(error.message):(data?.length?data.map(x=>'<div class="tile"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.district||'')+' · '+esc(x.status)+'</span></div>').join(''):'আপনার কোনো চাকরির পোস্ট নেই।');
+ })());
+ await Promise.all(tasks);
+}
+async function loadEmployerApplications(){
+ const el=$('employerApplications');if(!el)return;
+ if(!isSeller()){el.textContent='আবেদন দেখতে Seller/Employer হিসেবে লগইন করুন।';return;}
+ const {data:jobs,error:jobError}=await db.from('job_posts').select('id,title').eq('employer_id',currentUser.id);
+ if(jobError){el.textContent='চাকরি লোড হয়নি: '+jobError.message;return;}
+ const ids=(jobs||[]).map(x=>x.id);
+ if(!ids.length){el.textContent='এখনো কোনো চাকরির আবেদন নেই।';return;}
+ const {data,error}=await db.from('job_applications').select('id,job_id,cover_note,contact_email,status,consent_text,consented_at,created_at').in('job_id',ids).order('created_at',{ascending:false}).limit(100);
+ if(error){el.textContent='আবেদন লোড হয়নি: '+error.message;return;}
+ const titles=Object.fromEntries((jobs||[]).map(x=>[x.id,x.title]));
+ el.innerHTML=data?.length?data.map(x=>'<article class="tile stack"><b>'+esc(titles[x.job_id]||'চাকরি')+' · '+esc(x.contact_email)+'</b><p>'+esc(x.cover_note)+'</p><span class="small">'+esc(x.status)+' · সম্মতি: '+esc(x.consented_at)+'</span><div class="row"><button class="btn" data-job-app-status="'+esc(x.id)+'" data-status="reviewing">পর্যালোচনায়</button><button class="btn" data-job-app-status="'+esc(x.id)+'" data-status="shortlisted">Shortlist</button><button class="btn" data-job-app-status="'+esc(x.id)+'" data-status="rejected">প্রত্যাখ্যান</button></div></article>').join(''):'এখনো কোনো চাকরির আবেদন নেই।';
+}
 async function loadModeration(){
  const panel=$('phase3AdminQueue'),el=$('phase3ModerationQueue');if(!panel||!el)return;
  panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
@@ -70,7 +99,7 @@ async function loadModeration(){
  }
  el.innerHTML=rows.length?rows.map(x=>'<article class="tile stack"><b>'+esc(x.type)+' · '+esc(x.title)+'</b><span class="small">'+esc(x.location||'')+'</span><div class="row"><button class="btn primary" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="true">অনুমোদন</button><button class="btn" data-review-phase3="'+esc(x.id)+'" data-type="'+esc(x.type)+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'পর্যালোচনার জন্য নতুন Listing নেই।';
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration()]);}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -101,8 +130,18 @@ async function applyJob(id){
  if(!active()||currentProfile.role!=='customer'){say('phase3Status','চাকরিতে আবেদন করতে Customer অ্যাকাউন্টে লগইন করুন।');return;}
  const cover=window.prompt('আপনার আবেদন/অভিজ্ঞতা ২০–৪০০০ অক্ষরে লিখুন:');if(!cover)return;
  const email=window.prompt('যোগাযোগের ইমেইল দিন:',currentUser.email||'');if(!email)return;
- const {error}=await db.from('job_applications').insert({job_id:id,applicant_id:currentUser.id,cover_note:cover.trim(),contact_email:email.trim(),status:'submitted'});
+ const consent=window.confirm('আপনার আবেদন ও যোগাযোগের তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছেন?');if(!consent)return;
+ const consentText='আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।';
+ const {error}=await db.from('job_applications').insert({job_id:id,applicant_id:currentUser.id,cover_note:cover.trim(),contact_email:email.trim(),consent_text:consentText,status:'submitted'});
  say('phase3Status',error?'আবেদন জমা হয়নি: '+error.message:'চাকরির আবেদন জমা হয়েছে।');
+}
+async function updateLeadStatus(button){
+ const {error}=await db.from('business_leads').update({status:button.dataset.status}).eq('id',button.dataset.leadStatus);
+ say('phase3Status',error?'Lead status পরিবর্তন হয়নি: '+error.message:'Lead status আপডেট হয়েছে।');if(!error)await loadLeadInbox();
+}
+async function updateJobApplication(button){
+ const {error}=await db.from('job_applications').update({status:button.dataset.status}).eq('id',button.dataset.jobAppStatus);
+ say('phase3Status',error?'আবেদনের অবস্থা বদলায়নি: '+error.message:'আবেদনের অবস্থা আপডেট হয়েছে।');if(!error)await loadEmployerApplications();
 }
 async function reviewListing(button){
  if(!isAdmin())return;
@@ -112,12 +151,20 @@ async function reviewListing(button){
 }
 document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
+ const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
+ const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
  const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
 });
 $('classifiedSubmit')?.addEventListener('click',submitClassified);
 $('businessSubmit')?.addEventListener('click',submitBusiness);
 $('jobSubmit')?.addEventListener('click',submitJob);
 $('leadSubmit')?.addEventListener('click',submitLead);
+for(const [inputId,containerId] of [['serviceSearch','phase3Services'],['classifiedSearch','classifiedCatalog'],['businessSearch','businessCatalog'],['jobSearch','jobCatalog']]){
+ $(inputId)?.addEventListener('input',event=>{
+  const query=event.target.value.trim().toLocaleLowerCase();
+  $(containerId)?.querySelectorAll('article').forEach(card=>{card.hidden=!card.textContent.toLocaleLowerCase().includes(query);});
+ });
+}
 db.auth.onAuthStateChange(()=>setTimeout(()=>loadAll().catch(e=>say('phase3Status',e.message)),0));
 window.addEventListener('hashchange',()=>{if(['services','classifieds','directory','jobs','leads'].includes(location.hash.slice(1)))loadAll().catch(e=>say('phase3Status',e.message));});
 loadAll().catch(e=>say('phase3Status','Phase 3 লোড হয়নি: '+e.message));
