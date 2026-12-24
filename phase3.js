@@ -163,7 +163,22 @@ async function resolveMarketplaceReport(button){
  say('phase3Status',error?'রিপোর্টের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'রিপোর্টের সিদ্ধান্ত ও audit সংরক্ষিত হয়েছে。');if(!error)await loadReportQueue();
 }
 
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications(),loadApplicantApplications()]);}
+async function loadMyBusinessLeads(){
+ const el=$('myBusinessLeads');if(!el)return;
+ if(!active()){el.textContent='নিজের পাঠানো Lead দেখতে লগইন করুন।';return;}
+ const {data,error}=await db.from('business_leads').select('id,business_listing_id,contact_name,status,created_at').eq('submitter_id',currentUser.id).order('created_at',{ascending:false}).limit(100);
+ if(error){el.textContent='আপনার পাঠানো Lead লোড হয়নি: '+error.message;return;}
+ const labels={new:'জমা হয়েছে',contacted:'ব্যবসা যোগাযোগ করেছে',qualified:'যোগ্য Lead',closed:'বন্ধ',spam:'স্প্যাম',erasure_requested:'তথ্য মুছে ফেলার অনুরোধ Admin পর্যালোচনায়'};
+ el.innerHTML=data?.length?data.map(x=>'<article class="tile stack"><b>'+esc(x.contact_name)+'</b><span class="small">Business ID: '+esc(x.business_listing_id)+' · '+esc(labels[x.status]||x.status)+' · '+esc(x.created_at)+'</span>'+ (x.status==='erasure_requested'?'':'<button class="btn" type="button" data-own-lead-erasure="'+esc(x.id)+'">আমার Lead-এর ব্যক্তিগত তথ্য মুছে ফেলার অনুরোধ</button>')+'</article>').join(''):'আপনি এখনো কোনো ব্যবসায়িক Lead পাঠাননি।';
+}
+async function requestOwnLeadErasure(button){
+ if(!active())return;
+ if(!window.confirm('এই Lead-এর যোগাযোগের তথ্য ও বার্তা মুছে ফেলার অনুরোধ Admin-এর কাছে পাঠাবেন? অনুরোধটি পর্যালোচনা না হওয়া পর্যন্ত তথ্য সংরক্ষিত থাকবে।'))return;
+ const {error}=await db.from('business_leads').update({status:'erasure_requested'}).eq('id',button.dataset.ownLeadErasure).eq('submitter_id',currentUser.id);
+ say('phase3Status',error?'তথ্য মুছে ফেলার অনুরোধ জমা হয়নি: '+error.message:'আপনার তথ্য মুছে ফেলার অনুরোধ Admin পর্যালোচনার জন্য জমা হয়েছে।');
+ if(!error)await loadMyBusinessLeads();
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadMyBusinessLeads(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications(),loadApplicantApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -189,6 +204,7 @@ async function submitLead(){
  const consent='আমি আমার যোগাযোগের তথ্য নির্বাচিত ব্যবসার সাথে শেয়ার করতে সম্মতি দিচ্ছি।';
  const {error}=await db.rpc('submit_business_lead',{p_business_listing_id:$('leadBusiness').value,p_contact_name:$('leadName').value.trim(),p_contact_email:$('leadEmail').value.trim(),p_contact_phone:$('leadPhone').value.trim(),p_message:$('leadMessage').value.trim(),p_consent_text:consent});
  say('leadMsg',error?'Lead পাঠানো যায়নি: '+error.message:'সম্মতিসহ Lead সফলভাবে পাঠানো হয়েছে।');
+ if(!error){$('leadMessage').value='';await loadMyBusinessLeads();}
 }
 async function applyJob(id){
  if(!active()||currentProfile.role!=='customer'){say('phase3Status','চাকরিতে আবেদন করতে Customer অ্যাকাউন্টে লগইন করুন।');return;}
@@ -222,6 +238,7 @@ document.addEventListener('click',event=>{
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
  const withdraw=event.target.closest('[data-own-app-withdraw]');if(withdraw){withdrawOwnApplication(withdraw);return;}
+ const leadErasure=event.target.closest('[data-own-lead-erasure]');if(leadErasure){requestOwnLeadErasure(leadErasure);return;}
  const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
 });
 $('classifiedSubmit')?.addEventListener('click',submitClassified);
