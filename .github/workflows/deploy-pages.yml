@@ -31,7 +31,7 @@ jobs:
       - name: Prepare public site files
         run: |
           mkdir -p _site
-          cp index.html app.js navigation.js config.js _site/
+          cp index.html app.js navigation.js phase3.js config.js _site/
       - name: Validate public Pages artifact and Supabase config
         run: node scripts/check-pages-artifact.js
       - name: Upload static site
