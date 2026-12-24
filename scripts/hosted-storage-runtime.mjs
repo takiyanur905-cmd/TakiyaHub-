@@ -137,25 +137,42 @@ async function check(name, fn) {
   console.log(`PASS ${name}`);
 }
 async function cleanup() {
-  for (const item of objects.reverse()) {
+  const failures = [];
+  async function attempt(label, action) {
     try {
-      await admin(`/storage/v1/object/${item.bucket}/${item.path}`, { method: 'DELETE', expected: [200, 204, 404] });
-    } catch {}
+      await action();
+    } catch (error) {
+      failures.push(`${label}: ${error?.message || String(error)}`);
+    }
   }
-  for (const id of products ? Object.values(products) : []) {
-    try { await admin(`/rest/v1/product_files?product_id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }); } catch {}
+
+  for (const item of objects.reverse()) {
+    await attempt(`Storage object cleanup ${item.path}`, () =>
+      admin(`/storage/v1/object/${item.bucket}/${item.path}`, { method: 'DELETE', expected: [200, 204, 404] }));
+  }
+  for (const id of Object.values(products)) {
+    await attempt(`Product-file metadata cleanup ${id}`, () =>
+      admin(`/rest/v1/product_files?product_id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }));
   }
   for (const id of orders) {
     for (const table of ['payment_records', 'order_items']) {
-      try { await admin(`/rest/v1/${table}?order_id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }); } catch {}
+      await attempt(`${table} cleanup for order ${id}`, () =>
+        admin(`/rest/v1/${table}?order_id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }));
     }
-    try { await admin(`/rest/v1/orders?id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }); } catch {}
+    await attempt(`Order cleanup ${id}`, () =>
+      admin(`/rest/v1/orders?id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }));
   }
   for (const id of Object.values(products)) {
-    try { await admin(`/rest/v1/products?id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }); } catch {}
+    await attempt(`Product cleanup ${id}`, () =>
+      admin(`/rest/v1/products?id=eq.${id}`, { method: 'DELETE', expected: [204, 200] }));
   }
   for (const user of Object.values(users)) {
-    try { await admin(`/auth/v1/admin/users/${user.id}`, { method: 'DELETE', expected: [200, 204] }); } catch {}
+    await attempt(`Auth user cleanup ${user.id}`, () =>
+      admin(`/auth/v1/admin/users/${user.id}`, { method: 'DELETE', expected: [200, 204] }));
+  }
+
+  if (failures.length) {
+    throw new Error(`Cleanup incomplete (${failures.length} failure(s)): ${failures.join(' | ')}`);
   }
 }
 
@@ -264,5 +281,11 @@ try {
   console.error('Hosted Storage/Auth integration failed:', error?.message || String(error));
   process.exitCode = 1;
 } finally {
-  await cleanup();
+  try {
+    await cleanup();
+    console.log('Synthetic fixture cleanup passed.');
+  } catch (cleanupError) {
+    console.error('Synthetic fixture cleanup failed:', cleanupError?.message || String(cleanupError));
+    process.exitCode = 1;
+  }
 }
