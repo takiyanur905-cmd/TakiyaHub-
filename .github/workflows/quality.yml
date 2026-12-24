@@ -453,6 +453,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224200000_phase3_business_lead_erasure_audit.sql
+      - name: Recheck complete SECURITY DEFINER ACL inventory after Phase 3 migrations
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_acl_runtime.sql
       - name: Run Phase 3 marketplace moderation, lead consent, job application and privacy tests
         env:
           PGPASSWORD: postgres
