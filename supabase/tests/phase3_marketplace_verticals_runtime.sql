@@ -250,7 +250,6 @@ begin
  if exists(select 1 from public.classified_listings where owner_id='99100000-0000-0000-0000-000000000005' or title='Seller test listing' and status<>'archived') then raise exception 'Seller classified listing was not anonymized and archived'; end if;
  if exists(select 1 from public.business_directory_listings where owner_id='99100000-0000-0000-0000-000000000005' or business_name='Erasure Test Studio' and status<>'archived') then raise exception 'Seller business listing was not anonymized and archived'; end if;
  if exists(select 1 from public.job_posts where employer_id='99100000-0000-0000-0000-000000000005' or title='Erasure Test Job' and status<>'archived') then raise exception 'Seller job listing was not anonymized and archived'; end if;
- end if;
 end $report_erasure_check$;
 
 -- Public catalog can read approved listings, but cannot write them.
