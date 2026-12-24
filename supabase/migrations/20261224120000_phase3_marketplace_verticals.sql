@@ -1,0 +1,322 @@
+-- Phase 3 marketplace verticals: classifieds, business directory, jobs and lead generation.
+-- Services continue to use the existing moderated products(delivery_type='service') workflow.
+-- This migration is additive and deliberately does not enable payments, commissions or payouts.
+begin;
+
+create table if not exists public.classified_listings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete restrict,
+  title text not null check (length(trim(title)) between 5 and 160),
+  description text not null check (length(trim(description)) between 20 and 5000),
+  category text not null check (length(trim(category)) between 2 and 80),
+  district text not null check (length(trim(district)) between 2 and 80),
+  price_minor bigint check (price_minor is null or price_minor between 0 and 9000000000000000),
+  price_negotiable boolean not null default false,
+  contact_method text not null default 'platform' check (contact_method in ('platform','phone')),
+  status text not null default 'draft' check (status in ('draft','pending_review','published','rejected','archived')),
+  moderation_note text,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists classified_public_search_idx
+  on public.classified_listings(status,district,category,created_at desc);
+create index if not exists classified_owner_idx
+  on public.classified_listings(owner_id,created_at desc);
+
+create table if not exists public.business_directory_listings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete restrict,
+  business_name text not null check (length(trim(business_name)) between 2 and 160),
+  category text not null check (length(trim(category)) between 2 and 80),
+  description text not null check (length(trim(description)) between 20 and 5000),
+  district text not null check (length(trim(district)) between 2 and 80),
+  address text,
+  public_phone text,
+  public_email text,
+  website_url text,
+  status text not null default 'draft' check (status in ('draft','pending_review','published','rejected','archived')),
+  verified_at timestamptz,
+  moderation_note text,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (website_url is null or website_url ~* '^https?://'),
+  check (public_email is null or public_email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$')
+);
+create index if not exists business_directory_public_search_idx
+  on public.business_directory_listings(status,district,category,created_at desc);
+create index if not exists business_directory_owner_idx
+  on public.business_directory_listings(owner_id,created_at desc);
+
+create table if not exists public.job_posts (
+  id uuid primary key default gen_random_uuid(),
+  employer_id uuid not null references public.profiles(id) on delete restrict,
+  business_listing_id uuid references public.business_directory_listings(id) on delete set null,
+  title text not null check (length(trim(title)) between 5 and 160),
+  description text not null check (length(trim(description)) between 30 and 8000),
+  employment_type text not null check (employment_type in ('full_time','part_time','contract','internship','remote')),
+  workplace text not null check (workplace in ('onsite','hybrid','remote')),
+  district text,
+  salary_min_minor bigint check (salary_min_minor is null or salary_min_minor between 0 and 9000000000000000),
+  salary_max_minor bigint check (salary_max_minor is null or salary_max_minor between 0 and 9000000000000000),
+  application_deadline date,
+  status text not null default 'draft' check (status in ('draft','pending_review','published','rejected','closed','archived')),
+  moderation_note text,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (salary_min_minor is null or salary_max_minor is null or salary_max_minor>=salary_min_minor),
+  check (application_deadline is null or application_deadline>=current_date)
+);
+create index if not exists job_posts_public_search_idx
+  on public.job_posts(status,workplace,employment_type,district,created_at desc);
+create index if not exists job_posts_employer_idx
+  on public.job_posts(employer_id,created_at desc);
+
+create table if not exists public.job_applications (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references public.job_posts(id) on delete restrict,
+  applicant_id uuid not null references public.profiles(id) on delete restrict,
+  cover_note text not null check (length(trim(cover_note)) between 20 and 4000),
+  contact_email text not null check (length(trim(contact_email)) between 5 and 254),
+  status text not null default 'submitted' check (status in ('submitted','reviewing','shortlisted','rejected','withdrawn')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(job_id,applicant_id)
+);
+create index if not exists job_applications_owner_idx on public.job_applications(applicant_id,created_at desc);
+create index if not exists job_applications_job_idx on public.job_applications(job_id,created_at desc);
+
+create table if not exists public.business_leads (
+  id uuid primary key default gen_random_uuid(),
+  business_listing_id uuid not null references public.business_directory_listings(id) on delete restrict,
+  submitter_id uuid not null references public.profiles(id) on delete restrict,
+  contact_name text not null check (length(trim(contact_name)) between 2 and 120),
+  contact_email text not null check (length(trim(contact_email)) between 5 and 254),
+  contact_phone text,
+  message text not null check (length(trim(message)) between 10 and 3000),
+  consent_text text not null check (length(trim(consent_text)) between 10 and 1000),
+  consented_at timestamptz not null,
+  status text not null default 'new' check (status in ('new','contacted','qualified','closed','spam','erasure_requested')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists business_leads_listing_idx on public.business_leads(business_listing_id,created_at desc);
+create index if not exists business_leads_submitter_idx on public.business_leads(submitter_id,created_at desc);
+
+-- Every new marketplace table has RLS enabled and explicit client grants.
+alter table public.classified_listings enable row level security;
+alter table public.business_directory_listings enable row level security;
+alter table public.job_posts enable row level security;
+alter table public.job_applications enable row level security;
+alter table public.business_leads enable row level security;
+
+drop policy if exists classified_public_owner_admin_read on public.classified_listings;
+create policy classified_public_owner_admin_read on public.classified_listings
+for select to anon,authenticated using (
+  (status='published' and exists(select 1 from public.profiles p where p.id=owner_id and p.is_active=true))
+  or owner_id=(select auth.uid()) or public.is_admin()
+);
+drop policy if exists classified_owner_insert on public.classified_listings;
+create policy classified_owner_insert on public.classified_listings
+for insert to authenticated with check (
+  owner_id=(select auth.uid()) and status in ('draft','pending_review')
+  and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active=true and p.role in ('customer','seller'))
+);
+drop policy if exists classified_owner_update on public.classified_listings;
+create policy classified_owner_update on public.classified_listings
+for update to authenticated using (
+  (owner_id=(select auth.uid()) and status in ('draft','rejected')) or public.is_admin()
+) with check (
+  (owner_id=(select auth.uid()) and status in ('draft','pending_review','rejected')) or public.is_admin()
+);
+
+drop policy if exists business_directory_public_owner_admin_read on public.business_directory_listings;
+create policy business_directory_public_owner_admin_read on public.business_directory_listings
+for select to anon,authenticated using (
+  (status='published' and exists(select 1 from public.profiles p where p.id=owner_id and p.role='seller' and p.is_active=true))
+  or owner_id=(select auth.uid()) or public.is_admin()
+);
+drop policy if exists business_directory_owner_insert on public.business_directory_listings;
+create policy business_directory_owner_insert on public.business_directory_listings
+for insert to authenticated with check (
+  owner_id=(select auth.uid()) and status in ('draft','pending_review')
+  and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='seller' and p.is_active=true)
+);
+drop policy if exists business_directory_owner_update on public.business_directory_listings;
+create policy business_directory_owner_update on public.business_directory_listings
+for update to authenticated using (
+  (owner_id=(select auth.uid()) and status in ('draft','rejected')) or public.is_admin()
+) with check (
+  (owner_id=(select auth.uid()) and status in ('draft','pending_review','rejected')) or public.is_admin()
+);
+
+drop policy if exists job_posts_public_owner_admin_read on public.job_posts;
+create policy job_posts_public_owner_admin_read on public.job_posts
+for select to anon,authenticated using (
+  (status='published' and (application_deadline is null or application_deadline>=current_date)
+   and exists(select 1 from public.profiles p where p.id=employer_id and p.role='seller' and p.is_active=true))
+  or employer_id=(select auth.uid()) or public.is_admin()
+);
+drop policy if exists job_posts_employer_insert on public.job_posts;
+create policy job_posts_employer_insert on public.job_posts
+for insert to authenticated with check (
+  employer_id=(select auth.uid()) and status in ('draft','pending_review')
+  and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='seller' and p.is_active=true)
+  and (business_listing_id is null or exists(
+    select 1 from public.business_directory_listings b
+    where b.id=business_listing_id and b.owner_id=(select auth.uid()) and b.status='published'
+  ))
+);
+drop policy if exists job_posts_employer_update on public.job_posts;
+create policy job_posts_employer_update on public.job_posts
+for update to authenticated using (
+  (employer_id=(select auth.uid()) and status in ('draft','rejected','published')) or public.is_admin()
+) with check (
+  (employer_id=(select auth.uid()) and status in ('draft','pending_review','rejected','published','closed')) or public.is_admin()
+);
+
+drop policy if exists job_applications_applicant_employer_admin_read on public.job_applications;
+create policy job_applications_applicant_employer_admin_read on public.job_applications
+for select to authenticated using (
+  applicant_id=(select auth.uid()) or public.is_admin()
+  or exists(select 1 from public.job_posts j where j.id=job_id and j.employer_id=(select auth.uid()))
+);
+drop policy if exists job_applications_applicant_insert on public.job_applications;
+create policy job_applications_applicant_insert on public.job_applications
+for insert to authenticated with check (
+  applicant_id=(select auth.uid()) and status='submitted'
+  and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active=true and p.role='customer')
+  and exists(select 1 from public.job_posts j where j.id=job_id and j.status='published'
+    and (j.application_deadline is null or j.application_deadline>=current_date)
+    and j.employer_id<>(select auth.uid()))
+);
+drop policy if exists job_applications_employer_update on public.job_applications;
+create policy job_applications_employer_update on public.job_applications
+for update to authenticated using (
+  public.is_admin() or exists(select 1 from public.job_posts j where j.id=job_id and j.employer_id=(select auth.uid()))
+) with check (
+  public.is_admin() or exists(select 1 from public.job_posts j where j.id=job_id and j.employer_id=(select auth.uid()))
+);
+
+-- Lead PII is private: no direct client SELECT or INSERT. Submit through the consent-checking RPC.
+drop policy if exists business_leads_owner_admin_read on public.business_leads;
+create policy business_leads_owner_admin_read on public.business_leads
+for select to authenticated using (
+  public.is_admin() or submitter_id=(select auth.uid())
+  or exists(select 1 from public.business_directory_listings b
+    where b.id=business_listing_id and b.owner_id=(select auth.uid()))
+);
+drop policy if exists business_leads_business_status_update on public.business_leads;
+create policy business_leads_business_status_update on public.business_leads
+for update to authenticated using (
+  public.is_admin() or exists(select 1 from public.business_directory_listings b
+    where b.id=business_listing_id and b.owner_id=(select auth.uid()))
+) with check (
+  public.is_admin() or exists(select 1 from public.business_directory_listings b
+    where b.id=business_listing_id and b.owner_id=(select auth.uid()))
+);
+
+create or replace function public.submit_business_lead(
+  p_business_listing_id uuid,
+  p_contact_name text,
+  p_contact_email text,
+  p_contact_phone text,
+  p_message text,
+  p_consent_text text
+) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true) then
+    raise exception 'Active account required';
+  end if;
+  if length(trim(coalesce(p_contact_name,''))) not between 2 and 120
+     or length(trim(coalesce(p_contact_email,''))) not between 5 and 254
+     or p_contact_email !~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+     or length(trim(coalesce(p_message,''))) not between 10 and 3000
+     or length(trim(coalesce(p_consent_text,''))) not between 10 and 1000 then
+    raise exception 'Valid contact details, message and explicit consent are required';
+  end if;
+  if not exists(select 1 from public.business_directory_listings b
+    join public.profiles owner on owner.id=b.owner_id
+    where b.id=p_business_listing_id and b.status='published'
+      and owner.role='seller' and owner.is_active=true) then
+    raise exception 'Published active business not found';
+  end if;
+  insert into public.business_leads(
+    business_listing_id,submitter_id,contact_name,contact_email,contact_phone,
+    message,consent_text,consented_at
+  ) values (
+    p_business_listing_id,auth.uid(),trim(p_contact_name),lower(trim(p_contact_email)),
+    nullif(trim(coalesce(p_contact_phone,'')),''),trim(p_message),trim(p_consent_text),now()
+  ) returning id into v_id;
+  return v_id;
+end $$;
+revoke all on function public.submit_business_lead(uuid,text,text,text,text,text) from public,anon,service_role;
+grant execute on function public.submit_business_lead(uuid,text,text,text,text,text) to authenticated;
+
+create or replace function public.review_phase3_listing(
+  p_listing_type text,p_listing_id uuid,p_approve boolean,p_note text default null
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'Admin permission required'; end if;
+  if p_listing_type not in ('classified','business','job') then raise exception 'Unsupported listing type'; end if;
+  if p_note is not null and length(trim(p_note))>500 then raise exception 'Moderation note too long'; end if;
+  if not p_approve and length(trim(coalesce(p_note,'')))<5 then
+    raise exception 'A rejection reason of at least 5 characters is required';
+  end if;
+  if p_listing_type='classified' then
+    update public.classified_listings set
+      status=case when p_approve then 'published' else 'rejected' end,
+      moderation_note=case when p_approve then null else trim(p_note) end,
+      published_at=case when p_approve then now() else null end,updated_at=now()
+    where id=p_listing_id and status='pending_review';
+  elsif p_listing_type='business' then
+    update public.business_directory_listings set
+      status=case when p_approve then 'published' else 'rejected' end,
+      moderation_note=case when p_approve then null else trim(p_note) end,
+      verified_at=case when p_approve then now() else null end,
+      published_at=case when p_approve then now() else null end,updated_at=now()
+    where id=p_listing_id and status='pending_review';
+  else
+    update public.job_posts set
+      status=case when p_approve then 'published' else 'rejected' end,
+      moderation_note=case when p_approve then null else trim(p_note) end,
+      published_at=case when p_approve then now() else null end,updated_at=now()
+    where id=p_listing_id and status='pending_review';
+  end if;
+  if not found then raise exception 'Pending Phase 3 listing not found'; end if;
+end $$;
+revoke all on function public.review_phase3_listing(text,uuid,boolean,text) from public,anon,service_role;
+grant execute on function public.review_phase3_listing(text,uuid,boolean,text) to authenticated;
+
+-- Public catalog grants are read-only; personal lead/job-application data remains authenticated-only.
+grant select on public.classified_listings,public.business_directory_listings,public.job_posts to anon,authenticated;
+grant insert,update on public.classified_listings,public.business_directory_listings,public.job_posts to authenticated;
+grant select,insert,update on public.job_applications to authenticated;
+grant select,update on public.business_leads to authenticated;
+revoke all on public.business_leads from anon;
+revoke all on public.job_applications from anon;
+revoke all on function public.submit_business_lead(uuid,text,text,text,text,text) from public,anon,service_role;
+revoke all on function public.review_phase3_listing(text,uuid,boolean,text) from public,anon,service_role;
+grant execute on function public.submit_business_lead(uuid,text,text,text,text,text) to authenticated;
+grant execute on function public.review_phase3_listing(text,uuid,boolean,text) to authenticated;
+
+create trigger classified_listings_updated_at before update on public.classified_listings
+for each row execute function public.set_updated_at();
+create trigger business_directory_updated_at before update on public.business_directory_listings
+for each row execute function public.set_updated_at();
+create trigger job_posts_updated_at before update on public.job_posts
+for each row execute function public.set_updated_at();
+create trigger job_applications_updated_at before update on public.job_applications
+for each row execute function public.set_updated_at();
+create trigger business_leads_updated_at before update on public.business_leads
+for each row execute function public.set_updated_at();
+
+commit;
