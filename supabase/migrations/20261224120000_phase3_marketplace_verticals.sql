@@ -273,8 +273,9 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_listing_type not in ('classified','business','job') then raise exception 'Unsupported listing type'; end if;
+  if p_listing_type is null or p_listing_type not in ('classified','business','job') then raise exception 'Unsupported listing type'; end if;
   if p_note is not null and length(trim(p_note))>500 then raise exception 'Moderation note too long'; end if;
+  if p_approve is null then raise exception 'Approval decision is required'; end if;
   if not p_approve and length(trim(coalesce(p_note,'')))<5 then
     raise exception 'A rejection reason of at least 5 characters is required';
   end if;
@@ -378,8 +379,8 @@ declare v_report_id uuid; v_owner_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true) then raise exception 'Active account required'; end if;
- if p_target_type not in ('service','classified','business','job') then raise exception 'Unsupported report target'; end if;
- if p_reason not in ('fraud','spam','prohibited','misleading','harassment','other') then raise exception 'Unsupported report reason'; end if;
+ if p_target_type is null or p_target_type not in ('service','classified','business','job') then raise exception 'Unsupported report target'; end if;
+ if p_reason is null or p_reason not in ('fraud','spam','prohibited','misleading','harassment','other') then raise exception 'Unsupported report reason'; end if;
  if p_details is not null and length(trim(p_details))>1000 then raise exception 'Report details must be 1000 characters or fewer'; end if;
  if p_target_type='service' then
   select seller_id into v_owner_id from public.products where id=p_target_id and delivery_type='service' and status='published';
@@ -404,7 +405,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare v_report public.marketplace_reports%rowtype; v_changed integer;
 begin
  if not public.is_admin() then raise exception 'Admin permission required'; end if;
- if p_resolution not in ('actioned','dismissed') then raise exception 'Unsupported report resolution'; end if;
+ if p_resolution is null or p_resolution not in ('actioned','dismissed') then raise exception 'Unsupported report resolution'; end if;
  if length(trim(coalesce(p_note,'')))<5 or length(trim(p_note))>500 then raise exception 'A resolution note of 5 to 500 characters is required'; end if;
  select * into v_report from public.marketplace_reports where id=p_report_id for update;
  if not found or v_report.status not in ('open','reviewing') then raise exception 'Open marketplace report not found'; end if;
@@ -495,7 +496,7 @@ declare v_id uuid; v_product uuid; v_order uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  if not exists(select 1 from public.profiles where id=auth.uid() and role='customer' and is_active=true) then raise exception 'Active customer account required'; end if;
- if p_rating not between 1 and 5 or length(trim(coalesce(p_review_text,''))) not between 10 and 2000 then raise exception 'A 1-5 rating and review of 10-2000 characters are required'; end if;
+ if p_rating is null or p_rating not between 1 and 5 or length(trim(coalesce(p_review_text,''))) not between 10 and 2000 then raise exception 'A 1-5 rating and review of 10-2000 characters are required'; end if;
  select oi.product_id,oi.order_id into v_product,v_order
  from public.order_items oi join public.orders o on o.id=oi.order_id
  join public.products p on p.id=oi.product_id
@@ -522,7 +523,8 @@ declare v_status text;
 begin
  if not public.is_admin() then raise exception 'Admin permission required'; end if;
  if p_note is not null and length(trim(p_note))>500 then raise exception 'Moderation note too long'; end if;
- if not p_approve and length(trim(coalesce(p_note,'')))<5 then raise exception 'A rejection reason of at least 5 characters is required'; end if;
+ if p_approve is null then raise exception 'Approval decision is required'; end if;
+  if not p_approve and length(trim(coalesce(p_note,'')))<5 then raise exception 'A rejection reason of at least 5 characters is required'; end if;
  select status into v_status from public.service_reviews where id=p_review_id for update;
  if not found or v_status<>'pending_review' then raise exception 'Pending service review not found'; end if;
  if p_approve and not exists(select 1 from public.service_reviews sr join public.products p on p.id=sr.product_id join public.profiles seller on seller.id=p.seller_id where sr.id=p_review_id and p.status='published' and seller.role='seller' and seller.is_active=true) then raise exception 'Only reviews for active published service listings can be published'; end if;
