@@ -349,7 +349,9 @@ begin
      or has_table_privilege('authenticated','public.business_lead_erasure_events','UPDATE')
      or has_table_privilege('authenticated','public.business_lead_erasure_events','DELETE')
      or has_table_privilege('service_role','public.business_lead_erasure_events','SELECT')
-     or has_table_privilege('service_role','public.business_lead_erasure_events','INSERT') then
+     or has_table_privilege('service_role','public.business_lead_erasure_events','INSERT')
+     or has_table_privilege('service_role','public.business_lead_erasure_events','UPDATE')
+     or has_table_privilege('service_role','public.business_lead_erasure_events','DELETE') then
     raise exception 'Client/service roles must not access the private append-only lead erasure audit';
   end if;
 end
