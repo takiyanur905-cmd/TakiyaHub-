@@ -169,6 +169,17 @@ do $review_privacy$
 begin
  if (select count(*) from public.service_reviews)<>0 then raise exception 'Unrelated customer can read pending service reviews'; end if;
  if has_table_privilege('authenticated','public.service_reviews','INSERT') or has_table_privilege('authenticated','public.service_reviews','UPDATE') then raise exception 'Service reviews must use guarded RPCs'; end if;
+ if exists(select 1 from public.get_my_reviewable_service_items('99200000-0000-0000-0000-000000000001')) then raise exception 'Unrelated customer can enumerate another customer reviewable service orders'; end if;
+ begin
+  perform public.submit_service_review('99200000-0000-0000-0000-000000000003',5,'Unpurchased review attempt should fail');
+  raise exception 'Unrelated customer review was unexpectedly accepted';
+ exception when others then if sqlerrm='Unrelated customer review was unexpectedly accepted' then raise; end if; end;
+ if has_function_privilege('anon','public.submit_service_review(uuid,integer,text)','EXECUTE')
+    or has_function_privilege('anon','public.review_service_rating(uuid,boolean,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.submit_service_review(uuid,integer,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.review_service_rating(uuid,boolean,text)','EXECUTE') then
+  raise exception 'Service review RPC execution ACL is not least-privilege';
+ end if;
 end $review_privacy$;
 reset role;
 set local role authenticated;
@@ -203,6 +214,12 @@ do $report_privacy$
 begin
  if (select count(*) from public.marketplace_reports)<>0 then raise exception 'Unrelated customer can read another reporter private report'; end if;
  if has_table_privilege('authenticated','public.marketplace_reports','INSERT') or has_table_privilege('authenticated','public.marketplace_reports','UPDATE') then raise exception 'Clients must submit and resolve reports only through guarded RPCs'; end if;
+ if has_function_privilege('anon','public.submit_marketplace_report(text,uuid,text,text)','EXECUTE')
+    or has_function_privilege('anon','public.review_marketplace_report(uuid,text,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.submit_marketplace_report(text,uuid,text,text)','EXECUTE')
+    or not has_function_privilege('authenticated','public.review_marketplace_report(uuid,text,text)','EXECUTE') then
+  raise exception 'Marketplace report RPC execution ACL is not least-privilege';
+ end if;
 end $report_privacy$;
 reset role;
 set local role authenticated;
