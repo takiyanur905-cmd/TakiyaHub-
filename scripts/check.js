@@ -66,7 +66,8 @@ const migrations = [
   'supabase/migrations/20261221230549_product_listing_live_object_guard.sql',
   'supabase/migrations/20261222203109_account_lifecycle_controls.sql',
   'supabase/migrations/20261222203112_client_table_privilege_hardening.sql',
-  'supabase/migrations/20261222203114_seller_product_client_write_grants.sql'
+  'supabase/migrations/20261222203114_seller_product_client_write_grants.sql',
+  'supabase/migrations/20261224140000_phase3_workflow_status_guards.sql'
 ];
 const sql = migrations.map(file => {
   if (!fs.existsSync(file)) {
@@ -395,7 +396,8 @@ const expectedMigrationFiles = new Set([
   '20261223115543_account_deletion_worker_atomic_lease.sql',
   '20261223130714_item_level_refund_delivery.sql',
   '20261224120000_phase3_marketplace_verticals.sql',
-  '20261224130000_phase3_foreign_key_indexes.sql'
+  '20261224130000_phase3_foreign_key_indexes.sql',
+  '20261224140000_phase3_workflow_status_guards.sql'
 ]);
 const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
 const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
