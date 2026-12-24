@@ -122,9 +122,21 @@ reset role;
 -- Customer can apply to a published job; application PII is not publicly readable.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
-insert into public.job_applications(job_id,applicant_id,cover_note,contact_email,consent_text)
-select id,'99100000-0000-0000-0000-000000000001','I have relevant experience and would like to apply.','customer@example.test','আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।'
+insert into public.job_applications(job_id,applicant_id,cover_note,contact_email,consent_text,consented_at,created_at)
+select id,'99100000-0000-0000-0000-000000000001','I have relevant experience and would like to apply.','customer@example.test','আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।',
+ '2000-01-01'::timestamptz,'2000-01-01'::timestamptz
 from public.job_posts where title='Junior Graphic Designer';
+do $application_consent_stamp$
+begin
+ if not exists(select 1 from public.job_applications
+   where applicant_id=auth.uid()
+    and consented_at>statement_timestamp()-interval '1 minute'
+    and consented_at<=statement_timestamp()
+    and created_at>statement_timestamp()-interval '1 minute'
+    and created_at<=statement_timestamp()) then
+  raise exception 'Job application consent and creation timestamps were not server-generated';
+ end if;
+end $application_consent_stamp$;
 do $private_data$
 begin
  if has_table_privilege('anon','public.job_applications','SELECT')
