@@ -41,11 +41,11 @@ declare
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
     to_regprocedure('public.process_account_lifecycle_request()'),
-    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
     to_regprocedure('public.phase3_anonymize_deleted_profile_content()'),
     to_regprocedure('public.phase3_record_business_lead_erasure_event()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
@@ -135,11 +135,11 @@ declare
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
     to_regprocedure('public.process_account_lifecycle_request()'),
-    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
     to_regprocedure('public.phase3_anonymize_deleted_profile_content()'),
     to_regprocedure('public.phase3_record_business_lead_erasure_event()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
