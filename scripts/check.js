@@ -429,7 +429,7 @@ if (/^\\s*(insert\\s+into|update\\s+[a-z_][a-z0-9_.]*\\s+set|delete\\s+from|trun
 }
 console.log('Live wallet catalog gate is present and contains no direct database mutation statements.');
 
-const routePages = ['home','market','seller','account','help','admin'];
+const routePages = ['home','market','services','classifieds','directory','jobs','leads','seller','account','help','admin'];
 for (const route of routePages) {
   if (!html.includes('data-route-page="'+route+'"')) {
     console.error('Missing route page:', route);
