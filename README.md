@@ -30,7 +30,15 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Admin workspace for seller evidence review, product moderation, order status/audit, account lifecycle, payout review, and guarded refund controls.
 - Public Help Centre explains customer checkout, seller approval, refund review, payout boundaries, and disabled digital-file transfer.
 
-## Phase 3 Marketplace expansion (draft; not released)\n\n- Services reuse the existing moderated `products` workflow (`delivery_type='service'`).\n- Additive draft migration `20261224120000_phase3_marketplace_verticals.sql` introduces moderated Classifieds, Business Directory and Jobs, private job applications, and consent-recorded Business Leads.\n- The new UI routes cover Services, Classifieds, Business Directory, Jobs and Lead Generation. Admin approval is required before public publication.\n- Lead submission requires an authenticated user and stores the exact consent text and timestamp. Lead and applicant contact data are not publicly readable; clients can update only workflow status, not identity/contact fields.\n- The migration and UI remain draft until disposable PostgreSQL CI and browser smoke tests pass. Do not apply to the canonical Live database from this PR. No payments, commissions, or payouts are activated for these verticals.\n\n## Approved accounting and refund boundaries
+## Phase 3 Marketplace expansion (draft; not released)
+
+- Services reuse the existing moderated `products` workflow (`delivery_type='service'`).
+- Additive draft migration `20261224120000_phase3_marketplace_verticals.sql` introduces moderated Classifieds, Business Directory and Jobs, private job applications, and consent-recorded Business Leads.
+- The new UI routes cover Services, Classifieds, Business Directory, Jobs and Lead Generation. Admin approval is required before public publication.
+- Lead submission requires an authenticated user and stores the exact consent text and timestamp. Lead and applicant contact data are not publicly readable; clients can update only workflow status, not identity/contact fields.
+- The migration and UI remain draft until disposable PostgreSQL CI and browser smoke tests pass. Do not apply to the canonical Live database from this PR. No payments, commissions, or payouts are activated for these verticals.
+
+## Approved accounting and refund boundaries
 
 - Initial Marketplace commission is 0%; Seller NET is a seller payable, not Marketplace income.
 - Multi-seller Seller NET is allocated proportionally to gross line sales, with leftover minor units distributed deterministically using Largest Remainder.
