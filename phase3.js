@@ -85,6 +85,21 @@ async function loadEmployerApplications(){
  const titles=Object.fromEntries((jobs||[]).map(x=>[x.id,x.title]));
  el.innerHTML=data?.length?data.map(x=>'<article class="tile stack"><b>'+esc(titles[x.job_id]||'চাকরি')+' · '+esc(x.contact_email)+'</b><p>'+esc(x.cover_note)+'</p><span class="small">'+esc(x.status)+' · সম্মতি: '+esc(x.consented_at)+'</span><div class="row"><button class="btn" data-job-app-status="'+esc(x.id)+'" data-status="reviewing">পর্যালোচনায়</button><button class="btn" data-job-app-status="'+esc(x.id)+'" data-status="shortlisted">Shortlist</button><button class="btn" data-job-app-status="'+esc(x.id)+'" data-status="rejected">প্রত্যাখ্যান</button></div></article>').join(''):'এখনো কোনো চাকরির আবেদন নেই।';
 }
+
+async function loadApplicantApplications(){
+ const el=$('myJobApplications');if(!el)return;
+ if(!active()||currentProfile.role!=='customer'){el.textContent='নিজের আবেদন দেখতে Customer অ্যাকাউন্টে লগইন করুন।';return;}
+ const {data,error}=await db.from('job_applications').select('id,job_id,status,created_at').eq('applicant_id',currentUser.id).order('created_at',{ascending:false}).limit(100);
+ if(error){el.textContent='আপনার আবেদন লোড হয়নি: '+error.message;return;}
+ const labels={submitted:'জমা হয়েছে',reviewing:'পর্যালোচনায়',shortlisted:'Shortlist',rejected:'প্রত্যাখ্যাত',withdrawn:'প্রত্যাহার করা হয়েছে'};
+ el.innerHTML=data?.length?data.map(x=>'<article class="tile stack"><b>আবেদন: '+esc(x.id.slice(0,8))+'</b><span class="small">Job ID: '+esc(x.job_id)+' · '+esc(labels[x.status]||x.status)+' · '+esc(x.created_at)+'</span>'+(['submitted','reviewing','shortlisted'].includes(x.status)?'<button class="btn" type="button" data-own-app-withdraw="'+esc(x.id)+'">আমার আবেদন প্রত্যাহার করুন</button>':'')+'</article>').join(''):'আপনি এখনো কোনো চাকরিতে আবেদন করেননি।';
+}
+async function withdrawOwnApplication(button){
+ if(!active()||currentProfile.role!=='customer')return;
+ const {error}=await db.from('job_applications').update({status:'withdrawn'}).eq('id',button.dataset.ownAppWithdraw).eq('applicant_id',currentUser.id);
+ say('phase3Status',error?'আবেদন প্রত্যাহার হয়নি: '+error.message:'আপনার আবেদন প্রত্যাহার করা হয়েছে।');
+ if(!error)await loadApplicantApplications();
+}
 async function loadModeration(){
  const panel=$('phase3AdminQueue'),el=$('phase3ModerationQueue');if(!panel||!el)return;
  panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
@@ -148,7 +163,7 @@ async function resolveMarketplaceReport(button){
  say('phase3Status',error?'রিপোর্টের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'রিপোর্টের সিদ্ধান্ত ও audit সংরক্ষিত হয়েছে。');if(!error)await loadReportQueue();
 }
 
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications(),loadApplicantApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -206,6 +221,7 @@ document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
+ const withdraw=event.target.closest('[data-own-app-withdraw]');if(withdraw){withdrawOwnApplication(withdraw);return;}
  const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
 });
 $('classifiedSubmit')?.addEventListener('click',submitClassified);
