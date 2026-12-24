@@ -460,7 +460,11 @@ as $$
   and p.id=p_product_id and p.delivery_type='service' and p.status='published'
   and exists(select 1 from public.payment_records pr where pr.order_id=o.id and pr.status in ('verified','partially_refunded'))
   and exists(select 1 from public.service_delivery_events de where de.order_item_id=oi.id and de.event_type='completed')
-  and not exists(select 1 from public.refund_requests rr where rr.order_id=o.id and rr.status in ('requested','approved','completed'))
+  and not exists(
+    select 1 from public.refund_request_items rri
+    join public.refund_requests rr on rr.id=rri.refund_request_id
+    where rri.order_item_id=oi.id and rr.status in ('requested','approved','completed')
+   )
   and not exists(select 1 from public.service_reviews sr where sr.order_item_id=oi.id)
  order by oi.created_at desc;
 $$;
@@ -481,7 +485,11 @@ begin
   and p.delivery_type='service' and p.status='published'
   and exists(select 1 from public.payment_records pr where pr.order_id=o.id and pr.status in ('verified','partially_refunded'))
   and exists(select 1 from public.service_delivery_events de where de.order_item_id=oi.id and de.event_type='completed')
-  and not exists(select 1 from public.refund_requests rr where rr.order_id=o.id and rr.status in ('requested','approved','completed'));
+  and not exists(
+    select 1 from public.refund_request_items rri
+    join public.refund_requests rr on rr.id=rri.refund_request_id
+    where rri.order_item_id=oi.id and rr.status in ('requested','approved','completed')
+   );
  if v_product is null then raise exception 'Only completed, delivered, payment-verified services without an open or completed refund are reviewable'; end if;
  insert into public.service_reviews(product_id,order_item_id,reviewer_id,rating,review_text)
  values(v_product,p_order_item_id,auth.uid(),p_rating,trim(p_review_text)) returning id into v_id;
