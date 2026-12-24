@@ -2,7 +2,7 @@
 
 Status: **Draft evidence pack — not an independent approval or release authorization.**
 
-Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), PR #103 (workflow status guards), and PR #104 (submitter history and Admin-reviewed lead erasure). All SQL runtime evidence must come from disposable PostgreSQL. No canonical/hosted database changes are permitted as part of this review.
+Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), PR #103 (workflow status guards), PR #104 (submitter history and Admin-reviewed lead erasure), and PR #105 (append-only erasure audit). All SQL runtime evidence must come from disposable PostgreSQL. No canonical/hosted database changes are permitted as part of this review.
 
 ## Evidence index
 
@@ -17,6 +17,7 @@ Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), PR #103 (
 | Workflow regression coverage | `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Employer cannot withdraw an applicant's application or forge lead erasure; lead submitter cannot mark a lead contacted/qualified; owner cannot forge submitter erasure | Disposable runtime evidence; independent reviewer should inspect fixture identities and RLS assumptions |
 | Job/business association guard | `supabase/migrations/20261224180000_phase3_job_business_ownership_guard.sql` and `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Employer cannot attach a draft job to another seller's published business listing; own published business association remains allowed | Verified in Run #2852 on application-code SHA `7330139269e865045f0a8ec3d5121573fcae467a`; independent review remains pending |
 | Admin lead erasure completion | `supabase/migrations/20261224190000_phase3_admin_lead_erasure_completion.sql` and `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Admin-only locked completion RPC redacts lead name/email/phone/message and submitter linkage; preserves non-identifying consent timestamp; repeat completion fails closed | Verified in PR #104 Run #2870, all 9 jobs passed; independent review remains pending |
+| Append-only lead erasure audit | `supabase/migrations/20261224200000_phase3_business_lead_erasure_audit.sql` and Phase 3 runtime tests | Records the submitter's erasure request and Admin completion actor/time without copying contact PII; audit table is RLS-enabled and inaccessible to browser/service roles | New PR #105; disposable CI pending |
 | Pending erasure PII lockout | Migration `20261224190000_phase3_admin_lead_erasure_completion.sql` and Phase 3 runtime tests | Immediately after a submitter requests erasure, the business owner can no longer read or update that lead; only submitter and Admin can see the pending request | Verified in PR #104 Run #2870, all 9 jobs passed; independent review remains pending |
 | Hosted Storage/Auth harness safety | PR #97: `.github/workflows/hosted-storage-runtime.yml`, `scripts/hosted-storage-runtime.mjs`, `scripts/check-storage-contract.js` | Manual-only workflow, protected GitHub Environment, exact HTTPS project-origin allowlist, known protected refs rejected, fixture IDs/objects tracked before writes, cleanup failures fail CI | All 9 CI jobs passed on latest guarded head `043ad0b031f6b976360794d6a98a287ed0ab118d` — [Run #2877](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51539650391); hosted staging test itself not run |\n| PR #104 complete Phase 3 privacy flow | `phase3.js`, `index.html`, `20261224190000_phase3_admin_lead_erasure_completion.sql`, runtime tests and browser smoke | Submitter history/request UI, immediate owner PII lockout, Admin review queue and confirmed redaction completion | All 9 CI jobs passed on head `a94991348ad7cfee9bd8be20871be909e11835d8` — [Run #2870](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51538625002); hosted Auth remains unverified |
 | PR #101 CI | [Run #2786](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51527956157) | Required CI passed for head `76d2958a03b40a256a078c808d240599c349912c` | PR remains Draft and unmerged |
@@ -41,7 +42,8 @@ An independent reviewer who did not implement these changes should record review
 - [ ] Confirm report submission rejects self-reporting and unavailable targets; moderation decisions are audited and cannot be replayed on already-resolved reports.
 - [ ] Confirm service reviews require the authenticated customer, completed order, verified payment, completed delivery, and no applicable refund; verify duplicate review prevention.
 - [ ] Confirm profile deletion invokes the anonymization trigger and removes/unlinks personal data from reports, reviews, leads, applications and owned listings without exposing the internal scrub function to client roles.
-- [ ] Confirm submitter-requested lead erasure immediately blocks business-owner PII reads, and Admin-only completion redacts all lead contact fields and unlinks the submitter while preserving only non-identifying consent/audit metadata.
+- [ ] Confirm submitter-requested lead erasure immediately blocks business-owner PII reads, and Admin-only completion redacts all lead contact fields and unlinks the submitter.
+- [ ] Confirm the append-only erasure audit records request and completion actors/timestamps without copying lead PII, and is inaccessible to anon, authenticated and service_role.
 - [ ] Independently inspect all three FK indexes and assess whether representative query plans need additional indexes.
 - [ ] Review frontend DOM rendering, output escaping, URL handling, form validation, and error paths for all Phase 3 pages.
 - [ ] Confirm no payment, commission, refund execution, digital delivery, or payout capability was enabled by the Phase 3 changes.
@@ -87,7 +89,7 @@ Independent decision: **Pending**
 
 Until every applicable gate above is complete and the project owner gives separate explicit approval:
 
-- Keep PRs #101, #102, #103 and #104 Draft; do not merge or deploy.
+- Keep PRs #101, #102, #103, #104 and #105 Draft; do not merge or deploy.
 - Do not apply these migrations to any hosted or canonical database.
 - Keep Refund Completion, Digital Delivery, payment execution, refunds and payouts disabled.
 - Do not interpret green disposable CI as production readiness or independent security sign-off.
