@@ -163,11 +163,25 @@ begin
     or has_table_privilege('anon','public.business_leads','SELECT') then
    raise exception 'Anonymous role can read private application or lead data';
  end if;
- if has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE') then
-   raise exception 'Business owner must not be able to rewrite lead contact details';
+ if has_column_privilege('authenticated','public.business_leads','business_listing_id','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','submitter_id','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','contact_name','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','contact_phone','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','message','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','consent_text','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','consented_at','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','created_at','UPDATE') then
+   raise exception 'Business owner must not be able to rewrite lead identity, contact, consent or creation evidence';
  end if;
- if has_column_privilege('authenticated','public.job_applications','applicant_id','UPDATE') then
-   raise exception 'Employer must not be able to rewrite job applicant identity';
+ if has_column_privilege('authenticated','public.job_applications','job_id','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','applicant_id','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','cover_note','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','contact_email','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','consent_text','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','consented_at','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','created_at','UPDATE') then
+   raise exception 'Employer must not be able to rewrite job application identity, contact, consent or creation evidence';
  end if;
 end $private_data$;
 reset role;
@@ -215,6 +229,22 @@ begin
    raise exception 'Unrelated customer can read another customer job application';
  end if;
 end $isolation$;
+reset role;
+
+-- A different seller must not inherit another employer's applications or another business's leads.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000005',true);
+do $unrelated_seller_isolation$
+begin
+ if (select count(*) from public.business_leads)<>0 then
+   raise exception 'Unrelated seller can read another business private leads';
+ end if;
+ if (select count(*) from public.job_applications)<>0 then
+   raise exception 'Unrelated seller can read another employer private applications';
+ end if;
+end
+$unrelated_seller_isolation$;
 reset role;
 
 
