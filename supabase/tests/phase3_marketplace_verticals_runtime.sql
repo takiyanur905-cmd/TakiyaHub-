@@ -18,8 +18,8 @@ alter table public.profiles enable trigger guard_profile_update_takiyahub;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
-insert into public.classified_listings(owner_id,title,description,category,district,price_minor)
-values('99100000-0000-0000-0000-000000000001','Used study desk','A clean used study desk in good condition.','furniture','Cumilla',250000) returning id;
+insert into public.classified_listings(owner_id,title,description,category,district,price_minor,status)
+values('99100000-0000-0000-0000-000000000001','Used study desk','A clean used study desk in good condition.','furniture','Cumilla',250000,'pending_review');
 do $classified_acl$
 begin
  if (select count(*) from public.classified_listings where status='draft')<>1 then
