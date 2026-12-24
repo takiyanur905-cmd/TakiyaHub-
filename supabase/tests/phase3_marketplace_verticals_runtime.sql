@@ -66,6 +66,8 @@ insert into public.classified_listings(owner_id,title,description,category,distr
 values('99100000-0000-0000-0000-000000000005','Seller test listing','A seller-owned listing used to test account erasure handling.','goods','Dhaka','pending_review');
 insert into public.business_directory_listings(owner_id,business_name,category,description,district,status)
 values('99100000-0000-0000-0000-000000000005','Erasure Test Studio','design','A business listing used to test account erasure handling.','Dhaka','pending_review');
+insert into public.business_directory_listings(owner_id,business_name,category,description,district,status)
+values('99100000-0000-0000-0000-000000000005','Other Seller Business','design','A separately owned published business used for job association isolation tests.','Dhaka','pending_review');
 insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
 values('99100000-0000-0000-0000-000000000005','Erasure Test Job','A job listing used to test account erasure handling safely.','full_time','onsite','Dhaka','pending_review');
 reset role;
@@ -77,15 +79,18 @@ insert into public.business_directory_listings(owner_id,business_name,category,d
 values('99100000-0000-0000-0000-000000000002','Demo Design Studio','design','A design studio offering branding and web design services.','Dhaka','01700000000','pending_review');
 insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
 values('99100000-0000-0000-0000-000000000002','Junior Graphic Designer','Create brand assets and digital designs for customer projects.','full_time','onsite','Dhaka','pending_review');
+insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
+values('99100000-0000-0000-0000-000000000002','Draft Ownership Test Job','A draft job used to test business listing ownership constraints.','full_time','onsite','Dhaka','draft');
 reset role;
 
 -- Only Admin may publish submitted directory and job listings.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
 do $admin_review$
-declare v_business uuid; v_job uuid; v_classified uuid;
+declare v_business uuid; v_other_business uuid; v_job uuid; v_classified uuid;
 begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ select id into v_other_business from public.business_directory_listings where business_name='Other Seller Business';
  select id into v_job from public.job_posts where title='Junior Graphic Designer';
  select id into v_classified from public.classified_listings where title='Used study desk';
  if has_function_privilege('anon','public.review_phase3_listing(text,uuid,boolean,text)','EXECUTE')
@@ -105,10 +110,14 @@ begin
   raise exception 'NULL approval decision unexpectedly accepted';
  exception when others then if sqlerrm='NULL approval decision unexpectedly accepted' then raise; end if; end;
  perform public.review_phase3_listing('business',v_business,true,null);
+ perform public.review_phase3_listing('business',v_other_business,true,null);
  perform public.review_phase3_listing('job',v_job,true,null);
  perform public.review_phase3_listing('classified',v_classified,true,null);
  if not exists(select 1 from public.business_directory_listings where id=v_business and status='published' and verified_at is not null) then
    raise exception 'Business directory approval did not publish and verify listing';
+ end if;
+ if not exists(select 1 from public.business_directory_listings where id=v_other_business and status='published') then
+   raise exception 'Other seller business fixture was not published';
  end if;
  if not exists(select 1 from public.job_posts where id=v_job and status='published') then
    raise exception 'Job approval did not publish listing';
@@ -117,6 +126,33 @@ begin
    raise exception 'Classified approval did not publish listing';
  end if;
 end $admin_review$;
+reset role;
+
+-- Employers may associate a job only with their own published business listing.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $job_business_ownership_guard$
+declare v_job uuid; v_own_business uuid; v_other_business uuid;
+begin
+ select id into v_job from public.job_posts where title='Draft Ownership Test Job';
+ select id into v_own_business from public.business_directory_listings where business_name='Demo Design Studio';
+ select id into v_other_business from public.business_directory_listings where business_name='Other Seller Business';
+
+ begin
+   update public.job_posts set business_listing_id=v_other_business where id=v_job;
+   if found then raise exception 'Employer attached a job to another seller business listing'; end if;
+ exception when insufficient_privilege then null;
+ end;
+
+ if not exists(select 1 from public.job_posts where id=v_job and business_listing_id is null) then
+   raise exception 'Rejected cross-owner association changed the job business listing';
+ end if;
+
+ update public.job_posts set business_listing_id=v_own_business where id=v_job;
+ if not found then raise exception 'Employer could not associate a job with their own published business listing'; end if;
+end
+$job_business_ownership_guard$;
 reset role;
 
 -- Authenticated lead form must retain explicit consent and expose lead PII only to involved parties.
@@ -163,13 +199,153 @@ begin
     or has_table_privilege('anon','public.business_leads','SELECT') then
    raise exception 'Anonymous role can read private application or lead data';
  end if;
- if has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE') then
-   raise exception 'Business owner must not be able to rewrite lead contact details';
+ if has_column_privilege('authenticated','public.business_leads','business_listing_id','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','submitter_id','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','contact_name','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','contact_phone','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','message','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','consent_text','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','consented_at','UPDATE')
+    or has_column_privilege('authenticated','public.business_leads','created_at','UPDATE') then
+   raise exception 'Business owner must not be able to rewrite lead identity, contact, consent or creation evidence';
  end if;
- if has_column_privilege('authenticated','public.job_applications','applicant_id','UPDATE') then
-   raise exception 'Employer must not be able to rewrite job applicant identity';
+ if has_column_privilege('authenticated','public.job_applications','job_id','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','applicant_id','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','cover_note','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','contact_email','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','consent_text','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','consented_at','UPDATE')
+    or has_column_privilege('authenticated','public.job_applications','created_at','UPDATE') then
+   raise exception 'Employer must not be able to rewrite job application identity, contact, consent or creation evidence';
  end if;
 end $private_data$;
+reset role;
+
+-- Employer/business-owner status writes must not impersonate applicants or submitters.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $workflow_status_guards$
+declare v_message text;
+begin
+  begin
+    update public.job_applications set status='withdrawn'
+    where applicant_id='99100000-0000-0000-0000-000000000001';
+    if found then raise exception 'Employer unexpectedly marked an application withdrawn'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Employers may only set reviewing, shortlisted, or rejected application states' then
+      raise exception 'Application status guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+
+  update public.job_applications set status='reviewing'
+  where applicant_id='99100000-0000-0000-0000-000000000001';
+  if not found then raise exception 'Employer could not set a permitted application status'; end if;
+
+  begin
+    update public.business_leads set status='erasure_requested'
+    where business_listing_id=(select id from public.business_directory_listings where business_name='Demo Design Studio');
+    if found then raise exception 'Business owner unexpectedly set a submitter-only erasure state'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Business owners may not set submitter-only lead states' then
+      raise exception 'Business-owner lead status guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+
+  update public.business_leads set status='contacted'
+  where business_listing_id=(select id from public.business_directory_listings where business_name='Demo Design Studio');
+  if not found then raise exception 'Business owner could not set a permitted lead status'; end if;
+end
+$workflow_status_guards$;
+reset role;
+
+-- Applicants may withdraw their own applications but cannot set employer workflow states.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $applicant_withdrawal_guard$
+declare v_message text;
+begin
+  update public.job_applications set status='withdrawn'
+  where applicant_id=auth.uid();
+  if not found then raise exception 'Applicant could not withdraw their own application'; end if;
+
+  begin
+    update public.job_applications set status='withdrawn'
+    where applicant_id=auth.uid();
+    if found then raise exception 'Applicant unexpectedly re-applied a withdrawal transition'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Applicants may only withdraw their own applications' then
+      raise exception 'Repeated applicant withdrawal guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+
+  begin
+    update public.job_applications set status='reviewing'
+    where applicant_id=auth.uid();
+    if found then raise exception 'Applicant unexpectedly set an employer-only application state'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Applicants may only withdraw their own applications' then
+      raise exception 'Applicant status guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+end
+$applicant_withdrawal_guard$;
+reset role;
+
+-- The lead submitter may request erasure but cannot impersonate the business owner.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $lead_submitter_status_guard$
+declare v_message text;
+begin
+  if (select count(*) from public.business_leads where contact_email='customer@example.test')<>1 then
+    raise exception 'Lead submitter cannot read the synthetic lead used for the erasure request';
+  end if;
+
+  begin
+    update public.business_leads set status='contacted'
+    where contact_email='customer@example.test';
+    if found then raise exception 'Lead submitter unexpectedly marked their lead contacted'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Lead submitters may only request erasure of their own lead' then
+      raise exception 'Lead submitter status guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+
+  update public.business_leads set status='erasure_requested'
+  where contact_email='customer@example.test';
+  if not found then raise exception 'Lead submitter could not request erasure of their own lead'; end if;
+end
+$lead_submitter_status_guard$;
+reset role;
+
+-- A business owner cannot forge a submitter's erasure request.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $business_owner_erasure_guard$
+declare v_message text;
+begin
+  begin
+    update public.business_leads set status='erasure_requested'
+    where contact_email='customer@example.test';
+    if found then raise exception 'Business owner unexpectedly forged a lead erasure request'; end if;
+  exception when insufficient_privilege then
+    get stacked diagnostics v_message=message_text;
+    if v_message<>'Business owners may not set submitter-only lead states' then
+      raise exception 'Business-owner erasure guard failed for an unexpected reason: %',v_message;
+    end if;
+  end;
+end
+$business_owner_erasure_guard$;
 reset role;
 
 -- A different authenticated user cannot see another user's lead or job application.
@@ -184,6 +360,22 @@ begin
    raise exception 'Unrelated customer can read another customer job application';
  end if;
 end $isolation$;
+reset role;
+
+-- A different seller must not inherit another employer's applications or another business's leads.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000005',true);
+do $unrelated_seller_isolation$
+begin
+ if (select count(*) from public.business_leads)<>0 then
+   raise exception 'Unrelated seller can read another business private leads';
+ end if;
+ if (select count(*) from public.job_applications)<>0 then
+   raise exception 'Unrelated seller can read another employer private applications';
+ end if;
+end
+$unrelated_seller_isolation$;
 reset role;
 
 
@@ -303,8 +495,9 @@ begin
   raise exception 'Changing display name must not trigger account erasure';
  end if;
 end $no_false_erasure$;
-select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000006');
-select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000005');
+-- Exercise the actual BEFORE DELETE trigger rather than calling the internal scrub helper directly.
+delete from public.profiles where id='99100000-0000-0000-0000-000000000006';
+delete from public.profiles where id='99100000-0000-0000-0000-000000000005';
 do $report_erasure_check$
 begin
  if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
@@ -327,11 +520,43 @@ select set_config('request.jwt.claim.role','anon',true);
 do $public_catalog$
 begin
  if has_table_privilege('anon','public.service_reviews','INSERT') or has_table_privilege('anon','public.service_reviews','UPDATE') then raise exception 'Anonymous users must not write service reviews'; end if;
+ if not has_column_privilege('anon','public.service_reviews','product_id','SELECT')
+    or not has_column_privilege('anon','public.service_reviews','rating','SELECT')
+    or not has_column_privilege('anon','public.service_reviews','status','SELECT') then
+   raise exception 'Anonymous visitors are missing public-safe service review fields';
+ end if;
+ if has_column_privilege('anon','public.service_reviews','reviewer_id','SELECT')
+    or has_column_privilege('anon','public.service_reviews','reviewed_by','SELECT')
+    or has_column_privilege('anon','public.service_reviews','moderation_note','SELECT')
+    or has_column_privilege('anon','public.service_reviews','id','SELECT') then
+   raise exception 'Anonymous visitors can read private service review identity or moderation fields';
+ end if;
  if (select count(*) from public.service_reviews where status='published')<>1 then raise exception 'Anonymous visitors cannot read published service reviews'; end if;
  if (select count(*) from public.classified_listings where status='published')<>1
     or (select count(*) from public.business_directory_listings where status='published')<>1
     or (select count(*) from public.job_posts where status='published')<>1 then
    raise exception 'Approved public listings are not visible to anonymous catalog visitors';
+ end if;
+ if has_table_privilege('anon','public.classified_listings','SELECT')
+    or has_table_privilege('anon','public.business_directory_listings','SELECT')
+    or has_table_privilege('anon','public.job_posts','SELECT') then
+   raise exception 'Anonymous visitors still have table-wide SELECT on public listing tables';
+ end if;
+ if not has_column_privilege('anon','public.classified_listings','title','SELECT')
+    or not has_column_privilege('anon','public.classified_listings','description','SELECT')
+    or not has_column_privilege('anon','public.business_directory_listings','business_name','SELECT')
+    or not has_column_privilege('anon','public.business_directory_listings','public_phone','SELECT')
+    or not has_column_privilege('anon','public.job_posts','title','SELECT')
+    or not has_column_privilege('anon','public.job_posts','description','SELECT') then
+   raise exception 'Anonymous visitors are missing approved public listing display fields';
+ end if;
+ if has_column_privilege('anon','public.classified_listings','owner_id','SELECT')
+    or has_column_privilege('anon','public.classified_listings','moderation_note','SELECT')
+    or has_column_privilege('anon','public.business_directory_listings','owner_id','SELECT')
+    or has_column_privilege('anon','public.business_directory_listings','moderation_note','SELECT')
+    or has_column_privilege('anon','public.job_posts','employer_id','SELECT')
+    or has_column_privilege('anon','public.job_posts','moderation_note','SELECT') then
+   raise exception 'Anonymous visitors can read owner identities or internal moderation notes';
  end if;
  if has_table_privilege('anon','public.classified_listings','INSERT')
     or has_table_privilege('anon','public.job_posts','INSERT')

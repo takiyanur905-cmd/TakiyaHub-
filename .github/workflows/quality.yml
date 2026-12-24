@@ -1,9 +1,9 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24, hardening/phase3-foreign-key-indexes-2026-12-24]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24, hardening/phase3-foreign-key-indexes-2026-12-24, hardening/phase3-workflow-status-guards-2026-12-24]
   pull_request:
-    branches: [main, fix/connect-canonical-takiyahub-supabase]
+    branches: [main, fix/connect-canonical-takiyahub-supabase, hardening/phase3-foreign-key-indexes-2026-12-24]
   workflow_dispatch:
 jobs:
   static-checks:
@@ -425,6 +425,26 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224120000_phase3_marketplace_verticals.sql
+      - name: Apply Phase 3 workflow status guards to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224140000_phase3_workflow_status_guards.sql
+      - name: Apply Phase 3 public review column privileges to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224150000_phase3_public_review_column_privileges.sql
+      - name: Apply Phase 3 public listing column privileges to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224160000_phase3_public_listing_column_privileges.sql
+      - name: Apply Phase 3 applicant withdrawal guard to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224170000_phase3_applicant_withdrawal.sql
+      - name: Apply Phase 3 job business ownership guard to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224180000_phase3_job_business_ownership_guard.sql
       - name: Run Phase 3 marketplace moderation, lead consent, job application and privacy tests
         env:
           PGPASSWORD: postgres
