@@ -115,8 +115,7 @@ alter table public.business_leads enable row level security;
 drop policy if exists classified_public_owner_admin_read on public.classified_listings;
 create policy classified_public_owner_admin_read on public.classified_listings
 for select to anon,authenticated using (
-  (status='published' and exists(select 1 from public.profiles p where p.id=owner_id and p.is_active=true))
-  or owner_id=(select auth.uid()) or public.is_admin()
+  status='published' or owner_id=(select auth.uid()) or public.is_admin()
 );
 drop policy if exists classified_owner_insert on public.classified_listings;
 create policy classified_owner_insert on public.classified_listings
@@ -135,8 +134,7 @@ for update to authenticated using (
 drop policy if exists business_directory_public_owner_admin_read on public.business_directory_listings;
 create policy business_directory_public_owner_admin_read on public.business_directory_listings
 for select to anon,authenticated using (
-  (status='published' and exists(select 1 from public.profiles p where p.id=owner_id and p.role='seller' and p.is_active=true))
-  or owner_id=(select auth.uid()) or public.is_admin()
+  status='published' or owner_id=(select auth.uid()) or public.is_admin()
 );
 drop policy if exists business_directory_owner_insert on public.business_directory_listings;
 create policy business_directory_owner_insert on public.business_directory_listings
@@ -155,8 +153,7 @@ for update to authenticated using (
 drop policy if exists job_posts_public_owner_admin_read on public.job_posts;
 create policy job_posts_public_owner_admin_read on public.job_posts
 for select to anon,authenticated using (
-  (status='published' and (application_deadline is null or application_deadline>=current_date)
-   and exists(select 1 from public.profiles p where p.id=employer_id and p.role='seller' and p.is_active=true))
+  (status='published' and (application_deadline is null or application_deadline>=current_date))
   or employer_id=(select auth.uid()) or public.is_admin()
 );
 drop policy if exists job_posts_employer_insert on public.job_posts;
@@ -272,12 +269,16 @@ begin
     raise exception 'A rejection reason of at least 5 characters is required';
   end if;
   if p_listing_type='classified' then
+    if p_approve and not exists(select 1 from public.classified_listings l join public.profiles owner on owner.id=l.owner_id
+      where l.id=p_listing_id and owner.is_active=true) then raise exception 'Only an active account can publish a classified listing'; end if;
     update public.classified_listings set
       status=case when p_approve then 'published' else 'rejected' end,
       moderation_note=case when p_approve then null else trim(p_note) end,
       published_at=case when p_approve then now() else null end,updated_at=now()
     where id=p_listing_id and status='pending_review';
   elsif p_listing_type='business' then
+    if p_approve and not exists(select 1 from public.business_directory_listings b join public.profiles owner on owner.id=b.owner_id
+      where b.id=p_listing_id and owner.role='seller' and owner.is_active=true) then raise exception 'Only an active approved seller can publish a business listing'; end if;
     update public.business_directory_listings set
       status=case when p_approve then 'published' else 'rejected' end,
       moderation_note=case when p_approve then null else trim(p_note) end,
@@ -285,6 +286,8 @@ begin
       published_at=case when p_approve then now() else null end,updated_at=now()
     where id=p_listing_id and status='pending_review';
   else
+    if p_approve and not exists(select 1 from public.job_posts j join public.profiles employer on employer.id=j.employer_id
+      where j.id=p_listing_id and employer.role='seller' and employer.is_active=true) then raise exception 'Only an active approved seller can publish a job'; end if;
     update public.job_posts set
       status=case when p_approve then 'published' else 'rejected' end,
       moderation_note=case when p_approve then null else trim(p_note) end,
