@@ -63,7 +63,7 @@ begin
   if array_position(expected_signatures,null) is not null
      or array_position(expected_backend_signatures,null) is not null
      or array_position(trusted_service_signatures,null) is not null then
-    raise exception 'SECURITY DEFINER signature allowlist contains an unresolved function';
+    raise exception 'SECURITY DEFINER signature allowlist unresolved: rpc index %, backend index %, trusted-service index %', array_position(expected_signatures,null), array_position(expected_backend_signatures,null), array_position(trusted_service_signatures,null);
   end if;
 
   if actual_count <> cardinality(expected_signatures) then
