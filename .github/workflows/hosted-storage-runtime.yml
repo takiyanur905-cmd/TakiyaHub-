@@ -32,7 +32,7 @@ jobs:
             const url = new URL(process.env.SUPABASE_URL);
             const ref = process.env.STAGING_SUPABASE_PROJECT_REF;
             if (!/^[a-z0-9]{20}$/.test(ref)) throw new Error("Staging project ref must be a 20-character Supabase project ref");
-            if (url.protocol !== "https:" || url.hostname !== ref + ".supabase.co" || url.pathname !== "/" || url.search || url.hash) throw new Error("STAGING_SUPABASE_URL must exactly match the allowlisted HTTPS project ref");
+            if (url.protocol !== "https:" || url.origin !== "https://" + ref + ".supabase.co" || url.pathname !== "/" || url.search || url.hash) throw new Error("STAGING_SUPABASE_URL must exactly match the allowlisted HTTPS project ref");
             if (["sgtxegownblxckdxlmbs","kqmntqjskwcoxkhcssat"].includes(ref)) throw new Error("A protected non-staging project ref is forbidden");
           '
       - name: Exercise real Auth JWTs and private Storage API
