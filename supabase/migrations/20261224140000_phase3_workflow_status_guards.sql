@@ -16,10 +16,16 @@ begin
         using message = 'Employers may only set reviewing, shortlisted, or rejected application states';
     end if;
 
-    if tg_table_name = 'business_leads'
-       and new.status not in ('contacted','qualified','closed','spam') then
-      raise insufficient_privilege
-        using message = 'Business owners may not set submitter-only lead states';
+    if tg_table_name = 'business_leads' then
+      if new.submitter_id = (select auth.uid()) then
+        if new.status <> 'erasure_requested' then
+          raise insufficient_privilege
+            using message = 'Lead submitters may only request erasure of their own lead';
+        end if;
+      elsif new.status not in ('contacted','qualified','closed','spam') then
+        raise insufficient_privilege
+          using message = 'Business owners may not set submitter-only lead states';
+      end if;
     end if;
   end if;
 
