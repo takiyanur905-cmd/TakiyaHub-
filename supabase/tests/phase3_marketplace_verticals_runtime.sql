@@ -1,0 +1,130 @@
+\set ON_ERROR_STOP on
+begin;
+
+insert into auth.users(id,raw_user_meta_data)
+values
+ ('99100000-0000-0000-0000-000000000001','{"display_name":"Phase 3 Customer"}'),
+ ('99100000-0000-0000-0000-000000000002','{"display_name":"Phase 3 Seller"}'),
+ ('99100000-0000-0000-0000-000000000003','{"display_name":"Phase 3 Admin"}'),
+ ('99100000-0000-0000-0000-000000000004','{"display_name":"Other Customer"}')
+on conflict(id) do nothing;
+update public.profiles set role='seller' where id='99100000-0000-0000-0000-000000000002';
+update public.profiles set role='admin' where id='99100000-0000-0000-0000-000000000003';
+
+-- Customer can create a classified draft, but it is not public until Admin approval.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+insert into public.classified_listings(owner_id,title,description,category,district,price_minor)
+values('99100000-0000-0000-0000-000000000001','Used study desk','A clean used study desk in good condition.','furniture','Cumilla',250000);
+do $classified_acl$
+begin
+ if (select count(*) from public.classified_listings where status='draft')<>1 then
+   raise exception 'Owner cannot read own classified draft';
+ end if;
+ if has_table_privilege('anon','public.classified_listings','INSERT') then
+   raise exception 'Anonymous users must not create classified listings';
+ end if;
+end $classified_acl$;
+reset role;
+
+-- Seller submits a directory profile and job post for moderation.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+insert into public.business_directory_listings(owner_id,business_name,category,description,district,public_phone,status)
+values('99100000-0000-0000-0000-000000000002','Demo Design Studio','design','A design studio offering branding and web design services.','Dhaka','01700000000','pending_review');
+insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
+values('99100000-0000-0000-0000-000000000002','Junior Graphic Designer','Create brand assets and digital designs for customer projects.','full_time','onsite','Dhaka','pending_review');
+reset role;
+
+-- Only Admin may publish submitted directory and job listings.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
+do $admin_review$
+declare v_business uuid; v_job uuid; v_classified uuid;
+begin
+ select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ select id into v_job from public.job_posts where title='Junior Graphic Designer';
+ select id into v_classified from public.classified_listings where title='Used study desk';
+ perform public.review_phase3_listing('business',v_business,true,null);
+ perform public.review_phase3_listing('job',v_job,true,null);
+ perform public.review_phase3_listing('classified',v_classified,true,null);
+ if not exists(select 1 from public.business_directory_listings where id=v_business and status='published' and verified_at is not null) then
+   raise exception 'Business directory approval did not publish and verify listing';
+ end if;
+ if not exists(select 1 from public.job_posts where id=v_job and status='published') then
+   raise exception 'Job approval did not publish listing';
+ end if;
+end $admin_review$;
+reset role;
+
+-- Authenticated lead form must retain explicit consent and expose lead PII only to involved parties.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+do $lead_submit$
+declare v_business uuid; v_lead uuid;
+begin
+ select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ v_lead:=public.submit_business_lead(v_business,'Demo Customer','customer@example.test','01711111111',
+   'Please contact me about a branding project.','I consent to share my contact details with this business.');
+ if not exists(select 1 from public.business_leads where id=v_lead
+   and consented_at is not null and length(consent_text)>=10 and submitter_id=auth.uid()) then
+   raise exception 'Lead consent evidence was not persisted';
+ end if;
+end $lead_submit$;
+reset role;
+
+-- Customer can apply to a published job; application PII is not publicly readable.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
+insert into public.job_applications(job_id,applicant_id,cover_note,contact_email)
+select id,'99100000-0000-0000-0000-000000000001','I have relevant experience and would like to apply.','customer@example.test'
+from public.job_posts where title='Junior Graphic Designer';
+do $private_data$
+begin
+ if has_table_privilege('anon','public.job_applications','SELECT')
+    or has_table_privilege('anon','public.business_leads','SELECT') then
+   raise exception 'Anonymous role can read private application or lead data';
+ end if;
+ if has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE') then
+   raise exception 'Business owner must not be able to rewrite lead contact details';
+ end if;
+ if has_column_privilege('authenticated','public.job_applications','applicant_id','UPDATE') then
+   raise exception 'Employer must not be able to rewrite job applicant identity';
+ end if;
+end $private_data$;
+reset role;
+
+-- A different authenticated user cannot see another user's lead or job application.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
+do $isolation$
+begin
+ if (select count(*) from public.business_leads)<>0 then
+   raise exception 'Unrelated customer can read another customer business lead';
+ end if;
+ if (select count(*) from public.job_applications)<>0 then
+   raise exception 'Unrelated customer can read another customer job application';
+ end if;
+end $isolation$;
+reset role;
+
+-- Public catalog can read approved listings, but cannot write them.
+set local role anon;
+select set_config('request.jwt.claim.role','anon',true);
+do $public_catalog$
+begin
+ if (select count(*) from public.classified_listings where status='published')<>1
+    or (select count(*) from public.business_directory_listings where status='published')<>1
+    or (select count(*) from public.job_posts where status='published')<>1 then
+   raise exception 'Approved public listings are not visible to anonymous catalog visitors';
+ end if;
+ if has_table_privilege('anon','public.job_posts','INSERT')
+    or has_table_privilege('anon','public.business_directory_listings','INSERT') then
+   raise exception 'Anonymous users must not create public marketplace listings';
+ end if;
+end $public_catalog$;
+reset role;
+
+rollback;
+select 'Phase 3 marketplace verticals: listing moderation, lead consent, job applications, privacy and public catalog tests passed' as result;
