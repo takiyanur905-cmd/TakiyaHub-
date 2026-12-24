@@ -249,8 +249,17 @@ begin
   'আমি আমার আবেদন-সংক্রান্ত তথ্য নিয়োগদাতার সাথে শেয়ার করতে সম্মতি দিচ্ছি।');
 end $report_erasure_submit$;
 reset role;
+-- A display-name choice must never be interpreted as account deletion or erase user content.
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000006';
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000005';
+do $no_false_erasure$
+begin
+ if not exists(select 1 from public.classified_listings where owner_id='99100000-0000-0000-0000-000000000005' and title='Seller test listing') then
+  raise exception 'Changing display name must not trigger account erasure';
+ end if;
+end $no_false_erasure$;
+select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000006');
+select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000005');
 do $report_erasure_check$
 begin
  if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
@@ -303,6 +312,7 @@ reset role;
 
 -- A verified public review is retained anonymously after its author requests account erasure.
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000001';
+select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000001');
 do $service_review_erasure$
 begin
  if not exists(select 1 from public.service_reviews where reviewer_id is null
