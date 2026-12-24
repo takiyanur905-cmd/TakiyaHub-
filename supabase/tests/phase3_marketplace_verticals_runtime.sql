@@ -14,7 +14,7 @@ update public.profiles set role='seller' where id='99100000-0000-0000-0000-00000
 update public.profiles set role='admin' where id='99100000-0000-0000-0000-000000000003';
 alter table public.profiles enable trigger guard_profile_update_takiyahub;
 
--- Customer can create a classified draft, but it is not public until Admin approval.
+-- Customer can submit a classified listing for moderation; it is not public before Admin approval.
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001',true);
@@ -22,8 +22,8 @@ insert into public.classified_listings(owner_id,title,description,category,distr
 values('99100000-0000-0000-0000-000000000001','Used study desk','A clean used study desk in good condition.','furniture','Cumilla',250000,'pending_review');
 do $classified_acl$
 begin
- if (select count(*) from public.classified_listings where status='draft')<>1 then
-   raise exception 'Owner cannot read own classified draft';
+ if (select count(*) from public.classified_listings where status='pending_review')<>1 then
+   raise exception 'Owner cannot read own classified pending-review listing';
  end if;
  if has_table_privilege('anon','public.classified_listings','INSERT') then
    raise exception 'Anonymous users must not create classified listings';
@@ -57,6 +57,9 @@ begin
  end if;
  if not exists(select 1 from public.job_posts where id=v_job and status='published') then
    raise exception 'Job approval did not publish listing';
+ end if;
+ if not exists(select 1 from public.classified_listings where id=v_classified and status='published') then
+   raise exception 'Classified approval did not publish listing';
  end if;
 end $admin_review$;
 reset role;
@@ -122,7 +125,8 @@ begin
     or (select count(*) from public.job_posts where status='published')<>1 then
    raise exception 'Approved public listings are not visible to anonymous catalog visitors';
  end if;
- if has_table_privilege('anon','public.job_posts','INSERT')
+ if has_table_privilege('anon','public.classified_listings','INSERT')
+    or has_table_privilege('anon','public.job_posts','INSERT')
     or has_table_privilege('anon','public.business_directory_listings','INSERT') then
    raise exception 'Anonymous users must not create public marketplace listings';
  end if;
