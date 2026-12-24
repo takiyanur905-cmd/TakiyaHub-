@@ -66,6 +66,8 @@ insert into public.classified_listings(owner_id,title,description,category,distr
 values('99100000-0000-0000-0000-000000000005','Seller test listing','A seller-owned listing used to test account erasure handling.','goods','Dhaka','pending_review');
 insert into public.business_directory_listings(owner_id,business_name,category,description,district,status)
 values('99100000-0000-0000-0000-000000000005','Erasure Test Studio','design','A business listing used to test account erasure handling.','Dhaka','pending_review');
+insert into public.business_directory_listings(owner_id,business_name,category,description,district,status)
+values('99100000-0000-0000-0000-000000000005','Other Seller Business','design','A separately owned published business used for job association isolation tests.','Dhaka','pending_review');
 insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
 values('99100000-0000-0000-0000-000000000005','Erasure Test Job','A job listing used to test account erasure handling safely.','full_time','onsite','Dhaka','pending_review');
 reset role;
@@ -77,15 +79,18 @@ insert into public.business_directory_listings(owner_id,business_name,category,d
 values('99100000-0000-0000-0000-000000000002','Demo Design Studio','design','A design studio offering branding and web design services.','Dhaka','01700000000','pending_review');
 insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
 values('99100000-0000-0000-0000-000000000002','Junior Graphic Designer','Create brand assets and digital designs for customer projects.','full_time','onsite','Dhaka','pending_review');
+insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
+values('99100000-0000-0000-0000-000000000002','Draft Ownership Test Job','A draft job used to test business listing ownership constraints.','full_time','onsite','Dhaka','draft');
 reset role;
 
 -- Only Admin may publish submitted directory and job listings.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000003',true);
 do $admin_review$
-declare v_business uuid; v_job uuid; v_classified uuid;
+declare v_business uuid; v_other_business uuid; v_job uuid; v_classified uuid;
 begin
  select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ select id into v_other_business from public.business_directory_listings where business_name='Other Seller Business';
  select id into v_job from public.job_posts where title='Junior Graphic Designer';
  select id into v_classified from public.classified_listings where title='Used study desk';
  if has_function_privilege('anon','public.review_phase3_listing(text,uuid,boolean,text)','EXECUTE')
@@ -105,10 +110,14 @@ begin
   raise exception 'NULL approval decision unexpectedly accepted';
  exception when others then if sqlerrm='NULL approval decision unexpectedly accepted' then raise; end if; end;
  perform public.review_phase3_listing('business',v_business,true,null);
+ perform public.review_phase3_listing('business',v_other_business,true,null);
  perform public.review_phase3_listing('job',v_job,true,null);
  perform public.review_phase3_listing('classified',v_classified,true,null);
  if not exists(select 1 from public.business_directory_listings where id=v_business and status='published' and verified_at is not null) then
    raise exception 'Business directory approval did not publish and verify listing';
+ end if;
+ if not exists(select 1 from public.business_directory_listings where id=v_other_business and status='published') then
+   raise exception 'Other seller business fixture was not published';
  end if;
  if not exists(select 1 from public.job_posts where id=v_job and status='published') then
    raise exception 'Job approval did not publish listing';
@@ -117,6 +126,33 @@ begin
    raise exception 'Classified approval did not publish listing';
  end if;
 end $admin_review$;
+reset role;
+
+-- Employers may associate a job only with their own published business listing.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $job_business_ownership_guard$
+declare v_job uuid; v_own_business uuid; v_other_business uuid;
+begin
+ select id into v_job from public.job_posts where title='Draft Ownership Test Job';
+ select id into v_own_business from public.business_directory_listings where business_name='Demo Design Studio';
+ select id into v_other_business from public.business_directory_listings where business_name='Other Seller Business';
+
+ begin
+   update public.job_posts set business_listing_id=v_other_business where id=v_job;
+   if found then raise exception 'Employer attached a job to another seller business listing'; end if;
+ exception when insufficient_privilege then null;
+ end;
+
+ if not exists(select 1 from public.job_posts where id=v_job and business_listing_id is null) then
+   raise exception 'Rejected cross-owner association changed the job business listing';
+ end if;
+
+ update public.job_posts set business_listing_id=v_own_business where id=v_job;
+ if not found then raise exception 'Employer could not associate a job with their own published business listing'; end if;
+end
+$job_business_ownership_guard$;
 reset role;
 
 -- Authenticated lead form must retain explicit consent and expose lead PII only to involved parties.
