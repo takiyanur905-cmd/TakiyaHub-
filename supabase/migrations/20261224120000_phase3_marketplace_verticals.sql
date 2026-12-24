@@ -299,8 +299,12 @@ grant execute on function public.review_phase3_listing(text,uuid,boolean,text) t
 -- Public catalog grants are read-only; personal lead/job-application data remains authenticated-only.
 grant select on public.classified_listings,public.business_directory_listings,public.job_posts to anon,authenticated;
 grant insert,update on public.classified_listings,public.business_directory_listings,public.job_posts to authenticated;
-grant select,insert,update on public.job_applications to authenticated;
-grant select,update on public.business_leads to authenticated;
+grant select,insert on public.job_applications to authenticated;
+revoke update on public.job_applications from authenticated;
+grant update(status) on public.job_applications to authenticated;
+grant select on public.business_leads to authenticated;
+revoke update on public.business_leads from authenticated;
+grant update(status) on public.business_leads to authenticated;
 revoke all on public.business_leads from anon;
 revoke all on public.job_applications from anon;
 revoke all on function public.submit_business_lead(uuid,text,text,text,text,text) from public,anon,service_role;
