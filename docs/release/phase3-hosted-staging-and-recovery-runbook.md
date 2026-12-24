@@ -95,7 +95,7 @@ The Release Gate remains blocked until all of the following have evidence:
 
 | Gate | Current state |
 |---|---|
-| Disposable PostgreSQL / CI | Passed on PR #105 head a32c61df41ae515ea9fc3364ebb9c08643bcefc4 — Run #2913, 9/9 jobs |
+| Disposable PostgreSQL / CI | PR #105 security-test head 1d192f34395fac7e42dd52833626f073618ae6ca — Run #2916, 9/9 jobs; documentation refresh commit e35634ddc05d7746741a0f2e71bd6c73356ecfd9 has a new CI run #2918 in progress |
 | Independent security review | Pending |
 | Hosted Auth/Storage staging | Not run |
 | Backup/restore rehearsal | Not run |
