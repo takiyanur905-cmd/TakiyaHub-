@@ -345,6 +345,12 @@ begin
     end if;
   end;
 
+  update public.business_leads set status='closed'
+    where contact_email='customer@example.test';
+  if found then
+    raise exception 'Business owner can still update a lead after its erasure request is pending';
+  end if;
+
   if exists(select 1 from public.business_leads where contact_email='customer@example.test') then
     raise exception 'Business owner can still read lead PII after the submitter requested erasure';
   end if;
