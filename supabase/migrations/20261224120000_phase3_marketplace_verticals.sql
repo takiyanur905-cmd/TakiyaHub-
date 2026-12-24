@@ -26,7 +26,7 @@ create index if not exists classified_owner_idx
 
 create table if not exists public.business_directory_listings (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id) on delete restrict,
+  owner_id uuid references public.profiles(id) on delete set null,
   business_name text not null check (length(trim(business_name)) between 2 and 160),
   category text not null check (length(trim(category)) between 2 and 80),
   description text not null check (length(trim(description)) between 20 and 5000),
