@@ -425,6 +425,17 @@ select set_config('request.jwt.claim.role','anon',true);
 do $public_catalog$
 begin
  if has_table_privilege('anon','public.service_reviews','INSERT') or has_table_privilege('anon','public.service_reviews','UPDATE') then raise exception 'Anonymous users must not write service reviews'; end if;
+ if not has_column_privilege('anon','public.service_reviews','product_id','SELECT')
+    or not has_column_privilege('anon','public.service_reviews','rating','SELECT')
+    or not has_column_privilege('anon','public.service_reviews','status','SELECT') then
+   raise exception 'Anonymous visitors are missing public-safe service review fields';
+ end if;
+ if has_column_privilege('anon','public.service_reviews','reviewer_id','SELECT')
+    or has_column_privilege('anon','public.service_reviews','reviewed_by','SELECT')
+    or has_column_privilege('anon','public.service_reviews','moderation_note','SELECT')
+    or has_column_privilege('anon','public.service_reviews','id','SELECT') then
+   raise exception 'Anonymous visitors can read private service review identity or moderation fields';
+ end if;
  if (select count(*) from public.service_reviews where status='published')<>1 then raise exception 'Anonymous visitors cannot read published service reviews'; end if;
  if (select count(*) from public.classified_listings where status='published')<>1
     or (select count(*) from public.business_directory_listings where status='published')<>1
