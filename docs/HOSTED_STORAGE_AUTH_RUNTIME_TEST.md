@@ -6,13 +6,12 @@ disposable Supabase staging project containing the reviewed Marketplace schema.
 
 ## Required GitHub Actions secrets
 
-- `STAGING_SUPABASE_URL`
+- `STAGING_SUPABASE_URL` (must be `https://<project-ref>.supabase.co`)
+- `STAGING_SUPABASE_PROJECT_REF` (the exact 20-character disposable staging project ref)
 - `STAGING_SUPABASE_ANON_KEY`
 - `STAGING_SUPABASE_SERVICE_ROLE_KEY`
 
-The workflow is manual-only and requires the exact input
-`DISPOSABLE-STAGING`. It refuses the canonical project reference
-`sgtxegownblxckdxlmbs`. The service-role key is used only by the runner for
+The workflow is manual-only, requires the exact input `DISPOSABLE-STAGING`, and runs inside the protected GitHub Environment `disposable-supabase-staging` (configure required reviewers before adding secrets). It requires the URL hostname to exactly match the allowlisted project ref, rejects non-HTTPS/custom hosts and URL paths, and refuses the known canonical TakiyaHub and separate Takiya Win project refs. The runner repeats these checks itself, so local invocation cannot bypass the target guard. The service-role key is used only by the runner for
 synthetic fixture setup and cleanup; it is never written to the repository or
 used by the browser.
 
@@ -33,7 +32,7 @@ disposable test project only.
 ## Important limitation
 
 This repository does not currently have a verified disposable hosted Supabase
-project or its CI secrets. The canonical hosted project is not a test target.
+project or its CI secrets. The canonical hosted project and Takiya Win project are not test targets. A project ref stored in the protected staging allowlist is still an operator assertion; environment required-reviewer approval is therefore mandatory.
 Therefore this workflow is a prepared, guarded test harness; a successful run
 against isolated hosted staging is still required before Hosted Storage Runtime
 Verification can be marked passed.
