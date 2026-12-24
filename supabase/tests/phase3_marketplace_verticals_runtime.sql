@@ -7,12 +7,14 @@ values
  ('99100000-0000-0000-0000-000000000002','{"display_name":"Phase 3 Seller"}'),
  ('99100000-0000-0000-0000-000000000003','{"display_name":"Phase 3 Admin"}'),
  ('99100000-0000-0000-0000-000000000004','{"display_name":"Other Customer"}'),
- ('99100000-0000-0000-0000-000000000005','{"display_name":"Erasure Test Customer"}')
+ ('99100000-0000-0000-0000-000000000005','{"display_name":"Erasure Test Seller"}'),
+ ('99100000-0000-0000-0000-000000000006','{"display_name":"Erasure Test Customer"}')
 on conflict(id) do nothing;
 -- This is disposable fixture setup: assign synthetic roles before testing client RLS.
 alter table public.profiles disable trigger guard_profile_update_takiyahub;
 update public.profiles set role='seller' where id='99100000-0000-0000-0000-000000000002';
 update public.profiles set role='admin' where id='99100000-0000-0000-0000-000000000003';
+update public.profiles set role='seller' where id='99100000-0000-0000-0000-000000000005';
 alter table public.profiles enable trigger guard_profile_update_takiyahub;
 
 
@@ -45,6 +47,18 @@ begin
    raise exception 'Anonymous users must not create classified listings';
  end if;
 end $classified_acl$;
+reset role;
+
+
+-- Seller-owned Phase 3 records are created to verify complete erasure/anonymization.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000005',true);
+insert into public.classified_listings(owner_id,title,description,category,district,status)
+values('99100000-0000-0000-0000-000000000005','Seller test listing','A seller-owned listing used to test account erasure handling.','goods','Dhaka','pending_review');
+insert into public.business_directory_listings(owner_id,business_name,category,description,district,status)
+values('99100000-0000-0000-0000-000000000005','Erasure Test Studio','design','A business listing used to test account erasure handling.','Dhaka','pending_review');
+insert into public.job_posts(employer_id,title,description,employment_type,workplace,district,status)
+values('99100000-0000-0000-0000-000000000005','Erasure Test Job','A job listing used to test account erasure handling safely.','full_time','onsite','Dhaka','pending_review');
 reset role;
 
 -- Seller submits a directory profile and job post for moderation.
@@ -206,7 +220,7 @@ reset role;
 
 -- Account erasure/anonymization scrubs free-text PII and unlinks report identity.
 set local role authenticated;
-select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000005',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000006',true);
 do $report_erasure_submit$
 declare v_business uuid;
 begin
@@ -214,11 +228,16 @@ begin
  perform public.submit_marketplace_report('business',v_business,'other','Synthetic personal details to erase: erasure@example.test');
 end $report_erasure_submit$;
 reset role;
+update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000006';
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000005';
 do $report_erasure_check$
 begin
- if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000005') then
+ if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
   raise exception 'Account erasure did not scrub report free text and reporter identity';
+ end if;
+ if exists(select 1 from public.classified_listings where owner_id='99100000-0000-0000-0000-000000000005' or title='Seller test listing' and status<>'archived') then raise exception 'Seller classified listing was not anonymized and archived'; end if;
+ if exists(select 1 from public.business_directory_listings where owner_id='99100000-0000-0000-0000-000000000005' or business_name='Erasure Test Studio' and status<>'archived') then raise exception 'Seller business listing was not anonymized and archived'; end if;
+ if exists(select 1 from public.job_posts where employer_id='99100000-0000-0000-0000-000000000005' or title='Erasure Test Job' and status<>'archived') then raise exception 'Seller job listing was not anonymized and archived'; end if;
  end if;
 end $report_erasure_check$;
 
