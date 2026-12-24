@@ -172,6 +172,37 @@ begin
 end $private_data$;
 reset role;
 
+-- Employer/business-owner status writes must not impersonate applicants or submitters.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000002',true);
+do $workflow_status_guards$
+begin
+  begin
+    update public.job_applications set status='withdrawn'
+    where applicant_id='99100000-0000-0000-0000-000000000001';
+    raise exception 'Employer unexpectedly marked an application withdrawn';
+  exception when insufficient_privilege then null;
+  end;
+
+  update public.job_applications set status='reviewing'
+  where applicant_id='99100000-0000-0000-0000-000000000001';
+  if not found then raise exception 'Employer could not set a permitted application status'; end if;
+
+  begin
+    update public.business_leads set status='erasure_requested'
+    where business_listing_id=(select id from public.business_directory_listings where business_name='Demo Design Studio');
+    raise exception 'Business owner unexpectedly set a submitter-only erasure state';
+  exception when insufficient_privilege then null;
+  end;
+
+  update public.business_leads set status='contacted'
+  where business_listing_id=(select id from public.business_directory_listings where business_name='Demo Design Studio');
+  if not found then raise exception 'Business owner could not set a permitted lead status'; end if;
+end
+$workflow_status_guards$;
+reset role;
+
 -- A different authenticated user cannot see another user's lead or job application.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000004',true);
@@ -303,8 +334,9 @@ begin
   raise exception 'Changing display name must not trigger account erasure';
  end if;
 end $no_false_erasure$;
-select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000006');
-select public.phase3_anonymize_profile_content('99100000-0000-0000-0000-000000000005');
+-- Exercise the actual BEFORE DELETE trigger rather than calling the internal scrub helper directly.
+delete from public.profiles where id='99100000-0000-0000-0000-000000000006';
+delete from public.profiles where id='99100000-0000-0000-0000-000000000005';
 do $report_erasure_check$
 begin
  if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
