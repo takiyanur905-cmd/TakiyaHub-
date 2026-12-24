@@ -15,6 +15,7 @@ Scope: PR #101 (Marketplace verticals), PR #102 (foreign-key indexes), and PR #1
 | Public review column grants | `supabase/migrations/20261224150000_phase3_public_review_column_privileges.sql` | Anonymous visitors can read display-safe review fields but not reviewer UUIDs, moderation identities or internal notes | Verified by Run #2827 |
 | Public marketplace listing column grants | `supabase/migrations/20261224160000_phase3_public_listing_column_privileges.sql` | Anonymous visitors receive only display-safe columns for classifieds, business directory and jobs; owner/employer identities and moderation notes remain unavailable | Verified by Run #2827; independent reviewer should confirm frontend query-field completeness |
 | Workflow regression coverage | `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Employer cannot withdraw an applicant's application or forge lead erasure; lead submitter cannot mark a lead contacted/qualified; owner cannot forge submitter erasure | Disposable runtime evidence; independent reviewer should inspect fixture identities and RLS assumptions |
+| Job/business association guard | `supabase/migrations/20261224180000_phase3_job_business_ownership_guard.sql` and `supabase/tests/phase3_marketplace_verticals_runtime.sql` | Employer cannot attach a draft job to another seller's published business listing; own published business association remains allowed | Verified in Run #2852 on application-code SHA `7330139269e865045f0a8ec3d5121573fcae467a`; independent review remains pending |
 | PR #101 CI | [Run #2786](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51527956157) | Required CI passed for head `76d2958a03b40a256a078c808d240599c349912c` | PR remains Draft and unmerged |
 | PR #102 CI | [Run #2788](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528003402) | Required CI passed for head `db3d382b136b5177318e3fcf67cf7f28d7019ec3` | PR remains Draft and unmerged |
 | PR #103 CI | [Run #2827](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51530755226) | All 9 jobs passed on application-code commit `8b4dbf7edea2aec254d3bed7b531fd0e7ebbda28`, including static checks, full-schema PostgreSQL, migration inventory, review/listing column grants, refund/digital-delivery/payout fail-closed gates, seller ledger, staging payout/refund race suite and desktop/mobile browser smoke | PR head is now documentation-only commit `d76fe75c353b190836d9cc2bb4f9187dd110ab85`; application code is unchanged from the tested commit. Browser smoke uses mocked Supabase Auth; no hosted Auth/email or provider verification. This is disposable CI, not independent approval or release authorization |
@@ -29,7 +30,7 @@ An independent reviewer who did not implement these changes should record review
 - [ ] Verify migration `20261224160000_phase3_public_listing_column_privileges.sql` exposes all fields used by anonymous catalog queries while withholding `owner_id`, `employer_id` and `moderation_note`.
 - [ ] Confirm every new table has RLS enabled and that anon/authenticated table privileges match the intended access matrix.
 - [ ] Confirm public reads expose only approved/published records and never private lead/application/report data; anonymous service-review access must exclude reviewer IDs, moderation IDs and internal notes.
-- [ ] Confirm seller/employer ownership checks cannot be bypassed by changing owner IDs, business IDs, job IDs or status values.
+- [ ] Confirm seller/employer ownership checks cannot be bypassed by changing owner IDs, business IDs, job IDs or status values, including attaching a job to another seller's published business listing.
 - [ ] Confirm the lead submitter can only request erasure of their own lead; the business owner can only update operational lead states; neither can impersonate the other.
 - [ ] Confirm applicants cannot read another applicant's application and employers can read only applications for their own jobs.
 - [ ] Confirm consent text and timestamps are server-validated/stamped and cannot be rewritten by clients.
@@ -51,14 +52,14 @@ Independent decision: **Pending**
 ### Automated / disposable-environment gates
 - [x] PR #101 required CI successful on final head `76d2958a03b40a256a078c808d240599c349912c` — [Run #2786](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51527956157).
 - [x] PR #102 required CI successful on final head `db3d382b136b5177318e3fcf67cf7f28d7019ec3` — [Run #2788](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51528003402).
-- [x] PR #103 application-code CI successful on `8b4dbf7edea2aec254d3bed7b531fd0e7ebbda28` — [Run #2827](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51530755226), all 9 jobs passed; current head `d76fe75c353b190836d9cc2bb4f9187dd110ab85` changes only this evidence document.
+- [x] PR #103 application-code CI successful on `7330139269e865045f0a8ec3d5121573fcae467a` — [Run #2852](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51533237363), all 9 jobs passed, including Phase 3 ownership-guard runtime tests.
 - [x] PR #101 and PR #102 CI results verified against their current final head SHAs.
 - [x] Full-schema migration application succeeds in disposable PostgreSQL in canonical order on Run #2827.
 - [x] Public review and public marketplace listing column-level privilege assertions pass in the disposable runtime suite on Run #2827.
-- [x] Marketplace RLS, RPC authorization, moderation, lead consent, job application, report, review and account-erasure runtime tests pass on Run #2827.
+- [x] Marketplace RLS, RPC authorization, moderation, lead consent, job application, report, review, account-erasure and cross-seller job/business association runtime tests pass on Run #2852.
 - [x] Foreign-key index runtime checks pass on Run #2827.
-- [x] Static checks, migration inventory, GitHub Pages artifact checks and desktop/mobile browser smoke tests pass on Run #2827.
-- [x] Existing refund, digital-delivery and payout gates remain fail-closed; seller-ledger and staging refund/payout race regression suites pass on Run #2827.
+- [x] Static checks, migration inventory, GitHub Pages artifact checks and desktop/mobile browser smoke tests pass on Run #2852.
+- [x] Existing refund, digital-delivery and payout gates remain fail-closed; seller-ledger and staging refund/payout race regression suites pass on Run #2852.
 
 ### External / operational gates
 - [ ] Independent reviewer signs off against the checklist above.
