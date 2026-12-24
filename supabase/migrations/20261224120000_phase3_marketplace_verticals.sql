@@ -331,6 +331,24 @@ create trigger business_directory_updated_at before update on public.business_di
 for each row execute function public.set_updated_at();
 create trigger job_posts_updated_at before update on public.job_posts
 for each row execute function public.set_updated_at();
+-- Consent timestamps are server-generated; clients cannot backdate or future-date consent evidence.
+create or replace function public.phase3_stamp_job_application_consent()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.consented_at := statement_timestamp();
+  new.created_at := statement_timestamp();
+  new.updated_at := statement_timestamp();
+  return new;
+end $;
+revoke all on function public.phase3_stamp_job_application_consent() from public,anon,authenticated,service_role;
+drop trigger if exists phase3_stamp_job_application_consent on public.job_applications;
+create trigger phase3_stamp_job_application_consent
+before insert on public.job_applications
+for each row execute function public.phase3_stamp_job_application_consent();
+
 create trigger job_applications_updated_at before update on public.job_applications
 for each row execute function public.set_updated_at();
 create trigger business_leads_updated_at before update on public.business_leads
