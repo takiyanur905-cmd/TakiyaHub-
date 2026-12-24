@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Regression gate for authenticated-callable SECURITY DEFINER RPCs and explicitly allowlisted backend-only helpers.
--- Includes 14 live browser RPCs, the draft-only seller event RPC, and the forward Admin status RPC draft; revoked entitlement helpers remain restricted.
+-- Includes all explicitly authorized browser RPCs and separately allowlisted backend/service helpers; revoked entitlement helpers remain restricted.
 -- Disposable PostgreSQL only. Verifies intended API exposure and hardened
 -- function settings; role-specific authorization behavior is tested separately
 -- by main_schema_core_rls_rpc_runtime.sql.
@@ -8,7 +8,11 @@
 do $rpc_acl$
 declare
   expected_signatures regprocedure[] := array[
+    to_regprocedure('public.can_read_digital_product_file(text,text)'),
+    to_regprocedure('public.request_order_refund_items(uuid,jsonb,text)'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
     to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.admin_set_account_status(uuid,boolean,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
@@ -23,19 +27,29 @@ declare
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
     to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
-    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)'),
+    to_regprocedure('public.submit_business_lead(uuid,text,text,text,text,text)'),
+    to_regprocedure('public.review_phase3_listing(text,uuid,boolean,text)'),
+    to_regprocedure('public.submit_marketplace_report(text,uuid,text,text)'),
+    to_regprocedure('public.review_marketplace_report(uuid,text,text)'),
+    to_regprocedure('public.get_my_reviewable_service_items(uuid)'),
+    to_regprocedure('public.submit_service_review(uuid,integer,text)'),
+    to_regprocedure('public.review_service_rating(uuid,boolean,text)'),
+    to_regprocedure('public.admin_complete_business_lead_erasure(uuid)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
-    to_regprocedure('public.process_account_lifecycle_request()')
+    to_regprocedure('public.process_account_lifecycle_request()'),
+    to_regprocedure('public.phase3_anonymize_deleted_profile_content()'),
+    to_regprocedure('public.phase3_record_business_lead_erasure_event()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.get_account_deletion_product_files(uuid)'),
+    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
@@ -52,7 +66,7 @@ begin
   if array_position(expected_signatures,null) is not null
      or array_position(expected_backend_signatures,null) is not null
      or array_position(trusted_service_signatures,null) is not null then
-    raise exception 'SECURITY DEFINER signature allowlist contains an unresolved function';
+    raise exception 'SECURITY DEFINER signature allowlist unresolved: rpc index %, backend index %, trusted-service index %', array_position(expected_signatures,null), array_position(expected_backend_signatures,null), array_position(trusted_service_signatures,null);
   end if;
 
   if actual_count <> cardinality(expected_signatures) then
@@ -92,7 +106,11 @@ $rpc_acl$;
 do $all_definer_acl$
 declare
   expected_signatures regprocedure[] := array[
+    to_regprocedure('public.can_read_digital_product_file(text,text)'),
+    to_regprocedure('public.request_order_refund_items(uuid,jsonb,text)'),
+    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.admin_advance_order(uuid,public.order_status,text)'),
+    to_regprocedure('public.admin_review_order_refund(uuid,text,text)'),
     to_regprocedure('public.admin_review_account_lifecycle_request(uuid,text,text)'),
     to_regprocedure('public.admin_set_account_status(uuid,boolean,text)'),
     to_regprocedure('public.admin_review_seller_payout(uuid,text,text,text)'),
@@ -107,19 +125,29 @@ declare
     to_regprocedure('public.request_seller_payout(bigint,text)'),
     to_regprocedure('public.review_product_listing(uuid,boolean,text)'),
     to_regprocedure('public.review_seller_application(uuid,boolean,text)'),
-    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)')
+    to_regprocedure('public.seller_record_service_event(uuid,text,text,text)'),
+    to_regprocedure('public.submit_business_lead(uuid,text,text,text,text,text)'),
+    to_regprocedure('public.review_phase3_listing(text,uuid,boolean,text)'),
+    to_regprocedure('public.submit_marketplace_report(text,uuid,text,text)'),
+    to_regprocedure('public.review_marketplace_report(uuid,text,text)'),
+    to_regprocedure('public.get_my_reviewable_service_items(uuid)'),
+    to_regprocedure('public.submit_service_review(uuid,integer,text)'),
+    to_regprocedure('public.review_service_rating(uuid,boolean,text)'),
+    to_regprocedure('public.admin_complete_business_lead_erasure(uuid)')
   ];
   expected_backend_signatures regprocedure[] := array[
-    to_regprocedure('public.can_read_digital_product_file(text)'),
     to_regprocedure('public.capture_order_status_change()'),
     to_regprocedure('public.capture_seller_payout_event()'),
-    to_regprocedure('public.get_entitled_product_file(uuid)'),
     to_regprocedure('public.handle_new_user()'),
     to_regprocedure('public.ledger_transaction_is_balanced(uuid)'),
     to_regprocedure('public.order_item_has_settled_refund(uuid)'),
-    to_regprocedure('public.process_account_lifecycle_request()')
+    to_regprocedure('public.process_account_lifecycle_request()'),
+    to_regprocedure('public.phase3_anonymize_deleted_profile_content()'),
+    to_regprocedure('public.phase3_record_business_lead_erasure_event()')
   ];
   trusted_service_signatures regprocedure[] := array[
+    to_regprocedure('public.get_account_deletion_product_files(uuid)'),
+    to_regprocedure('public.phase3_anonymize_profile_content(uuid)'),
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
@@ -161,7 +189,8 @@ begin
          or (p.oid=any(trusted_service_signatures)
              and (has_function_privilege('authenticated',p.oid,'EXECUTE')
                   or not has_function_privilege('service_role',p.oid,'EXECUTE')))
-         or (p.oid<>all(expected_backend_signatures)
+         or (p.oid<>all(expected_signatures)
+             and p.oid<>all(expected_backend_signatures)
              and p.oid<>all(trusted_service_signatures)
              and has_function_privilege('service_role',p.oid,'EXECUTE'))
        )

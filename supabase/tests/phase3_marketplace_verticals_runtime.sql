@@ -305,6 +305,21 @@ select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000001'
 do $lead_submitter_status_guard$
 declare v_message text;
 begin
+  -- Lead owners/submitters can update only the workflow status; identity,
+  -- consent and contact fields remain server-controlled and immutable to clients.
+  if not has_column_privilege('authenticated','public.business_leads','status','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','submitter_id','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','business_listing_id','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','contact_name','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','contact_email','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','contact_phone','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','message','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','consent_text','UPDATE')
+     or has_column_privilege('authenticated','public.business_leads','consented_at','UPDATE')
+     or has_table_privilege('authenticated','public.business_leads','DELETE') then
+    raise exception 'Business lead client grants must expose only status updates, never identity/contact/consent mutation or deletion';
+  end if;
+
   if (select count(*) from public.business_leads where contact_email='customer@example.test')<>1 then
     raise exception 'Lead submitter cannot read the synthetic lead used for the erasure request';
   end if;
@@ -326,6 +341,36 @@ begin
 end
 $lead_submitter_status_guard$;
 reset role;
+
+-- The request transition creates a private audit event without copying lead PII.
+do $lead_erasure_request_audit$
+declare v_lead_id uuid;
+begin
+  select id into v_lead_id from public.business_leads where contact_email='customer@example.test';
+  if v_lead_id is null or not exists (
+    select 1 from public.business_lead_erasure_events
+    where business_lead_id=v_lead_id and event_type='erasure_requested'
+      and actor_id='99100000-0000-0000-0000-000000000001'
+  ) then
+    raise exception 'Submitter erasure request was not recorded with the authenticated actor';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.business_lead_erasure_events'::regclass) then
+    raise exception 'Lead erasure audit table must have RLS enabled';
+  end if;
+  if exists (
+    select 1
+      from unnest(array['anon','authenticated','service_role']::name[]) as roles(role_name)
+      cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']::text[]) as privileges(privilege_name)
+     where has_table_privilege(
+       roles.role_name,
+       'public.business_lead_erasure_events',
+       privileges.privilege_name
+     )
+  ) then
+    raise exception 'Client/service roles must have no table privileges on the private append-only lead erasure audit';
+  end if;
+end
+$lead_erasure_request_audit$;
 
 -- A business owner cannot forge a submitter's erasure request.
 set local role authenticated;
@@ -412,6 +457,86 @@ begin
 end
 $lead_erasure_admin$;
 reset role;
+
+-- The completion transition is attributed to the approving Admin; request history remains intact.
+do $lead_erasure_completion_audit$
+declare v_lead_id uuid;
+begin
+  select id into v_lead_id from public.business_leads
+  where contact_email='deleted@redacted.invalid';
+  if v_lead_id is null then raise exception 'Redacted lead row missing for audit verification'; end if;
+  if (select count(*) from public.business_lead_erasure_events where business_lead_id=v_lead_id)<>2
+     or not exists (
+       select 1 from public.business_lead_erasure_events
+       where business_lead_id=v_lead_id and event_type='erasure_requested'
+         and actor_id='99100000-0000-0000-0000-000000000001'
+     )
+     or not exists (
+       select 1 from public.business_lead_erasure_events
+       where business_lead_id=v_lead_id and event_type='erasure_completed'
+         and actor_id='99100000-0000-0000-0000-000000000003'
+     ) then
+    raise exception 'Lead erasure audit must preserve both submitter request and Admin completion actors';
+  end if;
+end
+$lead_erasure_completion_audit$;
+
+-- Defense in depth: even a privileged SQL session cannot update/delete audit rows.
+do $lead_erasure_audit_immutable$
+declare v_lead_id uuid;
+begin
+  select id into v_lead_id from public.business_leads
+  where contact_email='deleted@redacted.invalid';
+  begin
+    update public.business_lead_erasure_events set event_type='erasure_requested'
+    where business_lead_id=v_lead_id and event_type='erasure_completed';
+    raise exception 'Expected append-only trigger to reject UPDATE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
+  end;
+  begin
+    delete from public.business_lead_erasure_events
+    where business_lead_id=v_lead_id and event_type='erasure_completed';
+    raise exception 'Expected append-only trigger to reject DELETE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
+  end;
+  begin
+    truncate table public.business_lead_erasure_events;
+    raise exception 'Expected append-only trigger to reject TRUNCATE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Lead erasure audit events are append-only' then raise; end if;
+  end;
+  if (select count(*) from public.business_lead_erasure_events where business_lead_id=v_lead_id)<>2 then
+    raise exception 'Append-only audit mutation attempt changed retained event history';
+  end if;
+  if exists (
+    select 1
+      from pg_constraint c
+      join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey)
+     where c.conrelid='public.business_lead_erasure_events'::regclass
+       and c.contype='f' and a.attname='actor_id'
+  ) then
+    raise exception 'Audit actor attribution must not use a mutable ON DELETE foreign-key action';
+  end if;
+  if not (select attnotnull from pg_attribute
+          where attrelid='public.business_lead_erasure_events'::regclass
+            and attname='actor_id' and not attisdropped) then
+    raise exception 'Every erasure audit event must retain a non-null actor UUID';
+  end if;
+  -- Clear the transaction-local JWT subject after earlier authenticated fixtures.
+  perform set_config('request.jwt.claim.sub','',true);
+  begin
+    update public.business_leads set status='erasure_requested' where id=v_lead_id;
+    raise exception 'Expected unauthenticated status transition to be rejected';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Authenticated actor required for lead erasure audit' then raise; end if;
+  end;
+  if not exists(select 1 from public.business_leads where id=v_lead_id and status='erasure_completed') then
+    raise exception 'Unauthenticated audit attempt changed the completed lead status';
+  end if;
+end
+$lead_erasure_audit_immutable$;
 
 -- A different authenticated user cannot see another user's lead or job application.
 set local role authenticated;
@@ -554,6 +679,9 @@ reset role;
 -- A display-name choice must never be interpreted as account deletion or erase user content.
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000006';
 update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000005';
+-- Historical audit attribution must survive deletion of the actor's profile.
+insert into public.business_lead_erasure_events(business_lead_id,event_type,actor_id)
+values('99300000-0000-0000-0000-000000000001','erasure_requested','99100000-0000-0000-0000-000000000006');
 do $no_false_erasure$
 begin
  if not exists(select 1 from public.classified_listings where owner_id='99100000-0000-0000-0000-000000000005' and title='Seller test listing') then
@@ -563,6 +691,17 @@ end $no_false_erasure$;
 -- Exercise the actual BEFORE DELETE trigger rather than calling the internal scrub helper directly.
 delete from public.profiles where id='99100000-0000-0000-0000-000000000006';
 delete from public.profiles where id='99100000-0000-0000-0000-000000000005';
+do $audit_actor_retention$
+begin
+  if not exists (
+    select 1 from public.business_lead_erasure_events
+    where business_lead_id='99300000-0000-0000-0000-000000000001'
+      and actor_id='99100000-0000-0000-0000-000000000006'
+  ) then
+    raise exception 'Deleting a profile must not rewrite immutable historical audit attribution';
+  end if;
+end
+$audit_actor_retention$;
 do $report_erasure_check$
 begin
  if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000006') then
