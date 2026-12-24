@@ -111,7 +111,11 @@ async function loadServiceReviewQueue(){
 }
 async function submitServiceReview(button){
  if(!active()||currentProfile.role!=='customer'){say('phase3Status','রিভিউ দিতে সক্রিয় Customer অ্যাকাউন্টে লগইন করুন।');return;}
- const itemId=window.prompt('সম্পন্ন সেবা অর্ডারের Order Item ID দিন:');if(!itemId)return;
+ const {data:eligible,error:eligibilityError}=await db.rpc('get_my_reviewable_service_items',{p_product_id:button.dataset.reviewService});
+ if(eligibilityError){say('phase3Status','যোগ্য সেবা অর্ডার লোড হয়নি: '+eligibilityError.message);return;}
+ if(!eligible?.length){say('phase3Status','এই সেবার কোনো সম্পন্ন ও যাচাইকৃত অর্ডার রিভিউয়ের জন্য পাওয়া যায়নি।');return;}
+ const itemId=eligible.length===1?eligible[0].order_item_id:window.prompt('রিভিউয়ের জন্য সম্পন্ন সেবা নির্বাচন করুন (Order Item ID):\\n'+eligible.map(x=>x.product_title+' — '+x.order_item_id).join('\\n'));
+ if(!itemId)return;
  const rating=Number(window.prompt('১ থেকে ৫-এর মধ্যে রেটিং দিন:','5'));
  if(!Number.isInteger(rating)||rating<1||rating>5){say('phase3Status','রেটিং ১–৫-এর মধ্যে হতে হবে।');return;}
  const review=window.prompt('আপনার অভিজ্ঞতা লিখুন (১০–২০০০ অক্ষর):');if(!review)return;
