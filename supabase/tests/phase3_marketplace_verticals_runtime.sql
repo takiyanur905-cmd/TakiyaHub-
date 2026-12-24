@@ -6,7 +6,8 @@ values
  ('99100000-0000-0000-0000-000000000001','{"display_name":"Phase 3 Customer"}'),
  ('99100000-0000-0000-0000-000000000002','{"display_name":"Phase 3 Seller"}'),
  ('99100000-0000-0000-0000-000000000003','{"display_name":"Phase 3 Admin"}'),
- ('99100000-0000-0000-0000-000000000004','{"display_name":"Other Customer"}')
+ ('99100000-0000-0000-0000-000000000004','{"display_name":"Other Customer"}'),
+ ('99100000-0000-0000-0000-000000000005','{"display_name":"Erasure Test Customer"}')
 on conflict(id) do nothing;
 -- This is disposable fixture setup: assign synthetic roles before testing client RLS.
 alter table public.profiles disable trigger guard_profile_update_takiyahub;
@@ -201,6 +202,25 @@ begin
  if not exists(select 1 from public.marketplace_reports where id=v_report and status='actioned' and reviewed_by=auth.uid() and reviewed_at is not null) then raise exception 'Admin report resolution audit was not recorded'; end if;
 end $report_admin$;
 reset role;
+
+
+-- Account erasure/anonymization scrubs free-text PII and unlinks report identity.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99100000-0000-0000-0000-000000000005',true);
+do $report_erasure_submit$
+declare v_business uuid;
+begin
+ select id into v_business from public.business_directory_listings where business_name='Demo Design Studio';
+ perform public.submit_marketplace_report('business',v_business,'other','Synthetic personal details to erase: erasure@example.test');
+end $report_erasure_submit$;
+reset role;
+update public.profiles set display_name='Deleted account' where id='99100000-0000-0000-0000-000000000005';
+do $report_erasure_check$
+begin
+ if exists(select 1 from public.marketplace_reports where details like '%erasure@example.test%' or reporter_id='99100000-0000-0000-0000-000000000005') then
+  raise exception 'Account erasure did not scrub report free text and reporter identity';
+ end if;
+end $report_erasure_check$;
 
 -- Public catalog can read approved listings, but cannot write them.
 set local role anon;
