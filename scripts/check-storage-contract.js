@@ -57,6 +57,7 @@ if (!readHelper.includes('o.customer_id=auth.uid()') || !readHelper.includes('p.
 if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
   failures.push('download RPC is not tied to authenticated customer and requested product');
 }
+if (!activeReadPolicyMigration.includes('grant execute on function public.can_read_digital_product_file(text) to authenticated')) failures.push('active Storage policy migration must grant authenticated execution to the scoped entitlement helper');
 if (!readPolicy.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
   failures.push('Storage buyer read policy must call the scoped current-entitlement helper');
 }
