@@ -61,6 +61,7 @@ const runtime = fs.readFileSync(runtimePath,'utf8');
 const runtimeTagCounts = new Map();
 for (const tag of ['$$','$block$']) runtimeTagCounts.set(tag, runtime.split(tag).length - 1);
 for (const [tag,count] of runtimeTagCounts) if (count % 2 !== 0) throw new Error('Unbalanced SQL dollar quote in runtime test: ' + tag);
+if (/^\\s*do \\$(?:\\s|$)/m.test(runtime)) throw new Error('Malformed single-dollar DO delimiter in runtime test');
 if (runtime.includes('end $;') || !runtime.includes('end $block$;') || !runtime.includes('rollback;')) {
   throw new Error('Runtime SQL must close every dollar-quoted block and roll back disposable fixtures');
 }
