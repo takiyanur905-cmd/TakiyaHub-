@@ -129,3 +129,13 @@ test('CSV validator accepts quoted commas, escaped quotes, BOM and final newline
     assert.equal(sniff(new TextEncoder().encode(value), 'text/csv'), 'text/csv', value);
   }
 });
+
+
+test('text and CSV edge cases preserve valid UTF-8 while rejecting malformed encodings and line endings', () => {
+  assert.equal(sniff(new TextEncoder().encode('\\uFEFFplain text\\n'), 'text/plain'), 'text/plain');
+  assert.equal(sniff(bytes(0xc3, 0x28), 'text/csv'), null, 'malformed UTF-8 must fail closed');
+  assert.equal(sniff(new TextEncoder().encode('name,price\\rbook,100'), 'text/csv'), null,
+    'bare carriage returns must fail closed');
+  assert.equal(sniff(new TextEncoder().encode('\\"\\",value\\n,empty\\n'), 'text/csv'), 'text/csv',
+    'quoted and unquoted empty fields are valid CSV cells');
+});
