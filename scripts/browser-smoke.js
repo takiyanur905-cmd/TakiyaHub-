@@ -125,6 +125,7 @@ async function main() {
       await page.locator('#authEmail').fill('seller-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#loginBtn').click();
+      await page.locator('#primaryNav a[href="#classified"]').click();
       await page.locator('#classifiedSellerPanel').waitFor({state:'visible'});
       await page.locator('[data-classified-edit="classified-smoke-id"]').waitFor({state:'visible'});
       await page.locator('[data-classified-edit="classified-smoke-id"]').click();
@@ -136,6 +137,7 @@ async function main() {
       await page.locator('#authEmail').fill('admin-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#loginBtn').click();
+      await page.locator('#primaryNav a[href="#classified"]').click();
       await page.locator('#classifiedAdminPanel').waitFor({state:'visible'});
       const adminClassifiedCalls = await page.evaluate(() => window.__takiyaRpcCalls);
       if (!adminClassifiedCalls.some(call => call[0] === 'admin_list_classified_ads')) failures.push(viewport.name + ' Admin classified moderation queue did not load');
