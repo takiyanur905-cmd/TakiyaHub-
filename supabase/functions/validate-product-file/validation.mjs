@@ -45,30 +45,45 @@ function starts(bytes, values) {
 }
 
 /**
- * Conservative CSV structure validation. This does not neutralize spreadsheet formulas.
- * Requires closed quotes, valid escaped quotes, and consistent column counts.
+ * Conservative CSV validation: rejects formula-prefixed cells but does not sanitize
+ * every spreadsheet-specific interpretation. Requires valid quoting and consistent columns.
  */
 function isStrictCsv(input) {
   const text = input.replace(/^\uFEFF/, "");
   if (!text.length || /\r(?!\n)/.test(text)) return false;
   let rows = 0, columns = null, rowColumns = 1;
   let inQuotes = false, afterQuote = false, fieldStart = true, rowHasData = false;
+  let fieldHasFormulaPrefix = false, fieldHasNonWhitespace = false;
+  const appendFieldChar = (ch) => {
+    if (fieldHasNonWhitespace || /\s/u.test(ch)) return;
+    fieldHasNonWhitespace = true;
+    if (ch === "=" || ch === "+" || ch === "-" || ch === "@") fieldHasFormulaPrefix = true;
+  };
+  const resetField = () => {
+    fieldHasFormulaPrefix = false;
+    fieldHasNonWhitespace = false;
+  };
+  const finishField = () => !fieldHasFormulaPrefix;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (inQuotes) {
       if (ch === '"') {
-        if (text[i + 1] === '"') i += 1;
+        if (text[i + 1] === '"') { appendFieldChar('"'); i += 1; }
         else { inQuotes = false; afterQuote = true; }
-      }
+      } else appendFieldChar(ch);
       continue;
     }
     if (afterQuote) {
-      if (ch === ',') { rowColumns += 1; afterQuote = false; fieldStart = true; rowHasData = true; continue; }
+      if (ch === ',') {
+        if (!finishField()) return false;
+        rowColumns += 1; afterQuote = false; fieldStart = true; rowHasData = true; resetField(); continue;
+      }
       if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+        if (!finishField()) return false;
         if (ch === '\r') i += 1;
         if (columns !== null && rowColumns !== columns) return false;
         if (columns === null) columns = rowColumns;
-        rows += 1; rowColumns = 1; afterQuote = false; fieldStart = true; rowHasData = false; continue;
+        rows += 1; rowColumns = 1; afterQuote = false; fieldStart = true; rowHasData = false; resetField(); continue;
       }
       return false;
     }
@@ -76,18 +91,24 @@ function isStrictCsv(input) {
       if (!fieldStart) return false;
       inQuotes = true; fieldStart = false; rowHasData = true; continue;
     }
-    if (ch === ',') { rowColumns += 1; fieldStart = true; rowHasData = true; continue; }
+    if (ch === ',') {
+      if (!finishField()) return false;
+      rowColumns += 1; fieldStart = true; rowHasData = true; resetField(); continue;
+    }
     if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+      if (!finishField()) return false;
       if (ch === '\r') i += 1;
       if (columns !== null && rowColumns !== columns) return false;
       if (columns === null) columns = rowColumns;
-      rows += 1; rowColumns = 1; fieldStart = true; rowHasData = false; continue;
+      rows += 1; rowColumns = 1; fieldStart = true; rowHasData = false; resetField(); continue;
     }
     if (ch === '\r') return false;
+    appendFieldChar(ch);
     fieldStart = false; rowHasData = true;
   }
   if (inQuotes) return false;
   if (rowHasData || rowColumns > 1 || afterQuote) {
+    if (!finishField()) return false;
     if (columns !== null && rowColumns !== columns) return false;
     if (columns === null) columns = rowColumns;
     rows += 1;
