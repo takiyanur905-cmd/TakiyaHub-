@@ -134,13 +134,13 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
 
   const { data: existing } = await admin.from("portpos_payment_attempts")
     .select("id,invoice_id,checkout_url,status,amount_minor")
-    .eq("order_id", order.id).in("status", ["creating", "pending"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    .eq("order_id", order.id).in("status", ["creating", "pending", "needs_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (existing?.status === "pending" && existing.checkout_url &&
       existing.amount_minor === order.total_minor && existing.invoice_id) {
     return response(200, { checkout_url: existing.checkout_url, invoice_id: existing.invoice_id, reused: true }, cors);
   }
-  if (existing?.status === "creating") {
-    return response(409, { error: "An invoice is already being created; retry shortly" }, cors);
+  if (existing?.status === "creating" || existing?.status === "needs_review") {
+    return response(409, { error: "An earlier invoice attempt needs reconciliation; do not create another invoice yet" }, cors);
   }
 
   // Validate the configured environment before reserving an attempt. Otherwise a
@@ -207,7 +207,7 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
   } catch {
     // Only fail an attempt still in creation; an IPN may have verified it concurrently.
     await admin.from("portpos_payment_attempts").update({
-      status: "failed", failure_code: "invoice_creation_failed", updated_at: new Date().toISOString(),
+      status: "needs_review", failure_code: "invoice_creation_uncertain", updated_at: new Date().toISOString(),
     }).eq("id", attempt.id).eq("status", "creating");
     return response(502, { error: "Could not create a PortPos invoice; no payment was confirmed" }, cors);
   }
@@ -282,7 +282,7 @@ async function handleIpn(req: Request) {
     const updated = await admin.from("portpos_payment_attempts").update({
       invoice_id: invoiceId, status: "verified", provider_status: "ACCEPTED", verified_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    }).eq("id", attempt.id).in("status", ["pending", "creating", "failed"]);
+    }).eq("id", attempt.id).in("status", ["pending", "creating", "failed", "needs_review"]);
     if (updated.error) return response(503, { error: "Payment posted; attempt finalization must be retried" });
     return response(200, { success: true });
   } catch {
