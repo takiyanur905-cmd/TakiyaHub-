@@ -1,0 +1,32 @@
+export function minorToMajor(minor: number): string {
+  if (!Number.isSafeInteger(minor) || minor <= 0) throw new Error("Invalid minor-unit amount");
+  return (minor / 100).toFixed(2);
+}
+
+export function majorToMinor(value: unknown): number {
+  if (typeof value !== "string" && typeof value !== "number") throw new Error("Invalid provider amount");
+  const text = String(value).trim();
+  if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(text)) throw new Error("Invalid provider amount");
+  const [whole, fraction = ""] = text.split(".");
+  const minor = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
+  if (!Number.isSafeInteger(minor) || minor <= 0) throw new Error("Invalid provider amount");
+  return minor;
+}
+
+export function isAllowedCheckoutUrl(value: unknown, mode: "sandbox" | "live"): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const hosts = mode === "live"
+      ? new Set(["payment.portpos.com"])
+      : new Set(["ppv2.dstpg.com", "ppv2.portpos.com", "payment-sandbox.portpos.com"]);
+    return hosts.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function safeString(value: unknown, min: number, max: number): value is string {
+  return typeof value === "string" && value.trim().length >= min && value.trim().length <= max;
+}
