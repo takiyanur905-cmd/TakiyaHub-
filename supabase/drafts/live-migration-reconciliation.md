@@ -136,6 +136,22 @@ The two timestamp-mismatched migration effects also match the catalog, but their
 
 The atomic PortPos wrapper migration remains absent from Live history and its RPC remains absent from the catalog. It has not been applied.
 
+
+## Backup and restore readiness (plan-aware)
+
+The TakiyaHub project is currently on the **Supabase Free plan**. Supabase's current documentation says Free projects do not receive automatic daily database backups; a manual logical export using the Supabase CLI is the supported route. Pro and higher plans receive daily backups. Sources:
+- [Supabase Free Plan backups FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups)
+- [Supabase Database Backups guide](https://supabase.com/docs/guides/platform/backups)
+
+Important restore scope:
+- A default `supabase db dump` is not a complete project backup: the CLI excludes Supabase-managed schemas such as `auth` and `storage`, and the default dump contains neither data nor custom roles.
+- Supabase database backups do not include the actual Storage API objects; only database metadata is included. Storage object bytes need a separate export/backup and separate restore verification.
+- The current read-only inventory found no `product_files` rows or objects in `takiya-product-files`, but this does not prove that other Storage buckets or Auth records are empty.
+
+Official CLI reference: [supabase db dump](https://supabase.com/docs/reference/cli/supabase-status). The manual restore guide is [Backup and Restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
+
+**Backup gate status: NOT COMPLETE.** No backup file has been generated, no restore has been tested, and no paid plan/add-on has been enabled. The current connector provides read-only SQL and project inspection but no backup-download/restore-artifact action. A safe next step requires an owner-run manual export using the Supabase CLI and the database connection credentials, followed by restore into an isolated local PostgreSQL/Supabase environment. Keep the credentials private; do not paste passwords or service-role keys into chat. Include separate Storage object export if any objects exist.
+
 ## Reconciliation blocker and safe next steps
 
 Do **not** run `supabase db push`, `supabase migration repair`, or apply the new MIME migration to Live yet.
