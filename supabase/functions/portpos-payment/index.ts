@@ -213,7 +213,7 @@ async function handleIpn(req: Request) {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid body");
       payload = parsed as Record<string, unknown>;
     } else if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
-      const boundedRequest = new Request(req.url, { method: "POST", headers: req.headers, body: rawBody });
+      const boundedRequest = new Request(req.url, { method: "POST", headers: req.headers, body: new TextDecoder("utf-8", { fatal: true }).decode(rawBody) });
       payload = Object.fromEntries(await boundedRequest.formData());
     } else {
       return response(415, { error: "Unsupported IPN content type" });
