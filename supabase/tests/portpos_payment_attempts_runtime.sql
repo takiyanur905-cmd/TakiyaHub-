@@ -64,7 +64,7 @@ begin
   raise exception 'A second invoice was allowed while the first outcome was uncertain';
  exception when unique_violation then null;
  end;
-end $;
+end $$;
 
 -- Only an explicitly reconciled failed attempt releases the active-order slot.
 update public.portpos_payment_attempts set status='failed'
