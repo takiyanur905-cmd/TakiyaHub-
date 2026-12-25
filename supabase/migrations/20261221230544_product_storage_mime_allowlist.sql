@@ -13,6 +13,11 @@ begin
          file_size_limit=52428800,
          allowed_mime_types=array[
            'application/pdf',
+           'application/zip',
+           'application/epub+zip',
+           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+           'application/vnd.openxmlformats-officedocument.presentationml.presentation',
            'text/plain',
            'text/csv',
            'image/jpeg',
@@ -40,6 +45,11 @@ begin
       add constraint product_files_mime_type_allowlist
       check (mime_type = any(array[
         'application/pdf',
+        'application/zip',
+        'application/epub+zip',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         'text/plain',
         'text/csv',
         'image/jpeg',
