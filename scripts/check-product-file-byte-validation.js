@@ -64,7 +64,7 @@ const requiredEdge = [
   'Request body too large',
   'auth.getUser()', 'SUPABASE_SERVICE_ROLE_KEY', 'admin.storage.from(file.bucket_id).download',
   'blob.size !== Number(file.byte_size)', 'admin.schema("storage").from("objects")',
-  'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
+  'after.created_at !== before.created_at', 'p_storage_created_at: before.created_at',
   'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
 ];
