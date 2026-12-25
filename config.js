@@ -2,5 +2,7 @@
 // Never place a Supabase service_role or secret key here.
 window.TAKIYAHUB_CONFIG = {
   supabaseUrl: "https://sgtxegownblxckdxlmbs.supabase.co",
-  supabaseAnonKey: "sb_publishable_w10iJLzR4kHHfijGYakpew_sQnaa9u_"
+  supabaseAnonKey: "sb_publishable_w10iJLzR4kHHfijGYakpew_sQnaa9u_",
+  // Fail closed until hosted Storage + Edge Function release gates pass.
+  digitalFileUploadEnabled: false
 };
