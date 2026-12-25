@@ -64,6 +64,9 @@ async function main() {
       await page.locator('#primaryNav a[href="#market"]').click();
       await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
       if (await page.locator('#market').isVisible() !== true) failures.push(viewport.name + ' market route did not become visible');
+      await page.locator('#primaryNav a[href="#classified"]').click();
+      await page.getByRole('heading', { name: 'ক্লাসিফায়েড বিজ্ঞাপন' }).waitFor();
+      if (await page.locator('#classified').isVisible() !== true) failures.push(viewport.name + ' Classified Ads route did not become visible');
       await page.goBack();
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       if (viewport.name === 'mobile') {
