@@ -1,64 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const MAX_BYTES = 50 * 1024 * 1024;
-const ALLOWED = new Set([
-  "application/pdf", "image/jpeg", "image/png", "image/webp",
-  "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",
-]);
-
-function starts(b: Uint8Array, values: number[]) {
-  return values.every((v, i) => b[i] === v);
-}
-function sniff(bytes: Uint8Array, declared: string): string | null {
-  if (starts(bytes, [0x25,0x50,0x44,0x46,0x2d])) return "application/pdf";
-  if (starts(bytes, [0xff,0xd8,0xff])) return "image/jpeg";
-  if (starts(bytes, [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) return "image/png";
-  if (bytes.length >= 12 && starts(bytes,[0x52,0x49,0x46,0x46]) &&
-      String.fromCharCode(...bytes.slice(8,12)) === "WEBP") return "image/webp";
-  if (bytes.length >= 3 && String.fromCharCode(...bytes.slice(0,3)) === "ID3") return "audio/mpeg";
-  if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return "audio/mpeg";
-  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp") {
-    return declared === "audio/mp4" ? "audio/mp4" : "video/mp4";
-  }
-  if (declared === "text/plain" || declared === "text/csv") {
-    try {
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (text.includes("\0") || /^\s*<(?:!doctype\s+html|html|script|iframe)\b/i.test(text)) return null;
-      return declared;
-    } catch { return null; }
-  }
-  // ZIP-based office/EPUB containers require archive-entry inspection; fail closed
-  // rather than trusting a PK signature or the browser-supplied MIME type.
-  return null;
-}
-
-async function readBodyBounded(req: Request, maxBytes: number): Promise<string> {
-  const reader = req.body?.getReader();
-  if (!reader) return "";
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new Error("Request body too large");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-}
+import { ALLOWED, MAX_BYTES, readBodyBounded, sniff } from "./validation.mjs";
 
 function response(req: Request, body: string, status: number, allowedOrigin: string | null) {
   const headers = new Headers({ "Content-Type": "text/plain; charset=utf-8", "Vary": "Origin" });
@@ -105,7 +47,7 @@ Deno.serve(async (req) => {
 
   let body: { product_id?: string };
   try {
-    const rawBody = await readBodyBounded(req, 1024);
+    const rawBody = await readBodyBounded(req.body, 1024);
     const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return response(req, "Invalid request body", 400, allowedOrigin);
