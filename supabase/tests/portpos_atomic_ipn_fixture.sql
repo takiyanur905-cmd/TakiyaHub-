@@ -65,7 +65,7 @@ begin
  if coalesce(auth.jwt()->>'role','') is distinct from 'service_role' then
    raise exception 'Trusted payment backend required';
  end if;
- if p_provider_reference='force-fail' then raise exception 'simulated ledger posting failure'; end if;
+ if p_provider_reference='portpos-invoice-atomic-3' then raise exception 'simulated ledger posting failure'; end if;
  insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
  values(p_order_id,p_provider,p_provider_reference,p_amount_minor,p_currency,'verified')
  on conflict(provider,provider_reference) do nothing;
