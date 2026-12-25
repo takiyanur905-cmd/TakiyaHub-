@@ -10,6 +10,8 @@ const say=(id,message)=>{const el=$(id);if(el)el.textContent=message;};
 const active=()=>!!currentUser&&currentProfile?.is_active===true;
 const isSeller=()=>active()&&currentProfile?.role==='seller';
 const isAdmin=()=>active()&&currentProfile?.role==='admin';
+const CLASSIFIED_PROMOTION_PURCHASE_ENABLED = false;
+const CLASSIFIED_PAYMENT_GATEWAY_ENABLED = false;
 async function context(){
  const {data:{user}}=await db.auth.getUser();currentUser=user||null;currentProfile=null;
  if(user){const {data}=await db.from('profiles').select('id,role,is_active,display_name').eq('id',user.id).maybeSingle();currentProfile=data||null;}
@@ -32,7 +34,14 @@ async function loadClassifieds(){
  const el=$('classifiedCatalog');if(!el)return;
  const {data,error}=await db.from('classified_listings').select('id,title,description,category,district,price_minor,price_negotiable,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60);
  if(error){el.textContent='বিজ্ঞাপন লোড হয়নি: '+error.message;return;}
- el.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><b>'+money(x.price_minor)+(x.price_negotiable?' · আলোচনা সাপেক্ষ':'')+'</b><button class="btn" data-report-target="classified" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>').join(''):'<div class="panel">কোনো অনুমোদিত বিজ্ঞাপন নেই।</div>';
+ const {data:promotions}=await db.from('classified_active_promotions').select('listing_id,plan_code,plan_label_snapshot,expires_at');
+ const promotionMap=new Map((promotions||[]).map(x=>[x.listing_id,x]));
+ const ordered=(data||[]).slice().sort((a,b)=>Number(promotionMap.has(b.id))-Number(promotionMap.has(a.id))||new Date(b.created_at)-new Date(a.created_at));
+ el.innerHTML=ordered.length?ordered.map(x=>{
+  const promo=promotionMap.get(x.id);
+  const badge=promo?'<span class="small"><b>'+esc(promo.plan_label_snapshot)+'</b> · মেয়াদ: '+esc(promo.expires_at)+'</span>':'';
+  return '<article class="panel stack">'+badge+'<b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.district)+'</span><p>'+esc(x.description)+'</p><b>'+money(x.price_minor)+(x.price_negotiable?' · আলোচনা সাপেক্ষ':'')+'</b><button class="btn" data-report-target="classified" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>';
+ }).join(''):'<div class="panel">কোনো অনুমোদিত বিজ্ঞাপন নেই।</div>';
 }
 async function loadBusinesses(){
  const el=$('businessCatalog');if(!el)return;
@@ -61,7 +70,20 @@ async function loadOwnerDashboards(){
  const tasks=[];
  if($('myClassifieds'))tasks.push((async()=>{
   const {data,error}=await db.from('classified_listings').select('id,title,status,district').eq('owner_id',currentUser.id).order('created_at',{ascending:false}).limit(50);
-  $('myClassifieds').innerHTML=error?'লোড হয়নি: '+esc(error.message):(data?.length?data.map(x=>'<div class="tile"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.district)+' · '+esc(x.status)+'</span></div>').join(''):'আপনার কোনো বিজ্ঞাপন নেই।');
+  if(error){$('myClassifieds').textContent='লোড হয়নি: '+esc(error.message);return;}
+  const ids=(data||[]).map(x=>x.id);
+  const [promotionResult,planResult]=await Promise.all([
+   ids.length?db.from('classified_active_promotions').select('listing_id,plan_label_snapshot,expires_at').in('listing_id',ids):Promise.resolve({data:[]}),
+   db.from('classified_promotion_plans').select('code,label,duration_days,amount_minor,currency').eq('is_active',true).order('duration_days')
+  ]);
+  const promotionMap=new Map((promotionResult.data||[]).map(x=>[x.listing_id,x]));
+  const plans=planResult.error?[]:(planResult.data||[]);
+  $('myClassifieds').innerHTML=data?.length?data.map(x=>{
+   const promo=promotionMap.get(x.id);
+   const promoLabel=promo?'<span class="small">পেইড প্রচার: '+esc(promo.plan_label_snapshot)+' · '+esc(promo.expires_at)+'</span>':'<span class="small">কোনো সক্রিয় পেইড প্রচার নেই।</span>';
+   const buttons=plans.length?plans.map(p=>'<button class="btn" type="button" data-promote-classified="'+esc(x.id)+'" data-plan-code="'+esc(p.code)+'" '+(!CLASSIFIED_PROMOTION_PURCHASE_ENABLED||!CLASSIFIED_PAYMENT_GATEWAY_ENABLED?'disabled':'')+'>'+esc(p.label)+' · '+money(p.amount_minor)+'</button>').join(''):'<span class="small">পেইড প্রচারের মূল্য এখনো Admin কনফিগার করেননি।</span>';
+   return '<div class="tile stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.district)+' · '+esc(x.status)+'</span>'+promoLabel+'<div class="row">'+buttons+'</div></div>';
+  }).join(''):'আপনার কোনো বিজ্ঞাপন নেই।';
  })());
  if($('myBusinessListings')&&isSeller())tasks.push((async()=>{
   const {data,error}=await db.from('business_directory_listings').select('id,business_name,status,district').eq('owner_id',currentUser.id).order('created_at',{ascending:false}).limit(50);
@@ -148,7 +170,34 @@ async function resolveMarketplaceReport(button){
  say('phase3Status',error?'রিপোর্টের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'রিপোর্টের সিদ্ধান্ত ও audit সংরক্ষিত হয়েছে。');if(!error)await loadReportQueue();
 }
 
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadClassifiedPromotionPlans(){
+ const el=$('classifiedPromotionPlans');if(!el)return;
+ const {data,error}=await db.from('classified_promotion_plans').select('code,label,duration_days,amount_minor,currency').eq('is_active',true).order('duration_days');
+ if(error){el.textContent='পেইড প্রচারের পরিকল্পনা এখনো পাওয়া যাচ্ছে না।';return;}
+ el.innerHTML=data?.length?data.map(x=>'<div class="tile"><b>'+esc(x.label)+'</b><span class="small">'+esc(x.duration_days)+' দিন · '+money(x.amount_minor)+'</span><span class="small">পেমেন্ট গেটওয়ে সংযুক্ত না হওয়া পর্যন্ত কেনা বন্ধ।</span></div>').join(''):'Featured ও Urgent প্রচারের মূল্য Admin নির্ধারণ করার পর এখানে দেখাবে।';
+}
+async function loadClassifiedPromotionAdmin(){
+ const panel=$('classifiedPromotionAdmin'),list=$('classifiedPromotionAdminList');if(!panel||!list)return;
+ panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
+ const {data,error}=await db.from('classified_promotion_plans').select('code,label,duration_days,amount_minor,currency,is_active').order('code');
+ if(error){list.textContent='Promotion plan কনফিগারেশন লোড হয়নি: '+error.message;return;}
+ list.innerHTML=(data||[]).map(x=>'<article class="tile stack"><b>'+esc(x.code)+'</b><label class="field">নাম<input id="classifiedPlanLabel_'+esc(x.code)+'" maxlength="100" value="'+esc(x.label)+'"></label><label class="field">মেয়াদ (দিন)<input id="classifiedPlanDays_'+esc(x.code)+'" type="number" min="1" max="30" value="'+esc(x.duration_days)+'"></label><label class="field">মূল্য (৳)<input id="classifiedPlanPrice_'+esc(x.code)+'" type="number" min="0" step="0.01" value="'+(Number(x.amount_minor)/100).toFixed(2)+'"></label><label><input id="classifiedPlanActive_'+esc(x.code)+'" type="checkbox" '+(x.is_active?'checked':'')+'> পরিকল্পনা সক্রিয়</label><button class="btn" type="button" data-save-classified-plan="'+esc(x.code)+'">মূল্য সংরক্ষণ</button></article>').join('');
+}
+async function saveClassifiedPromotionPlan(button){
+ if(!isAdmin())return;
+ const code=button.dataset.saveClassifiedPlan,label=$('classifiedPlanLabel_'+code)?.value.trim(),days=Number($('classifiedPlanDays_'+code)?.value),price=Number($('classifiedPlanPrice_'+code)?.value),activePlan=$('classifiedPlanActive_'+code)?.checked===true,amountMinor=Math.round(price*100);
+ if(!label||!Number.isInteger(days)||days<1||days>30||!Number.isFinite(price)||price<0||!Number.isSafeInteger(amountMinor)||(activePlan&&amountMinor<=0)){say('classifiedMsg','নাম, ১–৩০ দিনের মেয়াদ এবং সঠিক মূল্য দিন। সক্রিয় পরিকল্পনার মূল্য শূন্য হতে পারবে না।');return;}
+ const {error}=await db.rpc('manage_classified_promotion_plan',{p_code:code,p_label:label,p_duration_days:days,p_amount_minor:amountMinor,p_is_active:activePlan});
+ say('classifiedMsg',error?'Promotion plan সংরক্ষণ হয়নি: '+error.message:'Promotion plan-এর মূল্য ও অবস্থা সংরক্ষিত হয়েছে। কেনাকাটা এখনও বন্ধ।');
+ if(!error){await loadClassifiedPromotionAdmin();await loadClassifiedPromotionPlans();await loadOwnerDashboards();}
+}
+async function requestClassifiedPromotion(button){
+ if(!active()){say('classifiedMsg','প্রচারের অনুরোধ করতে লগইন করুন।');return;}
+ if(!CLASSIFIED_PROMOTION_PURCHASE_ENABLED||!CLASSIFIED_PAYMENT_GATEWAY_ENABLED){say('classifiedMsg','Paid Featured/Urgent promotion এখনো বন্ধ; payment gateway, webhook signature verification ও আলাদা অনুমোদন বাকি।');return;}
+ const {data,error}=await db.rpc('create_classified_promotion_order',{p_listing_id:button.dataset.promoteClassified,p_plan_code:button.dataset.planCode,p_idempotency_key:crypto.randomUUID()});
+ say('classifiedMsg',error?'Promotion order তৈরি হয়নি: '+error.message:'Promotion order তৈরি হয়েছে; যাচাইকৃত payment provider সংযুক্ত না হওয়া পর্যন্ত সক্রিয় হবে না।');
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -206,6 +255,8 @@ document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
+ const savePlan=event.target.closest('[data-save-classified-plan]');if(savePlan){saveClassifiedPromotionPlan(savePlan);return;}
+ const promote=event.target.closest('[data-promote-classified]');if(promote){requestClassifiedPromotion(promote);return;}
  const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
 });
 $('classifiedSubmit')?.addEventListener('click',submitClassified);
