@@ -12,6 +12,9 @@ const isSeller=()=>active()&&currentProfile?.role==='seller';
 const isAdmin=()=>active()&&currentProfile?.role==='admin';
 const CLASSIFIED_PROMOTION_PURCHASE_ENABLED = false;
 const CLASSIFIED_PAYMENT_GATEWAY_ENABLED = false;
+const SERVICE_ORDER_REQUEST_ENABLED = false;
+const SERVICE_PAYMENT_ENABLED = false;
+const SERVICE_COMMISSION_COLLECTION_ENABLED = false;
 async function context(){
  const {data:{user}}=await db.auth.getUser();currentUser=user||null;currentProfile=null;
  if(user){const {data}=await db.from('profiles').select('id,role,is_active,display_name').eq('id',user.id).maybeSingle();currentProfile=data||null;}
@@ -28,7 +31,10 @@ async function loadServices(){
  if(error){el.textContent='সেবা লোড করা যায়নি: '+error.message;return;}
  const ids=(data||[]).map(x=>x.id);let reviewMap={};
  if(ids.length){const {data:reviews}=await db.from('service_reviews').select('product_id,rating').in('product_id',ids).eq('status','published');for(const r of reviews||[]){reviewMap[r.product_id]??={sum:0,count:0};reviewMap[r.product_id].sum+=r.rating;reviewMap[r.product_id].count++;}}
- el.innerHTML=data?.length?data.map(x=>{const r=reviewMap[x.id];const rating=r?'রেটিং '+(r.sum/r.count).toFixed(1)+'/5 · '+r.count+'টি রিভিউ':'এখনো রিভিউ নেই';return '<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">'+rating+' · অর্ডার ও পেমেন্ট এখনো বন্ধ।</span><button class="btn" data-review-service="'+esc(x.id)+'" type="button">সেবা রিভিউ দিন</button><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>';}).join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
+ el.innerHTML=data?.length?data.map(x=>{
+  const r=reviewMap[x.id],rating=r?'রেটিং '+(r.sum/r.count).toFixed(1)+'/5 · '+r.count+'টি রিভিউ':'এখনো রিভিউ নেই';
+  return '<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">'+rating+' · অর্ডার ও পেমেন্ট release gate পাস না করা পর্যন্ত বন্ধ।</span><button class="btn" data-order-service="'+esc(x.id)+'" type="button" disabled>সেবা অর্ডার (সাময়িক বন্ধ)</button><button class="btn" data-review-service="'+esc(x.id)+'" type="button">সেবা রিভিউ দিন</button><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>';
+ }).join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
 }
 async function loadClassifieds(){
  const el=$('classifiedCatalog');if(!el)return;
@@ -197,7 +203,32 @@ async function requestClassifiedPromotion(button){
  const {data,error}=await db.rpc('create_classified_promotion_order',{p_listing_id:button.dataset.promoteClassified,p_plan_code:button.dataset.planCode,p_idempotency_key:crypto.randomUUID()});
  say('classifiedMsg',error?'Promotion order তৈরি হয়নি: '+error.message:'Promotion order তৈরি হয়েছে; যাচাইকৃত payment provider সংযুক্ত না হওয়া পর্যন্ত সক্রিয় হবে না।');
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadServiceCommissionPolicyAdmin(){
+ const panel=$('serviceCommissionAdmin');if(!panel)return;
+ panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
+ const {data,error}=await db.from('service_commission_policy').select('commission_bps,preview_enabled,collection_enabled,updated_at').eq('singleton',true).maybeSingle();
+ if(error||!data){say('phase3Status','Service commission preview policy এখনো লোড হয়নি।');return;}
+ $('serviceCommissionBps').value=String(data.commission_bps);
+ $('serviceCommissionPreviewEnabled').checked=data.preview_enabled===true;
+ $('serviceCommissionCollectionStatus').textContent=data.collection_enabled?'Collection unexpectedly enabled; release blocked.':'Collection disabled — preview only; no payment or ledger deduction.';
+}
+async function saveServiceCommissionPolicy(){
+ if(!isAdmin())return;
+ const bps=Number($('serviceCommissionBps')?.value),preview=$('serviceCommissionPreviewEnabled')?.checked===true;
+ if(!Number.isInteger(bps)||bps<0||bps>5000){say('phase3Status','Commission preview rate ০–৫০০০ basis points-এর মধ্যে দিন।');return;}
+ const {error}=await db.rpc('manage_service_commission_policy',{p_commission_bps:bps,p_preview_enabled:preview});
+ say('phase3Status',error?'Service commission preview policy সংরক্ষণ হয়নি: '+error.message:'Service commission preview policy সংরক্ষিত; collection/payment এখনও বন্ধ।');
+ if(!error)await loadServiceCommissionPolicyAdmin();
+}
+async function requestServiceOrder(button){
+ if(!active()||currentProfile?.role!=='customer'){say('phase3Status','সেবা অর্ডার করতে সক্রিয় Customer অ্যাকাউন্ট প্রয়োজন।');return;}
+ if(!SERVICE_ORDER_REQUEST_ENABLED||!SERVICE_PAYMENT_ENABLED||!SERVICE_COMMISSION_COLLECTION_ENABLED){say('phase3Status','Service order, payment এবং commission collection এখনো বন্ধ; payment/refund accounting release gate বাকি।');return;}
+ const {data,error}=await db.rpc('create_order',{p_items:[{product_id:button.dataset.orderService,quantity:1}]});
+ if(error){say('phase3Status','সেবা অর্ডার তৈরি হয়নি: '+error.message);return;}
+ const {data:preview,error:previewError}=await db.rpc('get_service_commission_preview',{p_order_id:data});
+ say('phase3Status',previewError?'অর্ডার তৈরি হয়েছে; commission preview পাওয়া যায়নি: '+previewError.message:'অর্ডার তৈরি হয়েছে; কমিশন কেবল preview, payment/collection সক্রিয় নয়। '+JSON.stringify(preview));
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -255,6 +286,8 @@ document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
+ const saveServiceCommission=event.target.closest('[data-save-service-commission]');if(saveServiceCommission){saveServiceCommissionPolicy();return;}
+ const serviceOrder=event.target.closest('[data-order-service]');if(serviceOrder){requestServiceOrder(serviceOrder);return;}
  const savePlan=event.target.closest('[data-save-classified-plan]');if(savePlan){saveClassifiedPromotionPlan(savePlan);return;}
  const promote=event.target.closest('[data-promote-classified]');if(promote){requestClassifiedPromotion(promote);return;}
  const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
