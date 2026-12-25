@@ -252,7 +252,31 @@ async function saveAdSenseReadiness(){
  say('adsenseReadinessMsg',error?'AdSense readiness সংরক্ষণ হয়নি: '+error.message:'Readiness সংরক্ষিত; বিজ্ঞাপন, ads.txt ও tracking এখনও বন্ধ।');
  if(!error)await loadAdSenseReadinessAdmin();
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadAdSenseReadinessAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadAffiliatePartnerAdmin(){
+ const panel=$('affiliatePartnerAdmin');if(!panel)return;
+ panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
+ const {data,error}=await db.from('affiliate_partner_registry').select('partner_code,partner_name,program_status,destination_host,affiliate_url,disclosure_text,is_enabled,updated_at').order('updated_at',{ascending:false}).limit(30);
+ const list=$('affiliatePartnerList');if(!list)return;
+ if(error){list.textContent='Affiliate partner registry লোড হয়নি: '+error.message;return;}
+ list.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.partner_name)+'</b><span class="small">'+esc(x.partner_code)+' · '+esc(x.program_status)+' · '+esc(x.destination_host)+'</span><span class="small">'+(x.affiliate_url?'URL recorded (not published)':'No affiliate URL')+' · '+(x.is_enabled?'unexpectedly enabled':'publishing disabled')+'</span><p class="small">'+esc(x.disclosure_text)+'</p></article>').join(''):'<p class="small">এখনো কোনো Affiliate partner record নেই।</p>';
+}
+async function saveAffiliatePartner(){
+ if(!isAdmin())return;
+ const code=$('affiliatePartnerCode')?.value.trim().toLowerCase();
+ const name=$('affiliatePartnerName')?.value.trim();
+ const host=$('affiliateDestinationHost')?.value.trim().toLowerCase();
+ const status=$('affiliateProgramStatus')?.value;
+ const url=$('affiliatePartnerUrl')?.value.trim()||null;
+ const disclosure=$('affiliateDisclosureText')?.value.trim();
+ if(!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(code||'')){say('affiliatePartnerMsg','Partner code lowercase slug হতে হবে।');return;}
+ if(!name||name.length<2||!host||!disclosure||disclosure.length<20){say('affiliatePartnerMsg','Partner name, destination host এবং স্পষ্ট disclosure পূরণ করুন।');return;}
+ if(status==='approved'&&!url){say('affiliatePartnerMsg','Approved partner-এর exact programme URL প্রয়োজন।');return;}
+ if(status!=='approved'&&url){say('affiliatePartnerMsg','Programme approval না হওয়া পর্যন্ত affiliate URL দেবেন না।');return;}
+ const {error}=await db.rpc('manage_affiliate_partner',{p_partner_code:code,p_partner_name:name,p_program_status:status,p_destination_host:host,p_affiliate_url:url,p_disclosure_text:disclosure});
+ say('affiliatePartnerMsg',error?'Affiliate partner record সংরক্ষণ হয়নি: '+error.message:'Partner record সংরক্ষিত; public link ও click tracking এখনও বন্ধ।');
+ if(!error){$('affiliatePartnerCode').value='';$('affiliatePartnerName').value='';$('affiliateDestinationHost').value='';$('affiliatePartnerUrl').value='';await loadAffiliatePartnerAdmin();}
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadAdSenseReadinessAdmin(),loadAffiliatePartnerAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -310,6 +334,7 @@ document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
+ const saveAffiliate=event.target.closest('[data-save-affiliate-partner]');if(saveAffiliate){saveAffiliatePartner();return;}
  const saveAdsense=event.target.closest('[data-save-adsense-readiness]');if(saveAdsense){saveAdSenseReadiness();return;}
  const saveServiceCommission=event.target.closest('[data-save-service-commission]');if(saveServiceCommission){saveServiceCommissionPolicy();return;}
  const serviceOrder=event.target.closest('[data-order-service]');if(serviceOrder){requestServiceOrder(serviceOrder);return;}
