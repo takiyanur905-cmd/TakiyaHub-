@@ -23,6 +23,7 @@ select set_config('request.jwt.claims','{"role":"service_role"}',true);
 select public.record_verified_portpos_payment(
  '83000000-0000-0000-0000-000000000001','portpos-invoice-atomic-1','TH-ATOMIC-1',1250
 ) as first_payment_id \gset
+select set_config('test.first_payment_id', :'first_payment_id', true);
 
 do $$
 declare v_order text; v_attempt text; v_count integer;
@@ -39,6 +40,7 @@ end $$;
 select public.record_verified_portpos_payment(
  '83000000-0000-0000-0000-000000000001','portpos-invoice-atomic-1','TH-ATOMIC-1',1250
 ) as duplicate_payment_id \gset
+select set_config('test.duplicate_payment_id', :'duplicate_payment_id', true);
 do $$
 declare v_count integer;
 begin
