@@ -63,8 +63,8 @@ begin
     storage_object_id=excluded.storage_object_id,
     validated_at=excluded.validated_at;
 end $$;
-revoke all on function public.record_product_file_content_validation(uuid,text,text,bigint,text,timestamptz) from public,anon,authenticated;
-grant execute on function public.record_product_file_content_validation(uuid,text,text,bigint,text,timestamptz) to service_role;
+revoke all on function public.record_product_file_content_validation(uuid,text,text,bigint,text,uuid) from public,anon,authenticated;
+grant execute on function public.record_product_file_content_validation(uuid,text,text,bigint,text,uuid) to service_role;
 
 create or replace function public.enforce_product_file_content_validation()
 returns trigger
