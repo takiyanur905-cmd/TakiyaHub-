@@ -57,7 +57,7 @@ The Live `record_verified_order_payment(uuid,text,text,bigint,bigint,text)` func
 
 **Conclusion:** the source atomic wrapper is compatible with the currently observed Live ledger RPC and payment-record schema at the SQL-contract level. This is not a runtime payment test and does not authorize applying the migration. PortPos credentials, merchant approval, provider IPN authentication, and the Edge Function remain unverified/not deployed.
 
-The two timestamp-mismatched migration effects also match the catalog, but their original SQL provenance remains unknown. A safe next step is to obtain the original migration execution/export logs from the operator or deployment environment; do not infer the exact applied SQL from matching catalog objects alone.
+The two timestamp-mismatched migration effects match the catalog, and their original SQL provenance has since been recovered from retained PostgreSQL logs and the migration-history rows, as documented below.
 
 
 ## Recovered migration SQL provenance and source comparison
