@@ -138,13 +138,15 @@ update storage.objects
  set metadata=metadata
  where bucket_id='takiya-product-files'
    and name='72000000-0000-0000-0000-000000000043/content.pdf';
-do $1begin
+do $$
+begin
  if exists(select 1 from public.product_file_content_validations
    where product_id='72000000-0000-0000-0000-000000000043') then
    raise exception 'In-place Storage mutation retained stale byte validation evidence';
  end if;
-end $;
-do $1begin
+end $$;
+do $$
+begin
  begin
   update public.products set status='pending_review'
    where id='72000000-0000-0000-0000-000000000043';
