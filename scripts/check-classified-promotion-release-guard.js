@@ -46,7 +46,7 @@ for(const x of [
 ])if(!sql.includes(x))failures.push('monetization SQL contract missing: '+x);
 for(const x of [
  'No plan is priced or available by default',
- 'Non-owner promotion purchase',
+ 'A non-owner cannot create a promotion order for another user',
  'Idempotent retry created a different promotion order',
  'Clients must not write promotion orders or plans directly',
  'Verified payment did not activate the exact price-snapshot promotion',
