@@ -127,7 +127,11 @@ function makeScenario(options: {
         if (table === "product_files") return { data: file, error: null };
         if (table === "products") return { data: product, error: null };
         if (table === "profiles") return { data: seller, error: null };
-        if (table === "objects") {\n          objectReadCount += 1;\n          const current = objectReadCount === 1 ? before : after;\n          return { data: filters.name === file.object_path && filters.bucket_id === file.bucket_id ? current : null, error: null };\n        }
+        if (table === "objects") {
+          objectReadCount += 1;
+          const current = objectReadCount === 1 ? before : after;
+          return { data: filters.name === file.object_path && filters.bucket_id === file.bucket_id ? current : null, error: null };
+        }
         return { data: null, error: null };
       },
     };
