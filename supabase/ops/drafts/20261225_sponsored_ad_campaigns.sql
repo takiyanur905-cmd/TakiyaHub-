@@ -174,6 +174,7 @@ begin
     or length(trim(coalesce(p_provider_reference,''))) not between 4 and 160 then raise exception 'Invalid payment evidence'; end if;
  select * into v_campaign from public.sponsored_ad_campaigns where id=p_campaign_id for update;
  if not found then raise exception 'Sponsored campaign not found'; end if;
+ if v_campaign.review_status is distinct from 'approved' then raise exception 'Campaign must be approved before payment can be recorded'; end if;
  if v_campaign.payment_status='paid' then
   if v_campaign.provider=p_provider and v_campaign.provider_reference=p_provider_reference and v_campaign.amount_minor=p_amount_minor then return; end if;
   raise exception 'Campaign already has different payment evidence';
