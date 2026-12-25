@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createHash } from "node:crypto";
-import { invoiceResponseRaceOutcome, isAllowedCheckoutUrl, majorToMinor, minorToMajor, safeString } from "./portpos.ts";
+import { invoiceResponseRaceOutcome, isAllowedCheckoutUrl, majorToMinor, minorToMajor, parseBoundedObjectJson, safeString } from "./portpos.ts";
 
 type Mode = "sandbox" | "live";
 type Billing = {
@@ -112,8 +112,10 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
   const { data: authData, error: authError } = await caller.auth.getUser();
   if (authError || !authData.user) return response(401, { error: "Invalid session" }, cors);
 
+  const rawBody = await readBoundedBody(req, 16 * 1024);
+  if (!rawBody) return response(413, { error: "Checkout request is too large" }, cors);
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return response(400, { error: "Invalid JSON" }, cors); }
+  try { body = parseBoundedObjectJson(rawBody); } catch { return response(400, { error: "Invalid JSON object" }, cors); }
   if (!safeString(body.order_id, 36, 36) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.order_id) || !validBilling(body.billing)) {
     return response(400, { error: "A valid order_id and complete billing details are required" }, cors);
   }
