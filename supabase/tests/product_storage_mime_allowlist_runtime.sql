@@ -103,6 +103,6 @@ do $$ begin
  exception when check_violation then
   null;
  end;
-end $;
+end $$;
 
 select 'private product-file MIME and size contract tests passed' as result;
