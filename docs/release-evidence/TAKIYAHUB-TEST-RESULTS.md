@@ -75,3 +75,32 @@ The available CI evidence includes checks for:
 - A passing CI run applies to the exact commit tested; new commits require their own relevant checks.
 - Keep CI evidence, real Staging evidence, independent security review, and production verification as separate evidence categories.
 - This archive is documentation only. It does not merge pull requests, deploy code, alter the live database, or enable Refund/Digital Delivery.
+
+
+## PR #124 — PortPos backend draft and latest verified checks (2026-12-25)
+
+- **PR:** https://github.com/takiyanur905-cmd/TakiyaHub-/pull/124
+- **Branch:** `feat/portpos-payment-backend-draft-2026-12-25`
+- **Latest head commit:** `78886fe8fa52933c8f7962d68478f1a37e9a7a19`
+- **PR state at archive update:** Open and Draft; not merged.
+
+### Fully successful run set on commit 9fc5223
+
+- **Tested commit:** `9fc5223e577e8a25fd4798d908c21b5fe7010f84`
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774683887 — completed successfully (all 9 jobs).
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774683893 — succeeded.
+- **PortPos backend checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774683942 — succeeded.
+
+### Latest commit 78886fe — verified and pending separately
+
+- **Tested commit:** `78886fe8fa52933c8f7962d68478f1a37e9a7a19`
+- **PortPos backend checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774926644 — succeeded; `portpos-edge-function` job passed. This run includes the added invoice/IPN race-outcome helper tests.
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774926658 — still running when this archive entry was written. Completed PASS jobs: `static-checks`, `refund-release-gate`, `migration-release-gate`, `digital-delivery-release-gate`. Pending: `seller-net-payable-postgres-test`, `payout-maker-checker-postgres-test`, `full-schema-postgres-release-gate`, `staging-payout-maker-checker-draft-test`, `browser-smoke`.
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774926634 — still running when this archive entry was written; not recorded as passed.
+
+### Scope and limitations for PR #124
+
+- The PortPos test workflow validates Deno/TypeScript and helper tests; it is not a real PortPos sandbox payment round-trip.
+- No merchant credentials, provider onboarding approval, or live payment was used in these CI runs.
+- Passing CI does not enable payment processing, refund completion, or digital delivery in production.
+- PR #124 remains Draft and unmerged. No deployment or live database change is represented by this evidence.
