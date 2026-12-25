@@ -127,6 +127,7 @@ async function loadCustomerRefunds(orders){
 }
 
 const productFileUploadsInFlight=new Set();
+async function removeProductFileObject(objectPath){try{const result=await db.storage.from('takiya-product-files').remove([objectPath]);return result?.error||null;}catch(error){return error;}}
 async function uploadProductFile(productId,inputId='file-'+productId){
  if(!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল আপলোড এখনো চালু নয়।');return;}
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','সক্রিয় অনুমোদিত বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
@@ -154,14 +155,14 @@ async function uploadProductFile(productId,inputId='file-'+productId){
     say('productMsg','ফাইল যাচাই ব্যর্থ এবং আগের ফাইলের রেকর্ড পুনরুদ্ধার হয়নি। পণ্য প্রকাশ বন্ধ থাকবে; Admin সহায়তা প্রয়োজন।');
     return;
    }
-   const cleanup=await db.storage.from('takiya-product-files').remove([path]);
-   say('productMsg',cleanup.error
+   const cleanupError=await removeProductFileObject(path);
+   say('productMsg',cleanupError
     ?'ফাইল যাচাই হয়নি; আগের রেকর্ড ফিরেছে, তবে নতুন আপলোড পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন।'
     :'ফাইলের সার্ভার-সাইড যাচাই হয়নি; আগের ফাইলের রেকর্ড অক্ষত রাখা হয়েছে। '+(validation.error?.message||'ফাইলের ধরন বা কনটেন্ট সমর্থিত নয়।'));
    await loadAccountActivity();
    return;
   }
-  if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যাচাই হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। পণ্য Draft অবস্থায় থাকবে; Admin সহায়তা প্রয়োজন।');await loadAccountActivity();return;}}
+  if(previous.data?.object_path){const cleanupError=await removeProductFileObject(previous.data.object_path);if(cleanupError){say('productMsg','নতুন ফাইল যাচাই হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। পণ্য Draft অবস্থায় থাকবে; Admin সহায়তা প্রয়োজন।');await loadAccountActivity();return;}}
   const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
   if(submission.error||submission.data?.status!=='pending_review'){
    say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পণ্যটি পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি। '+(submission.error?.message||'পণ্যের অবস্থা ইতিমধ্যে বদলে গেছে বা অনুমতি নেই।')+' পণ্য প্রকাশ বন্ধ থাকবে।');
