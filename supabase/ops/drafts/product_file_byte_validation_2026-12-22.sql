@@ -12,6 +12,11 @@ create table if not exists public.product_file_content_validations (
   storage_object_updated_at timestamptz not null,
   validated_at timestamptz not null default now()
 );
+alter table public.product_file_content_validations
+  add column if not exists storage_object_updated_at timestamptz;
+-- Old evidence cannot be upgraded safely without a Storage version; force revalidation.
+delete from public.product_file_content_validations where storage_object_updated_at is null;
+alter table public.product_file_content_validations alter column storage_object_updated_at set not null;
 alter table public.product_file_content_validations enable row level security;
 revoke all on public.product_file_content_validations from public, anon, authenticated;
 grant select,insert,update,delete on public.product_file_content_validations to service_role;
