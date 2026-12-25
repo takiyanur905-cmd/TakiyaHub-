@@ -40,6 +40,8 @@ create table storage.objects(
 alter table storage.objects enable row level security;
 -- Supabase grants object reads to authenticated clients; RLS remains the row gate.
 grant select on storage.objects to authenticated;
+-- Match Supabase's service-role access used by trusted Storage validation tests.
+grant select,insert,update,delete on storage.objects to service_role;
 create or replace function storage.foldername(name text)
 returns text[] language sql immutable
 as $$ select case when name is null or name='' then array[]::text[] else string_to_array(name,'/') end $$;
