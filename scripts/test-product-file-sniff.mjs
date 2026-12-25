@@ -4,12 +4,15 @@ import { ALLOWED, MAX_BYTES, readBodyBounded, sniff } from '../supabase/function
 
 const bytes = (...values) => new Uint8Array(values);
 const ftyp = (...brands) => {
-  const out = new Uint8Array(16 + brands.length * 4);
+  const out = new Uint8Array(16 + Math.max(0, brands.length - 1) * 4);
   const size = out.length;
   out.set([size >>> 24, size >>> 16 & 255, size >>> 8 & 255, size & 255, 0x66, 0x74, 0x79, 0x70]);
-  brands.forEach((brand, index) => {
-    for (let i = 0; i < 4; i++) out[8 + index * 4 + i] = brand.charCodeAt(i);
-  });
+  if (brands.length) {
+    for (let i = 0; i < 4; i++) out[8 + i] = brands[0].charCodeAt(i);
+    brands.slice(1).forEach((brand, index) => {
+      for (let i = 0; i < 4; i++) out[16 + index * 4 + i] = brand.charCodeAt(i);
+    });
+  }
   return out;
 };
 
@@ -30,13 +33,14 @@ test('supported binary signatures are identified', () => {
   }
 });
 
-test('MP4 media type is derived from ftyp brands, not the seller MIME declaration', () => {
+test('MP4 media type is derived from correctly parsed ftyp brands, not seller MIME', () => {
   const audio = ftyp('M4A ', 'isom');
   const video = ftyp('isom', 'avc1');
   assert.equal(sniff(audio, 'video/mp4'), 'audio/mp4');
   assert.equal(sniff(video, 'audio/mp4'), 'video/mp4');
   assert.equal(sniff(ftyp('M4A ', 'avc1'), 'audio/mp4'), null);
   assert.equal(sniff(ftyp('isom'), 'audio/mp4'), 'video/mp4');
+  assert.equal(sniff(ftyp('zzzz'), 'video/mp4'), null);
 });
 
 test('malformed and truncated MP4 ftyp boxes fail closed', () => {
