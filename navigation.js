@@ -1,7 +1,7 @@
 (()=> {
 'use strict';
-const pages=['home','market','seller','account','help','admin'];
-const titles={home:'হোম',market:'পণ্য',seller:'বিক্রেতা কেন্দ্র',account:'অ্যাকাউন্ট',help:'সহায়তা',admin:'অ্যাডমিন'};
+const pages=['home','market','services','classifieds','directory','jobs','leads','seller','account','help','guides','sponsored','admin'];
+const titles={home:'হোম',market:'পণ্য',services:'সেবা',classifieds:'ক্লাসিফাইড',directory:'ব্যবসা ডিরেক্টরি',jobs:'চাকরি',leads:'Lead Generation',seller:'বিক্রেতা কেন্দ্র',account:'অ্যাকাউন্ট',help:'সহায়তা',guides:'গাইড',sponsored:'স্পনসরড',admin:'অ্যাডমিন'};
 const nav=document.getElementById('primaryNav');
 const toggle=document.getElementById('mobileNavToggle');
 const adminLink=document.getElementById('adminNavLink');

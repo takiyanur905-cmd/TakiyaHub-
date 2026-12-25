@@ -12,7 +12,7 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 
 ## Repository implementation
 
-- Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration: `config.js`.
+- Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; Phase 3 vertical interactions: `phase3.js`; public-only configuration: `config.js`.
 - Active Marketplace migrations are in `supabase/migrations/`. Historical game/demo-wallet migrations are preserved under `supabase/legacy_migrations/` and are not part of the active Marketplace chain.
 - Migrations 001–021 provide core schema, RLS, checkout/order workflows, private delivery metadata, ledger/Seller NET accounting, seller applications and moderation, payout maker-checker controls, account lifecycle, least-privilege client table grants, backend-only RPC execution boundaries, and owner-only defaults for future public functions.
 - The final three migration filenames use the exact versions recorded by the canonical Live Supabase migration history. Do not rename them independently.
@@ -29,6 +29,14 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Seller workspace for application evidence, service listing submission/editing, own order/payable/payout views.
 - Admin workspace for seller evidence review, product moderation, order status/audit, account lifecycle, payout review, and guarded refund controls.
 - Public Help Centre explains customer checkout, seller approval, refund review, payout boundaries, and disabled digital-file transfer.
+
+## Phase 3 Marketplace expansion (draft; not released)
+
+- Services reuse the existing moderated `products` workflow (`delivery_type='service'`).
+- Additive draft migration `20261224120000_phase3_marketplace_verticals.sql` introduces moderated Classifieds, Business Directory and Jobs, private job applications, and consent-recorded Business Leads.
+- The new UI routes cover Services, Classifieds, Business Directory, Jobs and Lead Generation. Admin approval is required before public publication.
+- Lead submission requires an authenticated user and stores the exact consent text and timestamp. Lead and applicant contact data are not publicly readable; clients can update only workflow status, not identity/contact fields.
+- The migration and UI remain draft until disposable PostgreSQL CI and browser smoke tests pass. Do not apply to the canonical Live database from this PR. No payments, commissions, or payouts are activated for these verticals.
 
 ## Approved accounting and refund boundaries
 

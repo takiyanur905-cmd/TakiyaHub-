@@ -29,7 +29,8 @@ window.supabase = { createClient: () => {
   return {
     auth: {
       async getSession(){return {data:{session:window.__takiyaSession},error:null}},
-      onAuthStateChange(callback){window.__takiyaAuthCallback=callback;return {data:{subscription:{unsubscribe(){}}}}},
+      async getUser(){return {data:{user:window.__takiyaSession?.user||null},error:null}},
+      onAuthStateChange(callback){window.__takiyaAuthCallbacks ||= [];window.__takiyaAuthCallbacks.push(callback);return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
       async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);const user={id:'smoke-user',email:args.email,email_confirmed_at:null};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
       async resetPasswordForEmail(email,options){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email,options?.redirectTo]);return {data:{},error:null}},
@@ -64,7 +65,12 @@ async function main() {
       await page.locator('#primaryNav a[href="#market"]').click();
       await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
       if (await page.locator('#market').isVisible() !== true) failures.push(viewport.name + ' market route did not become visible');
-      await page.goBack();
+      for (const route of ['services','classifieds','directory','jobs','leads']) {
+        await page.evaluate(value => { location.hash = value; }, route);
+        await page.locator('#' + route).waitFor({state:'visible'});
+        if (await page.locator('#' + route).isVisible() !== true) failures.push(viewport.name + ' Phase 3 route did not become visible: ' + route);
+      }
+      await page.evaluate(() => { location.hash = 'home'; });
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       if (viewport.name === 'mobile') {
         await page.locator('#mobileNavToggle').click();
@@ -109,7 +115,7 @@ async function main() {
       const lifecycleCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       const resetCall = lifecycleCalls.find(call => call[0] === 'resetPasswordForEmail');
       if (!resetCall || resetCall[1] !== 'browser-smoke@example.invalid' || !resetCall[2]?.startsWith('http://127.0.0.1:4173/')) failures.push(viewport.name + ' password reset did not request an app-origin recovery redirect');
-      await page.evaluate(() => window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } }));
+      await page.evaluate(() => (window.__takiyaAuthCallbacks||[]).forEach(callback => callback('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } })));
       await page.locator('#recoveryPanel').waitFor({state:'visible'});
       await page.locator('#newPassword').fill('NewSmokePassword123!');
       await page.locator('#saveNewPasswordBtn').click();
