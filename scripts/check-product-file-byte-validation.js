@@ -173,7 +173,8 @@ for (const forbidden of [
 }
 for (const required of [
   "if(uploadError){",
-  "if(metaError){await db.storage.from('takiya-product-files').remove([path])",
+  "if(metaError){const cleanup=await db.storage.from('takiya-product-files').remove([path])",
+  "cleanup.error?'ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি এবং অস্থায়ী ফাইল পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন.'",
   "if(validation.error||validation.data?.validated!==true)",
   "const rollback=previous.data",
   "if(rollback.error)",
