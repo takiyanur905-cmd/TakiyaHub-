@@ -175,8 +175,14 @@ begin
     end;
     if v_product_id is not null then
       select status,delivery_type into v_status,v_delivery_type from public.products where id=v_product_id;
-      if v_delivery_type='digital_file' and coalesce(v_status,'') not in ('draft','rejected') then
-        raise exception 'Submitted digital product file is immutable until listing is rejected';
+      if v_delivery_type='digital_file' then
+        if coalesce(v_status,'') not in ('draft','rejected') then
+          raise exception 'Submitted digital product file is immutable until listing is rejected';
+        end if;
+        -- Any object mutation invalidates prior byte evidence, even when Storage
+        -- preserves the object UUID and MIME/size metadata remains unchanged.
+        delete from public.product_file_content_validations
+         where product_id=v_product_id and object_path=old.name;
       end if;
     end if;
   end if;
@@ -190,8 +196,12 @@ begin
       end;
       if v_product_id is not null then
         select status,delivery_type into v_status,v_delivery_type from public.products where id=v_product_id;
-        if v_delivery_type='digital_file' and coalesce(v_status,'') not in ('draft','rejected') then
-          raise exception 'Submitted digital product file is immutable until listing is rejected';
+        if v_delivery_type='digital_file' then
+          if coalesce(v_status,'') not in ('draft','rejected') then
+            raise exception 'Submitted digital product file is immutable until listing is rejected';
+          end if;
+          delete from public.product_file_content_validations
+           where product_id=v_product_id and object_path=new.name;
         end if;
       end if;
     end if;
