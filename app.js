@@ -377,8 +377,9 @@ async function submitProduct(){
  if(productSubmissionInFlight){say('productMsg','আগের পণ্য জমার অনুরোধ চলছে। অনুগ্রহ করে অপেক্ষা করুন।');return;}
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','অনুমোদিত সক্রিয় বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
  const title=$('productTitle').value.trim(),summary=$('productSummary').value.trim(),priceInput=$('productPrice').value.trim(),price=Number(priceInput),deliveryType=$('deliveryType').value;
- if(deliveryType==='digital_file'&&!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল পণ্য জমা এখনো বন্ধ; নিরাপত্তা ও non-production পরীক্ষা বাকি।');return;}
- if(deliveryType!=='service'&&deliveryType!=='digital_file'){say('productMsg','সমর্থিত পণ্যের ধরন নির্বাচন করুন।');return;}
+ if(deliveryType!=='service'){
+  if(deliveryType!=='digital_file'||!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল পণ্য জমা এখনো বন্ধ; নিরাপত্তা ও non-production পরীক্ষা বাকি।');return;}
+ }
  const file=$('productFile')?.files?.[0];
  if(deliveryType==='digital_file'){
   const allowed=['application/pdf','image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','video/mp4','text/plain','text/csv'];
