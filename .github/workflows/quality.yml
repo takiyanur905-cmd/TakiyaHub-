@@ -55,6 +55,8 @@ jobs:
           rm -rf _site
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
+      - name: Check Affiliate attribution and commission preview release guard
+        run: node scripts/check-affiliate-attribution-preview.js
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
@@ -420,6 +422,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
+      - name: Apply Affiliate attribution and commission preview draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225_affiliate_attribution_preview.sql
+      - name: Run Affiliate attribution and commission preview Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/affiliate_attribution_preview_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
