@@ -18,7 +18,7 @@ const REFUND_REQUESTS_ENABLED = false;
 const PAYOUT_SETTLEMENT_ENABLED = false;
 // Seller upload is limited to unpublished drafts and must pass trusted byte validation.
 // Buyer download/transfer remains fail-closed until entitlement and release gates pass.
-const DIGITAL_FILE_UPLOAD_ENABLED = true;
+const DIGITAL_FILE_UPLOAD_ENABLED = false;
 const DIGITAL_FILE_TRANSFER_ENABLED = false;
 const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
