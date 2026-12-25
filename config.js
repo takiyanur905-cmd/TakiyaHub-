@@ -4,5 +4,7 @@ window.TAKIYAHUB_CONFIG = {
   supabaseUrl: "https://sgtxegownblxckdxlmbs.supabase.co",
   supabaseAnonKey: "sb_publishable_w10iJLzR4kHHfijGYakpew_sQnaa9u_",
   // Fail closed until hosted Storage + Edge Function release gates pass.
-  digitalFileUploadEnabled: false
+  digitalFileUploadEnabled: false,
+  // Enable only after PortPos merchant approval, credentials, live schema and IPN verification.
+  portposCheckoutEnabled: false
 };
