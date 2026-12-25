@@ -123,46 +123,55 @@ async function loadCustomerRefunds(orders){
  else{$('myRefundRequests').innerHTML=refunds.data.map(r=>'<article class="tile"><b>'+money(r.amount_minor)+'</b><p>অবস্থা: '+esc(r.status)+' · '+esc(r.review_class==='exception_review'?'বিশেষ পর্যালোচনা':'সাধারণ পর্যালোচনা')+'</p><p>'+esc(r.customer_reason)+'</p>'+(r.review_reason?'<p>অ্যাডমিনের নোট: '+esc(r.review_reason)+'</p>':'')+'<p class="small">'+esc(new Date(r.created_at).toLocaleString('bn-BD'))+'</p></article>').join('');}
 }
 
+const productFileUploadsInFlight=new Set();
 async function uploadProductFile(productId,inputId='file-'+productId){
  if(!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল আপলোড এখনো চালু নয়।');return;}
  if(!user||profile?.role!=='seller'||!profile.is_active){say('productMsg','সক্রিয় অনুমোদিত বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
- const input=$(inputId),file=input?.files?.[0];
- if(!file){say('productMsg','আপলোডের জন্য ফাইল নির্বাচন করুন।');return;}
- if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
- const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'digital-file';
- const previous=await db.from('product_files').select('*').eq('product_id',productId).maybeSingle();
- if(previous.error){say('productMsg','আগের ফাইলের রেকর্ড যাচাই করা যায়নি; নিরাপত্তার জন্য নতুন আপলোড বন্ধ রাখা হয়েছে। '+previous.error.message);return;}
- const path=productId+'/'+crypto.randomUUID()+'-'+safeName;
- const {error:uploadError}=await db.storage.from('takiya-product-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
- if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
- const {error:metaError}=await db.from('product_files').upsert({product_id:productId,object_path:path,original_name:file.name,mime_type:file.type||'application/octet-stream',byte_size:file.size,uploaded_by:user.id},{onConflict:'product_id'});
- if(metaError){await db.storage.from('takiya-product-files').remove([path]);say('productMsg','ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
- // Keep the listing unpublished until the trusted Edge Function has inspected the stored bytes.
- const validation=await db.functions.invoke('validate-product-file',{body:{product_id:productId}});
- if(validation.error||validation.data?.validated!==true){
-  const rollback=previous.data
-   ?await db.from('product_files').upsert(previous.data,{onConflict:'product_id'})
-   :await db.from('product_files').delete().eq('product_id',productId);
-  if(rollback.error){
-   say('productMsg','ফাইল যাচাই ব্যর্থ এবং আগের ফাইলের রেকর্ড পুনরুদ্ধার হয়নি। পণ্য প্রকাশ বন্ধ থাকবে; Admin সহায়তা প্রয়োজন।');
+ if(productFileUploadsInFlight.has(productId)){say('productMsg','এই পণ্যের ফাইল আপলোড ইতিমধ্যে চলছে; শেষ হলে আবার চেষ্টা করুন।');return;}
+ productFileUploadsInFlight.add(productId);
+ try{
+  const input=$(inputId),file=input?.files?.[0];
+  if(!file){say('productMsg','আপলোডের জন্য ফাইল নির্বাচন করুন।');return;}
+  if(file.size<1||file.size>52428800){say('productMsg','ফাইলের আকার ৫০ MB-এর মধ্যে হতে হবে।');return;}
+  const safeName=file.name.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'digital-file';
+  const previous=await db.from('product_files').select('*').eq('product_id',productId).maybeSingle();
+  if(previous.error){say('productMsg','আগের ফাইলের রেকর্ড যাচাই করা যায়নি; নিরাপত্তার জন্য নতুন আপলোড বন্ধ রাখা হয়েছে। '+previous.error.message);return;}
+  const path=productId+'/'+crypto.randomUUID()+'-'+safeName;
+  const {error:uploadError}=await db.storage.from('takiya-product-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+  if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
+  const {error:metaError}=await db.from('product_files').upsert({product_id:productId,object_path:path,original_name:file.name,mime_type:file.type||'application/octet-stream',byte_size:file.size,uploaded_by:user.id},{onConflict:'product_id'});
+  if(metaError){await db.storage.from('takiya-product-files').remove([path]);say('productMsg','ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
+  // Keep the listing unpublished until the trusted Edge Function has inspected the stored bytes.
+  const validation=await db.functions.invoke('validate-product-file',{body:{product_id:productId}});
+  if(validation.error||validation.data?.validated!==true){
+   const rollback=previous.data
+    ?await db.from('product_files').upsert(previous.data,{onConflict:'product_id'})
+    :await db.from('product_files').delete().eq('product_id',productId);
+   if(rollback.error){
+    say('productMsg','ফাইল যাচাই ব্যর্থ এবং আগের ফাইলের রেকর্ড পুনরুদ্ধার হয়নি। পণ্য প্রকাশ বন্ধ থাকবে; Admin সহায়তা প্রয়োজন।');
+    return;
+   }
+   const cleanup=await db.storage.from('takiya-product-files').remove([path]);
+   say('productMsg',cleanup.error
+    ?'ফাইল যাচাই হয়নি; আগের রেকর্ড ফিরেছে, তবে নতুন আপলোড পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন।'
+    :'ফাইলের সার্ভার-সাইড যাচাই হয়নি; আগের ফাইলের রেকর্ড অক্ষত রাখা হয়েছে। '+(validation.error?.message||'ফাইলের ধরন বা কনটেন্ট সমর্থিত নয়।'));
+   await loadAccountActivity();
    return;
   }
-  const cleanup=await db.storage.from('takiya-product-files').remove([path]);
-  say('productMsg',cleanup.error
-   ?'ফাইল যাচাই হয়নি; আগের রেকর্ড ফিরেছে, তবে নতুন আপলোড পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন।'
-   :'ফাইলের সার্ভার-সাইড যাচাই হয়নি; আগের ফাইলের রেকর্ড অক্ষত রাখা হয়েছে। '+(validation.error?.message||'ফাইলের ধরন বা কনটেন্ট সমর্থিত নয়।'));
+  if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যাচাই হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। পণ্য Draft অবস্থায় থাকবে; Admin সহায়তা প্রয়োজন।');await loadAccountActivity();return;}}
+  const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
+  if(submission.error||submission.data?.status!=='pending_review'){
+   say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পণ্যটি পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি। '+(submission.error?.message||'পণ্যের অবস্থা ইতিমধ্যে বদলে গেছে বা অনুমতি নেই।')+' পণ্য প্রকাশ বন্ধ থাকবে।');
+   await loadAccountActivity();
+   return;
+  }
+  say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে এবং পণ্য Admin পর্যালোচনায় জমা হয়েছে।');
   await loadAccountActivity();
-  return;
+ }catch(error){
+  say('productMsg','ফাইল আপলোড সম্পন্ন হয়নি: '+(error?.message||'অজানা নেটওয়ার্ক/সার্ভার সমস্যা')+'। পণ্যের প্রকাশ বন্ধ রাখা হয়েছে।');
+ }finally{
+  productFileUploadsInFlight.delete(productId);
  }
- if(previous.data?.object_path){const cleanup=await db.storage.from('takiya-product-files').remove([previous.data.object_path]);if(cleanup.error){say('productMsg','নতুন ফাইল যাচাই হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। পণ্য Draft অবস্থায় থাকবে; Admin সহায়তা প্রয়োজন।');await loadAccountActivity();return;}}
- const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
- if(submission.error||submission.data?.status!=='pending_review'){
-  say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পণ্যটি পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি। '+(submission.error?.message||'পণ্যের অবস্থা ইতিমধ্যে বদলে গেছে বা অনুমতি নেই।')+' পণ্য প্রকাশ বন্ধ থাকবে।');
-  await loadAccountActivity();
-  return;
- }
- say('productMsg','ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে এবং পণ্য Admin পর্যালোচনায় জমা হয়েছে।');
- await loadAccountActivity();
 }
 async function validateExistingProductFile(productId){
  if(!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল যাচাই এখনো চালু নয়।');return;}
