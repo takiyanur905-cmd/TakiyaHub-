@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 begin;
 insert into auth.users(id,raw_user_meta_data) values
  ('99300000-0000-0000-0000-000000000001','{"display_name":"Affiliate Applicant"}'),
