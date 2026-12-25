@@ -17,11 +17,11 @@ const expected = [
 ];
 const actual = fs.readdirSync(artifact).sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-  throw new Error(\`Unexpected Pages artifact files: \${actual.join(', ')}\`);
+  throw new Error(`Unexpected Pages artifact files: ${actual.join(', ')}`);
 }
 for (const name of expected) {
   if (!fs.statSync(path.join(artifact, name)).isFile()) {
-    throw new Error(\`Pages artifact entry is not a regular file: \${name}\`);
+    throw new Error(`Pages artifact entry is not a regular file: ${name}`);
   }
 }
 const config = fs.readFileSync(path.join(artifact, 'config.js'), 'utf8');
@@ -40,7 +40,7 @@ for (const page of expected.filter((name) => name.endsWith('.html'))) {
   for (const match of html.matchAll(/href=["']\.\/([^"'?#]+)["']/g)) {
     const target = match[1];
     if (!expected.includes(target)) {
-      throw new Error(\`Broken local Pages link in \${page}: \${target}\`);
+      throw new Error(`Broken local Pages link in ${page}: ${target}`);
     }
   }
 }
