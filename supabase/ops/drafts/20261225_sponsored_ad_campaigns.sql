@@ -96,7 +96,8 @@ begin
  if p_code is null or p_code not in ('home_banner_7d','catalog_featured_7d') then raise exception 'Unsupported sponsored ad plan'; end if;
  if length(trim(coalesce(p_label,''))) not between 3 and 100 then raise exception 'Invalid plan label'; end if;
  if p_placement_code is null or p_placement_code not in ('home_banner','catalog_featured') then raise exception 'Invalid placement'; end if;
- if p_duration_days is null or p_duration_days not between 1 and 30 then raise exception 'Invalid campaign duration'; end if;
+ if (p_code='home_banner_7d' and p_placement_code<>'home_banner') or (p_code='catalog_featured_7d' and p_placement_code<>'catalog_featured') then raise exception 'Placement does not match sponsored plan'; end if;
+ if p_duration_days is distinct from 7 then raise exception 'This sponsored plan must remain a seven-day placement'; end if;
  if p_amount_minor is null or p_amount_minor not between 0 and 9000000000000000 then raise exception 'Invalid BDT price'; end if;
  if p_is_active is null or (p_is_active and p_amount_minor=0) then raise exception 'Active sponsored plan requires a positive price'; end if;
  insert into public.sponsored_ad_plans(code,label,placement_code,duration_days,amount_minor,currency,is_active,updated_by,updated_at)
