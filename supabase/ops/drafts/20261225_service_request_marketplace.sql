@@ -81,7 +81,7 @@ returns table(
 ) language plpgsql stable security definer set search_path=''
 as $$
 begin
- if auth.uid() is null or not exists(select 1 from public.profiles where id=auth.uid() and is_active=true) then
+ if auth.uid() is null or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true) then
   return;
  end if;
  return query
