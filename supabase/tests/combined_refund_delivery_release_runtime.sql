@@ -47,7 +47,7 @@ begin
   select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
     into v_definition;
   if position('calculate_refund_item_seller_net_deltas' in v_definition)=0
-     or position('maker-checker' in v_definition)=0
+     or position('maker-checker' in lower(v_definition))=0
      or position('ledger_transaction_is_balanced' in v_definition)=0
      or position('order_refund' in v_definition)=0 then
     raise exception 'Item-level completion RPC lacks seller-specific balanced-ledger and maker-checker controls';
