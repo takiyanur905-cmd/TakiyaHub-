@@ -1,0 +1,31 @@
+const fs=require('node:fs');
+const sql=fs.readFileSync('supabase/ops/drafts/20261225_sponsored_ad_campaigns.sql','utf8');
+const test=fs.readFileSync('supabase/tests/sponsored_ad_campaigns_runtime.sql','utf8');
+const failures=[];
+for(const x of [
+ "('home_banner_7d','Homepage sponsored banner · 7 days','home_banner',7,0,'BDT',false)",
+ "('catalog_featured_7d','Featured catalogue placement · 7 days','catalog_featured',7,0,'BDT',false)",
+ 'unique(advertiser_id,idempotency_key)',
+ 'unique(provider,provider_reference)',
+ 'public.manage_sponsored_ad_plan',
+ 'public.request_sponsored_ad_campaign',
+ 'public.review_sponsored_ad_campaign',
+ 'public.record_sponsored_ad_payment',
+ "auth.role() is distinct from 'service_role'",
+ 'p_amount_minor is distinct from v_campaign.amount_minor',
+ 'with (security_invoker=true)',
+ "c.review_status='approved' and c.payment_status='paid'",
+ 'revoke all on public.sponsored_ad_campaigns from public,anon,authenticated'
+])if(!sql.includes(x))failures.push('Sponsored campaign SQL contract missing: '+x);
+for(const x of [
+ 'Sponsored plans must start inactive and unpriced',
+ 'Clients must not write sponsored campaign or plan tables directly',
+ 'Idempotent retry created another campaign',
+ 'Expected changed payload with reused idempotency key to fail',
+ 'Expected non-seller request to fail',
+ 'Expected mismatched payment amount to fail',
+ 'Approved paid sponsored campaign missing from public inventory',
+ 'Client must not execute verified-payment RPC'
+])if(!test.includes(x))failures.push('Sponsored campaign runtime coverage missing: '+x);
+if(failures.length){console.error('Sponsored Ads draft guard failed:');for(const x of failures)console.error(' - '+x);process.exit(1);}
+console.log('Sponsored Ads draft guard passed: inactive pricing defaults, owner-only campaign requests, admin review, service-role verified payment, and public approved-paid inventory.');
