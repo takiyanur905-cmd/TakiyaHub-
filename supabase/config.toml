@@ -1,0 +1,6 @@
+project_id = "takiyahub"
+
+[functions.portpos-payment]
+# PortPos IPN requests do not carry Supabase JWTs. The function validates
+# customer JWTs itself for invoice creation and validates IPNs server-to-server.
+verify_jwt = false
