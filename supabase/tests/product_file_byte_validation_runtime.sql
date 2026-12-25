@@ -30,7 +30,7 @@ select id as storage_object_id from storage.objects
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
-do $
+do $block$
 declare n integer;
 begin
  begin
