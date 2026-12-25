@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { isAllowedCheckoutUrl, majorToMinor, minorToMajor } from "./portpos.ts";
+import { isAllowedCheckoutUrl, majorToMinor, minorToMajor, parseBoundedObjectJson } from "./portpos.ts";
 
 Deno.test("converts BDT minor units to exact two-decimal provider amount", () => {
   assertEquals(minorToMajor(1), "0.01");
@@ -32,4 +32,23 @@ Deno.test("invoice response race rejects mismatched or non-verified attempt stat
   assertEquals(invoiceResponseRaceOutcome("failed", "inv-123", "inv-123"), "reject");
   assertEquals(invoiceResponseRaceOutcome("verified", "inv-other", "inv-123"), "reject");
   assertEquals(invoiceResponseRaceOutcome("creating", null, "inv-123"), "reject");
+});
+
+
+Deno.test("checkout JSON parser accepts an object and rejects arrays or primitives", () => {
+  assertEquals(parseBoundedObjectJson(new TextEncoder().encode('{"order_id":"x"}')).order_id, "x");
+  for (const invalid of ["[]", "null", "true", '"text"']) {
+    let threw = false;
+    try { parseBoundedObjectJson(new TextEncoder().encode(invalid)); } catch { threw = true; }
+    assertEquals(threw, true);
+  }
+});
+
+Deno.test("checkout JSON parser rejects invalid UTF-8 and malformed JSON", () => {
+  let invalidUtf8 = false;
+  try { parseBoundedObjectJson(new Uint8Array([0xc3, 0x28])); } catch { invalidUtf8 = true; }
+  assertEquals(invalidUtf8, true);
+  let malformed = false;
+  try { parseBoundedObjectJson(new TextEncoder().encode('{"order_id":')); } catch { malformed = true; }
+  assertEquals(malformed, true);
 });
