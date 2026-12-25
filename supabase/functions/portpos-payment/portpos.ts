@@ -51,3 +51,8 @@ export function parseBoundedObjectJson(bytes: Uint8Array): Record<string, unknow
   }
   return parsed as Record<string, unknown>;
 }
+
+/** IPNs may reconcile an invoice whose creation response timed out. */
+export function isIpnAttemptEligible(status: unknown): boolean {
+  return ["pending", "creating", "failed", "needs_review"].includes(String(status));
+}
