@@ -208,3 +208,22 @@ Deno.test("records evidence and returns verified metadata for a valid owned file
   assertEquals(typeof body.sha256, "string");
   assertEquals(scenario.evidenceCalls.length, 1);
 });
+
+
+Deno.test("rejects an oversized streamed body even when Content-Length is absent", async () => {
+  const scenario = makeScenario();
+  const response = await scenario.handler(new Request("https://edge.example/validate", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
+    body: JSON.stringify({ product_id: productId, padding: "x".repeat(1100) }),
+  }));
+  assertEquals(response.status, 413);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects an authenticated account whose profile is not a seller", async () => {
+  const scenario = makeScenario({ sellerRole: "buyer" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
