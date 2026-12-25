@@ -53,7 +53,20 @@ begin
  end;
 end $$;
 
--- Failed attempts release the active-order slot for a safe retry.
+-- Uncertain provider outcomes must keep the order slot reserved until reconciled.
+update public.portpos_payment_attempts set status='needs_review'
+ where provider_reference='TH-CI-PORTPOS-2-A';
+do $
+begin
+ begin
+  insert into public.portpos_payment_attempts(order_id,provider_reference,amount_minor,status)
+  values('81000000-0000-0000-0000-000000000002','TH-CI-PORTPOS-2-UNCERTAIN-RETRY',2500,'creating');
+  raise exception 'A second invoice was allowed while the first outcome was uncertain';
+ exception when unique_violation then null;
+ end;
+end $;
+
+-- Only an explicitly reconciled failed attempt releases the active-order slot.
 update public.portpos_payment_attempts set status='failed'
  where provider_reference='TH-CI-PORTPOS-2-A';
 insert into public.portpos_payment_attempts(order_id,provider_reference,amount_minor,status)
