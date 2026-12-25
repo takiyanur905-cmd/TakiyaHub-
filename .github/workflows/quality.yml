@@ -35,6 +35,7 @@ jobs:
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
+          node --check scripts/check-classified-ads-marketplace.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-refund-item-partial-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
@@ -75,6 +76,8 @@ jobs:
         run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check refund-aware digital entitlement contract
         run: node scripts/check-refund-aware-digital-entitlement.js
+      - name: Check Classified Ads Marketplace security contract
+        run: node scripts/check-classified-ads-marketplace.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
@@ -420,6 +423,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
+      - name: Apply Classified Ads Marketplace core to disposable full schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261225170000_classified_ads_marketplace.sql
+      - name: Run Classified Ads Marketplace privacy and lifecycle Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/classified_ads_marketplace_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
