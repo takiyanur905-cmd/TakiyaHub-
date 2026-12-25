@@ -36,6 +36,7 @@ jobs:
           node --check scripts/check-classified-promotion-release-guard.js
           node --check scripts/check-service-commission-release-guard.js
           node --check scripts/check-adsense-release-guard.js
+          node --check scripts/check-affiliate-release-guard.js
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
@@ -66,6 +67,8 @@ jobs:
         run: node scripts/check-service-commission-release-guard.js
       - name: Check AdSense publisher readiness release guard
         run: node scripts/check-adsense-release-guard.js
+      - name: Check Affiliate partner readiness release guard
+        run: node scripts/check-affiliate-release-guard.js
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
@@ -463,6 +466,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/adsense_readiness_runtime.sql
+      - name: Apply Affiliate partner readiness draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225_affiliate_partner_readiness.sql
+      - name: Run Affiliate partner readiness Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/affiliate_partner_readiness_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
