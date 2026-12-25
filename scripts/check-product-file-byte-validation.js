@@ -82,6 +82,8 @@ for (const x of [
   'Trusted file-content validation is required before digital listing publication',
   'join storage.objects o',
   'drop policy if exists takiyah_private_update',
+  'as restrictive for delete to authenticated',
+  'takiyah_private_delete_guard',
   "p.status in ('draft','rejected')",
 ]) if (!sql.includes(x)) throw new Error('SQL release gate missing: '+x);
 for (const x of [
