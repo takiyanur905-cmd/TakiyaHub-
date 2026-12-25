@@ -33,6 +33,18 @@ That migration:
 
 Exact-head Quality Checks and the Combined Refund/Delivery runtime test passed on 2026-12-25. These are disposable database and mocked browser checks, not hosted Auth/Storage verification.
 
+
+## Additional exact catalog comparison (read-only)
+
+A second catalog pass compared the Live effects with the two repository migration files:
+
+- **Product validation migration effects are present and structurally aligned.** Live has all 8 expected columns in `product_file_content_validations`, the 1–50 MiB and lowercase SHA-256 checks, the product-file foreign key, RLS enabled, and no anon/authenticated table access. The service-role-only evidence RPC has the expected seven-argument signature, `SECURITY DEFINER`, empty `search_path`, and service-role-only execute grant.
+- The Live `products_require_content_validation` trigger and `submitted_digital_product_storage_immutable` trigger are enabled. The Live seller-update and private Storage insert/update/delete policies enforce the draft/rejected seller scope expected by the migration. The evidence table currently contains **0 rows**.
+- **PortPos attempts migration effects are present and structurally aligned.** Live has all 13 expected columns, all 9 checks/keys/foreign-key constraints, and the three expected supporting indexes (including the one-active-attempt-per-order unique partial index). Its table has RLS enabled, no anon/authenticated SELECT, and service-role table access. The attempts table currently contains **0 rows**.
+- The existing Live `record_verified_order_payment(uuid,text,text,bigint,bigint,text)` RPC is `SECURITY DEFINER`, has an empty `search_path`, and is executable by `service_role` only. However, the atomic wrapper `record_verified_portpos_payment(uuid,text,text,bigint)` is still absent, and the atomic migration remains absent from migration history.
+
+This confirms the **resulting schema effects** for the two timestamp-mismatched migrations, but it does not recover the exact original SQL text or prove which deployment command produced the history versions. Preserve that provenance gap; do not repair migration history just because the catalog appears aligned.
+
 ## Reconciliation blocker and safe next steps
 
 Do **not** run `supabase db push`, `supabase migration repair`, or apply the new MIME migration to Live yet.
