@@ -77,3 +77,5 @@ end
 $$;
 revoke all on function public.record_verified_order_payment(uuid,text,text,bigint,bigint,text) from public,anon,authenticated;
 grant execute on function public.record_verified_order_payment(uuid,text,text,bigint,bigint,text) to service_role;
+
+grant select on public.orders,public.payment_records,public.portpos_payment_attempts to service_role;
