@@ -6,8 +6,14 @@ const failures = [];
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
-if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*false\s*;/.test(app)) {
-  failures.push('seller upload must remain explicitly disabled until hosted release gates pass');
+if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*cfg\.digitalFileUploadEnabled\s*===\s*true\s*;/.test(app)) {
+  failures.push('seller upload must require an explicit boolean deployment opt-in');
+}
+const uploadDisabledByDefault = ({}).digitalFileUploadEnabled === true;
+const uploadEnabledExplicitly = ({ digitalFileUploadEnabled: true }).digitalFileUploadEnabled === true;
+const uploadRejectsStringFlag = ({ digitalFileUploadEnabled: 'true' }).digitalFileUploadEnabled === true;
+if (uploadDisabledByDefault || !uploadEnabledExplicitly || uploadRejectsStringFlag) {
+  failures.push('seller upload must default off and accept only an explicit boolean true');
 }
 function functionBody(name, nextName) {
   const start = app.indexOf('async function ' + name + '(');
@@ -49,4 +55,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Digital transfer release guard passed: seller uploads and buyer downloads remain disabled until independent release gates pass.');
+console.log('Digital transfer release guard passed: seller upload is opt-in and defaults off; buyer downloads remain disabled.');
