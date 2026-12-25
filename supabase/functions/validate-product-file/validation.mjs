@@ -45,8 +45,8 @@ function starts(bytes, values) {
 }
 
 /**
- * Conservative CSV structure validation. This does not neutralize spreadsheet formulas.
- * Requires closed quotes, valid escaped quotes, and consistent column counts.
+ * Conservative CSV validation: rejects formula-prefixed cells but does not sanitize
+ * every spreadsheet-specific interpretation. Requires valid quoting and consistent columns.
  */
 function isStrictCsv(input) {
   const text = input.replace(/^\uFEFF/, "");
