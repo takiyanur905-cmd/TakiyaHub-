@@ -274,16 +274,17 @@ async function handleIpn(req: Request) {
         data?.order?.currency !== "BDT" || verifiedAmount !== amountMinor) {
       return response(409, { error: "PortPos server verification did not confirm this payment" });
     }
-    const recorded = await admin.rpc("record_verified_order_payment", {
-      p_order_id: attempt.order_id, p_provider: "portpos", p_provider_reference: invoiceId,
-      p_amount_minor: amountMinor, p_commission_minor: 0, p_currency: "BDT",
+    const recorded = await admin.rpc("record_verified_portpos_payment", {
+      p_attempt_id: attempt.id,
+      p_invoice_id: invoiceId,
+      p_provider_reference: reference,
+      p_amount_minor: amountMinor,
     });
-    if (recorded.error) return response(503, { error: "Verified payment could not be posted; retry IPN" });
-    const updated = await admin.from("portpos_payment_attempts").update({
-      invoice_id: invoiceId, status: "verified", provider_status: "ACCEPTED", verified_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).eq("id", attempt.id).in("status", ["pending", "creating", "failed", "needs_review"]);
-    if (updated.error) return response(503, { error: "Payment posted; attempt finalization must be retried" });
+    if (recorded.error || !recorded.data) {
+      // The RPC is one transaction: on any posting/finalization error both
+      // payment-ledger writes and attempt state roll back, so PortPos may retry.
+      return response(503, { error: "Verified payment could not be atomically posted; retry IPN" });
+    }
     return response(200, { success: true });
   } catch {
     return response(503, { error: "Payment verification is temporarily unavailable; retry IPN" });

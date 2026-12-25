@@ -40,7 +40,8 @@ const expected = new Set([
   '20261223131659_refund_delivery_fk_indexes.sql',
   '20261223131937_worker_claims_explicit_deny_policy.sql',
   '20261225160000_product_file_content_validation.sql',
-  '20261225160001_portpos_payment_attempts.sql'
+  '20261225160001_portpos_payment_attempts.sql',
+  '20261225170000_atomic_portpos_ipn_finalization.sql'
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
@@ -62,4 +63,4 @@ if (missing.length || extra.length || malformedSql.length) {
   process.exit(1);
 }
 
-console.log('Migration inventory matches the reviewed thirty-eight-file allowlist.');
+console.log('Migration inventory matches the reviewed migration allowlist.');
