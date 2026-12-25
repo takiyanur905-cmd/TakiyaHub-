@@ -25,7 +25,7 @@ window.__takiyaSession = window.__takiyaSession || null;
 window.__takiyaSellerMode = window.__takiyaSellerMode === true;
 window.supabase = { createClient: () => {
   const query = (table) => {
-    const q = { updateValue:null, select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+    const q = { updateValue:null, insertValue:null, select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){q.insertValue=value;window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='products'&&q.insertValue?{id:'smoke-product-'+window.__takiyaDbCalls.filter(call=>call[0]==='insert'&&call[1]==='products').length,status:q.insertValue.status}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
     return q;
   };
   return {
@@ -157,11 +157,14 @@ async function main() {
       await sellerEnabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerEnabledPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerEnabledPage.locator('#sellerProductPanel').waitFor({state:'visible'});
+      await sellerEnabledPage.locator('#productTitle').fill('Enabled Seller Upload Test');
+      await sellerEnabledPage.locator('#productCategory').fill('Templates');
+      await sellerEnabledPage.locator('#productPrice').fill('10');
+      await sellerEnabledPage.locator('#productSummary').fill('A sufficiently long seller upload test summary.');
+      await sellerEnabledPage.locator('#productDescription').fill('A sufficiently detailed description for the seller upload release gate browser test.');
+      await sellerEnabledPage.locator('#deliveryType').selectOption('digital_file');
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'enabled-sample.txt',mimeType:'text/plain',buffer:Buffer.from('safe test content')});
-      await sellerEnabledPage.evaluate(async () => {
-        if (typeof window.uploadProductFile !== 'function') throw new Error('uploadProductFile is not exposed for browser testing');
-        await window.uploadProductFile('smoke-product','productFile');
-      });
+      await sellerEnabledPage.locator('#submitProductBtn').click();
       await sellerEnabledPage.getByText('ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে এবং পণ্য Admin পর্যালোচনায় জমা হয়েছে।').waitFor();
       const successCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
       const uploadAt = successCalls.findIndex(call => call[0] === 'storage.upload');
@@ -171,8 +174,9 @@ async function main() {
       if ([uploadAt,metadataAt,validationAt,reviewAt].some(index => index < 0) || !(uploadAt < metadataAt && metadataAt < validationAt && validationAt < reviewAt)) failures.push(viewport.name + ' enabled seller upload did not follow Storage → metadata → byte validation → pending review order');
 
       await sellerEnabledPage.evaluate(() => { window.__takiyaValidationFail = true; });
+      await sellerEnabledPage.locator('#productTitle').fill('Rejected Seller Upload Test');
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'rejected-sample.txt',mimeType:'text/plain',buffer:Buffer.from('rejected test content')});
-      await sellerEnabledPage.evaluate(async () => window.uploadProductFile('smoke-rejected-product','productFile'));
+      await sellerEnabledPage.locator('#submitProductBtn').click();
       await sellerEnabledPage.getByText(/ফাইলের সার্ভার-সাইড যাচাই হয়নি/).waitFor();
       const rollbackCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
       if (!rollbackCalls.some(call => call[0] === 'delete' && call[1] === 'product_files')) failures.push(viewport.name + ' failed byte validation did not roll back product file metadata');
