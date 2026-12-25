@@ -88,7 +88,7 @@ for (const x of [
 ]) if (!validation.includes(x)) throw new Error('Byte signature validator missing: '+x);
 for (const x of [
   "auth.role() is distinct from 'service_role'",
-  'product_file_content_validations', 'storage_object_updated_at timestamptz not null', 'and v.storage_object_updated_at=o.updated_at',
+  'product_file_content_validations', 'storage_object_updated_at timestamptz not null', 'and v.storage_object_updated_at=o.updated_at', 'for update', 'add column if not exists storage_object_updated_at timestamptz',
   'products_require_content_validation',
   'Trusted file-content validation is required before digital listing publication',
   'join storage.objects o',
@@ -100,7 +100,7 @@ for (const x of [
   'Seller changed a submitted Storage object during review',
   'Authenticated user forged trusted content validation',
   'Trusted byte validation passed',
-  'Stale Storage object version accepted',
+  'Stale Storage object update timestamp accepted',
   'Same-path Storage replacement retained stale validation',
   'Published listing accepted stale validation evidence',
 ]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
