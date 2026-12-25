@@ -55,7 +55,13 @@ async function loadSponsoredAds(){
   $('sellerSponsoredCampaigns').innerHTML=campaigns.error?'<p class="small">আবেদন তালিকা লোড হয়নি: '+esc(campaigns.error.message)+'</p>':(campaigns.data?.length?campaigns.data.map(x=>'<article class="tile"><b>'+esc(x.headline)+'</b><p>'+esc(x.plan_label_snapshot)+' · '+money(x.amount_minor)+'</p><p>পর্যালোচনা: '+esc(x.review_status)+' · পেমেন্ট: '+esc(x.payment_status)+'</p><p class="small">'+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p></article>').join(''):'এখনো কোনো বিজ্ঞাপন আবেদন নেই।');
  }
  if(profile?.role==='admin'&&profile?.is_active&&adminList){
-  const campaigns=await db.from('sponsored_ad_campaigns').select('id,advertiser_id,product_id,headline,body_text,plan_label_snapshot,amount_minor,currency,review_status,payment_status,created_at').order('created_at',{ascending:false}).limit(50);
+  const [campaigns,plans]=await Promise.all([
+   db.from('sponsored_ad_campaigns').select('id,advertiser_id,product_id,headline,body_text,plan_label_snapshot,amount_minor,currency,review_status,payment_status,created_at').order('created_at',{ascending:false}).limit(50),
+   db.from('sponsored_ad_plans').select('code,label,amount_minor,is_active').order('code')
+  ]);
+  const planCode=$('adminSponsoredPlanCode'),planPrice=$('adminSponsoredPlanPrice'),planActive=$('adminSponsoredPlanActive');
+  const applyPlan=()=>{const selected=(plans.data||[]).find(p=>p.code===planCode.value);if(selected){planPrice.value=(Number(selected.amount_minor)/100).toFixed(2);planActive.checked=selected.is_active===true;}};
+  planCode.onchange=applyPlan;applyPlan();
   adminList.innerHTML=campaigns.error?'<p class="small">বিজ্ঞাপন আবেদন লোড হয়নি: '+esc(campaigns.error.message)+'</p>':(campaigns.data?.length?campaigns.data.map(x=>'<article class="tile"><b>'+esc(x.headline)+'</b><p>'+esc(x.plan_label_snapshot)+' · '+money(x.amount_minor)+'</p><p>Seller: '+esc(x.advertiser_id)+' · পণ্য: '+esc(x.product_id)+'</p><p>পর্যালোচনা: '+esc(x.review_status)+' · পেমেন্ট: '+esc(x.payment_status)+'</p>'+(x.review_status==='pending_review'?'<label class="field">পর্যালোচনা নোট<input id="sponsored-review-'+x.id+'" maxlength="500"></label><div class="row"><button class="btn primary" data-sponsored-review="'+x.id+'" data-approve="true">অনুমোদন</button><button class="btn" data-sponsored-review="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div>':'')+'</article>').join(''):'কোনো বিজ্ঞাপন আবেদন নেই।');
  }
 }
@@ -595,9 +601,10 @@ document.addEventListener('click',async e=>{
   if(profile?.role!=='admin'||!profile?.is_active){say('adminMsg','সক্রিয় Admin অনুমতি প্রয়োজন।');return;}
   const code=$('adminSponsoredPlanCode').value,price=Number($('adminSponsoredPlanPrice').value),minor=Math.round(price*100);
   const plan=code==='home_banner_7d'?{label:'Homepage sponsored banner · 7 days',placement:'home_banner'}:{label:'Featured catalogue placement · 7 days',placement:'catalog_featured'};
-  if(!Number.isFinite(price)||price<=0||!Number.isSafeInteger(minor)){say('adminMsg','সঠিক বিজ্ঞাপন মূল্য লিখুন।');return;}
-  const {error}=await db.rpc('manage_sponsored_ad_plan',{p_code:code,p_label:plan.label,p_placement_code:plan.placement,p_duration_days:7,p_amount_minor:minor,p_is_active:true});
-  say('adminMsg',error?'বিজ্ঞাপন পরিকল্পনা সংরক্ষিত হয়নি: '+error.message:'বিজ্ঞাপন পরিকল্পনা সক্রিয় ও মূল্য সংরক্ষিত হয়েছে। Payment Gateway এতে চালু হয়নি।');
+  const isActive=$('adminSponsoredPlanActive').checked;
+  if(!Number.isFinite(price)||price<0||!Number.isSafeInteger(minor)||(isActive&&price<=0)){say('adminMsg','চালু পরিকল্পনার জন্য ধনাত্মক মূল্য এবং বন্ধ পরিকল্পনার জন্য শূন্য বা ধনাত্মক মূল্য দিন।');return;}
+  const {error}=await db.rpc('manage_sponsored_ad_plan',{p_code:code,p_label:plan.label,p_placement_code:plan.placement,p_duration_days:7,p_amount_minor:minor,p_is_active:isActive});
+  say('adminMsg',error?'বিজ্ঞাপন পরিকল্পনা সংরক্ষিত হয়নি: '+error.message:(isActive?'বিজ্ঞাপন পরিকল্পনা সক্রিয় হয়েছে।':'নতুন বিজ্ঞাপন আবেদন বন্ধ করা হয়েছে।')+' Payment Gateway এতে চালু হয়নি।');
   await loadSponsoredAds();return;
  }
  if(b.dataset.sponsoredReview){
