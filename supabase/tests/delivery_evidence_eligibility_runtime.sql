@@ -727,6 +727,24 @@ select public.request_order_refund_items(
 );
 reset role;
 
+-- The refunded digital item itself must remain blocked.
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $refunded_digital_stays_blocked$
+begin
+ begin
+  perform public.record_digital_access_grant(
+   (select item_id from delivery_test_items where kind='scope_digital_refund_digital'),
+   'backend-request-refunded-digital-0001','file-version-refunded-digital-0001'
+  );
+  raise exception 'Access grant unexpectedly succeeded for the refunded digital item';
+ exception when others then
+  if sqlerrm='Access grant unexpectedly succeeded for the refunded digital item' then raise; end if;
+  if sqlerrm not like '%this item refund is reserved or under review%' then raise; end if;
+ end;
+end $refunded_digital_stays_blocked$;
+reset role;
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
@@ -778,6 +796,25 @@ select public.request_order_refund_items(
  )),
  'refund service item only; preserve digital sibling'
 );
+reset role;
+
+-- The refunded service item itself must remain blocked.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
+do $refunded_service_stays_blocked$
+begin
+ begin
+  perform public.seller_record_service_event(
+   (select item_id from delivery_test_items where kind='scope_service_refund_service'),
+   'started','Refunded service item must remain blocked'
+  );
+  raise exception 'Service event unexpectedly succeeded for the refunded service item';
+ exception when others then
+  if sqlerrm='Service event unexpectedly succeeded for the refunded service item' then raise; end if;
+  if sqlerrm not like '%this item refund is reserved or under review%' then raise; end if;
+ end;
+end $refunded_service_stays_blocked$;
 reset role;
 
 set role service_role;
