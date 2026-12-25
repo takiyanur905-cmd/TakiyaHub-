@@ -291,9 +291,7 @@ end $$;
 
 -- A published listing is not editable: seller deletion must remain blocked.
 -- Inactive sellers must lose the seller-owner read path as well as write access.
-set role authenticated;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+set role postgres;
 update public.profiles set is_active=false
  where id='11000000-0000-0000-0000-000000000004';
 reset role;
@@ -311,9 +309,7 @@ begin
 end $inactive_seller_read_denied$;
 reset role;
 
-set role authenticated;
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',false);
+set role postgres;
 update public.profiles set is_active=true
  where id='11000000-0000-0000-0000-000000000004';
 reset role;
