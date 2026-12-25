@@ -40,8 +40,7 @@ alter table public.ad_placements enable row level security;
 revoke all on public.ad_publisher_readiness from public,anon,authenticated;
 revoke all on public.ad_placements from public,anon,authenticated;
 grant select on public.ad_publisher_readiness to authenticated;
-grant select(placement_code,page_type,position_label,is_enabled)
-  on public.ad_placements to authenticated;
+grant select on public.ad_placements to authenticated;
 
 drop policy if exists ad_publisher_readiness_admin_read on public.ad_publisher_readiness;
 create policy ad_publisher_readiness_admin_read on public.ad_publisher_readiness
