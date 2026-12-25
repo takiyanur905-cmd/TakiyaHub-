@@ -25,7 +25,7 @@ window.__takiyaSession = window.__takiyaSession || null;
 window.__takiyaSellerMode = window.__takiyaSellerMode === true;
 window.supabase = { createClient: () => {
   const query = (table) => {
-    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){return Promise.resolve({data:table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+    const q = { updateValue:null, select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
     return q;
   };
   return {
@@ -41,7 +41,7 @@ window.supabase = { createClient: () => {
     },
     from(table){return query(table)},
     rpc:async(name,args)=>{window.__takiyaDbCalls.push(['rpc',name,args]);return {data:null,error:null}},
-    functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);return {data:null,error:null}}},
+    functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);return window.__takiyaValidationFail?{data:{validated:false},error:null}:{data:{validated:true},error:null}}},
     storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);return {data:[],error:null}}}}}
   };
 }};
@@ -142,6 +142,43 @@ async function main() {
       if (sellerCalls.some(call => call[0] === 'insert' && call[1] === 'products')) failures.push(viewport.name + ' disabled seller upload created a product record');
       if (sellerCalls.some(call => call[0] === 'storage.upload' || call[0] === 'function' && call[1] === 'validate-product-file')) failures.push(viewport.name + ' disabled seller upload touched Storage or validator');
       await sellerPage.close();
+      // Exercise the enabled upload path against a deterministic mocked backend.
+      const sellerEnabledPage = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      sellerEnabledPage.on('pageerror', error => failures.push(viewport.name + ' enabled seller page error: ' + error.message));
+      await sellerEnabledPage.addInitScript(() => {
+        window.__takiyaSellerMode = true;
+        window.__takiyaSession = {user:{id:'smoke-seller',email:'seller-smoke@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+        window.__takiyaValidationFail = false;
+      });
+      await sellerEnabledPage.route('http://127.0.0.1:4173/config.js', route => route.fulfill({
+        status:200,contentType:'text/javascript',
+        body:fs.readFileSync(path.join(root,'config.js'),'utf8').replace('digitalFileUploadEnabled: false','digitalFileUploadEnabled: true')
+      }));
+      await sellerEnabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerEnabledPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
+      await sellerEnabledPage.locator('#sellerProductPanel').waitFor({state:'visible'});
+      await sellerEnabledPage.locator('#productFile').setInputFiles({name:'enabled-sample.txt',mimeType:'text/plain',buffer:Buffer.from('safe test content')});
+      await sellerEnabledPage.evaluate(async () => {
+        if (typeof window.uploadProductFile !== 'function') throw new Error('uploadProductFile is not exposed for browser testing');
+        await window.uploadProductFile('smoke-product','productFile');
+      });
+      await sellerEnabledPage.getByText('ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে এবং পণ্য Admin পর্যালোচনায় জমা হয়েছে।').waitFor();
+      const successCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      const uploadAt = successCalls.findIndex(call => call[0] === 'storage.upload');
+      const metadataAt = successCalls.findIndex(call => call[0] === 'upsert' && call[1] === 'product_files');
+      const validationAt = successCalls.findIndex(call => call[0] === 'function' && call[1] === 'validate-product-file');
+      const reviewAt = successCalls.findIndex(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review');
+      if ([uploadAt,metadataAt,validationAt,reviewAt].some(index => index < 0) || !(uploadAt < metadataAt && metadataAt < validationAt && validationAt < reviewAt)) failures.push(viewport.name + ' enabled seller upload did not follow Storage → metadata → byte validation → pending review order');
+
+      await sellerEnabledPage.evaluate(() => { window.__takiyaValidationFail = true; });
+      await sellerEnabledPage.locator('#productFile').setInputFiles({name:'rejected-sample.txt',mimeType:'text/plain',buffer:Buffer.from('rejected test content')});
+      await sellerEnabledPage.evaluate(async () => window.uploadProductFile('smoke-rejected-product','productFile'));
+      await sellerEnabledPage.getByText(/ফাইলের সার্ভার-সাইড যাচাই হয়নি/).waitFor();
+      const rollbackCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      if (!rollbackCalls.some(call => call[0] === 'delete' && call[1] === 'product_files')) failures.push(viewport.name + ' failed byte validation did not roll back product file metadata');
+      if (!rollbackCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files')) failures.push(viewport.name + ' failed byte validation did not clean up the uploaded object');
+      if (rollbackCalls.filter(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review').length !== 1) failures.push(viewport.name + ' failed byte validation incorrectly submitted another product for review');
+      await sellerEnabledPage.close();
       const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
