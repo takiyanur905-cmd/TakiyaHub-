@@ -75,15 +75,16 @@ create policy sponsored_ad_campaign_owner_admin_read on public.sponsored_ad_camp
 for select to authenticated using (advertiser_id=(select auth.uid()) or public.is_admin());
 
 create or replace view public.sponsored_ad_inventory
-with (security_invoker=true) as
+with (security_barrier=true) as
 select c.id as campaign_id,c.placement_code,c.headline,c.body_text,
        p.id as product_id,p.title as product_title,p.slug as product_slug,
        c.starts_at,c.expires_at
 from public.sponsored_ad_campaigns c
 join public.products p on p.id=c.product_id
+join public.profiles seller on seller.id=p.seller_id
 where c.review_status='approved' and c.payment_status='paid'
   and c.starts_at<=now() and c.expires_at>now()
-  and p.status='published';
+  and p.status='published' and seller.is_active=true and seller.role='seller';
 grant select on public.sponsored_ad_inventory to anon,authenticated;
 
 create or replace function public.manage_sponsored_ad_plan(
