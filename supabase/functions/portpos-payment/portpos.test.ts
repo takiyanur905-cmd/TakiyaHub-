@@ -2,13 +2,19 @@ import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert
 import { isAllowedCheckoutUrl, majorToMinor, minorToMajor, parseBoundedObjectJson } from "./portpos.ts";
 
 Deno.test("converts BDT minor units to exact two-decimal provider amount", () => {
-  assertEquals(minorToMajor(1), "0.01");
+  assertEquals(minorToMajor(10), "0.10");
   assertEquals(minorToMajor(125050), "1250.50");
+  assertEquals(minorToMajor(9999999900), "99999999.00");
+  assertThrows(() => minorToMajor(1));
+  assertThrows(() => minorToMajor(9999999901));
 });
 
 Deno.test("parses only bounded decimal provider amounts", () => {
   assertEquals(majorToMinor("1250.50"), 125050);
   assertEquals(majorToMinor("1"), 100);
+  assertEquals(majorToMinor("0.10"), 10);
+  assertThrows(() => majorToMinor("0.01"));
+  assertThrows(() => majorToMinor("99999999.01"));
   assertThrows(() => majorToMinor("1.001"));
   assertThrows(() => majorToMinor("-1.00"));
   assertThrows(() => majorToMinor("1e3"));
