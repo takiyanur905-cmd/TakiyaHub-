@@ -20,6 +20,8 @@ jobs:
         run: deno check supabase/functions/process-account-deletion/index.ts
       - name: Type-check trusted product-file validation Edge Function
         run: deno check supabase/functions/validate-product-file/index.ts
+      - name: Test product-file validation HTTP security gates
+        run: deno test --allow-env supabase/functions/validate-product-file/index.test.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
