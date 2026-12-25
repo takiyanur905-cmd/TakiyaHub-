@@ -119,7 +119,7 @@ begin
 end $$;
 reset role;
 
--- Only the approved + paid + published + active-seller combination enters public inventory.
+-- Only the approved + paid + currently published product enters public inventory.
 set local role anon;
 select set_config('request.jwt.claim.role','anon',true);
 do $$
