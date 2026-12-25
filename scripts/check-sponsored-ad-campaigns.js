@@ -41,9 +41,11 @@ for(const x of [
  'p_idempotency_key:sponsoredCampaignRequestKey',
  'sponsoredCampaignRequestPayload!==requestPayload',
  'homeHost.innerHTML=renderSponsored(homeRows)',
+ 'planCode.onchange=applyPlan',
+ 'p_is_active:isActive',
  "placement_code==='home_banner'",
  "placement_code==='catalog_featured'"
 ])if(!app.includes(x))failures.push('Sponsored Ads UI contract missing: '+x);
-for(const x of ['sellerSponsoredAdsPanel','adminSponsoredPlanPrice','adminSponsoredCampaigns','requestSponsoredAdBtn','homeSponsoredInventory'])if(!html.includes(x))failures.push('Sponsored Ads UI element missing: '+x);
+for(const x of ['sellerSponsoredAdsPanel','adminSponsoredPlanPrice','adminSponsoredCampaigns','requestSponsoredAdBtn','homeSponsoredInventory','adminSponsoredPlanActive'])if(!html.includes(x))failures.push('Sponsored Ads UI element missing: '+x);
 if(failures.length){console.error('Sponsored Ads draft guard failed:');for(const x of failures)console.error(' - '+x);process.exit(1);}
 console.log('Sponsored Ads draft guard passed: inactive pricing defaults, owner-only campaign requests, admin review, service-role verified payment, and placement-specific public inventory.');
