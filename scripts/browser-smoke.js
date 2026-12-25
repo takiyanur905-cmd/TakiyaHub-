@@ -25,7 +25,7 @@ window.__takiyaSession = window.__takiyaSession || null;
 window.__takiyaSellerMode = window.__takiyaSellerMode === true;
 window.supabase = { createClient: () => {
   const query = (table) => {
-    const q = { updateValue:null, insertValue:null, select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){q.insertValue=value;window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='product_files'&&window.__takiyaPreviousFile?window.__takiyaPreviousFile:table==='products'&&q.insertValue?{id:'smoke-product-'+window.__takiyaDbCalls.filter(call=>call[0]==='insert'&&call[1]==='products').length,status:q.insertValue.status}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, then(resolve,reject){const last=window.__takiyaDbCalls[window.__takiyaDbCalls.length-1];const result=window.__takiyaMetadataFail&&last?.[0]==='upsert'&&last?.[1]==='product_files'?{data:null,error:{message:'metadata write rejected'}}:{data:[],error:null};return Promise.resolve(result).then(resolve,reject)} };
+    const q = { updateValue:null, insertValue:null, select(){return q}, eq(column,value){q.filters=q.filters||[];q.filters.push([column,value]);return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){q.insertValue=value;window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const productId=q.filters?.find(([column])=>column==='product_id')?.[1];const insertedId='smoke-product-'+window.__takiyaDbCalls.filter(call=>call[0]==='insert'&&call[1]==='products').length;const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='product_files'&&window.__takiyaPreviousFileEnabled&&productId?{product_id:productId,object_path:productId+'/old-file.txt',original_name:'old-file.txt',mime_type:'text/plain',byte_size:8,uploaded_by:'smoke-seller',bucket_id:'takiya-product-files'}:table==='products'&&q.insertValue?{id:insertedId,status:q.insertValue.status}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, then(resolve,reject){const last=window.__takiyaDbCalls[window.__takiyaDbCalls.length-1];const result=window.__takiyaMetadataFail&&last?.[0]==='upsert'&&last?.[1]==='product_files'?{data:null,error:{message:'metadata write rejected'}}:{data:[],error:null};return Promise.resolve(result).then(resolve,reject)} };
     return q;
   };
   return {
@@ -188,7 +188,7 @@ async function main() {
       // When replacing an existing file, a validation failure must restore its metadata.
       await sellerEnabledPage.evaluate(() => {
         window.__takiyaMetadataFail = false;
-        window.__takiyaPreviousFile = {product_id:'smoke-product-1',object_path:'smoke-product-1/old-file.txt',original_name:'old-file.txt',mime_type:'text/plain',byte_size:8,uploaded_by:'smoke-seller',bucket_id:'takiya-product-files'};
+        window.__takiyaPreviousFileEnabled = true;
         window.__takiyaValidationFail = true;
       });
       await sellerEnabledPage.locator('#productTitle').fill('Existing File Restore Test');
@@ -196,9 +196,9 @@ async function main() {
       await sellerEnabledPage.locator('#submitProductBtn').click();
       await sellerEnabledPage.getByText(/ফাইলের সার্ভার-সাইড যাচাই হয়নি/).waitFor();
       const restoreCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
-      if (!restoreCalls.some(call => call[0] === 'upsert' && call[1] === 'product_files' && call[2]?.object_path === 'smoke-product-1/old-file.txt')) failures.push(viewport.name + ' failed replacement did not restore the previous product-file metadata');
+      if (!restoreCalls.some(call => call[0] === 'upsert' && call[1] === 'product_files' && call[2]?.object_path?.endsWith('/old-file.txt'))) failures.push(viewport.name + ' failed replacement did not restore the previous product-file metadata');
       if (!restoreCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(path => path.includes('replacement-rejected.txt')))) failures.push(viewport.name + ' failed replacement did not clean only the new uploaded object');
-      if (restoreCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.includes('smoke-product-1/old-file.txt'))) failures.push(viewport.name + ' failed replacement incorrectly removed the previous stored object');
+      if (restoreCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(path => path.endsWith('/old-file.txt')))) failures.push(viewport.name + ' failed replacement incorrectly removed the previous stored object');
 
       // A validated replacement must remove the previous object before pending-review submission.
       await sellerEnabledPage.evaluate(() => { window.__takiyaValidationFail = false; });
@@ -211,7 +211,7 @@ async function main() {
       const replacementReviewAt = replaceCalls.findIndex(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review');
       if (oldObjectCleanupAt < 0 || replacementReviewAt < 0 || oldObjectCleanupAt > replacementReviewAt) failures.push(viewport.name + ' successful replacement did not clean the previous object before review submission');
 
-      await sellerEnabledPage.evaluate(() => { window.__takiyaValidationFail = true; });
+      await sellerEnabledPage.evaluate(() => { window.__takiyaPreviousFileEnabled = false; window.__takiyaValidationFail = true; });
       await sellerEnabledPage.locator('#productTitle').fill('Rejected Seller Upload Test');
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'rejected-sample.txt',mimeType:'text/plain',buffer:Buffer.from('rejected test content')});
       await sellerEnabledPage.locator('#submitProductBtn').click();
