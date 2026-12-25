@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createHash } from "node:crypto";
-import { isAllowedCheckoutUrl, majorToMinor, minorToMajor, safeString } from "./portpos.ts";
+import { invoiceResponseRaceOutcome, isAllowedCheckoutUrl, majorToMinor, minorToMajor, safeString } from "./portpos.ts";
 
 type Mode = "sandbox" | "live";
 type Billing = {
@@ -192,7 +192,7 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
     if (!saved.data) {
       const { data: latest, error: latestError } = await admin.from("portpos_payment_attempts")
         .select("status,invoice_id").eq("id", attempt.id).maybeSingle();
-      if (latestError || latest?.status !== "verified" || latest.invoice_id !== invoiceId) {
+      if (latestError || invoiceResponseRaceOutcome(latest?.status, latest?.invoice_id, invoiceId) !== "already_verified") {
         throw new Error("Payment attempt changed before invoice metadata was saved");
       }
     }
