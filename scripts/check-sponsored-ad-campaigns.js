@@ -32,12 +32,14 @@ for(const x of [
  'Client must not execute verified-payment RPC'
 ])if(!test.includes(x))failures.push('Sponsored campaign runtime coverage missing: '+x);
 for(const x of [
- \"db.from('sponsored_ad_inventory')\",
- \"data-sponsored-review=\",
- \"p_idempotency_key:sponsoredCampaignRequestKey\",
- \"sponsoredCampaignRequestPayload!==requestPayload\",
- \"স্পনসরড বিজ্ঞাপন · \"
+ "db.from('sponsored_ad_inventory')",
+ 'data-sponsored-review=',
+ 'p_idempotency_key:sponsoredCampaignRequestKey',
+ 'sponsoredCampaignRequestPayload!==requestPayload',
+ 'homeHost.innerHTML=renderSponsored(homeRows)',
+ "placement_code==='home_banner'",
+ "placement_code==='catalog_featured'"
 ])if(!app.includes(x))failures.push('Sponsored Ads UI contract missing: '+x);
-for(const x of ['sellerSponsoredAdsPanel','adminSponsoredPlanPrice','adminSponsoredCampaigns','requestSponsoredAdBtn'])if(!html.includes(x))failures.push('Sponsored Ads UI element missing: '+x);
+for(const x of ['sellerSponsoredAdsPanel','adminSponsoredPlanPrice','adminSponsoredCampaigns','requestSponsoredAdBtn','homeSponsoredInventory'])if(!html.includes(x))failures.push('Sponsored Ads UI element missing: '+x);
 if(failures.length){console.error('Sponsored Ads draft guard failed:');for(const x of failures)console.error(' - '+x);process.exit(1);}
-console.log('Sponsored Ads draft guard passed: inactive pricing defaults, owner-only campaign requests, admin review, service-role verified payment, and public approved-paid inventory.');
+console.log('Sponsored Ads draft guard passed: inactive pricing defaults, owner-only campaign requests, admin review, service-role verified payment, and placement-specific public inventory.');
