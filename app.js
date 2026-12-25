@@ -226,8 +226,12 @@ function renderCatalog(){
  else rows.sort((a,b)=>new Date(b.published_at||0)-new Date(a.published_at||0));
  $('catalogCount').textContent=rows.length+'টি পণ্য পাওয়া গেছে · '+catalogProducts.length+'টি লোড করা হয়েছে';
  $('catalogMoreBtn')?.classList.toggle('hidden',!catalogHasMore);
- const sponsoredRows=sponsoredInventory;
- const sponsoredHtml=sponsoredRows.length?'<section class="panel" aria-label="স্পনসরড বিজ্ঞাপন"><h3>স্পনসরড</h3><div class="grid">'+sponsoredRows.map(x=>'<article class="tile product"><span class="small">স্পনসরড বিজ্ঞাপন · '+(x.placement_code==='home_banner'?'হোমপেজ':'ফিচার্ড ক্যাটালগ')+'</span><h3>'+esc(x.headline)+'</h3><p>'+esc(x.body_text)+'</p><p class="muted">'+esc(x.product_title)+'</p><button class="btn primary" data-product-details="'+esc(x.product_id)+'">পণ্য দেখুন</button></article>').join('')+'</div></section>':'';
+ const renderSponsored=items=>items.length?'<section class="panel" aria-label="স্পনসরড বিজ্ঞাপন"><h3>স্পনসরড</h3><div class="grid">'+items.map(x=>'<article class="tile product"><span class="small">স্পনসরড বিজ্ঞাপন</span><h3>'+esc(x.headline)+'</h3><p>'+esc(x.body_text)+'</p><p class="muted">'+esc(x.product_title)+'</p><button class="btn primary" data-product-details="'+esc(x.product_id)+'">পণ্য দেখুন</button></article>').join('')+'</div></section>':'';
+ const homeRows=sponsoredInventory.filter(x=>x.placement_code==='home_banner');
+ const catalogRows=sponsoredInventory.filter(x=>x.placement_code==='catalog_featured');
+ const homeHost=$('homeSponsoredInventory');
+ if(homeHost)homeHost.innerHTML=renderSponsored(homeRows);
+ const sponsoredHtml=renderSponsored(catalogRows);
  if(!rows.length){host.innerHTML=sponsoredHtml+'<div class="tile muted">এই অনুসন্ধান বা ক্যাটাগরিতে কোনো প্রকাশিত পণ্য পাওয়া যায়নি। ফিল্টার পরিবর্তন করে দেখুন।</div>';return;}
  host.innerHTML=sponsoredHtml+rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><div class="row"><button class="btn" data-product-details="'+esc(p.id)+'">বিস্তারিত</button><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></div></article>').join('');
 }
