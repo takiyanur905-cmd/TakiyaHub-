@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23]
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
   workflow_dispatch:
@@ -71,10 +71,6 @@ jobs:
         run: node scripts/check-auth-lifecycle.js
       - name: Check account lifecycle controls source contract
         run: node scripts/check-account-lifecycle-controls.js
-      - name: Check refund release boundary
-        run: node scripts/check-refund-release-guard.js
-      - name: Check digital transfer release boundary
-        run: node scripts/check-digital-transfer-release-guard.js
       - name: Check combined delivery and refund draft release boundary
         run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check refund-aware digital entitlement contract
@@ -83,6 +79,31 @@ jobs:
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
         run: node scripts/check-staging-rpc-auth-matrix.js
+
+  refund-release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify Refund remains independently fail-closed
+        run: |
+          node scripts/check-refund-release-guard.js
+          node scripts/check-combined-refund-delivery-draft.js
+          node scripts/check-refund-aware-digital-entitlement.js
+
+  digital-delivery-release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify Digital Delivery remains independently fail-closed
+        run: |
+          node scripts/check-digital-transfer-release-guard.js
+          node scripts/check-storage-contract.js
 
   migration-release-gate:
     runs-on: ubuntu-latest
@@ -302,7 +323,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_acl_runtime.sql
-      - name: Run all 14 SECURITY DEFINER RPC authorization matrix tests
+      - name: Run core 14 SECURITY DEFINER RPC authorization matrix tests
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_rpc_authorization_runtime.sql
@@ -335,10 +356,14 @@ jobs:
           # Apply the exact assembled candidate as one atomic SQL transaction.
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
-      - name: Verify combined refund/delivery release boundary and RPC ACLs
+      - name: Apply Production refund and delivery foreign-key index migration
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/combined_refund_delivery_release_runtime.sql
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223131659_refund_delivery_fk_indexes.sql
+      - name: Verify all eight refund and delivery foreign-key indexes
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/refund_delivery_fk_indexes_runtime.sql
       - name: Run item-level refund allocation and seller-specific NET regression tests
         env:
           PGPASSWORD: postgres
@@ -387,6 +412,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_atomic_lease_runtime.sql
+      - name: Apply explicit client-deny policy to worker queue
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223131937_worker_claims_explicit_deny_policy.sql
+      - name: Verify authenticated SECURITY DEFINER and server-only release boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
