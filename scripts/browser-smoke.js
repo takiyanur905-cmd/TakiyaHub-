@@ -201,6 +201,7 @@ async function main() {
       await sellerEnabledPage.evaluate(() => {
         window.__takiyaMetadataFail = false;
         window.__takiyaStorageRemoveFail = false;
+        window.__takiyaStorageRemoveThrows = false;
         window.__takiyaPreviousFileEnabled = true;
         window.__takiyaValidationFail = true;
       });
