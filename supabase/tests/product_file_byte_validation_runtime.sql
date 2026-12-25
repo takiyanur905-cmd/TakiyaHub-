@@ -133,12 +133,19 @@ reset role;
 -- Admin rejects the listing; only then can the seller replace the file.
 update public.products set status='rejected' where id='72000000-0000-0000-0000-000000000043';
 
--- Replacing the object in place with same MIME/size must invalidate its old evidence.
+-- Even an in-place update preserving object UUID and MIME/size must invalidate evidence.
 update storage.objects
- set id=gen_random_uuid()
+ set metadata=metadata
  where bucket_id='takiya-product-files'
    and name='72000000-0000-0000-0000-000000000043/content.pdf';
-do $$
+do $
+begin
+ if exists(select 1 from public.product_file_content_validations
+   where product_id='72000000-0000-0000-0000-000000000043') then
+   raise exception 'In-place Storage mutation retained stale byte validation evidence';
+ end if;
+end $;
+do $
 begin
  begin
   update public.products set status='pending_review'
