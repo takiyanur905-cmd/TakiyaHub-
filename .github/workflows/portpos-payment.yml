@@ -1,0 +1,32 @@
+name: PortPos Payment Backend Checks
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/portpos-payment/**"
+      - "supabase/ops/drafts/*portpos*"
+      - "supabase/config.toml"
+      - ".github/workflows/portpos-payment.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/portpos-payment/**"
+      - "supabase/ops/drafts/*portpos*"
+      - "supabase/config.toml"
+      - ".github/workflows/portpos-payment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  portpos-edge-function:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Edge Function and helpers
+        run: deno check supabase/functions/portpos-payment/index.ts supabase/functions/portpos-payment/portpos.ts
+      - name: Run payment helper tests
+        run: deno test --allow-env supabase/functions/portpos-payment/portpos.test.ts
