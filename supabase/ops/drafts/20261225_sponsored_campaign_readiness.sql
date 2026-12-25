@@ -118,7 +118,7 @@ as $$
 declare v_campaign public.sponsored_campaign_requests%rowtype; v_status text;
 begin
   if not public.is_admin() then raise exception 'Admin permission required'; end if;
-  if p_decision not in ('quote','reject') then raise exception 'Decision must be quote or reject'; end if;
+  if p_decision is null or p_decision not in ('quote','reject') then raise exception 'Decision must be quote or reject'; end if;
   if p_admin_note is not null and length(p_admin_note)>1000 then raise exception 'Admin note is too long'; end if;
   if p_decision='quote' and (p_quoted_amount_minor is null or p_quoted_amount_minor<=0) then
     raise exception 'A positive BDT quote is required';
