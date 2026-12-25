@@ -27,6 +27,7 @@ for(const x of [
  'Expected changed payload with reused idempotency key to fail',
  'Expected non-seller request to fail',
  'Expected mismatched payment amount to fail',
+ 'Expected unapproved campaign payment to fail',
  'Approved paid sponsored campaign missing from public inventory',
  'Client must not execute verified-payment RPC'
 ])if(!test.includes(x))failures.push('Sponsored campaign runtime coverage missing: '+x);
