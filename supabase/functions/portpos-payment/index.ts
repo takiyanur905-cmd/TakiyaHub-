@@ -196,13 +196,14 @@ async function handleIpn(req: Request) {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: attempt, error: attemptError } = await admin.from("portpos_payment_attempts")
     .select("id,order_id,provider_reference,invoice_id,amount_minor,currency,status")
-    .eq("invoice_id", invoiceId).maybeSingle();
-  if (attemptError || !attempt || attempt.provider_reference !== reference ||
-      attempt.invoice_id !== invoiceId || attempt.amount_minor !== amountMinor || attempt.currency !== "BDT") {
+    .eq("provider_reference", reference).maybeSingle();
+  if (attemptError || !attempt ||
+      (attempt.invoice_id !== null && attempt.invoice_id !== invoiceId) ||
+      attempt.amount_minor !== amountMinor || attempt.currency !== "BDT") {
     return response(404, { error: "Payment attempt does not match" });
   }
   if (attempt.status === "verified") return response(200, { success: true, duplicate: true });
-  if (attempt.status !== "pending") return response(409, { error: "Payment attempt is not pending" });
+  if (!["pending", "creating", "failed"].includes(attempt.status)) return response(409, { error: "Payment attempt is not eligible for IPN verification" });
 
   try {
     const verified = await portposRequest(
@@ -223,9 +224,9 @@ async function handleIpn(req: Request) {
     });
     if (recorded.error) return response(503, { error: "Verified payment could not be posted; retry IPN" });
     const updated = await admin.from("portpos_payment_attempts").update({
-      status: "verified", provider_status: "ACCEPTED", verified_at: new Date().toISOString(),
+      invoice_id: invoiceId, status: "verified", provider_status: "ACCEPTED", verified_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    }).eq("id", attempt.id).eq("status", "pending");
+    }).eq("id", attempt.id).in("status", ["pending", "creating", "failed"]);
     if (updated.error) return response(503, { error: "Payment posted; attempt finalization must be retried" });
     return response(200, { success: true });
   } catch {
