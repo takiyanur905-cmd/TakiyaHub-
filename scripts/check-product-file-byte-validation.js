@@ -65,7 +65,6 @@ for(const [tag,count] of dollarCounts)if(count%2!==0)throw new Error('Unbalanced
 if(runtime.includes('end $;')||!runtime.includes('end $block$;')||!runtime.includes('rollback;')) {
   throw new Error('Runtime SQL must close every dollar-quoted block and roll back disposable fixtures');
 }
-}
 
 const requiredEdge = [
   'ALLOWED_ORIGIN', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
