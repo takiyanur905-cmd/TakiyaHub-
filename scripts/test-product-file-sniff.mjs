@@ -143,12 +143,12 @@ test('text and CSV edge cases preserve valid UTF-8 while rejecting malformed enc
 
 test('CSV validator rejects spreadsheet formula prefixes in quoted and unquoted cells', () => {
   const dangerous = [
-    'name,price\\n=HYPERLINK("https://example.invalid","click") ,10\\n',
-    'name,description\\nBook,"=1+1"\\n',
-    'name,description\\nBook,"  +SUM(A1:A2)"\\n',
-    'name,description\\nBook,\\t@SUM(A1)\\n',
-    'name,description\\nBook,-1+2\\n',
-    'name,description\\nBook,"\\r=1+1"\\n',
+    'name,price\n=HYPERLINK("https://example.invalid","click") ,10\n',
+    'name,description\nBook,"=1+1"\n',
+    'name,description\nBook,"  +SUM(A1:A2)"\n',
+    'name,description\nBook,\t@SUM(A1)\n',
+    'name,description\nBook,-1+2\n',
+    'name,description\nBook,"\r=1+1"\n',
   ];
   for (const value of dangerous) {
     assert.equal(sniff(new TextEncoder().encode(value), 'text/csv'), null, value);
@@ -156,8 +156,8 @@ test('CSV validator rejects spreadsheet formula prefixes in quoted and unquoted 
 });
 test('CSV validator continues to accept ordinary negative values and text cells', () => {
   const safe = [
-    'item,description\\nBook,"A useful guide"\\n',
-    'item,description\\nBook,"  starts with ordinary text"\\n',
+    'item,description\nBook,"A useful guide"\n',
+    'item,description\nBook,"  starts with ordinary text"\n',
   ];
   for (const value of safe) {
     assert.equal(sniff(new TextEncoder().encode(value), 'text/csv'), 'text/csv', value);
