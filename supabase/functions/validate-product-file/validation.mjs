@@ -58,12 +58,12 @@ export function sniff(bytes, declared) {
   if (bytes.length >= 3 && String.fromCharCode(...bytes.slice(0,3)) === "ID3") return "audio/mpeg";
   if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return "audio/mpeg";
   if (bytes.length >= 16 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp") {
-    // ISO-BMFF's ftyp box carries a major brand and optional compatible brands.
-    // Do not infer audio vs video from the seller-controlled Content-Type alone.
+    // ISO-BMFF ftyp layout: size, type, major_brand, minor_version, compatible_brands.
+    // minor_version is a 32-bit integer, never a format brand.
     const boxSize = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
     if (boxSize < 16 || boxSize > bytes.length || (boxSize - 16) % 4 !== 0) return null;
-    const brands = [];
-    for (let offset = 8; offset < boxSize; offset += 4) {
+    const brands = [String.fromCharCode(...bytes.slice(8, 12))];
+    for (let offset = 16; offset < boxSize; offset += 4) {
       brands.push(String.fromCharCode(...bytes.slice(offset, offset + 4)));
     }
     const audioBrands = new Set(["M4A ", "M4B ", "M4P ", "F4A ", "F4B "]);
