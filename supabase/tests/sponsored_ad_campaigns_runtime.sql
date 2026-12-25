@@ -36,7 +36,7 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99600000-0000-0000-0000-000000000001',true);
-do $
+do $$
 begin
  begin
   perform public.manage_sponsored_ad_plan('home_banner_7d','Wrong placement','catalog_featured',7,2500,true);
@@ -50,7 +50,7 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected sponsored plan duration mismatch to fail' then raise; end if;
  end;
-end $;
+end $$;
 select public.manage_sponsored_ad_plan('catalog_featured_7d','Featured catalogue · 7 days','catalog_featured',7,2500,true);
 reset role;
 
