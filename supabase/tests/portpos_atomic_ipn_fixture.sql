@@ -79,3 +79,22 @@ revoke all on function public.record_verified_order_payment(uuid,text,text,bigin
 grant execute on function public.record_verified_order_payment(uuid,text,text,bigint,bigint,text) to service_role;
 
 grant select on public.orders,public.payment_records,public.portpos_payment_attempts to service_role;
+
+-- Fourth fixture is used by the multi-session duplicate-IPN race test.
+insert into public.orders(id) values ('81000000-0000-0000-0000-000000000004');
+insert into public.portpos_payment_attempts(id,order_id,provider_reference,invoice_id,amount_minor,status) values
+ ('83000000-0000-0000-0000-000000000004','81000000-0000-0000-0000-000000000004','TH-ATOMIC-RACE','portpos-invoice-atomic-race',4800,'pending');
+
+create or replace function public.test_delay_atomic_ipn_insert()
+returns trigger language plpgsql set search_path=''
+as $$
+begin
+ if new.order_id='81000000-0000-0000-0000-000000000004' then
+   perform pg_sleep(1);
+ end if;
+ return new;
+end
+$$;
+create trigger test_delay_atomic_ipn_insert
+before insert on public.payment_records
+for each row execute function public.test_delay_atomic_ipn_insert();
