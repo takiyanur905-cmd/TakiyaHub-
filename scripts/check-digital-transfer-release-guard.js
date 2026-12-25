@@ -15,6 +15,13 @@ function functionBody(name, nextName) {
   return start < 0 || end < 0 ? '' : app.slice(start, end);
 }
 const upload = functionBody('uploadProductFile', 'downloadProductFile');
+if (!app.includes('const productFileUploadsInFlight=new Set();') ||
+    !upload.includes('productFileUploadsInFlight.has(productId)') ||
+    !upload.includes('productFileUploadsInFlight.add(productId)') ||
+    !upload.includes('productFileUploadsInFlight.delete(productId)') ||
+    !/finally\s*\{[\s\S]*?productFileUploadsInFlight\.delete\(productId\)/.test(upload)) {
+  failures.push('same-product seller uploads must be serialized and the in-flight lock must always be released');
+}
 const download = functionBody('downloadProductFile', 'placeOrder');
 if (!upload.includes('if(!DIGITAL_FILE_UPLOAD_ENABLED)') ||
     upload.indexOf('if(!DIGITAL_FILE_UPLOAD_ENABLED)') > upload.indexOf('db.storage.from')) {
