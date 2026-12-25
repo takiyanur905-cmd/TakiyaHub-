@@ -393,7 +393,8 @@ const expectedMigrationFiles = new Set([
   '20261223052003_consolidate_account_lifecycle_insert_policy.sql',
   '20261223101736_add_admin_fk_indexes_concurrently.sql',
   '20261223115543_account_deletion_worker_atomic_lease.sql',
-  '20261223130714_item_level_refund_delivery.sql'
+  '20261223130714_item_level_refund_delivery.sql',
+  '20261224120000_phase3_marketplace_verticals.sql'
 ]);
 const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
 const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
@@ -428,7 +429,7 @@ if (/^\\s*(insert\\s+into|update\\s+[a-z_][a-z0-9_.]*\\s+set|delete\\s+from|trun
 }
 console.log('Live wallet catalog gate is present and contains no direct database mutation statements.');
 
-const routePages = ['home','market','seller','account','help','admin'];
+const routePages = ['home','market','services','classifieds','directory','jobs','leads','seller','account','help','admin'];
 for (const route of routePages) {
   if (!html.includes('data-route-page="'+route+'"')) {
     console.error('Missing route page:', route);
