@@ -3,7 +3,7 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
+let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null, editingClassifiedAdId=null;
 let productSubmissionInFlight=false;
 let sellerApplicationInFlight=false;
 let accountDeletionInFlight=false;
@@ -30,7 +30,7 @@ async function loadClassifiedAds(){
  $('classifiedSignInNotice').classList.toggle('hidden',seller);
  if(seller){
   const own=await db.rpc('get_my_classified_ads');
-  mine.innerHTML=own.error?'<p>নিজের বিজ্ঞাপন লোড হয়নি: '+esc(own.error.message)+'</p>':(own.data.length?own.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p><p class="small">যোগাযোগ: '+esc(x.contact_method)+' · '+esc(x.contact_value)+'</p>'+(x.review_note?'<p>Admin নোট: '+esc(x.review_note)+'</p>':'')+'</article>').join(''):'<p class="small muted">এখনো বিজ্ঞাপন জমা দেননি।</p>');
+  mine.innerHTML=own.error?'<p>নিজের বিজ্ঞাপন লোড হয়নি: '+esc(own.error.message)+'</p>':(own.data.length?own.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p><p class="small">যোগাযোগ: '+esc(x.contact_method)+' · '+esc(x.contact_value)+'</p>'+(x.review_note?'<p>Admin নোট: '+esc(x.review_note)+'</p>':'')+((x.status==='rejected'||x.status==='archived')?'<button class="btn" type="button" data-classified-edit="'+x.id+'" data-title="'+esc(x.title)+'" data-category="'+esc(x.category)+'" data-description="'+esc(x.description)+'" data-price="'+x.price_minor+'" data-location="'+esc(x.location)+'" data-contact-method="'+esc(x.contact_method)+'" data-contact-value="'+esc(x.contact_value)+'">সম্পাদনা করে পুনরায় জমা দিন</button>':'')+'</article>').join(''):'<p class="small muted">এখনো বিজ্ঞাপন জমা দেননি।</p>');
  }else{mine.replaceChildren();}
  const admin=!!(user&&profile?.role==='admin'&&profile?.is_active===true);
  $('classifiedAdminPanel').classList.toggle('hidden',!admin);
@@ -603,13 +603,15 @@ document.addEventListener('click',async e=>{
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='resendConfirmationBtn')return resendConfirmation();if(b.id==='requestEmailChangeBtn')return requestEmailChange();if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট সম্পন্ন হয়নি: '+error.message);return;}user=null;profile=null;recoveryMode=false;say('authMsg','নিরাপদে লগআউট হয়েছে।');return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
+ if(b.id==='cancelClassifiedEditBtn'){editingClassifiedAdId=null;$('createClassifiedBtn').textContent='পর্যালোচনার জন্য জমা দিন';b.classList.add('hidden');say('classifiedSellerMsg','সম্পাদনা বাতিল হয়েছে।');return;}
+ if(b.dataset.classifiedEdit){editingClassifiedAdId=b.dataset.classifiedEdit;for(const [id,value] of [['classifiedTitle',b.dataset.title],['classifiedCategory',b.dataset.category],['classifiedDescription',b.dataset.description],['classifiedPrice',(Number(b.dataset.price)/100).toFixed(2)],['classifiedLocation',b.dataset.location],['classifiedContactMethod',b.dataset.contactMethod],['classifiedContactValue',b.dataset.contactValue]])$(id).value=value;$('createClassifiedBtn').textContent='পরিবর্তন সংরক্ষণ ও পুনরায় জমা';$('cancelClassifiedEditBtn').classList.remove('hidden');say('classifiedSellerMsg','সম্পাদনা করুন; জমা দিলে বিজ্ঞাপনটি আবার Admin পর্যালোচনায় যাবে।');$('classifiedTitle').focus();return;}
  if(b.id==='createClassifiedBtn'){
   if(!(user&&profile?.role==='seller'&&profile?.is_active)){say('classifiedSellerMsg','সক্রিয় Seller অ্যাকাউন্ট প্রয়োজন।');return;}
   const title=$('classifiedTitle').value.trim(),category=$('classifiedCategory').value.trim(),description=$('classifiedDescription').value.trim(),location=$('classifiedLocation').value.trim(),contactMethod=$('classifiedContactMethod').value,contactValue=$('classifiedContactValue').value.trim(),priceText=$('classifiedPrice').value.trim(),price=Number(priceText),priceMinor=Math.round(price*100);
   if(title.length<5||category.length<2||description.length<20||description.length>5000||location.length<2||contactValue.length<5||!priceText||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('classifiedSellerMsg','সব তথ্য সঠিকভাবে পূরণ করুন।');return;}
-  b.disabled=true;const {data,error}=await db.rpc('create_classified_ad',{p_title:title,p_category:category,p_description:description,p_price_minor:priceMinor,p_location:location,p_contact_method:contactMethod,p_contact_value:contactValue});b.disabled=false;
-  say('classifiedSellerMsg',error?'বিজ্ঞাপন জমা হয়নি: '+error.message:'বিজ্ঞাপন Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
-  if(!error){['classifiedTitle','classifiedCategory','classifiedPrice','classifiedLocation','classifiedContactValue','classifiedDescription'].forEach(id=>$(id).value='');await loadClassifiedAds();}return;
+  b.disabled=true;const rpcName=editingClassifiedAdId?'update_classified_ad':'create_classified_ad';const args=editingClassifiedAdId?{p_ad_id:editingClassifiedAdId,p_title:title,p_category:category,p_description:description,p_price_minor:priceMinor,p_location:location,p_contact_method:contactMethod,p_contact_value:contactValue}:{p_title:title,p_category:category,p_description:description,p_price_minor:priceMinor,p_location:location,p_contact_method:contactMethod,p_contact_value:contactValue};const {data,error}=await db.rpc(rpcName,args);b.disabled=false;
+  say('classifiedSellerMsg',error?'বিজ্ঞাপন জমা হয়নি: '+error.message:(editingClassifiedAdId&&!data?'বিজ্ঞাপনটি সম্পাদনা করা যায়নি; অবস্থা যাচাই করুন।':'বিজ্ঞাপন Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।'));
+  if(!error&&(!editingClassifiedAdId||data)){editingClassifiedAdId=null;['classifiedTitle','classifiedCategory','classifiedPrice','classifiedLocation','classifiedContactValue','classifiedDescription'].forEach(id=>$(id).value='');$('createClassifiedBtn').textContent='পর্যালোচনার জন্য জমা দিন';$('cancelClassifiedEditBtn').classList.add('hidden');await loadClassifiedAds();}return;
  }
  if(b.dataset.classifiedReview){const note=$('classified-review-'+b.dataset.classifiedReview)?.value.trim()||null;if(b.dataset.approve==='false'&&(!note||note.length<5)){say('classifiedMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {data,error}=await db.rpc('review_classified_ad',{p_ad_id:b.dataset.classifiedReview,p_approve:b.dataset.approve==='true',p_note:note});say('classifiedMsg',error?'পর্যালোচনা সংরক্ষণ হয়নি: '+error.message:(data?'বিজ্ঞাপনের সিদ্ধান্ত সংরক্ষিত।':'বিজ্ঞাপনটি আর পর্যালোচনার অপেক্ষায় নেই।'));await loadClassifiedAds();return;}
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
