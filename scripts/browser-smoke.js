@@ -232,6 +232,7 @@ async function main() {
       });
 
       // When replacing an existing file, a validation failure must restore its metadata.
+      const restoreStartAt = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls.length);
       await sellerEnabledPage.evaluate(() => {
         window.__takiyaMetadataFail = false;
         window.__takiyaStorageRemoveFail = false;
@@ -243,7 +244,7 @@ async function main() {
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'replacement-rejected.txt',mimeType:'text/plain',buffer:Buffer.from('replacement rejected')});
       await sellerEnabledPage.locator('#submitProductBtn').click();
       await sellerEnabledPage.getByText(/ফাইলের সার্ভার-সাইড যাচাই হয়নি/).waitFor();
-      const restoreCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      const restoreCalls = (await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls)).slice(restoreStartAt);
       if (!restoreCalls.some(call => call[0] === 'upsert' && call[1] === 'product_files' && call[2]?.object_path?.endsWith('/old-file.txt'))) failures.push(viewport.name + ' failed replacement did not restore the previous product-file metadata');
       if (!restoreCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(path => path.includes('replacement-rejected.txt')))) failures.push(viewport.name + ' failed replacement did not clean only the new uploaded object');
       if (restoreCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(path => path.endsWith('/old-file.txt')))) failures.push(viewport.name + ' failed replacement incorrectly removed the previous stored object');
