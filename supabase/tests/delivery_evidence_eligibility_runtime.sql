@@ -679,7 +679,7 @@ begin
 end $storage_after_refund$;
 reset role;
 
-select 'delivery evidence runtime checks passed' as result;
+
 
 
 -- Refund reservations are item-scoped: a refund for one line must not block
@@ -844,3 +844,5 @@ begin
    raise exception 'Refund on service item blocked digital access for unrelated sibling';
  end if;
 end $item_scoped_delivery$;
+
+select 'delivery evidence runtime checks passed' as result;
