@@ -6,7 +6,7 @@ const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
 let productSubmissionInFlight=false;
 let sellerApplicationInFlight=false;
-let accountDeletionInFlight=false;\nlet sponsoredCampaignRequestKey=null;
+let accountDeletionInFlight=false;\nlet sponsoredCampaignRequestKey=null, sponsoredCampaignRequestPayload=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -567,12 +567,13 @@ document.addEventListener('click',async e=>{
   if(profile?.role!=='seller'||!profile?.is_active){say('sponsoredAdMsg','সক্রিয় অনুমোদিত Seller অ্যাকাউন্ট প্রয়োজন।');return;}
   const productId=$('sponsoredProductSelect').value,planCode=$('sponsoredPlanSelect').value,headline=$('sponsoredHeadline').value.trim(),body=$('sponsoredBody').value.trim();
   if(!productId||!planCode||headline.length<3||headline.length>100||body.length<10||body.length>240){say('sponsoredAdMsg','পণ্য, পরিকল্পনা, ৩–১০০ অক্ষরের শিরোনাম এবং ১০–২৪০ অক্ষরের বিবরণ দিন।');return;}
-  sponsoredCampaignRequestKey ||= crypto.randomUUID();
+  const requestPayload=JSON.stringify([productId,planCode,headline,body]);
+  if(sponsoredCampaignRequestPayload!==requestPayload){sponsoredCampaignRequestKey=crypto.randomUUID();sponsoredCampaignRequestPayload=requestPayload;}
   b.disabled=true;
   try{
    const {error}=await db.rpc('request_sponsored_ad_campaign',{p_product_id:productId,p_plan_code:planCode,p_headline:headline,p_body_text:body,p_idempotency_key:sponsoredCampaignRequestKey});
    say('sponsoredAdMsg',error?'বিজ্ঞাপন আবেদন জমা হয়নি: '+error.message:'বিজ্ঞাপন আবেদন জমা হয়েছে। Admin পর্যালোচনা ও যাচাইকৃত পেমেন্টের আগে এটি প্রকাশ হবে না।');
-   if(!error){sponsoredCampaignRequestKey=null;$('sponsoredHeadline').value='';$('sponsoredBody').value='';await loadSponsoredAds();}
+   if(!error){sponsoredCampaignRequestKey=null;sponsoredCampaignRequestPayload=null;$('sponsoredHeadline').value='';$('sponsoredBody').value='';await loadSponsoredAds();}
   }catch(error){say('sponsoredAdMsg','আবেদন পাঠানো যায়নি: '+(error?.message||'নেটওয়ার্ক সমস্যা')+'। একই তথ্য দিয়ে আবার চেষ্টা করুন।');}
   finally{b.disabled=false;}
   return;
