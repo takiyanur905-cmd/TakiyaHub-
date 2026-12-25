@@ -20,7 +20,7 @@ if(requestStart<0||requestEnd<0||!requestBody.includes(gate)||requestBody.indexO
 if(!js.includes('async function loadSponsoredCampaignAdmin()')||!js.includes("db.rpc('review_sponsored_campaign'")){
  failures.push('Admin campaign review UI must use the review RPC');
 }
-if(!html.includes('id="sponsoredCampaignAdmin"')||!html.includes('id="sponsoredCampaignList"')||!html.includes('data-submit-sponsored')||!html.includes('data-review-sponsored')){
+if(!html.includes('id="sponsoredCampaignAdmin"')||!html.includes('id="sponsoredCampaignList"')||!html.includes('data-submit-sponsored')||!js.includes('data-review-sponsored')){
  failures.push('Sponsored campaign request and Admin review UI are incomplete');
 }
 if(!html.includes('data-submit-sponsored disabled'))failures.push('Public campaign request control must remain disabled');
