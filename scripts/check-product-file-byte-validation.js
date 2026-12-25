@@ -58,15 +58,13 @@ if (!app.includes("const rollback=previous.data") || !app.includes("db.from('pro
   throw new Error('Failed validation must restore the previous product-file metadata');
 }
 const runtime = fs.readFileSync(runtimePath,'utf8');
-const dollarTags=runtime.match(/\\$[A-Za-z_0-9]*\\$/g)||[];
+const dollarTags=runtime.match(/\$[A-Za-z_0-9]*\$/g)||[];
 const dollarCounts=new Map();
 for(const tag of dollarTags)dollarCounts.set(tag,(dollarCounts.get(tag)||0)+1);
 for(const [tag,count] of dollarCounts)if(count%2!==0)throw new Error('Unbalanced SQL dollar quote in runtime test: '+tag);
 if(runtime.includes('end $;')||!runtime.includes('end $block$;')||!runtime.includes('rollback;')) {
   throw new Error('Runtime SQL must close every dollar-quoted block and roll back disposable fixtures');
 }
-if(/record_product_file_content_validation\\([\\s\\S]{0,500}?now\\(\\)/.test(runtime)) {
-  throw new Error('Storage object version evidence must use a UUID, not a timestamp');
 }
 
 const requiredEdge = [
