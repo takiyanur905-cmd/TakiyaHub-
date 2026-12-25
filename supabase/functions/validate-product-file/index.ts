@@ -81,8 +81,8 @@ Deno.serve(async (req) => {
   }
 
   const { data: before, error: beforeError } = await admin.schema("storage").from("objects")
-    .select("updated_at,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
-  if (beforeError || !before?.updated_at) return response(req, "Storage object version unavailable", 409, allowedOrigin);
+    .select("created_at,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
+  if (beforeError || !before?.created_at) return response(req, "Storage object version unavailable", 409, allowedOrigin);
   const { data: blob, error: downloadError } = await admin.storage.from(file.bucket_id).download(file.object_path);
   if (downloadError || !blob) return response(req, "Private object unavailable", 404, allowedOrigin);
   if (blob.size < 1 || blob.size > MAX_BYTES || blob.size !== Number(file.byte_size)) {
@@ -90,8 +90,8 @@ Deno.serve(async (req) => {
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const { data: after, error: afterError } = await admin.schema("storage").from("objects")
-    .select("updated_at,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
-  if (afterError || !after?.updated_at || after.updated_at !== before.updated_at ||
+    .select("created_at,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
+  if (afterError || !after?.created_at || after.created_at !== before.created_at ||
       JSON.stringify(after.metadata) !== JSON.stringify(before.metadata)) {
     return response(req, "Storage object changed during validation; retry upload", 409, allowedOrigin);
   }
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
     p_detected_mime_type: detected,
     p_byte_size: bytes.byteLength,
     p_sha256_hex: hash,
-    p_storage_updated_at: before.updated_at,
+    p_storage_created_at: before.created_at,
   });
   if (recordError) return response(req, "Validation evidence could not be stored", 409, allowedOrigin);
   return new Response(JSON.stringify({ validated: true, detected_mime_type: detected, byte_size: bytes.byteLength, sha256: hash }), { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowedOrigin, "Vary": "Origin" } });
