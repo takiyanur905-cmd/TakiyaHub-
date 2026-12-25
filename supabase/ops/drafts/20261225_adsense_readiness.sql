@@ -39,8 +39,7 @@ alter table public.ad_publisher_readiness enable row level security;
 alter table public.ad_placements enable row level security;
 revoke all on public.ad_publisher_readiness from public,anon,authenticated;
 revoke all on public.ad_placements from public,anon,authenticated;
-grant select(singleton,publisher_id,site_review_status,consent_status,ads_enabled,updated_at)
-  on public.ad_publisher_readiness to authenticated;
+grant select on public.ad_publisher_readiness to authenticated;
 grant select(placement_code,page_type,position_label,is_enabled)
   on public.ad_placements to authenticated;
 
