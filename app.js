@@ -5,8 +5,10 @@ const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
 let productSubmissionInFlight=false;
+let sponsoredInventory=[];
 let sellerApplicationInFlight=false;
 let accountDeletionInFlight=false;
+let sponsoredCampaignRequestKey=null, sponsoredCampaignRequestPayload=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
@@ -34,7 +36,34 @@ async function refresh(){
  if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  $('sellerApplicationPanel').classList.toggle('hidden',profile?.role==='seller'||profile?.role==='admin');
  $('sellerProductPanel').classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
- await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
+ await loadCatalog();await loadSponsoredAds();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
+}
+async function loadSponsoredAds(){
+ const sellerPanel=$('sellerSponsoredAdsPanel'),adminList=$('adminSponsoredCampaigns');
+ if(sellerPanel)sellerPanel.classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
+ if(profile?.role==='seller'&&profile?.is_active){
+  const [products,plans,campaigns]=await Promise.all([
+   db.from('products').select('id,title').eq('seller_id',user.id).eq('status','published').order('title'),
+   db.from('sponsored_ad_plans').select('code,label,amount_minor,currency,duration_days').eq('is_active',true).order('code'),
+   db.from('sponsored_ad_campaigns').select('id,plan_label_snapshot,headline,amount_minor,currency,review_status,payment_status,created_at').eq('advertiser_id',user.id).order('created_at',{ascending:false}).limit(20)
+  ]);
+  const productSelect=$('sponsoredProductSelect'),planSelect=$('sponsoredPlanSelect');
+  if(products.error){say('sponsoredAdMsg','পণ্যের তালিকা পাওয়া যায়নি: '+products.error.message);}
+  else productSelect.innerHTML='<option value="">পণ্য নির্বাচন করুন</option>'+(products.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join('');
+  if(plans.error){planSelect.innerHTML='<option value="">পরিকল্পনা পাওয়া যায়নি</option>';say('sponsoredAdMsg','বিজ্ঞাপন পরিকল্পনা এখনো উপলভ্য নয়: '+plans.error.message);}
+  else planSelect.innerHTML='<option value="">পরিকল্পনা নির্বাচন করুন</option>'+(plans.data||[]).map(x=>'<option value="'+esc(x.code)+'">'+esc(x.label)+' · '+money(x.amount_minor)+'</option>').join('');
+  $('sellerSponsoredCampaigns').innerHTML=campaigns.error?'<p class="small">আবেদন তালিকা লোড হয়নি: '+esc(campaigns.error.message)+'</p>':(campaigns.data?.length?campaigns.data.map(x=>'<article class="tile"><b>'+esc(x.headline)+'</b><p>'+esc(x.plan_label_snapshot)+' · '+money(x.amount_minor)+'</p><p>পর্যালোচনা: '+esc(x.review_status)+' · পেমেন্ট: '+esc(x.payment_status)+'</p><p class="small">'+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p></article>').join(''):'এখনো কোনো বিজ্ঞাপন আবেদন নেই।');
+ }
+ if(profile?.role==='admin'&&profile?.is_active&&adminList){
+  const [campaigns,plans]=await Promise.all([
+   db.from('sponsored_ad_campaigns').select('id,advertiser_id,product_id,headline,body_text,plan_label_snapshot,amount_minor,currency,review_status,payment_status,created_at').order('created_at',{ascending:false}).limit(50),
+   db.from('sponsored_ad_plans').select('code,label,amount_minor,is_active').order('code')
+  ]);
+  const planCode=$('adminSponsoredPlanCode'),planPrice=$('adminSponsoredPlanPrice'),planActive=$('adminSponsoredPlanActive');
+  const applyPlan=()=>{const selected=(plans.data||[]).find(p=>p.code===planCode.value);if(selected){planPrice.value=(Number(selected.amount_minor)/100).toFixed(2);planActive.checked=selected.is_active===true;}};
+  planCode.onchange=applyPlan;applyPlan();
+  adminList.innerHTML=campaigns.error?'<p class="small">বিজ্ঞাপন আবেদন লোড হয়নি: '+esc(campaigns.error.message)+'</p>':(campaigns.data?.length?campaigns.data.map(x=>'<article class="tile"><b>'+esc(x.headline)+'</b><p>'+esc(x.plan_label_snapshot)+' · '+money(x.amount_minor)+'</p><p>Seller: '+esc(x.advertiser_id)+' · পণ্য: '+esc(x.product_id)+'</p><p>পর্যালোচনা: '+esc(x.review_status)+' · পেমেন্ট: '+esc(x.payment_status)+'</p>'+(x.review_status==='pending_review'?'<label class="field">পর্যালোচনা নোট<input id="sponsored-review-'+x.id+'" maxlength="500"></label><div class="row"><button class="btn primary" data-sponsored-review="'+x.id+'" data-approve="true">অনুমোদন</button><button class="btn" data-sponsored-review="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div>':'')+'</article>').join(''):'কোনো বিজ্ঞাপন আবেদন নেই।');
+ }
 }
 async function loadAccountActivity(){
  $('accountActivity').classList.remove('hidden');
@@ -203,13 +232,24 @@ function renderCatalog(){
  else rows.sort((a,b)=>new Date(b.published_at||0)-new Date(a.published_at||0));
  $('catalogCount').textContent=rows.length+'টি পণ্য পাওয়া গেছে · '+catalogProducts.length+'টি লোড করা হয়েছে';
  $('catalogMoreBtn')?.classList.toggle('hidden',!catalogHasMore);
- if(!rows.length){host.innerHTML='<div class="tile muted">এই অনুসন্ধান বা ক্যাটাগরিতে কোনো প্রকাশিত পণ্য পাওয়া যায়নি। ফিল্টার পরিবর্তন করে দেখুন।</div>';return;}
- host.innerHTML=rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><div class="row"><button class="btn" data-product-details="'+esc(p.id)+'">বিস্তারিত</button><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></div></article>').join('');
+ const renderSponsored=items=>items.length?'<section class="panel" aria-label="স্পনসরড বিজ্ঞাপন"><h3>স্পনসরড</h3><div class="grid">'+items.map(x=>'<article class="tile product"><span class="small">স্পনসরড বিজ্ঞাপন</span><h3>'+esc(x.headline)+'</h3><p>'+esc(x.body_text)+'</p><p class="muted">'+esc(x.product_title)+'</p><button class="btn primary" data-product-details="'+esc(x.product_id)+'">পণ্য দেখুন</button></article>').join('')+'</div></section>':'';
+ const homeRows=sponsoredInventory.filter(x=>x.placement_code==='home_banner');
+ const catalogRows=sponsoredInventory.filter(x=>x.placement_code==='catalog_featured');
+ const homeHost=$('homeSponsoredInventory');
+ if(homeHost)homeHost.innerHTML=renderSponsored(homeRows);
+ const sponsoredHtml=renderSponsored(catalogRows);
+ if(!rows.length){host.innerHTML=sponsoredHtml+'<div class="tile muted">এই অনুসন্ধান বা ক্যাটাগরিতে কোনো প্রকাশিত পণ্য পাওয়া যায়নি। ফিল্টার পরিবর্তন করে দেখুন।</div>';return;}
+ host.innerHTML=sponsoredHtml+rows.map(p=>'<article class="tile product"><span class="small">'+esc(p.category||'অন্যান্য')+'</span><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.summary)+'</p><div class="price">'+money(p.price_minor)+'</div><span class="small">'+(p.delivery_type==='service'?'সেবা':'ডিজিটাল পণ্য')+'</span><div class="row"><button class="btn" data-product-details="'+esc(p.id)+'">বিস্তারিত</button><button class="btn primary" data-cart-add="'+esc(p.id)+'">Cart-এ যোগ করুন</button></div></article>').join('');
 }
 async function loadCatalog(){
  const host=$('catalog');
- const {data,error}=await db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).range(0,CATALOG_PAGE_SIZE-1);
+ const [productResult,sponsoredResult]=await Promise.all([
+  db.from('products').select('id,title,summary,description,category,price_minor,currency,delivery_type,published_at').eq('status','published').order('published_at',{ascending:false}).range(0,CATALOG_PAGE_SIZE-1),
+  db.from('sponsored_ad_inventory').select('campaign_id,placement_code,headline,body_text,product_id,product_title,product_slug,starts_at,expires_at').order('starts_at',{ascending:false}).limit(12)
+ ]);
+ const {data,error}=productResult;
  if(error){host.innerHTML='<div class="tile">ক্যাটালগ লোড হয়নি। ডেটাবেস migration ও RLS যাচাই করুন।</div>';say('catalogMsg',error.message);$('catalogCount').textContent='ক্যাটালগ লোড করা যায়নি';return;}
+ sponsoredInventory=sponsoredResult.error?[]:(sponsoredResult.data||[]);
  catalogProducts=data||[];catalogHasMore=catalogProducts.length===CATALOG_PAGE_SIZE;
  const loadedIds=new Set(catalogProducts.map(p=>p.id));
  const missingCartIds=[...cart.keys()].filter(id=>!loadedIds.has(id));
@@ -542,6 +582,39 @@ document.addEventListener('click',async e=>{
   return;
  }
 
+ if(b.id==='requestSponsoredAdBtn'){
+  if(profile?.role!=='seller'||!profile?.is_active){say('sponsoredAdMsg','সক্রিয় অনুমোদিত Seller অ্যাকাউন্ট প্রয়োজন।');return;}
+  const productId=$('sponsoredProductSelect').value,planCode=$('sponsoredPlanSelect').value,headline=$('sponsoredHeadline').value.trim(),body=$('sponsoredBody').value.trim();
+  if(!productId||!planCode||headline.length<3||headline.length>100||body.length<10||body.length>240){say('sponsoredAdMsg','পণ্য, পরিকল্পনা, ৩–১০০ অক্ষরের শিরোনাম এবং ১০–২৪০ অক্ষরের বিবরণ দিন।');return;}
+  const requestPayload=JSON.stringify([productId,planCode,headline,body]);
+  if(sponsoredCampaignRequestPayload!==requestPayload){sponsoredCampaignRequestKey=crypto.randomUUID();sponsoredCampaignRequestPayload=requestPayload;}
+  b.disabled=true;
+  try{
+   const {error}=await db.rpc('request_sponsored_ad_campaign',{p_product_id:productId,p_plan_code:planCode,p_headline:headline,p_body_text:body,p_idempotency_key:sponsoredCampaignRequestKey});
+   say('sponsoredAdMsg',error?'বিজ্ঞাপন আবেদন জমা হয়নি: '+error.message:'বিজ্ঞাপন আবেদন জমা হয়েছে। Admin পর্যালোচনা ও যাচাইকৃত পেমেন্টের আগে এটি প্রকাশ হবে না।');
+   if(!error){sponsoredCampaignRequestKey=null;sponsoredCampaignRequestPayload=null;$('sponsoredHeadline').value='';$('sponsoredBody').value='';await loadSponsoredAds();}
+  }catch(error){say('sponsoredAdMsg','আবেদন পাঠানো যায়নি: '+(error?.message||'নেটওয়ার্ক সমস্যা')+'। একই তথ্য দিয়ে আবার চেষ্টা করুন।');}
+  finally{b.disabled=false;}
+  return;
+ }
+ if(b.id==='saveSponsoredPlanBtn'){
+  if(profile?.role!=='admin'||!profile?.is_active){say('adminMsg','সক্রিয় Admin অনুমতি প্রয়োজন।');return;}
+  const code=$('adminSponsoredPlanCode').value,price=Number($('adminSponsoredPlanPrice').value),minor=Math.round(price*100);
+  const plan=code==='home_banner_7d'?{label:'Homepage sponsored banner · 7 days',placement:'home_banner'}:{label:'Featured catalogue placement · 7 days',placement:'catalog_featured'};
+  const isActive=$('adminSponsoredPlanActive').checked;
+  if(!Number.isFinite(price)||price<0||!Number.isSafeInteger(minor)||(isActive&&price<=0)){say('adminMsg','চালু পরিকল্পনার জন্য ধনাত্মক মূল্য এবং বন্ধ পরিকল্পনার জন্য শূন্য বা ধনাত্মক মূল্য দিন।');return;}
+  const {error}=await db.rpc('manage_sponsored_ad_plan',{p_code:code,p_label:plan.label,p_placement_code:plan.placement,p_duration_days:7,p_amount_minor:minor,p_is_active:isActive});
+  say('adminMsg',error?'বিজ্ঞাপন পরিকল্পনা সংরক্ষিত হয়নি: '+error.message:(isActive?'বিজ্ঞাপন পরিকল্পনা সক্রিয় হয়েছে।':'নতুন বিজ্ঞাপন আবেদন বন্ধ করা হয়েছে।')+' Payment Gateway এতে চালু হয়নি।');
+  await loadSponsoredAds();return;
+ }
+ if(b.dataset.sponsoredReview){
+  if(profile?.role!=='admin'||!profile?.is_active){say('adminMsg','সক্রিয় Admin অনুমতি প্রয়োজন।');return;}
+  const note=$('sponsored-review-'+b.dataset.sponsoredReview)?.value.trim()||null,approve=b.dataset.approve==='true';
+  if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}
+  const {error}=await db.rpc('review_sponsored_ad_campaign',{p_campaign_id:b.dataset.sponsoredReview,p_approve:approve,p_note:note});
+  say('adminMsg',error?'বিজ্ঞাপন পর্যালোচনা সংরক্ষিত হয়নি: '+error.message:'বিজ্ঞাপন পর্যালোচনা সংরক্ষিত হয়েছে। পেমেন্ট যাচাই না হওয়া পর্যন্ত বিজ্ঞাপন প্রকাশ হবে না।');
+  await loadSponsoredAds();return;
+ }
  if(b.id==='requestRefundBtn'){
   if(!REFUND_REQUESTS_ENABLED){say('refundMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund request বন্ধ আছে।');return;}
   const paymentId=$('refundPaymentSelect').value;
