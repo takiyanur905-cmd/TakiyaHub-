@@ -691,3 +691,130 @@ end $storage_after_refund$;
 reset role;
 
 select 'delivery evidence runtime checks passed' as result;
+
+
+-- Refund reservations are item-scoped: a refund for one line must not block
+-- delivery evidence or digital access for a different line in the same order.
+-- First, refund the digital line and prove the sibling service line can start.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into delivery_test_orders(kind,order_id)
+values('scope_digital_refund',public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000022","quantity":1},
+   {"product_id":"72000000-0000-0000-0000-000000000023","quantity":1}]'::jsonb
+));
+insert into delivery_test_items(kind,item_id)
+select 'scope_digital_refund_service',oi.id
+from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='scope_digital_refund')
+  and oi.delivery_type_snapshot='service';
+insert into delivery_test_items(kind,item_id)
+select 'scope_digital_refund_digital',oi.id
+from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='scope_digital_refund')
+  and oi.delivery_type_snapshot='digital_file';
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into delivery_test_payments(kind,payment_id)
+select 'scope_digital_refund',public.record_verified_order_payment(
+ (select order_id from delivery_test_orders where kind='scope_digital_refund'),
+ 'test-provider','DELIVERY-SCOPE-DIGITAL-REFUND-0001',11000,11000,'BDT'
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='scope_digital_refund'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='scope_digital_refund_digital'),
+  'amount_minor',100
+ )),
+ 'refund digital item only; preserve service sibling'
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',false);
+select public.seller_record_service_event(
+ (select item_id from delivery_test_items where kind='scope_digital_refund_service'),
+ 'started','Start unaffected service sibling after digital refund'
+);
+reset role;
+
+-- Then reverse the scenario: refund the service line and prove the sibling
+-- digital line can still receive a trusted access grant.
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+insert into delivery_test_orders(kind,order_id)
+values('scope_service_refund',public.create_order(
+ '[{"product_id":"72000000-0000-0000-0000-000000000022","quantity":1},
+   {"product_id":"72000000-0000-0000-0000-000000000023","quantity":1}]'::jsonb
+));
+insert into delivery_test_items(kind,item_id)
+select 'scope_service_refund_service',oi.id
+from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='scope_service_refund')
+  and oi.delivery_type_snapshot='service';
+insert into delivery_test_items(kind,item_id)
+select 'scope_service_refund_digital',oi.id
+from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='scope_service_refund')
+  and oi.delivery_type_snapshot='digital_file';
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+insert into delivery_test_payments(kind,payment_id)
+select 'scope_service_refund',public.record_verified_order_payment(
+ (select order_id from delivery_test_orders where kind='scope_service_refund'),
+ 'test-provider','DELIVERY-SCOPE-SERVICE-REFUND-0001',11000,11000,'BDT'
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+select public.request_order_refund_items(
+ (select payment_id from delivery_test_payments where kind='scope_service_refund'),
+ jsonb_build_array(jsonb_build_object(
+  'order_item_id',(select item_id from delivery_test_items where kind='scope_service_refund_service'),
+  'amount_minor',100
+ )),
+ 'refund service item only; preserve digital sibling'
+);
+reset role;
+
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+select public.record_digital_access_grant(
+ (select item_id from delivery_test_items where kind='scope_service_refund_digital'),
+ 'backend-request-unrefunded-sibling-0001','file-version-sibling-sha256-0001'
+);
+reset role;
+
+do $item_scoped_delivery$
+begin
+ if not exists(
+   select 1 from public.service_delivery_events
+   where order_item_id=(select item_id from delivery_test_items
+                         where kind='scope_digital_refund_service')
+     and event_type='started'
+ ) then
+   raise exception 'Refund on digital item blocked delivery of unrelated service sibling';
+ end if;
+ if not exists(
+   select 1 from public.digital_access_grants
+   where order_item_id=(select item_id from delivery_test_items
+                         where kind='scope_service_refund_digital')
+     and backend_request_id='backend-request-unrefunded-sibling-0001'
+ ) then
+   raise exception 'Refund on service item blocked digital access for unrelated sibling';
+ end if;
+end $item_scoped_delivery$;
