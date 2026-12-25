@@ -16,7 +16,7 @@ alter table public.profiles enable trigger guard_profile_update_takiyahub;
 
 -- No plan is priced or available by default; a configured active plan requires an explicit positive BDT amount.
 set local role anon;
-do $$
+do $block$
 begin
  if (select count(*) from public.classified_promotion_plans where is_active=true)<>0 then
    raise exception 'Classified promotion plans must start inactive and unpriced';
@@ -25,7 +25,7 @@ begin
     or has_column_privilege('anon','public.classified_promotion_orders','purchaser_id','SELECT') then
    raise exception 'Anonymous users must not read promotion payment references or purchaser identifiers';
  end if;
-end $$;
+end $block$;
 reset role;
 
 -- Seller creates a classified listing for moderation.
@@ -42,7 +42,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99300000-0000-0000-0000-000000000003',true);
 select public.manage_classified_promotion_plan('featured_7d','Featured listing · 7 days',7,5000,true);
-do $$
+do $block$
 begin
  begin
   perform public.manage_classified_promotion_plan('urgent_7d','Urgent badge · 7 days',7,0,true);
@@ -50,7 +50,7 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected zero-priced active plan to be rejected' then raise; end if;
  end;
-end $$;
+end $block$;
 select public.review_phase3_listing('classified','99310000-0000-0000-0000-000000000001',true,null);
 reset role;
 
@@ -58,7 +58,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99300000-0000-0000-0000-000000000002',true);
-do $$
+do $block$
 begin
  begin
   perform public.manage_classified_promotion_plan('featured_7d','Attacker price',7,1,true);
@@ -66,7 +66,7 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected non-admin plan update to be rejected' then raise; end if;
  end;
-end $$;
+end $block$;
 -- A non-owner cannot create a promotion order for another user's listing.
 select set_config('request.jwt.claim.sub','99300000-0000-0000-0000-000000000004',true);
 do $block$
@@ -86,7 +86,7 @@ select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99300000-0000-0000-0000-000000000002',true);
 select set_config('test.classified_promotion_order_id',
  public.create_classified_promotion_order('99310000-0000-0000-0000-000000000001','featured_7d','99320000-0000-0000-0000-000000000001')::text,true);
-do $$
+do $block$
 declare v_first uuid; v_retry uuid; v_count integer;
 begin
  v_first:=current_setting('test.classified_promotion_order_id')::uuid;
@@ -108,7 +108,7 @@ begin
  if has_function_privilege('authenticated','public.record_classified_promotion_payment(uuid,text,text,bigint,text)','EXECUTE') then
   raise exception 'Authenticated users must not execute the payment confirmation RPC';
  end if;
-end $$;
+end $block$;
 reset role;
 
 -- A changed plan price cannot rewrite the amount already quoted in a pending order.
@@ -130,7 +130,7 @@ select public.record_classified_promotion_payment(
  'gateway-fixture','classified-promo-reference-001',5000,'BDT'
 );
 reset role;
-do $
+do $block$
 declare v_status text; v_expiry timestamptz; v_amount bigint;
 begin
  select status,expires_at,amount_minor into v_status,v_expiry,v_amount
@@ -139,7 +139,7 @@ begin
  if v_status<>'active' or v_expiry<=now() or v_amount<>5000 then
   raise exception 'Verified payment did not activate the exact price-snapshot promotion';
  end if;
-end $$;
+end $block$;
 reset role;
 
 -- A second pending order cannot be activated with a mismatched amount or currency.
@@ -151,7 +151,7 @@ select set_config('test.classified_promotion_order_2',
 reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
-do $$
+do $block$
 begin
  begin
   perform public.record_classified_promotion_payment(
@@ -162,8 +162,8 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected mismatched payment amount to be rejected' then raise; end if;
  end;
-end $$;
-do $$
+end $block$;
+do $block$
 begin
  begin
   perform public.record_classified_promotion_payment(
@@ -174,12 +174,12 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected mismatched payment currency to be rejected' then raise; end if;
  end;
-end $$;
+end $block$;
 reset role;
 
 -- Public catalog sees only active promotion metadata; private payment and purchaser columns remain inaccessible.
 set local role anon;
-do $$
+do $block$
 declare v_count integer;
 begin
  select count(*) into v_count from public.classified_active_promotions
@@ -192,7 +192,7 @@ begin
     or has_column_privilege('anon','public.classified_promotion_orders','purchaser_id','SELECT') then
   raise exception 'Anonymous users can read private payment metadata';
  end if;
-end $$;
+end $block$;
 reset role;
 
 rollback;
