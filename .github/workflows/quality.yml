@@ -1,9 +1,9 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24, 'batch2/**']
   pull_request:
-    branches: [main, fix/connect-canonical-takiyahub-supabase]
+    branches: [main, fix/connect-canonical-takiyahub-supabase, phase3/marketplace-classifieds-directory-jobs-leads-2026-12-24]
   workflow_dispatch:
 jobs:
   static-checks:
@@ -22,6 +22,7 @@ jobs:
         run: |
           node --check app.js
           node --check navigation.js
+          node --check phase3.js
           node --check config.js
           node --check scripts/check.js
           node --check scripts/check-pages-artifact.js
@@ -32,6 +33,9 @@ jobs:
           node --check scripts/check-account-lifecycle-controls.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
+          node --check scripts/check-classified-promotion-release-guard.js
+          node --check scripts/check-service-commission-release-guard.js
+          node --check scripts/check-service-request-marketplace.js
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
@@ -50,11 +54,17 @@ jobs:
       - name: Check GitHub Pages public artifact
         run: |
           mkdir -p _site
-          cp index.html app.js navigation.js config.js _site/
+          cp index.html app.js navigation.js phase3.js config.js _site/
           node scripts/check-pages-artifact.js
           rm -rf _site
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
+      - name: Check classified promotion monetization release guard
+        run: node scripts/check-classified-promotion-release-guard.js
+      - name: Check Service Marketplace commission preview release guard
+        run: node scripts/check-service-commission-release-guard.js
+      - name: Check Service Request Marketplace security contract
+        run: node scripts/check-service-request-marketplace.js
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
@@ -420,6 +430,38 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
+      - name: Apply Phase 3 marketplace verticals migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261224120000_phase3_marketplace_verticals.sql
+      - name: Run Phase 3 marketplace moderation, lead consent, job application and privacy tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/phase3_marketplace_verticals_runtime.sql
+      - name: Apply Service Request and Quote workflow draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225_service_request_marketplace.sql
+      - name: Run Service Request Marketplace Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/service_request_marketplace_runtime.sql
+      - name: Apply classified promotion monetization draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225_classified_promotion_monetization.sql
+      - name: Run classified promotion monetization Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/classified_promotion_monetization_runtime.sql
+      - name: Apply Service Marketplace commission preview draft to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225_service_commission_preview.sql
+      - name: Run Service Marketplace commission preview Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/service_commission_preview_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
