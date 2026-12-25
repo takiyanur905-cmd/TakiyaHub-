@@ -1,5 +1,5 @@
 export function minorToMajor(minor: number): string {
-  if (!Number.isSafeInteger(minor) || minor <= 0 || minor > 9999999999) throw new Error("Invalid minor-unit amount");
+  if (!Number.isSafeInteger(minor) || minor < 10 || minor > 9999999900) throw new Error("Invalid minor-unit amount");
   return (minor / 100).toFixed(2);
 }
 
@@ -9,7 +9,7 @@ export function majorToMinor(value: unknown): number {
   if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(text)) throw new Error("Invalid provider amount");
   const [whole, fraction = ""] = text.split(".");
   const minor = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
-  if (!Number.isSafeInteger(minor) || minor <= 0) throw new Error("Invalid provider amount");
+  if (!Number.isSafeInteger(minor) || minor < 10 || minor > 9999999900) throw new Error("Invalid provider amount");
   return minor;
 }
 
