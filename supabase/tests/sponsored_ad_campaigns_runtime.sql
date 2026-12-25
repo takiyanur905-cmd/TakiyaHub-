@@ -67,7 +67,7 @@ begin
   if sqlerrm='Expected changed payload with reused idempotency key to fail' then raise; end if;
  end;
 end $$;
-select id as sponsored_campaign_id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002' \\gset
+select id as sponsored_campaign_id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002' \gset
 reset role;
 
 -- A different customer cannot sponsor the seller's product.
@@ -104,13 +104,13 @@ select public.record_sponsored_ad_payment(
  :'sponsored_campaign_id'::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
 select public.record_sponsored_ad_payment(
- (select id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002'),
+ :'sponsored_campaign_id'::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
 do $$
 begin
  begin
   perform public.record_sponsored_ad_payment(
-   (select id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002'),
+   :'sponsored_campaign_id'::uuid,
    'test_gateway','sponsored-payment-reference-001',2400);
   raise exception 'Expected mismatched payment amount to fail';
  exception when raise_exception then
