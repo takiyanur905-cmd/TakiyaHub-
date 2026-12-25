@@ -87,7 +87,7 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return response(400, { error: "Invalid JSON" }, cors); }
-  if (!safeString(body.order_id, 36, 36) || !validBilling(body.billing)) {
+  if (!safeString(body.order_id, 36, 36) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.order_id) || !validBilling(body.billing)) {
     return response(400, { error: "A valid order_id and complete billing details are required" }, cors);
   }
 
