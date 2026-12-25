@@ -1,7 +1,7 @@
 function assertEquals(actual: unknown, expected: unknown) {
   if (actual !== expected) throw new Error(`Expected ${String(expected)}, received ${String(actual)}`);
 }
-import { createHandler } from "./index.ts";
+import { createHandler } from "./handler.ts";
 
 const origin = "https://marketplace.example";
 const env = (key: string) => ({
