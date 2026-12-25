@@ -395,7 +395,8 @@ const expectedMigrationFiles = new Set([
   '20261223115543_account_deletion_worker_atomic_lease.sql',
   '20261223130714_item_level_refund_delivery.sql',
   '20261223131659_refund_delivery_fk_indexes.sql',
-  '20261223131937_worker_claims_explicit_deny_policy.sql'
+  '20261223131937_worker_claims_explicit_deny_policy.sql',
+  '20261225140000_storage_inactive_seller_read_deny.sql'
 ]);
 const actualMigrationFiles = fs.readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort();
 const unexpectedMigrationFiles = actualMigrationFiles.filter(file => !expectedMigrationFiles.has(file));
