@@ -7,6 +7,9 @@ const failures = [];
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
+if (!/cfg\.portposCheckoutEnabled\s*!==\s*true/.test(app) || !/portposCheckoutEnabled:\s*false/.test(config) || app.indexOf('if(cfg.portposCheckoutEnabled!==true)') > app.indexOf("db.rpc('create_order'")) {
+  failures.push('PortPos checkout must remain disabled before any order is created until explicitly configured');
+}
 if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*cfg\.digitalFileUploadEnabled\s*===\s*true\s*;/.test(app) || !/digitalFileUploadEnabled:\s*false/.test(config)) {
   failures.push('seller upload must require an explicit boolean deployment opt-in');
 }
