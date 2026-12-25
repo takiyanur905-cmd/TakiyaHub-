@@ -120,6 +120,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99400000-0000-0000-0000-000000000002',true);
+reset role;
 do $block$
 declare v_order uuid:=current_setting('test.service_mixed_order_id')::uuid;
 begin
