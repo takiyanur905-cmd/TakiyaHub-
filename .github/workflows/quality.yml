@@ -32,6 +32,9 @@ jobs:
           node --check scripts/check-account-lifecycle-controls.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
+          node --check scripts/check-product-file-byte-validation.js
+          node --check scripts/test-product-file-sniff.mjs
+          node --check supabase/functions/validate-product-file/validation.mjs
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
@@ -104,6 +107,8 @@ jobs:
         run: |
           node scripts/check-digital-transfer-release-guard.js
           node scripts/check-storage-contract.js
+          node scripts/check-product-file-byte-validation.js
+          node --test scripts/test-product-file-sniff.mjs
 
   migration-release-gate:
     runs-on: ubuntu-latest
@@ -386,6 +391,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_access_runtime.sql
+      - name: Apply trusted product-file byte validation draft to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql
+      - name: Run trusted product-file byte validation Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_byte_validation_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
