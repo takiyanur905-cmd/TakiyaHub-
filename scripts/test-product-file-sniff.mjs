@@ -13,6 +13,7 @@ test('supported binary signatures are identified', () => {
     [bytes(0xff,0xfb,0x90,0x64), 'audio/mpeg', 'audio/mpeg'],
     [bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x6d,0x70,0x34,0x32,0,0,0,0), 'video/mp4', 'video/mp4'],
     [bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x4d,0x34,0x41,0x20,0,0,0,0), 'audio/mp4', 'audio/mp4'],
+    [bytes(0,0,0,20,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d,0,0,0,0,0x6d,0x70,0x34,0x32), 'video/mp4', 'video/mp4'],
   ];
   for (const [input, declared, expected] of samples) {
     assert.equal(sniff(input, declared), expected);
@@ -39,6 +40,10 @@ test('declared MIME must agree with detected bytes; archive containers fail clos
   const audioBrand = bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x4d,0x34,0x41,0x20);
   assert.equal(sniff(videoBrand, 'audio/mp4'), null, 'video brand must not pass as audio');
   assert.equal(sniff(audioBrand, 'video/mp4'), null, 'audio brand must not pass as video');
+  const fakeVideoMinorVersion = bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d,0x6d,0x70,0x34,0x32);
+  const fakeAudioMinorVersion = bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d,0x4d,0x34,0x41,0x20);
+  assert.equal(sniff(fakeVideoMinorVersion, 'video/mp4'), null, 'minor_version bytes must not spoof a video brand');
+  assert.equal(sniff(fakeAudioMinorVersion, 'audio/mp4'), null, 'minor_version bytes must not spoof an audio brand');
   assert.equal(sniff(bytes(0,0,0,0,0x66,0x74,0x79,0x70,0x6d,0x70,0x34,0x32), 'video/mp4'), null,
     'invalid ftyp box length must fail closed');
 });
