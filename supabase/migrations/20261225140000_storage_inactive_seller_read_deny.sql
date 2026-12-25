@@ -10,7 +10,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_product_id uuid;
 begin
@@ -39,7 +39,7 @@ begin
       and seller_profile.role='seller'
       and seller_profile.is_active=true
   );
-end $;
+end $$;
 
 drop policy if exists takiyah_private_read on storage.objects;
 create policy takiyah_private_read on storage.objects
