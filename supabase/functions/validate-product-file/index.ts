@@ -13,7 +13,7 @@ function response(req: Request, body: string, status: number, allowedOrigin: str
   return new Response(status === 204 ? null : body, { status, headers });
 }
 
-export function createHandler(clientFactory = createClient, getEnv = (key: string) => getEnv(key)) {
+export function createHandler(clientFactory: (...args: any[]) => any = createClient, getEnv: (key: string) => string | undefined = (key) => Deno.env.get(key)) {
   return async (req: Request) => {
   const configuredOrigin = getEnv("ALLOWED_ORIGIN");
   let allowedOrigin: string | null = null;
