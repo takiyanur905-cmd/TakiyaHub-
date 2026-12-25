@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 -- Disposable full-schema PostgreSQL test. Exercises trusted evidence and fail-closed publication.
+begin;
 insert into public.products(
  id,seller_id,title,slug,summary,description,category,price_minor,currency,delivery_type,status
 ) values (
@@ -87,7 +88,7 @@ begin
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
    'application/pdf',1024,repeat('a',64),
-   now()
+   '51000000-0000-0000-0000-000000000045'::uuid
   );
   raise exception 'Authenticated user forged trusted content validation';
  exception when others then
@@ -105,7 +106,7 @@ begin
   perform public.record_product_file_content_validation(
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
-   'application/pdf',1024,repeat('a',64),now()+interval '1 second'
+   'application/pdf',1024,repeat('a',64),'51000000-0000-0000-0000-000000000045'::uuid
   );
   raise exception 'Stale Storage object version accepted';
  exception when others then
@@ -128,6 +129,9 @@ select public.review_product_listing(
  '72000000-0000-0000-0000-000000000043',true,'Trusted byte validation passed'
 );
 reset role;
+
+-- Admin rejects the listing; only then can the seller replace the file.
+update public.products set status='rejected' where id='72000000-0000-0000-0000-000000000043';
 
 -- Replacing the object in place with same MIME/size must invalidate its old evidence.
 update storage.objects
@@ -167,4 +171,5 @@ begin
  end;
 end $$;
 
+rollback;
 select 'trusted product-file byte-validation release gate tests passed' as result;
