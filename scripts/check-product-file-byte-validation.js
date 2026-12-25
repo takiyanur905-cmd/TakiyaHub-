@@ -30,8 +30,8 @@ if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('header
 if (!app.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})")) {
   throw new Error('Digital upload must invoke trusted byte validation before it can be accepted');
 }
-if (!app.includes('const DIGITAL_FILE_UPLOAD_ENABLED = true;') || !app.includes('const DIGITAL_FILE_TRANSFER_ENABLED = false;')) {
-  throw new Error('Draft upload enablement must not enable buyer downloads');
+if (!app.includes('const DIGITAL_FILE_UPLOAD_ENABLED = false;') || !app.includes('const DIGITAL_FILE_TRANSFER_ENABLED = false;')) {
+  throw new Error('Seller uploads and buyer downloads must remain disabled until hosted release gates pass');
 }
 if (!app.includes("status:deliveryType==='digital_file'?'draft':'pending_review'")) {
   throw new Error('Digital listings must begin as unpublished drafts');
