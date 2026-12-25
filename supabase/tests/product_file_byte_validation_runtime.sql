@@ -23,7 +23,7 @@ insert into public.product_files(
  '11000000-0000-0000-0000-000000000004'
 );
 
-select id as storage_object_id from storage.objects
+select id as storage_object_id, updated_at as storage_object_updated_at from storage.objects
  where bucket_id='takiya-product-files'
    and name='72000000-0000-0000-0000-000000000043/content.pdf' \gset
 
@@ -88,7 +88,7 @@ begin
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
    'application/pdf',1024,repeat('a',64),
-   '51000000-0000-0000-0000-000000000045'::uuid
+   '51000000-0000-0000-0000-000000000045'::uuid, null
   );
   raise exception 'Authenticated user forged trusted content validation';
  exception when others then
@@ -106,7 +106,7 @@ begin
   perform public.record_product_file_content_validation(
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
-   'application/pdf',1024,repeat('a',64),'51000000-0000-0000-0000-000000000045'::uuid
+   'application/pdf',1024,repeat('a',64),'51000000-0000-0000-0000-000000000045'::uuid, now() - interval '1 day'
   );
   raise exception 'Stale Storage object version accepted';
  exception when others then
@@ -118,7 +118,7 @@ select public.record_product_file_content_validation(
  '72000000-0000-0000-0000-000000000043',
  '72000000-0000-0000-0000-000000000043/content.pdf',
  'application/pdf',1024,repeat('a',64),
- :'storage_object_id'::uuid
+ :'storage_object_id'::uuid, :'storage_object_updated_at'::timestamptz
 );
 reset role;
 
