@@ -2,12 +2,12 @@
 
 Fail-closed operational checklist. A green CI run and a deployed static website do not by themselves authorize real transactions.
 
-> **Live release checkpoint (2026-12-23):** Canonical project `sgtxegownblxckdxlmbs` is ACTIVE_HEALTHY on Postgres 17. Marketplace migrations 001–019 are applied. The public site is deployed at https://takiyanur905-cmd.github.io/TakiyaHub-/. PR #68 is merged and exact-commit CI passed. See `docs/LIVE_RELEASE_CHECKPOINT_2026-12-23.md`.
+> **Live release checkpoint (2026-12-23):** Canonical project `sgtxegownblxckdxlmbs` is ACTIVE_HEALTHY on Postgres 17. The 2026-12-23 checkpoint recorded 19 Marketplace migrations; the current read-only canonical history now contains 34 migration entries. The public site is deployed at https://takiyanur905-cmd.github.io/TakiyaHub-/. PR #68 is merged and exact-commit CI passed. See `docs/LIVE_RELEASE_CHECKPOINT_2026-12-23.md`.
 
 ## 0. Safety boundaries
 
 - Canonical project: `sgtxegownblxckdxlmbs`, region `ap-southeast-1`.
-- Live migration history contains 19 Marketplace migrations. The final three filenames in `supabase/migrations/` must retain the exact recorded versions: `20261222203109`, `20261222203112`, and `20261222203114`.
+- Current read-only Live migration history contains 34 entries. Do not replay or rename any recorded migration. The final three filenames in `supabase/migrations/` must retain the exact recorded versions: `20261222203109`, `20261222203112`, and `20261222203114`.
 - Historical project `botosranvfrifjfudbtc` and legacy project `gfayftyjrbpxnajxtcve` are not deployment targets for TakiyaHub.
 - Never reset, drop, rename, or recreate the canonical primary database.
 - No service-role key, database password, SMTP password, payment secret, or webhook secret may enter browser code, GitHub, chat, or public logs.
@@ -21,7 +21,7 @@ Fail-closed operational checklist. A green CI run and a deployed static website 
 - Exact-main CI run #2363 passed 7/7 jobs: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51162439328
 - GitHub Pages deploy run #7 succeeded: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51162439432
 - Public URL: https://takiyanur905-cmd.github.io/TakiyaHub-/
-- Live Supabase migration history: 19 migrations. Post-apply grant/RLS checks passed.
+- Historical 2026-12-23 checkpoint: 19 migrations. Current read-only inventory: 34 recorded entries; this count alone does not establish current Release Gate completion.
 - Live data preflight at release time: 0 Auth users, 0 orders, 0 products, 0 uploaded Storage objects; 6 pre-created ledger accounts.
 - The full CI includes disposable PostgreSQL schema/release gates, RLS/RPC adversarial tests, payout/Seller NET tests, and desktop/mobile browser smoke. These are not substitutes for hosted Auth/email/JWT, real Storage API, full deployed-browser acceptance, provider transactions, backup restore, or independent external review.
 
