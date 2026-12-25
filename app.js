@@ -20,6 +20,25 @@ const DIGITAL_FILE_TRANSFER_ENABLED = false;
 const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadClassifiedAds(){
+ const publicBox=$('classifiedPublicAds'),mine=$('myClassifiedAds'),queue=$('classifiedAdminQueue');
+ if(!publicBox)return;
+ const [publicResult]=await Promise.all([db.from('classified_ads_public').select('id,title,category,description,price_minor,currency,location,created_at').order('created_at',{ascending:false}).limit(60)]);
+ publicBox.innerHTML=publicResult.error?'<p class="notice">বিজ্ঞাপন লোড হয়নি: '+esc(publicResult.error.message)+'</p>':(publicResult.data.length?publicResult.data.map(x=>'<article class="tile product"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+' · '+esc(x.location)+'</span><p>'+esc(x.description)+'</p><strong class="price">'+money(x.price_minor)+'</strong><span class="small">প্রকাশিত: '+esc(new Date(x.created_at).toLocaleDateString('bn-BD'))+'</span></article>').join(''):'<p class="tile muted">এখনো কোনো অনুমোদিত বিজ্ঞাপন নেই।</p>');
+ const seller=!!(user&&profile?.role==='seller'&&profile?.is_active===true);
+ $('classifiedSellerPanel').classList.toggle('hidden',!seller);
+ $('classifiedSignInNotice').classList.toggle('hidden',seller);
+ if(seller){
+  const own=await db.rpc('get_my_classified_ads');
+  mine.innerHTML=own.error?'<p>নিজের বিজ্ঞাপন লোড হয়নি: '+esc(own.error.message)+'</p>':(own.data.length?own.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>অবস্থা: '+esc(x.status)+' · '+money(x.price_minor)+'</p><p class="small">যোগাযোগ: '+esc(x.contact_method)+' · '+esc(x.contact_value)+'</p>'+(x.review_note?'<p>Admin নোট: '+esc(x.review_note)+'</p>':'')+'</article>').join(''):'<p class="small muted">এখনো বিজ্ঞাপন জমা দেননি।</p>');
+ }else{mine.replaceChildren();}
+ const admin=!!(user&&profile?.role==='admin'&&profile?.is_active===true);
+ $('classifiedAdminPanel').classList.toggle('hidden',!admin);
+ if(admin){
+  const pending=await db.rpc('admin_list_classified_ads');
+  queue.innerHTML=pending.error?'<p>পর্যালোচনা তালিকা লোড হয়নি: '+esc(pending.error.message)+'</p>':(pending.data.length?pending.data.map(x=>'<article class="tile"><b>'+esc(x.title)+'</b><p>'+esc(x.category)+' · '+esc(x.location)+' · '+money(x.price_minor)+'</p><p>'+esc(x.description)+'</p><p>যোগাযোগ: '+esc(x.contact_method)+' · '+esc(x.contact_value)+'</p><label class="field">নোট<textarea id="classified-review-'+x.id+'" maxlength="500"></textarea></label><div class="row"><button class="btn primary" data-classified-review="'+x.id+'" data-approve="true">অনুমোদন</button><button class="btn" data-classified-review="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div></article>').join(''):'<p class="small muted">পর্যালোচনার জন্য নতুন বিজ্ঞাপন নেই।</p>');
+ }
+}
 async function refresh(){
  $('adminPanel').classList.add('hidden');
  $('accountLifecyclePanel').classList.add('hidden');
@@ -34,7 +53,7 @@ async function refresh(){
  if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  $('sellerApplicationPanel').classList.toggle('hidden',profile?.role==='seller'||profile?.role==='admin');
  $('sellerProductPanel').classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
- await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
+ await loadCatalog();await loadClassifiedAds();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
 }
 async function loadAccountActivity(){
  $('accountActivity').classList.remove('hidden');
@@ -584,6 +603,15 @@ document.addEventListener('click',async e=>{
  if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='resendConfirmationBtn')return resendConfirmation();if(b.id==='requestEmailChangeBtn')return requestEmailChange();if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট সম্পন্ন হয়নি: '+error.message);return;}user=null;profile=null;recoveryMode=false;say('authMsg','নিরাপদে লগআউট হয়েছে।');return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
+ if(b.id==='createClassifiedBtn'){
+  if(!(user&&profile?.role==='seller'&&profile?.is_active)){say('classifiedSellerMsg','সক্রিয় Seller অ্যাকাউন্ট প্রয়োজন।');return;}
+  const title=$('classifiedTitle').value.trim(),category=$('classifiedCategory').value.trim(),description=$('classifiedDescription').value.trim(),location=$('classifiedLocation').value.trim(),contactMethod=$('classifiedContactMethod').value,contactValue=$('classifiedContactValue').value.trim(),priceText=$('classifiedPrice').value.trim(),price=Number(priceText),priceMinor=Math.round(price*100);
+  if(title.length<5||category.length<2||description.length<20||description.length>5000||location.length<2||contactValue.length<5||!priceText||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('classifiedSellerMsg','সব তথ্য সঠিকভাবে পূরণ করুন।');return;}
+  b.disabled=true;const {data,error}=await db.rpc('create_classified_ad',{p_title:title,p_category:category,p_description:description,p_price_minor:priceMinor,p_location:location,p_contact_method:contactMethod,p_contact_value:contactValue});b.disabled=false;
+  say('classifiedSellerMsg',error?'বিজ্ঞাপন জমা হয়নি: '+error.message:'বিজ্ঞাপন Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
+  if(!error){['classifiedTitle','classifiedCategory','classifiedPrice','classifiedLocation','classifiedContactValue','classifiedDescription'].forEach(id=>$(id).value='');await loadClassifiedAds();}return;
+ }
+ if(b.dataset.classifiedReview){const note=$('classified-review-'+b.dataset.classifiedReview)?.value.trim()||null;if(b.dataset.approve==='false'&&(!note||note.length<5)){say('classifiedMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {data,error}=await db.rpc('review_classified_ad',{p_ad_id:b.dataset.classifiedReview,p_approve:b.dataset.approve==='true',p_note:note});say('classifiedMsg',error?'পর্যালোচনা সংরক্ষণ হয়নি: '+error.message:(data?'বিজ্ঞাপনের সিদ্ধান্ত সংরক্ষিত।':'বিজ্ঞাপনটি আর পর্যালোচনার অপেক্ষায় নেই।'));await loadClassifiedAds();return;}
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
  if(b.dataset.downloadProduct)return downloadProductFile(b.dataset.downloadProduct);
  if(b.dataset.productDetails){openProductDetails(b.dataset.productDetails);return;}
