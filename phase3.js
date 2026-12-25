@@ -19,6 +19,9 @@ const ADSENSE_ENABLED = false;
 const ADSENSE_PUBLISHER_ID = null;
 const ADSENSE_CONSENT_READY = false;
 const ADSENSE_SITE_APPROVED = false;
+const SPONSORED_CAMPAIGN_REQUEST_ENABLED = false;
+const SPONSORED_CAMPAIGN_PAYMENT_ENABLED = false;
+const SPONSORED_CAMPAIGN_PUBLISH_ENABLED = false;
 async function context(){
  const {data:{user}}=await db.auth.getUser();currentUser=user||null;currentProfile=null;
  if(user){const {data}=await db.from('profiles').select('id,role,is_active,display_name').eq('id',user.id).maybeSingle();currentProfile=data||null;}
@@ -276,7 +279,40 @@ async function saveAffiliatePartner(){
  say('affiliatePartnerMsg',error?'Affiliate partner record সংরক্ষণ হয়নি: '+error.message:'Partner record সংরক্ষিত; public link ও click tracking এখনও বন্ধ।');
  if(!error){$('affiliatePartnerCode').value='';$('affiliatePartnerName').value='';$('affiliateDestinationHost').value='';$('affiliatePartnerUrl').value='';await loadAffiliatePartnerAdmin();}
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadAdSenseReadinessAdmin(),loadAffiliatePartnerAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadSponsoredCampaignAdmin(){
+ const panel=$('sponsoredCampaignAdmin');if(!panel)return;
+ panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
+ const {data,error}=await db.from('sponsored_campaign_requests').select('id,owner_id,campaign_name,placement_code,headline,body,destination_url,creative_url,requested_duration_days,quoted_amount_minor,currency,status,admin_note,is_enabled,reviewed_at,created_at').order('created_at',{ascending:false}).limit(50);
+ const list=$('sponsoredCampaignList');if(!list)return;
+ if(error){list.textContent='Sponsored campaign queue লোড হয়নি: '+error.message;return;}
+ list.innerHTML=data?.length?data.map(x=>'<article class="panel stack"><b>'+esc(x.campaign_name)+'</b><span class="small">'+esc(x.status)+' · '+esc(x.placement_code)+' · '+x.requested_duration_days+' দিন · '+(x.is_enabled?'unexpectedly enabled':'publication disabled')+'</span><b>'+esc(x.headline)+'</b><p>'+esc(x.body)+'</p><span class="small">Destination: '+esc(x.destination_url)+'</span><span class="small">Current quote: '+(x.quoted_amount_minor===null?'Not quoted':money(x.quoted_amount_minor))+'</span><label class="field">Quote amount (BDT minor units)<input type="number" min="1" step="1" data-sponsored-quote-amount="'+esc(x.id)+'" value="'+(x.quoted_amount_minor??'')+'"></label><label class="field">Admin note<input type="text" maxlength="1000" data-sponsored-note="'+esc(x.id)+'" value="'+esc(x.admin_note||'')+'"></label><div class="row"><button class="btn" type="button" data-review-sponsored="'+esc(x.id)+'" data-decision="quote">Quote</button><button class="btn" type="button" data-review-sponsored="'+esc(x.id)+'" data-decision="reject">Reject</button></div></article>').join(''):'<p class="small">এখনো কোনো Sponsored campaign request নেই। Request feature release gate-এ বন্ধ।</p>';
+}
+async function requestSponsoredCampaign(){
+ if(!active()){say('sponsoredRequestStatus','Campaign request করতে লগইন প্রয়োজন।');return;}
+ if(!SPONSORED_CAMPAIGN_REQUEST_ENABLED||!SPONSORED_CAMPAIGN_PAYMENT_ENABLED||!SPONSORED_CAMPAIGN_PUBLISH_ENABLED){say('sponsoredRequestStatus','Sponsored campaign request, payment ও publication এখনো বন্ধ; আলাদা release approval বাকি।');return;}
+ const {data,error}=await db.rpc('submit_sponsored_campaign',{
+  p_campaign_name:$('sponsoredCampaignName').value.trim(),
+  p_placement_code:$('sponsoredPlacement').value,
+  p_headline:$('sponsoredHeadline').value.trim(),
+  p_body:$('sponsoredBody').value.trim(),
+  p_destination_url:$('sponsoredDestination').value.trim(),
+  p_creative_url:$('sponsoredCreative').value.trim()||null,
+  p_requested_duration_days:Number($('sponsoredDuration').value)
+ });
+ say('sponsoredRequestStatus',error?'Campaign request তৈরি হয়নি: '+error.message:'Campaign request জমা হয়েছে; payment ও publication এখনও বন্ধ।');
+}
+async function reviewSponsoredCampaign(button){
+ if(!isAdmin())return;
+ const id=button.dataset.reviewSponsored,decision=button.dataset.decision;
+ const amountInput=document.querySelector('[data-sponsored-quote-amount="'+id+'"]');
+ const noteInput=document.querySelector('[data-sponsored-note="'+id+'"]');
+ const amount=decision==='quote'?Number(amountInput?.value):null;
+ if(decision==='quote'&&(!Number.isSafeInteger(amount)||amount<=0)){say('sponsoredCampaignAdminMsg','Quote amount positive BDT minor units হতে হবে।');return;}
+ const {data,error}=await db.rpc('review_sponsored_campaign',{p_campaign_id:id,p_decision:decision,p_quoted_amount_minor:amount,p_admin_note:noteInput?.value.trim()||null});
+ say('sponsoredCampaignAdminMsg',error?'Campaign review হয়নি: '+error.message:'Campaign status updated: '+data+'; publication remains disabled.');
+ if(!error)await loadSponsoredCampaignAdmin();
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadAdSenseReadinessAdmin(),loadAffiliatePartnerAdmin(),loadSponsoredCampaignAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -334,6 +370,8 @@ document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
+ const submitSponsored=event.target.closest('[data-submit-sponsored]');if(submitSponsored){requestSponsoredCampaign();return;}
+ const reviewSponsored=event.target.closest('[data-review-sponsored]');if(reviewSponsored){reviewSponsoredCampaign(reviewSponsored);return;}
  const saveAffiliate=event.target.closest('[data-save-affiliate-partner]');if(saveAffiliate){saveAffiliatePartner();return;}
  const saveAdsense=event.target.closest('[data-save-adsense-readiness]');if(saveAdsense){saveAdSenseReadiness();return;}
  const saveServiceCommission=event.target.closest('[data-save-service-commission]');if(saveServiceCommission){saveServiceCommissionPolicy();return;}
