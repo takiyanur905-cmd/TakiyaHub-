@@ -58,3 +58,16 @@ Deno.test("checkout JSON parser rejects invalid UTF-8 and malformed JSON", () =>
   try { parseBoundedObjectJson(new TextEncoder().encode('{"order_id":')); } catch { malformed = true; }
   assertEquals(malformed, true);
 });
+
+import { isIpnAttemptEligible } from "./portpos.ts";
+
+Deno.test("IPN can reconcile uncertain needs_review attempts but rejects terminal states", () => {
+  assertEquals(isIpnAttemptEligible("needs_review"), true);
+  assertEquals(isIpnAttemptEligible("pending"), true);
+  assertEquals(isIpnAttemptEligible("creating"), true);
+  assertEquals(isIpnAttemptEligible("failed"), true);
+  assertEquals(isIpnAttemptEligible("verified"), false);
+  assertEquals(isIpnAttemptEligible("expired"), false);
+  assertEquals(isIpnAttemptEligible("cancelled"), false);
+  assertEquals(isIpnAttemptEligible(null), false);
+});

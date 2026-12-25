@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createHash } from "node:crypto";
-import { invoiceResponseRaceOutcome, isAllowedCheckoutUrl, majorToMinor, minorToMajor, parseBoundedObjectJson, safeString } from "./portpos.ts";
+import { invoiceResponseRaceOutcome, isAllowedCheckoutUrl, isIpnAttemptEligible, majorToMinor, minorToMajor, parseBoundedObjectJson, safeString } from "./portpos.ts";
 
 type Mode = "sandbox" | "live";
 type Billing = {
@@ -259,7 +259,7 @@ async function handleIpn(req: Request) {
     return response(404, { error: "Payment attempt does not match" });
   }
   if (attempt.status === "verified") return response(200, { success: true, duplicate: true });
-  if (!["pending", "creating", "failed"].includes(attempt.status)) return response(409, { error: "Payment attempt is not eligible for IPN verification" });
+  if (!isIpnAttemptEligible(attempt.status)) return response(409, { error: "Payment attempt is not eligible for IPN verification" });
 
   try {
     const verified = await portposRequest(
