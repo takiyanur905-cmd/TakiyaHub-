@@ -123,7 +123,7 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected unapproved campaign payment to fail' then raise; end if;
  end;
-end $;
+end $$;
 select public.record_sponsored_ad_payment(
  current_setting('test.sponsored_campaign_id')::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
