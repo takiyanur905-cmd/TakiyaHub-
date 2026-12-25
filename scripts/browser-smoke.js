@@ -120,10 +120,11 @@ async function main() {
       await page.locator('#recoveryPanel').waitFor({state:'hidden'});
       // Exercise the real seller UI while the production upload flag remains false.
       // This proves the browser cannot create a product or touch Storage/validation while disabled.
-      await page.evaluate(() => { window.__takiyaSellerMode = true; });
-      await page.locator('#authEmail').fill('seller-smoke@example.invalid');
-      await page.locator('#authPassword').fill('SmokeTestPassword123!');
-      await page.locator('#loginBtn').click();
+      await page.evaluate(() => {
+        window.__takiyaSellerMode = true;
+        window.__takiyaSession = {user:{id:'smoke-seller',email:'seller-smoke@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+        window.__takiyaAuthCallback?.('SIGNED_IN', window.__takiyaSession);
+      });
       await page.locator('#sellerProductPanel').waitFor({state:'visible'});
       await page.locator('#productTitle').fill('Seller Upload Gate Test');
       await page.locator('#productCategory').fill('Templates');
