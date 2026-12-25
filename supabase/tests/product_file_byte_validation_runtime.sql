@@ -100,8 +100,7 @@ reset role;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $
-declare
+do $$declare
  v_storage_object_id uuid;
  v_storage_object_updated_at timestamptz;
 begin
