@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/functions/portpos-payment/**"
-      - "supabase/migrations/*portpos*"
+      - "supabase/ops/drafts/*portpos*"
       - "supabase/config.toml"
       - ".github/workflows/portpos-payment.yml"
   push:
