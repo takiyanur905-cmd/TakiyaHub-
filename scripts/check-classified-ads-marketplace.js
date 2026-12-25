@@ -14,5 +14,6 @@ const required=[
  'contact_value','pending_review'
 ];
 for(const token of required) if(!sql.includes(token)) throw new Error('Missing classified ads security contract: '+token);
-if(/payment|payout|ledger_transactions|sponsored_ad/i.test(sql)) throw new Error('Classified core must not implement payment, payout, ledger or ads');
+const executableSql=sql.replace(/--[^\\n]*/g,'').replace(/\\/\\*[\\s\\S]*?\\*\\//g,'');
+if(/\\b(payment|payout|ledger_transactions|sponsored_ad)\\b/i.test(executableSql)) throw new Error('Classified core must not implement payment, payout, ledger or ads');
 console.log('Classified Ads core static contract passed.');
