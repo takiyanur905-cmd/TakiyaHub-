@@ -13,8 +13,9 @@ function response(req: Request, body: string, status: number, allowedOrigin: str
   return new Response(status === 204 ? null : body, { status, headers });
 }
 
-Deno.serve(async (req) => {
-  const configuredOrigin = Deno.env.get("ALLOWED_ORIGIN");
+export function createHandler(clientFactory = createClient, getEnv = (key: string) => getEnv(key)) {
+  return async (req: Request) => {
+  const configuredOrigin = getEnv("ALLOWED_ORIGIN");
   let allowedOrigin: string | null = null;
   try {
     if (configuredOrigin) {
@@ -35,13 +36,13 @@ Deno.serve(async (req) => {
   if (declaredLength > 1024) return response(req, "Request body too large", 413, allowedOrigin);
   const authorization = req.headers.get("Authorization");
   if (!authorization) return response(req, "Authentication required", 401, allowedOrigin);
-  const url = Deno.env.get("SUPABASE_URL");
-  const anon = Deno.env.get("SUPABASE_ANON_KEY");
-  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url = getEnv("SUPABASE_URL");
+  const anon = getEnv("SUPABASE_ANON_KEY");
+  const service = getEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) return response(req, "Server configuration unavailable", 503, allowedOrigin);
 
-  const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } } });
-  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const userClient = clientFactory(url, anon, { global: { headers: { Authorization: authorization } } });
+  const admin = clientFactory(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return response(req, "Invalid session", 401, allowedOrigin);
 
@@ -114,4 +115,7 @@ Deno.serve(async (req) => {
   });
   if (recordError) return response(req, "Validation evidence could not be stored", 409, allowedOrigin);
   return new Response(JSON.stringify({ validated: true, detected_mime_type: detected, byte_size: bytes.byteLength, sha256: hash }), { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowedOrigin, "Vary": "Origin" } });
-});
+};
+}
+
+if (import.meta.main) Deno.serve(createHandler());
