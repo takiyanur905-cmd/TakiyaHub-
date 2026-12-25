@@ -92,6 +92,8 @@ function makeScenario(options: {
   productSeller?: string;
   sellerRole?: string;
   sellerActive?: boolean;
+  productStatus?: string;
+  deliveryType?: string;
   bucketId?: string;
   objectPath?: string;
   byteSize?: number;
@@ -109,7 +111,7 @@ function makeScenario(options: {
   };
   const product = {
     seller_id: options.productSeller ?? sellerId,
-    delivery_type: "digital_file", status: "draft",
+    delivery_type: options.deliveryType ?? "digital_file", status: options.productStatus ?? "draft",
   };
   const seller = {
     role: options.sellerRole ?? "seller",
@@ -196,6 +198,20 @@ Deno.test("rejects a product not owned by the authenticated seller", async () =>
   assertEquals(scenario.evidenceCalls.length, 0);
 });
 
+Deno.test("rejects a non-editable product state before inspecting file bytes", async () => {
+  const scenario = makeScenario({ productStatus: "published" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects a non-file delivery type before inspecting file bytes", async () => {
+  const scenario = makeScenario({ deliveryType: "service" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
 Deno.test("rejects an inactive seller before inspecting file bytes", async () => {
   const scenario = makeScenario({ sellerActive: false });
   const response = await scenario.handler(scenario.request());
@@ -234,6 +250,15 @@ Deno.test("records evidence and returns verified metadata for a valid owned file
   assertEquals(body.byte_size, 5);
   assertEquals(typeof body.sha256, "string");
   assertEquals(scenario.evidenceCalls.length, 1);
+  const call = scenario.evidenceCalls[0] as [string, Record<string, unknown>];
+  assertEquals(call[0], "record_product_file_content_validation");
+  assertEquals(call[1].p_product_id, productId);
+  assertEquals(call[1].p_object_path, `${productId}/file.txt`);
+  assertEquals(call[1].p_detected_mime_type, "text/plain");
+  assertEquals(call[1].p_byte_size, 5);
+  assertEquals(call[1].p_storage_object_id, "storage-object-1");
+  assertEquals(call[1].p_storage_object_updated_at, "2026-12-25T10:00:00Z");
+  assertEquals(call[1].p_sha256_hex, body.sha256);
 });
 
 
