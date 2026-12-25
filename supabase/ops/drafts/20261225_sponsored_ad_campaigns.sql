@@ -81,10 +81,9 @@ select c.id as campaign_id,c.placement_code,c.headline,c.body_text,
        c.starts_at,c.expires_at
 from public.sponsored_ad_campaigns c
 join public.products p on p.id=c.product_id
-join public.profiles seller on seller.id=p.seller_id
 where c.review_status='approved' and c.payment_status='paid'
   and c.starts_at<=now() and c.expires_at>now()
-  and p.status='published' and seller.is_active=true and seller.role='seller';
+  and p.status='published';
 grant select on public.sponsored_ad_inventory to anon,authenticated;
 
 create or replace function public.manage_sponsored_ad_plan(
