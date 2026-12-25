@@ -21,7 +21,7 @@ values
   'A service listing used only by the disposable service request Release Gate.','design',800000,'BDT','service','published',now()),
  ('99400000-0000-0000-0000-000000000002','99300000-0000-0000-0000-000000000002',
   'Digital icon pack','digital-icon-pack','A digital product fixture',
-  'A digital product used to verify service request type restrictions.','digital',80000,'BDT','digital','published',now());
+  'A digital product used to verify service request type restrictions.','digital',80000,'BDT','digital_file','published',now());
 
 select set_config('test.orders_before',(select count(*)::text from public.orders),true);
 select set_config('test.ledger_before',(select count(*)::text from public.ledger_transactions),true);
