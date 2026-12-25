@@ -57,7 +57,7 @@ begin
   if sqlerrm='Seller deleted a submitted Storage object during review' then raise; end if;
   if position('immutable' in sqlerrm)=0 then raise; end if;
  end;
-end $;
+end $block$;
 reset role;
 
 set role authenticated;
