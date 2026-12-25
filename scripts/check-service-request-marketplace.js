@@ -23,7 +23,7 @@ for(const token of [
  "s.role='seller' and s.is_active=true",
  'pg_advisory_xact_lock',
  "set status='quoted'",
- "status='quote_accepted'",
+ "then 'quote_accepted'",
  'before delete on public.profiles'
 ])if(!sql.includes(token))failures.push('Service request SQL contract missing: '+token);
 if(/insert\s+into\s+public\.(orders|ledger_transactions|payment_records)|update\s+public\.(orders|ledger_transactions|payment_records)/i.test(executableSql))
