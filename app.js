@@ -3,7 +3,7 @@
 const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
+let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;\nlet pendingCheckout=null;\ntry{pendingCheckout=JSON.parse(sessionStorage.getItem('takiyahub_pending_checkout_v1')||'null');}catch(_){pendingCheckout=null;}
 let productSubmissionInFlight=false;
 let sellerApplicationInFlight=false;
 let accountDeletionInFlight=false;
@@ -31,7 +31,7 @@ async function refresh(){
  $('logoutBtn').classList.toggle('hidden',!user);$('authPanel').classList.toggle('hidden',!!user);$('profilePanel').classList.toggle('hidden',!user);$('recoveryPanel').classList.toggle('hidden',!recoveryMode);
  profile=null;
  $('accountActivity').classList.add('hidden');
- if(user){const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
+ if(user){fillCheckoutBilling();const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;fillCheckoutBilling();$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  $('sellerApplicationPanel').classList.toggle('hidden',profile?.role==='seller'||profile?.role==='admin');
  $('sellerProductPanel').classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
  await loadCatalog();if(profile?.role==='admin'&&profile.is_active){await loadQueues();await loadAdminUsers(false);}
@@ -155,7 +155,7 @@ const CART_STORAGE_KEY='takiyahub_cart_v1';
 const cart=new Map();
 try{const saved=JSON.parse(sessionStorage.getItem(CART_STORAGE_KEY)||'[]');if(Array.isArray(saved))for(const item of saved){if(cart.size>=20)break;if(Array.isArray(item)&&typeof item[0]==='string'&&Number.isInteger(item[1])&&item[1]>=1&&item[1]<=20)cart.set(item[0],item[1]);}}catch(_){/* optional persistence */}
 function persistCart(){try{sessionStorage.setItem(CART_STORAGE_KEY,JSON.stringify([...cart.entries()]));}catch(_){/* optional persistence */}}
-function renderCart(){
+function checkoutCartSignature(){return JSON.stringify([...cart.entries()].sort(([a],[b])=>a.localeCompare(b)));}\nfunction fillCheckoutBilling(){\n const values={checkoutName:profile?.display_name||'',checkoutEmail:user?.email||'',checkoutPhone:profile?.phone||''};\n for(const [id,value] of Object.entries(values)){const el=$(id);if(el&&!el.value.trim()&&value)el.value=value;}\n}\nfunction readCheckoutBilling(){\n const billing={name:$('checkoutName').value.trim(),email:$('checkoutEmail').value.trim(),phone:$('checkoutPhone').value.trim(),address:{street:$('checkoutStreet').value.trim(),city:$('checkoutCity').value.trim(),state:$('checkoutState').value.trim(),zipcode:$('checkoutZipcode').value.trim(),country:'BD'}};\n if(billing.name.length<2||billing.name.length>50||billing.email.length<3||billing.email.length>50||! /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(billing.email)||billing.phone.length<9||billing.phone.length>15||billing.address.street.length<2||billing.address.street.length>200||billing.address.city.length<2||billing.address.city.length>200||billing.address.state.length<2||billing.address.state.length>50||billing.address.zipcode.length<3||billing.address.zipcode.length>8)throw new Error('PortPos-এর জন্য নাম, ইমেইল, ফোন ও সম্পূর্ণ বিলিং ঠিকানা দিন।');\n return billing;\n}\nfunction renderCart(){
  const host=$('cartItems');let total=0,quantity=0;
  const rows=[...cart.entries()].map(([id,count])=>({product:catalogProducts.find(p=>p.id===id)||cartProducts.get(id),count})).filter(x=>x.product);
  if(!rows.length)host.innerHTML='<p class="small muted">এখনো Cart-এ কোনো পণ্য নেই।</p>';
@@ -181,11 +181,24 @@ async function checkoutCart(){
  const items=[...cart.entries()].map(([product_id,quantity])=>({product_id,quantity}));
  if(!items.length)return;
  if(items.length>20){say('cartMsg','একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে। Cart থেকে কিছু পণ্য বাদ দিন।');return;}
- $('checkoutBtn').disabled=true;say('cartMsg','অর্ডার তৈরি হচ্ছে…');
- const {data,error}=await db.rpc('create_order',{p_items:items});
- if(error){say('cartMsg','অর্ডার তৈরি হয়নি: '+error.message);$('checkoutBtn').disabled=false;return;}
- cart.clear();renderCart();say('cartMsg','অপরিশোধিত অর্ডার তৈরি হয়েছে। পেমেন্ট এখনো চালু হয়নি; অর্ডার নিশ্চিত নয়।');
- await loadAccountActivity();location.hash='#account';
+ let billing;try{billing=readCheckoutBilling();}catch(e){say('cartMsg',e.message);return;}
+ const signature=checkoutCartSignature();
+ if(pendingCheckout?.orderId&&pendingCheckout.signature!==signature){say('cartMsg','আগের অর্ডারের পেমেন্ট লিংক তৈরি হয়নি। নতুন Cart দিয়ে অর্ডার করার আগে অ্যাকাউন্ট থেকে আগের অপরিশোধিত অর্ডার বাতিল করুন।');return;}
+ $('checkoutBtn').disabled=true;say('cartMsg','নিরাপদ পেমেন্ট ইনভয়েস তৈরি হচ্ছে…');
+ let orderId=pendingCheckout?.orderId||null;
+ if(!orderId){
+  const {data,error}=await db.rpc('create_order',{p_items:items});
+  if(error||!data){say('cartMsg','অর্ডার তৈরি হয়নি: '+(error?.message||'অর্ডার আইডি পাওয়া যায়নি'));$('checkoutBtn').disabled=false;return;}
+  orderId=data;
+  pendingCheckout={orderId,signature};
+  try{sessionStorage.setItem('takiyahub_pending_checkout_v1',JSON.stringify(pendingCheckout));}catch(_){/* session persistence is optional */}
+ }
+ const {data,error}=await db.functions.invoke('portpos-payment',{body:{order_id:orderId,billing}});
+ if(error||!data?.checkout_url){say('cartMsg','অর্ডার তৈরি হয়েছে, কিন্তু পেমেন্ট লিংক তৈরি হয়নি। একই Cart রেখে আবার চেষ্টা করুন; নতুন অর্ডার তৈরি হবে না। '+(error?.message||data?.error||''));$('checkoutBtn').disabled=false;await loadAccountActivity();return;}
+ cart.clear();pendingCheckout=null;
+ try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){/* optional persistence */}
+ renderCart();say('cartMsg','পেমেন্ট পেজে নেওয়া হচ্ছে…');
+ window.location.assign(data.checkout_url);
 }
 
 function renderCatalog(){
@@ -596,7 +609,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='clearCartBtn'){cart.clear();renderCart();say('cartMsg','Cart খালি করা হয়েছে।');return;}
  if(b.id==='checkoutBtn')return checkoutCart();
  if(b.dataset.buyProduct)return placeOrder(b.dataset.buyProduct);
- if(b.dataset.cancelOrder){const {data,error}=await db.rpc('cancel_unpaid_order',{p_order_id:b.dataset.cancelOrder});say('catalogMsg',error?'বাতিল হয়নি: '+error.message:(data?'অপরিশোধিত অর্ডার বাতিল হয়েছে।':'অর্ডারটি আর বাতিলযোগ্য নয়।'));return loadAccountActivity();}
+ if(b.dataset.cancelOrder){const {data,error}=await db.rpc('cancel_unpaid_order',{p_order_id:b.dataset.cancelOrder});if(data&&pendingCheckout?.orderId===b.dataset.cancelOrder){pendingCheckout=null;try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){}}say('catalogMsg',error?'বাতিল হয়নি: '+error.message:(data?'অপরিশোধিত অর্ডার বাতিল হয়েছে।':'অর্ডারটি আর বাতিলযোগ্য নয়।'));return loadAccountActivity();}
  if(b.dataset.order){const {error}=await db.rpc('admin_advance_order',{p_order_id:b.dataset.order,p_next_status:b.dataset.next,p_note:$('note-'+b.dataset.order)?.value.trim()||null});say('adminMsg',error?'অর্ডার আপডেট হয়নি: '+error.message:'অর্ডারের অবস্থা আপডেট হয়েছে।');return loadQueues();}
  if(b.dataset.seller){const approve=b.dataset.approve==='true';const note=document.getElementById('seller-review-note-'+b.dataset.seller)?.value.trim()||null;if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {error}=await db.rpc('review_seller_application',{p_application_id:b.dataset.seller,p_approve:approve,p_note:note});say('adminMsg',error?'বিক্রেতার সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'বিক্রেতার সিদ্ধান্ত সংরক্ষিত।');return loadQueues();}
  if(b.dataset.editProduct){
