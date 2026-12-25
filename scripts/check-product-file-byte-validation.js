@@ -65,7 +65,7 @@ if (runtime.includes('end $;') || !runtime.includes('end $block$;') || !runtime.
   throw new Error('Runtime SQL must close every dollar-quoted block and roll back disposable fixtures');
 }
 const validationCalls = runtime.split('record_product_file_content_validation(').slice(1);
-if (validationCalls.some(part => part.slice(0,500).includes('now()'))) {
+if (validationCalls.some(part => part.split(');')[0].includes('now()'))) {
   throw new Error('Storage object version evidence must use a UUID, not a timestamp');
 }
 
