@@ -2,9 +2,10 @@ const fs = require('node:fs');
 
 const migrationPath = 'supabase/migrations/20261221230512_orders_delivery_ledger.sql';
 const approvalPath = 'supabase/migrations/20261221230520_storage_object_approval_guard.sql';
+const activeReadPolicyPath = 'supabase/migrations/20261225140000_storage_inactive_seller_read_deny.sql';
 const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
 
-for (const file of [migrationPath, approvalPath, matrixPath]) {
+for (const file of [migrationPath, approvalPath, activeReadPolicyPath, matrixPath]) {
   if (!fs.existsSync(file)) {
     console.error('Storage contract check: required file missing:', file);
     process.exit(1);
@@ -13,6 +14,7 @@ for (const file of [migrationPath, approvalPath, matrixPath]) {
 
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const approval = fs.readFileSync(approvalPath, 'utf8');
+const activeReadPolicyMigration = fs.readFileSync(activeReadPolicyPath, 'utf8');
 const matrix = fs.readFileSync(matrixPath, 'utf8');
 
 function section(source, start, end) {
@@ -22,7 +24,7 @@ function section(source, start, end) {
   return source.slice(a, b);
 }
 
-const readPolicy = section(migration, 'create policy takiyah_private_read', 'drop policy if exists takiyah_private_update');
+const readPolicy = section(activeReadPolicyMigration, 'create policy takiyah_private_read', 'commit;');
 const uploadPolicy = section(migration, 'create policy takiyah_private_upload', 'drop policy if exists takiyah_private_read');
 const updatePolicy = section(migration, 'create policy takiyah_private_update', 'drop policy if exists takiyah_private_delete');
 const deletePolicy = section(migration, 'create policy takiyah_private_delete', 'create or replace function public.get_entitled_product_file');
