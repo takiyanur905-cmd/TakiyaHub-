@@ -43,6 +43,10 @@ if (/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(executableConfig))
   throw new Error('Pages artifact contains a forbidden Supabase service-role/secret marker');
 }
 const index = fs.readFileSync(path.join(artifact, 'index.html'), 'utf8');
+const navigation = fs.readFileSync(path.join(artifact, 'navigation.js'), 'utf8');
+if (!index.includes('href="#guides"') || !navigation.includes("'guides'")) {
+  throw new Error('Original guides must be linked and registered as a public route');
+}
 for (const page of ['about.html','privacy.html','terms.html','contact.html','editorial-policy.html']) {
   if (!index.includes(page)) throw new Error('Main site footer is missing public policy link: '+page);
 }
