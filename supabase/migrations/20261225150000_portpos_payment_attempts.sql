@@ -25,6 +25,10 @@ create table if not exists public.portpos_payment_attempts (
   )
 );
 
+create unique index if not exists portpos_attempt_one_active_per_order_idx
+  on public.portpos_payment_attempts(order_id)
+  where status in ('creating','pending');
+
 create index if not exists portpos_attempt_order_created_idx
   on public.portpos_payment_attempts(order_id, created_at desc);
 create index if not exists portpos_attempt_pending_invoice_idx
