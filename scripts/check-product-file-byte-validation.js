@@ -75,7 +75,7 @@ const requiredEdge = [
   'Request body too large',
   'auth.getUser()', 'SUPABASE_SERVICE_ROLE_KEY', 'admin.storage.from(file.bucket_id).download',
   'blob.size !== Number(file.byte_size)', 'admin.schema("storage").from("objects")',
-  'after.id !== before.id', 'p_storage_object_id: before.id',
+  'after.id !== before.id', 'after.updated_at !== before.updated_at', 'p_storage_object_id: before.id', 'p_storage_object_updated_at: before.updated_at',
   'crypto.subtle.digest("SHA-256", bytes)',
   'detected !== file.mime_type', 'record_product_file_content_validation',
 ];
@@ -88,7 +88,7 @@ for (const x of [
 ]) if (!validation.includes(x)) throw new Error('Byte signature validator missing: '+x);
 for (const x of [
   "auth.role() is distinct from 'service_role'",
-  'product_file_content_validations',
+  'product_file_content_validations', 'storage_object_updated_at timestamptz not null', 'and v.storage_object_updated_at=o.updated_at',
   'products_require_content_validation',
   'Trusted file-content validation is required before digital listing publication',
   'join storage.objects o',
