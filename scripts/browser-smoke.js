@@ -201,7 +201,7 @@ async function main() {
       if (restoreCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(path => path.endsWith('/old-file.txt')))) failures.push(viewport.name + ' failed replacement incorrectly removed the previous stored object');
 
       // A validated replacement must remove the previous object before pending-review submission.
-      await sellerEnabledPage.evaluate(() => { window.__takiyaValidationFail = false; });
+      await sellerEnabledPage.evaluate(() => { window.__takiyaPreviousFileEnabled = true; window.__takiyaValidationFail = false; });
       await sellerEnabledPage.locator('#productTitle').fill('Existing File Replace Success Test');
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'replacement-valid.txt',mimeType:'text/plain',buffer:Buffer.from('replacement valid')});
       await sellerEnabledPage.locator('#submitProductBtn').click();
@@ -209,7 +209,7 @@ async function main() {
       const replaceCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
       const oldObjectCleanupAt = replaceCalls.findIndex(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(objectPath => objectPath.endsWith('/old-file.txt')));
       const replacementReviewAt = replaceCalls.findIndex(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review');
-      if (oldObjectCleanupAt < 0 || replacementReviewAt < 0 || oldObjectCleanupAt > replacementReviewAt) failures.push(viewport.name + ' successful replacement did not clean the previous object before review submission');
+      if (oldObjectCleanupAt < 0 || replacementReviewAt < 0 || oldObjectCleanupAt > replacementReviewAt) failures.push(viewport.name + ' successful replacement did not clean the previous object before review submission; removals=' + JSON.stringify(replaceCalls.filter(call => call[0] === 'storage.remove')) + '; fileWrites=' + JSON.stringify(replaceCalls.filter(call => call[1] === 'product_files')));
 
       const reviewCountBeforeRejectedUpload = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls.filter(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review').length);
       await sellerEnabledPage.evaluate(() => { window.__takiyaPreviousFileEnabled = false; window.__takiyaValidationFail = true; });
