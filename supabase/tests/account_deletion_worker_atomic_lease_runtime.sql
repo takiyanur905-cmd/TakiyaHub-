@@ -147,6 +147,18 @@ begin
      or has_table_privilege('anon','public.account_deletion_worker_claims','SELECT') then
     raise exception 'Browser roles can inspect private worker claim tokens';
   end if;
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+     where schemaname='public'
+       and tablename='account_deletion_worker_claims'
+       and policyname='account_deletion_worker_claims_deny_client_roles'
+       and permissive='RESTRICTIVE'
+       and roles @> array['anon','authenticated']::name[]
+       and qual='false'
+       and with_check='false'
+  ) then
+    raise exception 'Worker claim browser-deny policy must be restrictive and explicitly deny every row';
+  end if;
 end
 $rpc_acl$;
 

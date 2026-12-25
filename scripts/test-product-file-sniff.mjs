@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import { ALLOWED, MAX_BYTES, readBodyBounded, sniff } from '../supabase/functions/validate-product-file/validation.mjs';
 
 const bytes = (...values) => new Uint8Array(values);
+const ftyp = (...brands) => {
+  const out = new Uint8Array(16 + Math.max(0, brands.length - 1) * 4);
+  const size = out.length;
+  out.set([size >>> 24, size >>> 16 & 255, size >>> 8 & 255, size & 255, 0x66, 0x74, 0x79, 0x70]);
+  if (brands.length) {
+    for (let i = 0; i < 4; i++) out[8 + i] = brands[0].charCodeAt(i);
+    brands.slice(1).forEach((brand, index) => {
+      for (let i = 0; i < 4; i++) out[16 + index * 4 + i] = brand.charCodeAt(i);
+    });
+  }
+  return out;
+};
+
 test('supported binary signatures are identified', () => {
   const samples = [
     [bytes(0x25,0x50,0x44,0x46,0x2d), 'application/pdf', 'application/pdf'],
@@ -11,14 +24,37 @@ test('supported binary signatures are identified', () => {
     [bytes(0x52,0x49,0x46,0x46,0,0,0,0,0x57,0x45,0x42,0x50), 'image/webp', 'image/webp'],
     [bytes(0x49,0x44,0x33,0x04), 'audio/mpeg', 'audio/mpeg'],
     [bytes(0xff,0xfb,0x90,0x64), 'audio/mpeg', 'audio/mpeg'],
-    [bytes(0,0,0,0,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d), 'video/mp4', 'video/mp4'],
-    [bytes(0,0,0,0,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d), 'audio/mp4', 'audio/mp4'],
+    [ftyp('isom', 'mp42'), 'video/mp4', 'video/mp4'],
+    [ftyp('M4A ', 'isom'), 'audio/mp4', 'audio/mp4'],
   ];
   for (const [input, declared, expected] of samples) {
     assert.equal(sniff(input, declared), expected);
     assert.ok(ALLOWED.has(expected));
   }
 });
+
+test('MP4 media type is derived from correctly parsed ftyp brands, not seller MIME', () => {
+  const audio = ftyp('M4A ', 'isom');
+  const video = ftyp('isom', 'avc1');
+  assert.equal(sniff(audio, 'video/mp4'), 'audio/mp4');
+  assert.equal(sniff(video, 'audio/mp4'), 'video/mp4');
+  assert.equal(sniff(ftyp('M4A ', 'avc1'), 'audio/mp4'), null);
+  assert.equal(sniff(ftyp('isom'), 'audio/mp4'), 'video/mp4');
+  assert.equal(sniff(ftyp('zzzz'), 'video/mp4'), null);
+});
+
+test('malformed and truncated MP4 ftyp boxes fail closed', () => {
+  const truncated = ftyp('isom').slice(0, 15);
+  const oversized = ftyp('isom');
+  oversized[3] = 255;
+  const misaligned = ftyp('isom', 'mp42');
+  misaligned[3] -= 1;
+  assert.equal(sniff(truncated, 'video/mp4'), null);
+  assert.equal(sniff(oversized, 'video/mp4'), null);
+  assert.equal(sniff(misaligned, 'video/mp4'), null);
+  assert.equal(sniff(bytes(0,0,0,0,0x66,0x74,0x79,0x70), 'video/mp4'), null);
+});
+
 test('text formats require valid UTF-8 and reject obvious active HTML', () => {
   assert.equal(sniff(new TextEncoder().encode('hello marketplace\n'), 'text/plain'), 'text/plain');
   assert.equal(sniff(new TextEncoder().encode('title,price\nBook,100\n'), 'text/csv'), 'text/csv');
@@ -28,6 +64,7 @@ test('text formats require valid UTF-8 and reject obvious active HTML', () => {
   assert.equal(sniff(bytes(0x80,0x80,0x00), 'text/plain'), null);
   assert.equal(sniff(bytes(0x61,0x00,0x62), 'text/csv'), null);
 });
+
 test('declared MIME must agree with detected bytes; archive containers fail closed', () => {
   const pdf = bytes(0x25,0x50,0x44,0x46,0x2d);
   assert.equal(sniff(pdf, 'image/png'), 'application/pdf');
@@ -36,6 +73,7 @@ test('declared MIME must agree with detected bytes; archive containers fail clos
   assert.equal(sniff(bytes(0x50,0x4b,0x03,0x04), 'application/pdf'), null);
   assert.equal(sniff(bytes(), 'text/plain'), null);
 });
+
 test('size ceiling is 50 MiB and invalid input types fail closed', () => {
   assert.equal(MAX_BYTES, 50 * 1024 * 1024);
   assert.equal(sniff('not bytes', 'text/plain'), null);

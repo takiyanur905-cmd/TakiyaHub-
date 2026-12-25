@@ -423,14 +423,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223110000_reconcile_account_deletion_worker_atomic_lease.sql.draft
-      - name: Run account deletion worker atomic lease runtime tests
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_atomic_lease_runtime.sql
       - name: Apply explicit client-deny policy to worker queue
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223131937_worker_claims_explicit_deny_policy.sql
+      - name: Run account deletion worker atomic lease runtime tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_worker_atomic_lease_runtime.sql
       - name: Verify authenticated SECURITY DEFINER and server-only release boundaries
         env:
           PGPASSWORD: postgres
