@@ -83,5 +83,6 @@ export function sniff(bytes, declared) {
       return declared;
     } catch { return null; }
   }
+  // ZIP-based office/EPUB containers require archive-entry inspection; fail closed.
   return null;
 }
