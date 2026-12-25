@@ -98,6 +98,7 @@ function makeScenario(options: {
   evidenceError?: boolean;
 } = {}) {
   const evidenceCalls: unknown[] = [];
+  let objectReadCount = 0;
   const file = {
     product_id: productId, bucket_id: "private-products", object_path: "seller/file.txt",
     mime_type: "text/plain", byte_size: options.byteSize ?? 5,
@@ -126,7 +127,7 @@ function makeScenario(options: {
         if (table === "product_files") return { data: file, error: null };
         if (table === "products") return { data: product, error: null };
         if (table === "profiles") return { data: seller, error: null };
-        if (table === "objects") return { data: filters.name === file.object_path ? (filters.bucket_id === file.bucket_id ? (options.afterObjectId !== undefined || options.afterUpdatedAt !== undefined ? after : before) : null) : null, error: null };
+        if (table === "objects") {\n          objectReadCount += 1;\n          const current = objectReadCount === 1 ? before : after;\n          return { data: filters.name === file.object_path && filters.bucket_id === file.bucket_id ? current : null, error: null };\n        }
         return { data: null, error: null };
       },
     };
