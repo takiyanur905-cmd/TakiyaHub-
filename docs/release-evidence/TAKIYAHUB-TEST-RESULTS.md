@@ -104,3 +104,41 @@ The available CI evidence includes checks for:
 - No merchant credentials, provider onboarding approval, or live payment was used in these CI runs.
 - Passing CI does not enable payment processing, refund completion, or digital delivery in production.
 - PR #124 remains Draft and unmerged. No deployment or live database change is represented by this evidence.
+
+
+## Superseding CI results — PR #124 and digital upload PRs (2026-12-25)
+
+### PR #124 — PortPos backend draft, exact head 78886fe
+
+- **Tested commit:** `78886fe8fa52933c8f7962d68478f1a37e9a7a19`
+- **PortPos backend checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774926644 — succeeded.
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774926658 — succeeded.
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51774926634 — succeeded.
+- This supersedes the earlier “still running” status above for the same exact head.
+- Still not launch-ready: no PortPos sandbox credentials or merchant approval, no provider round-trip, no hosted migration, and no deployed Edge Function/secrets.
+
+### PR #122 — trusted seller upload, exact head ff2159e
+
+- **Tested commit:** `ff2159ef5b4f62df937ed20aa8624af95191e4cb`
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51766764733 — succeeded.
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51766764642 — succeeded.
+
+### PR #123 — hardened digital text/CSV validation, exact head 45a8623
+
+- **Tested commit:** `45a862386bfd6f665fca0ad28698590c186e0185`
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51770385521 — succeeded (9/9 jobs).
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51770385576 — succeeded.
+
+### PR #125 — Bengali Marketplace policy pages, exact head 99df5b1
+
+- **PR:** https://github.com/takiyanur905-cmd/TakiyaHub-/pull/125
+- **Tested commit:** `99df5b159885098381a24e2839bda2f163168979`
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51777792559 — succeeded (9/9 jobs).
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51777792601 — succeeded.
+- PR remains open and Draft. User-provided business details are not independently verified against official records.
+
+### Shared boundaries
+
+- These are exact-commit CI results using disposable PostgreSQL and mocked browser/hosted-service boundaries where described above.
+- They do not prove hosted Supabase Auth/Storage/Edge Function behavior or a successful PortPos sandbox/live transaction.
+- No PR was merged, no deployment or live database mutation was performed, and Refund Completion/Digital Delivery remain disabled.
