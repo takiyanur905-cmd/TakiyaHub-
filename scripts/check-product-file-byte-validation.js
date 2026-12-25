@@ -1,0 +1,123 @@
+const fs = require('node:fs');
+const edgePath = 'supabase/functions/validate-product-file/index.ts';
+const validationPath = 'supabase/functions/validate-product-file/validation.mjs';
+const appPath = 'app.js';
+const htmlPath = 'index.html';
+const draftPath = 'supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql';
+const runtimePath = 'supabase/tests/product_file_byte_validation_runtime.sql';
+for (const p of [edgePath,validationPath,appPath,htmlPath,draftPath,runtimePath]) {
+  if (!fs.existsSync(p)) throw new Error('Missing byte-validation asset: '+p);
+}
+const edge = fs.readFileSync(edgePath,'utf8');
+const validation = fs.readFileSync(validationPath,'utf8');
+const app = fs.readFileSync(appPath,'utf8');
+const html = fs.readFileSync(htmlPath,'utf8');
+const sql = fs.readFileSync(draftPath,'utf8');
+const contentTypeGuard = edge.split('\n').find(line => line.includes('Content-Type') && line.includes('application'));
+if (!contentTypeGuard || !contentTypeGuard.includes('/^application\\/json(?:\\s*;|$)/i.test')) {
+  throw new Error('Edge validation must use the strict JSON Content-Type matcher');
+}
+const jsonContentType = /^application\/json(?:\s*;|$)/i;
+for (const accepted of ['application/json', 'application/json; charset=utf-8']) {
+  if (!jsonContentType.test(accepted)) throw new Error('Valid JSON Content-Type rejected: '+accepted);
+}
+for (const rejected of ['text/plain', 'application/jsonp', 'application/xml']) {
+  if (jsonContentType.test(rejected)) throw new Error('Invalid Content-Type accepted: '+rejected);
+}
+if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('headers.set("Access-Control-Allow-Origin", "*")')) {
+  throw new Error('Wildcard CORS origin is forbidden');
+}
+if (!app.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})")) {
+  throw new Error('Digital upload must invoke trusted byte validation before it can be accepted');
+}
+if (!app.includes('const DIGITAL_FILE_UPLOAD_ENABLED = false;') || !app.includes('const DIGITAL_FILE_TRANSFER_ENABLED = false;')) {
+  throw new Error('Draft upload enablement must not enable buyer downloads');
+}
+if (!app.includes("status:deliveryType==='digital_file'?'draft':'pending_review'")) {
+  throw new Error('Digital listings must begin as unpublished drafts');
+}
+if (!app.includes("update({status:'pending_review',rejection_note:null})")) {
+  throw new Error('Digital listings may enter review only after trusted byte validation');
+}
+if (!app.includes("if(previous.error){say('productMsg'")) {
+  throw new Error('Upload must stop when the previous file record cannot be read safely');
+}
+if (!app.includes(".select('id,status').maybeSingle()") || !app.includes("submission.data?.status!=='pending_review'")) {
+  throw new Error('Submission must verify that exactly the intended listing entered pending review');
+}
+if (app.indexOf('remove([previous.data.object_path])') > app.indexOf("update({status:'pending_review',rejection_note:null})")) {
+  throw new Error('Prior object cleanup must occur while the listing is still editable');
+}
+if (!app.includes("uploadProductFile(data.id,'productFile')") || !app.includes('id="file-')) {
+  throw new Error('Seller form and draft retry path must expose the secure upload flow');
+}
+if (!html.includes('id="productFile" type="file" disabled') || !html.includes('value="digital_file" disabled>ডিজিটাল ফাইল')) {
+  throw new Error('Seller form must expose the draft-only digital product upload option');
+}
+if (!app.includes("const rollback=previous.data") || !app.includes("db.from('product_files').upsert(previous.data,{onConflict:'product_id'})")) {
+  throw new Error('Failed validation must restore the previous product-file metadata');
+}
+const runtime = fs.readFileSync(runtimePath,'utf8');
+const requiredEdge = [
+  'ALLOWED_ORIGIN', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
+  'req.headers.get("Origin") !== allowedOrigin', 'Content-Type must be application/json',
+  'Request body too large',
+  'auth.getUser()', 'SUPABASE_SERVICE_ROLE_KEY', 'admin.storage.from(file.bucket_id).download',
+  'blob.size !== Number(file.byte_size)', 'admin.schema("storage").from("objects")',
+  'after.updated_at !== before.updated_at', 'p_storage_updated_at: before.updated_at',
+  'crypto.subtle.digest("SHA-256", bytes)',
+  'detected !== file.mime_type', 'record_product_file_content_validation',
+];
+for (const x of requiredEdge) if (!edge.includes(x)) throw new Error('Edge validation missing: '+x);
+for (const x of [
+  'export function sniff(bytes, declared)',
+  'bytes.length === 0',
+  'ZIP-based office/EPUB containers require archive-entry inspection; fail closed',
+  'new TextDecoder("utf-8", { fatal: true })',
+]) if (!validation.includes(x)) throw new Error('Byte signature validator missing: '+x);
+for (const x of [
+  "auth.role() is distinct from 'service_role'",
+  'product_file_content_validations',
+  'products_require_content_validation',
+  'Trusted file-content validation is required before digital listing publication',
+  'join storage.objects o',
+  'drop policy if exists takiyah_private_update',
+  "p.status in ('draft','rejected')",
+]) if (!sql.includes(x)) throw new Error('SQL release gate missing: '+x);
+for (const x of [
+  'Digital listing published without trusted byte validation',
+  'Seller changed a submitted Storage object during review',
+  'Authenticated user forged trusted content validation',
+  'Trusted byte validation passed',
+  'Stale Storage object version accepted',
+  'Same-path Storage replacement retained stale validation',
+  'Published listing accepted stale validation evidence',
+]) if (!runtime.includes(x)) throw new Error('Runtime test missing: '+x);
+if (!edge.includes('readBodyBounded(req.body, 1024)') ||
+    !validation.includes('export async function readBodyBounded') ||
+    !validation.includes('reader.cancel()') || !validation.includes('total > maxBytes') ||
+    edge.includes('await req.text()') || !edge.includes('Request body too large\", 413, allowedOrigin')) {
+  throw new Error('Edge validator must use the shared streaming reader and cancel oversized request bodies before buffering');
+}
+const archivePolicyPath = 'supabase/ops/drafts/product_file_archive_acceptance_policy.md';
+if (!fs.existsSync(archivePolicyPath)) throw new Error('Missing ZIP archive acceptance policy');
+const archivePolicy = fs.readFileSync(archivePolicyPath, 'utf8');
+for (const x of [
+  'ZIP64', 'encrypted entries', 'path traversal', 'symbolic links',
+  'duplicate normalized paths', 'decompression ratio', 'aggregate uncompressed',
+  'DOCX', 'XLSX', 'PPTX', 'EPUB', 'external relationships',
+  'macro-enabled', 'nested archives', 'malformed or overlapping central directories',
+  'No malware-free claim',
+]) if (!archivePolicy.includes(x)) throw new Error('Archive acceptance policy missing: '+x);
+const allowedBlock = validation.split('export const ALLOWED = new Set([')[1]?.split(']);')[0];
+if (typeof allowedBlock !== 'string') throw new Error('Cannot locate trusted MIME allowlist');
+for (const forbidden of [
+  'application/zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/epub+zip',
+]) {
+  if (allowedBlock.includes(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
+}
+console.log('Trusted product-file byte-validation source contract passed.');
