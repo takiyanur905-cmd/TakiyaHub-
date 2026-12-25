@@ -42,7 +42,7 @@ window.supabase = { createClient: () => {
     from(table){return query(table)},
     rpc:async(name,args)=>{window.__takiyaDbCalls.push(['rpc',name,args]);return {data:null,error:null}},
     functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);return window.__takiyaValidationFail?{data:{validated:false},error:null}:{data:{validated:true},error:null}}},
-    storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);return window.__takiyaStorageRemoveFail?{data:null,error:{message:'storage cleanup rejected'}}:{data:[],error:null}}}}}
+    storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);if(window.__takiyaStorageRemoveThrows)throw new Error('storage cleanup network failure');return window.__takiyaStorageRemoveFail?{data:null,error:{message:'storage cleanup rejected'}}:{data:[],error:null}}}}}
   };
 }};
 `;
@@ -184,6 +184,18 @@ async function main() {
       const metadataFailureCleanupAt = metadataFailureCalls.findIndex((call,index) => index > metadataFailureUploadAt && call[0] === 'storage.remove' && call[1] === 'takiya-product-files');
       const metadataFailureValidationAt = metadataFailureCalls.findIndex((call,index) => index > metadataFailureUploadAt && call[0] === 'function' && call[1] === 'validate-product-file');
       if (metadataFailureUploadAt < 0 || metadataFailureCleanupAt < 0 || metadataFailureValidationAt >= 0) failures.push(viewport.name + ' metadata-write failure did not clean the uploaded object before validation was skipped');
+
+      // A rejected cleanup promise must produce the same explicit admin-intervention warning.
+      await sellerEnabledPage.evaluate(() => { window.__takiyaMetadataFail = true; window.__takiyaStorageRemoveFail = false; window.__takiyaStorageRemoveThrows = true; });
+      await sellerEnabledPage.locator('#productTitle').fill('Metadata Cleanup Network Failure Test');
+      await sellerEnabledPage.locator('#productFile').setInputFiles({name:'metadata-cleanup-throws.txt',mimeType:'text/plain',buffer:Buffer.from('cleanup network failure content')});
+      await sellerEnabledPage.locator('#submitProductBtn').click();
+      await sellerEnabledPage.getByText(/অস্থায়ী ফাইল পরিষ্কার হয়নি/).waitFor();
+      const thrownCleanupCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      const thrownCleanupUploadAt = thrownCleanupCalls.findIndex(call => call[0] === 'storage.upload' && call[3] === 'metadata-cleanup-throws.txt');
+      const thrownCleanupAt = thrownCleanupCalls.findIndex((call,index) => index > thrownCleanupUploadAt && call[0] === 'storage.remove' && call[1] === 'takiya-product-files');
+      const thrownCleanupValidationAt = thrownCleanupCalls.findIndex((call,index) => index > thrownCleanupUploadAt && call[0] === 'function' && call[1] === 'validate-product-file');
+      if (thrownCleanupUploadAt < 0 || thrownCleanupAt < 0 || thrownCleanupValidationAt >= 0) failures.push(viewport.name + ' thrown Storage cleanup failure did not warn admin and skip validation');
 
       // When replacing an existing file, a validation failure must restore its metadata.
       await sellerEnabledPage.evaluate(() => {
