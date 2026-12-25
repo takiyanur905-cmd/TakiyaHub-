@@ -290,6 +290,30 @@ end $$;
 
 
 -- A published listing is not editable: seller deletion must remain blocked.
+-- Inactive sellers must lose the seller-owner read path as well as write access.
+set role postgres;
+update public.profiles set is_active=false
+ where id='11000000-0000-0000-0000-000000000004';
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
+do $inactive_seller_read_denied$
+begin
+ if exists(select 1 from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000041/storage-a.pdf') then
+  raise exception 'Inactive seller can still read their private product object';
+ end if;
+end $inactive_seller_read_denied$;
+reset role;
+
+set role postgres;
+update public.profiles set is_active=true
+ where id='11000000-0000-0000-0000-000000000004';
+reset role;
+
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);

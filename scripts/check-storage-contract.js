@@ -2,9 +2,10 @@ const fs = require('node:fs');
 
 const migrationPath = 'supabase/migrations/20261221230512_orders_delivery_ledger.sql';
 const approvalPath = 'supabase/migrations/20261221230520_storage_object_approval_guard.sql';
+const activeReadPolicyPath = 'supabase/migrations/20261225140000_storage_inactive_seller_read_deny.sql';
 const matrixPath = 'docs/DIGITAL_STORAGE_RUNTIME_TEST_MATRIX_2026-12-20.md';
 
-for (const file of [migrationPath, approvalPath, matrixPath]) {
+for (const file of [migrationPath, approvalPath, activeReadPolicyPath, matrixPath]) {
   if (!fs.existsSync(file)) {
     console.error('Storage contract check: required file missing:', file);
     process.exit(1);
@@ -13,6 +14,7 @@ for (const file of [migrationPath, approvalPath, matrixPath]) {
 
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const approval = fs.readFileSync(approvalPath, 'utf8');
+const activeReadPolicyMigration = fs.readFileSync(activeReadPolicyPath, 'utf8');
 const matrix = fs.readFileSync(matrixPath, 'utf8');
 
 function section(source, start, end) {
@@ -22,7 +24,7 @@ function section(source, start, end) {
   return source.slice(a, b);
 }
 
-const readPolicy = section(migration, 'create policy takiyah_private_read', 'drop policy if exists takiyah_private_update');
+const readPolicy = section(activeReadPolicyMigration, 'create policy takiyah_private_read', 'commit;');
 const uploadPolicy = section(migration, 'create policy takiyah_private_upload', 'drop policy if exists takiyah_private_read');
 const updatePolicy = section(migration, 'create policy takiyah_private_update', 'drop policy if exists takiyah_private_delete');
 const deletePolicy = section(migration, 'create policy takiyah_private_delete', 'create or replace function public.get_entitled_product_file');
@@ -32,12 +34,18 @@ const readHelper = section(migration, 'create or replace function public.can_rea
 const failures = [];
 const dollarQuoteCount = (migration.match(/\$\$/g) || []).length;
 if (dollarQuoteCount % 2 !== 0) failures.push('migration has an unbalanced $ function delimiter count');
-if (/^as \$$/m.test(migration) || /^end \$;$/m.test(migration)) {
+const activePolicyDollarCount = (activeReadPolicyMigration.match(/\$\$/g) || []).length;
+if (activePolicyDollarCount % 2 !== 0 || /^as \$(?!\$)$/m.test(activeReadPolicyMigration) || /^end \$(?!\$);$/m.test(activeReadPolicyMigration)) {
+  failures.push('active Storage read policy migration has malformed PL/pgSQL delimiters');
+}
+
+if (/^as \$(?!\$)$/m.test(migration) || /^end \$(?!\$);$/m.test(migration)) {
   failures.push('migration contains a malformed single-dollar PL/pgSQL function delimiter');
 }
 
 if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('private bucket restriction missing from read policy');
 if (!readPolicy.includes('p.seller_id=(select auth.uid())')) failures.push('seller ownership read path missing');
+if (!readPolicy.includes('seller_profile.is_active=true') || !readPolicy.includes("seller_profile.role='seller'")) failures.push('seller owner read path must require an active seller profile');
 if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path missing');
 for (const status of ["'paid'", "'processing'", "'completed'"]) {
   if (!readHelper.includes(status)) failures.push('Storage entitlement helper missing eligible order state ' + status);
@@ -49,6 +57,7 @@ if (!readHelper.includes('o.customer_id=auth.uid()') || !readHelper.includes('p.
 if (!entitlement.includes('o.customer_id=auth.uid()') || !entitlement.includes('oi.product_id=p_product_id')) {
   failures.push('download RPC is not tied to authenticated customer and requested product');
 }
+if (!activeReadPolicyMigration.includes('grant execute on function public.can_read_digital_product_file(text) to authenticated')) failures.push('active Storage policy migration must grant authenticated execution to the scoped entitlement helper');
 if (!readPolicy.includes('public.can_read_digital_product_file((storage.foldername(name))[1])')) {
   failures.push('Storage buyer read policy must call the scoped current-entitlement helper');
 }
