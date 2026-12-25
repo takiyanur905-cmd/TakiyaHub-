@@ -42,7 +42,7 @@ window.supabase = { createClient: () => {
     from(table){return query(table)},
     rpc:async(name,args)=>{window.__takiyaDbCalls.push(['rpc',name,args]);return {data:null,error:null}},
     functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);return window.__takiyaValidationFail?{data:{validated:false},error:null}:{data:{validated:true},error:null}}},
-    storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);return {data:[],error:null}}}}}
+    storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);return window.__takiyaStorageRemoveFail?{data:null,error:{message:'storage cleanup rejected'}}:{data:[],error:null}}}}}
   };
 }};
 `;
@@ -174,11 +174,11 @@ async function main() {
       if ([uploadAt,metadataAt,validationAt,reviewAt].some(index => index < 0) || !(uploadAt < metadataAt && metadataAt < validationAt && validationAt < reviewAt)) failures.push(viewport.name + ' enabled seller upload did not follow Storage → metadata → byte validation → pending review order');
 
       // Metadata-write failure must remove the just-uploaded object and must not call the validator.
-      await sellerEnabledPage.evaluate(() => { window.__takiyaMetadataFail = true; window.__takiyaValidationFail = false; });
+      await sellerEnabledPage.evaluate(() => { window.__takiyaMetadataFail = true; window.__takiyaValidationFail = false; window.__takiyaStorageRemoveFail = true; });
       await sellerEnabledPage.locator('#productTitle').fill('Metadata Failure Upload Test');
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'metadata-fail.txt',mimeType:'text/plain',buffer:Buffer.from('metadata failure content')});
       await sellerEnabledPage.locator('#submitProductBtn').click();
-      await sellerEnabledPage.getByText(/ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি/).waitFor();
+      await sellerEnabledPage.getByText(/অস্থায়ী ফাইল পরিষ্কার হয়নি/).waitFor();
       const metadataFailureCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
       const metadataFailureUploadAt = metadataFailureCalls.findIndex(call => call[0] === 'storage.upload' && call[3] === 'metadata-fail.txt');
       const metadataFailureCleanupAt = metadataFailureCalls.findIndex((call,index) => index > metadataFailureUploadAt && call[0] === 'storage.remove' && call[1] === 'takiya-product-files');
@@ -188,6 +188,7 @@ async function main() {
       // When replacing an existing file, a validation failure must restore its metadata.
       await sellerEnabledPage.evaluate(() => {
         window.__takiyaMetadataFail = false;
+        window.__takiyaStorageRemoveFail = false;
         window.__takiyaPreviousFileEnabled = true;
         window.__takiyaValidationFail = true;
       });
