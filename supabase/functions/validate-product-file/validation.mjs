@@ -45,6 +45,57 @@ function starts(bytes, values) {
 }
 
 /**
+ * Conservative CSV structure validation. This does not neutralize spreadsheet formulas.
+ * Requires closed quotes, valid escaped quotes, and consistent column counts.
+ */
+function isStrictCsv(input) {
+  const text = input.replace(/^\uFEFF/, "");
+  if (!text.length || /\r(?!\n)/.test(text)) return false;
+  let rows = 0, columns = null, rowColumns = 1;
+  let inQuotes = false, afterQuote = false, fieldStart = true, rowHasData = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') i += 1;
+        else { inQuotes = false; afterQuote = true; }
+      }
+      continue;
+    }
+    if (afterQuote) {
+      if (ch === ',') { rowColumns += 1; afterQuote = false; fieldStart = true; rowHasData = true; continue; }
+      if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+        if (ch === '\r') i += 1;
+        if (columns !== null && rowColumns !== columns) return false;
+        if (columns === null) columns = rowColumns;
+        rows += 1; rowColumns = 1; afterQuote = false; fieldStart = true; rowHasData = false; continue;
+      }
+      return false;
+    }
+    if (ch === '"') {
+      if (!fieldStart) return false;
+      inQuotes = true; fieldStart = false; rowHasData = true; continue;
+    }
+    if (ch === ',') { rowColumns += 1; fieldStart = true; rowHasData = true; continue; }
+    if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+      if (ch === '\r') i += 1;
+      if (columns !== null && rowColumns !== columns) return false;
+      if (columns === null) columns = rowColumns;
+      rows += 1; rowColumns = 1; fieldStart = true; rowHasData = false; continue;
+    }
+    if (ch === '\r') return false;
+    fieldStart = false; rowHasData = true;
+  }
+  if (inQuotes) return false;
+  if (rowHasData || rowColumns > 1 || afterQuote) {
+    if (columns !== null && rowColumns !== columns) return false;
+    if (columns === null) columns = rowColumns;
+    rows += 1;
+  }
+  return rows >= 1 && columns >= 1;
+}
+
+/**
  * Conservative byte-signature validation for supported upload formats.
  * This is format identification, not malware scanning or content sanitization.
  */
@@ -74,10 +125,16 @@ export function sniff(bytes, declared) {
     if (declared === "video/mp4" && hasVideoBrand && !hasAudioBrand) return "video/mp4";
     return null;
   }
+
+
   if (declared === "text/plain" || declared === "text/csv") {
     try {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (text.includes("\0") || /^\s*<(?:!doctype\s+html|html|script|iframe)\b/i.test(text)) return null;
+      // Permit TAB/LF/CR only among C0 controls; reject DEL and C1 controls.
+      if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(text)) return null;
+      // Reject active markup anywhere, including after a BOM or benign prefix.
+      if (/<\s*(?:!doctype\s+html|html|head|body|script|iframe|object|embed|svg|math)\b/i.test(text)) return null;
+      if (declared === "text/csv" && !isStrictCsv(text)) return null;
       return declared;
     } catch { return null; }
   }
