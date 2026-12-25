@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const sql=fs.readFileSync('supabase/ops/drafts/20261225_sponsored_ad_campaigns.sql','utf8');
 const test=fs.readFileSync('supabase/tests/sponsored_ad_campaigns_runtime.sql','utf8');
-const failures=[];
+const app=fs.readFileSync('app.js','utf8');\nconst html=fs.readFileSync('index.html','utf8');\nconst failures=[];
 for(const x of [
  "('home_banner_7d','Homepage sponsored banner · 7 days','home_banner',7,0,'BDT',false)",
  "('catalog_featured_7d','Featured catalogue placement · 7 days','catalog_featured',7,0,'BDT',false)",
@@ -27,5 +27,5 @@ for(const x of [
  'Approved paid sponsored campaign missing from public inventory',
  'Client must not execute verified-payment RPC'
 ])if(!test.includes(x))failures.push('Sponsored campaign runtime coverage missing: '+x);
-if(failures.length){console.error('Sponsored Ads draft guard failed:');for(const x of failures)console.error(' - '+x);process.exit(1);}
+for(const x of [\n \"db.from('sponsored_ad_inventory')\",\n \"data-sponsored-review=\",\n \"p_idempotency_key:sponsoredCampaignRequestKey\",\n \"sponsoredCampaignRequestPayload!==requestPayload\",\n \"স্পনসরড বিজ্ঞাপন · \"\n])if(!app.includes(x))failures.push('Sponsored Ads UI contract missing: '+x);\nfor(const x of ['sellerSponsoredAdsPanel','adminSponsoredPlanPrice','adminSponsoredCampaigns','requestSponsoredAdBtn'])if(!html.includes(x))failures.push('Sponsored Ads UI element missing: '+x);\nif(failures.length){console.error('Sponsored Ads draft guard failed:');for(const x of failures)console.error(' - '+x);process.exit(1);}
 console.log('Sponsored Ads draft guard passed: inactive pricing defaults, owner-only campaign requests, admin review, service-role verified payment, and public approved-paid inventory.');
