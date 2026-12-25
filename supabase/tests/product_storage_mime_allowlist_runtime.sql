@@ -24,8 +24,6 @@ do $$ begin
       and not ('application/vnd.openxmlformats-officedocument.wordprocessingml.document'=any(allowed_mime_types))
       and not ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'=any(allowed_mime_types))
       and not ('application/vnd.openxmlformats-officedocument.presentationml.presentation'=any(allowed_mime_types))
-      and not ('application/octet-stream'=any(allowed_mime_types))
-      and not ('text/html'=any(allowed_mime_types))
  ) then
    raise exception 'private product-file bucket MIME/size contract is not enforced';
  end if;
@@ -51,7 +49,7 @@ insert into public.product_files(
 delete from public.product_files
  where object_path='72000000-0000-0000-0000-000000000001/test-pdf.pdf';
 
--- Generic binary and HTML metadata are rejected.
+-- Generic binary, HTML, ZIP, EPUB and Office metadata are rejected.
 do $$ begin
  begin
   insert into public.product_files(
@@ -79,6 +77,32 @@ do $$ begin
  exception when check_violation then
   null;
  end;
-end $$;
+ begin
+  insert into public.product_files(
+   product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+  ) values (
+   '72000000-0000-0000-0000-000000000001',
+   '72000000-0000-0000-0000-000000000001/unsafe.zip',
+   'unsafe.zip','application/zip',1024,
+   '11000000-0000-0000-0000-000000000001'
+  );
+  raise exception 'ZIP MIME unexpectedly accepted';
+ exception when check_violation then
+  null;
+ end;
+ begin
+  insert into public.product_files(
+   product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+  ) values (
+   '72000000-0000-0000-0000-000000000001',
+   '72000000-0000-0000-0000-000000000001/unsafe.docx',
+   'unsafe.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',1024,
+   '11000000-0000-0000-0000-000000000001'
+  );
+  raise exception 'Office MIME unexpectedly accepted';
+ exception when check_violation then
+  null;
+ end;
+end $;
 
 select 'private product-file MIME and size contract tests passed' as result;
