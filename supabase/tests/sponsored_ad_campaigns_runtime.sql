@@ -67,6 +67,7 @@ begin
   if sqlerrm='Expected changed payload with reused idempotency key to fail' then raise; end if;
  end;
 end $$;
+select id as sponsored_campaign_id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002' \\gset
 reset role;
 
 -- A different customer cannot sponsor the seller's product.
@@ -92,7 +93,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99600000-0000-0000-0000-000000000001',true);
 select public.review_sponsored_ad_campaign(
- (select id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002'),
+ :'sponsored_campaign_id'::uuid,
  true,null);
 reset role;
 
@@ -100,7 +101,7 @@ reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
 select public.record_sponsored_ad_payment(
- (select id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002'),
+ :'sponsored_campaign_id'::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
 select public.record_sponsored_ad_payment(
  (select id from public.sponsored_ad_campaigns where advertiser_id='99600000-0000-0000-0000-000000000002'),
