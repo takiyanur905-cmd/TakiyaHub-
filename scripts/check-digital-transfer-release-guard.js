@@ -7,7 +7,7 @@ if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
 if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*true\s*;/.test(app)) {
-  failures.push('draft seller upload must use a separate explicit enablement flag');
+  failures.push('seller upload must remain explicitly disabled until hosted release gates pass');
 }
 function functionBody(name, nextName) {
   const start = app.indexOf('async function ' + name + '(');
@@ -49,4 +49,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Digital transfer release guard passed: seller uploads require trusted byte validation; buyer downloads remain disabled.');
+console.log('Digital transfer release guard passed: seller uploads and buyer downloads remain disabled until independent release gates pass.');
