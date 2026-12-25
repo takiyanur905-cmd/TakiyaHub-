@@ -106,11 +106,11 @@ begin
   perform public.record_product_file_content_validation(
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
-   'application/pdf',1024,repeat('a',64),'51000000-0000-0000-0000-000000000045'::uuid, now() - interval '1 day'
+   'application/pdf',1024,repeat('a',64), :'storage_object_id'::uuid, :'storage_object_updated_at'::timestamptz - interval '1 day'
   );
-  raise exception 'Stale Storage object version accepted';
+  raise exception 'Stale Storage object update timestamp accepted';
  exception when others then
-  if sqlerrm='Stale Storage object version accepted' then raise; end if;
+  if sqlerrm='Stale Storage object update timestamp accepted' then raise; end if;
   if sqlerrm not like '%does not match current private Storage object%' then raise; end if;
  end;
 end $$;
