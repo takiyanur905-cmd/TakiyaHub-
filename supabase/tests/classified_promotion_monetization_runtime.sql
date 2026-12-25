@@ -68,7 +68,8 @@ begin
  end;
 end $$;
 -- A non-owner cannot create a promotion order for another user's listing.
-do $$
+select set_config('request.jwt.claim.sub','99300000-0000-0000-0000-000000000004',true);
+do $
 begin
  begin
   perform public.create_classified_promotion_order('99310000-0000-0000-0000-000000000001','featured_7d','99320000-0000-0000-0000-000000000099');
