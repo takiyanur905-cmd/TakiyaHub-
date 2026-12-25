@@ -82,3 +82,124 @@ Deno.test("rejects invalid sessions before querying protected records", async ()
   }));
   assertEquals(response.status, 401);
 });
+
+
+const productId = "11111111-1111-4111-8111-111111111111";
+const sellerId = "user-seller-1";
+
+function makeScenario(options: {
+  uploadedBy?: string;
+  productSeller?: string;
+  sellerRole?: string;
+  sellerActive?: boolean;
+  byteSize?: number;
+  afterObjectId?: string;
+  afterUpdatedAt?: string;
+  evidenceError?: boolean;
+} = {}) {
+  const evidenceCalls: unknown[] = [];
+  const file = {
+    product_id: productId, bucket_id: "private-products", object_path: "seller/file.txt",
+    mime_type: "text/plain", byte_size: options.byteSize ?? 5,
+    uploaded_by: options.uploadedBy ?? sellerId,
+  };
+  const product = {
+    seller_id: options.productSeller ?? sellerId,
+    delivery_type: "digital_file", status: "draft",
+  };
+  const seller = {
+    role: options.sellerRole ?? "seller",
+    is_active: options.sellerActive ?? true,
+  };
+  const before = { id: "storage-object-1", metadata: { size: "5" }, updated_at: "2026-12-25T10:00:00Z" };
+  const after = {
+    id: options.afterObjectId ?? before.id,
+    metadata: { size: "5" },
+    updated_at: options.afterUpdatedAt ?? before.updated_at,
+  };
+  const query = (table: string) => {
+    let filters: Record<string, unknown> = {};
+    const builder = {
+      select() { return builder; },
+      eq(key: string, value: unknown) { filters[key] = value; return builder; },
+      async maybeSingle() {
+        if (table === "product_files") return { data: file, error: null };
+        if (table === "products") return { data: product, error: null };
+        if (table === "profiles") return { data: seller, error: null };
+        if (table === "objects") return { data: filters.name === file.object_path ? (filters.bucket_id === file.bucket_id ? (options.afterObjectId !== undefined || options.afterUpdatedAt !== undefined ? after : before) : null) : null, error: null };
+        return { data: null, error: null };
+      },
+    };
+    return builder;
+  };
+  const admin = {
+    from: (table: string) => query(table),
+    schema: (_name: string) => ({ from: (table: string) => query(table) }),
+    storage: { from: (_bucket: string) => ({ download: async (_path: string) => ({ data: new Blob(["hello"], { type: "text/plain" }), error: null }) }) },
+    rpc: async (...args: unknown[]) => { evidenceCalls.push(args); return { error: options.evidenceError ? new Error("write failed") : null }; },
+  };
+  const factory = (_url: string, key: string) => key === "service-test"
+    ? admin
+    : { auth: { getUser: async () => ({ data: { user: { id: sellerId } }, error: null }) } };
+  const handler = createHandler(factory, env);
+  const request = () => new Request("https://edge.example/validate", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
+    body: JSON.stringify({ product_id: productId }),
+  });
+  return { handler, request, evidenceCalls };
+}
+
+Deno.test("rejects a file record uploaded by a different account", async () => {
+  const scenario = makeScenario({ uploadedBy: "another-user" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects a product not owned by the authenticated seller", async () => {
+  const scenario = makeScenario({ productSeller: "another-user" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects an inactive seller before inspecting file bytes", async () => {
+  const scenario = makeScenario({ sellerActive: false });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects a stored byte-size mismatch without recording evidence", async () => {
+  const scenario = makeScenario({ byteSize: 6 });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 422);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects a Storage object version change during validation", async () => {
+  const scenario = makeScenario({ afterUpdatedAt: "2026-12-25T10:00:01Z" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 409);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("does not report success when validation evidence cannot be persisted", async () => {
+  const scenario = makeScenario({ evidenceError: true });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 409);
+  assertEquals(scenario.evidenceCalls.length, 1);
+});
+
+Deno.test("records evidence and returns verified metadata for a valid owned file", async () => {
+  const scenario = makeScenario();
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.validated, true);
+  assertEquals(body.detected_mime_type, "text/plain");
+  assertEquals(body.byte_size, 5);
+  assertEquals(typeof body.sha256, "string");
+  assertEquals(scenario.evidenceCalls.length, 1);
+});
