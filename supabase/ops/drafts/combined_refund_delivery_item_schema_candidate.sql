@@ -1402,7 +1402,7 @@ begin
     raise exception 'Refund approval attribution and reason are required';
   end if;
   if v_refund.approved_by=v_actor then
-    raise exception 'A different administrator must confirm refund completion';
+    raise exception 'Maker-checker violation: a different administrator must confirm refund completion';
   end if;
   if v_refund.order_id<>v_order.id
      or v_refund.customer_id<>v_order.customer_id
