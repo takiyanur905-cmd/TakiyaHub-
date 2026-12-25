@@ -4,9 +4,11 @@ const cfg=window.TAKIYAHUB_CONFIG||{};
 const $=id=>document.getElementById(id);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 let db=null, user=null, profile=null, recoveryMode=false, pendingSellerApplicationId=null, pendingSellerApplicationOwnerId=null;
-let productSubmissionInFlight=false;\nlet sponsoredInventory=[];
+let productSubmissionInFlight=false;
+let sponsoredInventory=[];
 let sellerApplicationInFlight=false;
-let accountDeletionInFlight=false;\nlet sponsoredCampaignRequestKey=null, sponsoredCampaignRequestPayload=null;
+let accountDeletionInFlight=false;
+let sponsoredCampaignRequestKey=null, sponsoredCampaignRequestPayload=null;
 // Refund completion only records an externally confirmed refund; keep disabled until provider and live release gates pass.
 const REFUND_COMPLETION_ENABLED = false;
 // Live has no refund_requests table/RPCs yet; keep every refund UI/query fail-closed.
