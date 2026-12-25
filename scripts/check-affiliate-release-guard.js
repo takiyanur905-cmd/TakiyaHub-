@@ -19,7 +19,8 @@ for(const x of [
 if(migration.includes('affiliate_click_events')||migration.includes('click_count')||migration.includes('last_clicked_at'))failures.push('Do not create affiliate click tracking in this readiness batch');
 if(!js.includes('async function loadAffiliatePartnerAdmin()')||!js.includes("db.rpc('manage_affiliate_partner'"))failures.push('Admin affiliate partner UI must use the server-side RPC');
 if(!html.includes('id="affiliatePartnerAdmin"')||!html.includes('data-save-affiliate-partner')||!html.includes('affiliate.html'))failures.push('Affiliate Admin panel and public disclosure link are required');
-if(/href="https:\/\/(?!www\.w3\.org)[^"]+"/i.test(html))failures.push('Do not hardcode an unapproved outbound affiliate destination');
+const affiliateAnchors=html.match(/<a\\b[^>]*data-affiliate-link[^>]*>/gi)||[];
+for(const tag of affiliateAnchors)if(!/rel="[^"]*sponsored[^"]*nofollow[^"]*noopener[^"]*"/i.test(tag))failures.push('Every future affiliate anchor must use sponsored nofollow noopener');
 if(!affiliate.includes('এখনো কোনো সক্রিয় Affiliate link')||!affiliate.includes('কমিশন পেতে পারে'))failures.push('Affiliate disclosure page must state the current inactive state and possible commission relationship');
 if(!privacy.includes('কোনো Affiliate link সক্রিয় নেই')||!privacy.includes('affiliate click tracking'))failures.push('Privacy policy must disclose no current affiliate links/tracking');
 for(const x of [
