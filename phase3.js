@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const db=window.TAKIYAHUB_DB;
 if(!db)return;
-let currentUser=null,currentProfile=null,businesses=[];
+let currentUser=null,currentProfile=null,businesses=[],selectedServiceRequestProductId=null,serviceRequestIdempotencyKey=null,serviceRequestPayload=null;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=minor=>minor==null?'আলোচনা সাপেক্ষ':'৳'+(Number(minor)/100).toLocaleString('bn-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const say=(id,message)=>{const el=$(id);if(el)el.textContent=message;};
@@ -33,8 +33,78 @@ async function loadServices(){
  if(ids.length){const {data:reviews}=await db.from('service_reviews').select('product_id,rating').in('product_id',ids).eq('status','published');for(const r of reviews||[]){reviewMap[r.product_id]??={sum:0,count:0};reviewMap[r.product_id].sum+=r.rating;reviewMap[r.product_id].count++;}}
  el.innerHTML=data?.length?data.map(x=>{
   const r=reviewMap[x.id],rating=r?'রেটিং '+(r.sum/r.count).toFixed(1)+'/5 · '+r.count+'টি রিভিউ':'এখনো রিভিউ নেই';
-  return '<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">'+rating+' · অর্ডার ও পেমেন্ট release gate পাস না করা পর্যন্ত বন্ধ।</span><button class="btn" data-order-service="'+esc(x.id)+'" type="button" disabled>সেবা অর্ডার (সাময়িক বন্ধ)</button><button class="btn" data-review-service="'+esc(x.id)+'" type="button">সেবা রিভিউ দিন</button><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>';
+  return '<article class="panel stack"><b>'+esc(x.title)+'</b><span class="small">'+esc(x.category)+'</span><p>'+esc(x.summary)+'</p><b>'+money(x.price_minor)+'</b><span class="small">'+rating+' · অর্ডার ও পেমেন্ট release gate পাস না করা পর্যন্ত বন্ধ।</span><button class="btn" data-service-request="'+esc(x.id)+'" data-service-title="'+esc(x.title)+'" type="button">সেবা অনুরোধ পাঠান</button><button class="btn" data-review-service="'+esc(x.id)+'" type="button">সেবা রিভিউ দিন</button><button class="btn" data-report-target="service" data-report-id="'+esc(x.id)+'" type="button">রিপোর্ট করুন</button></article>';
  }).join(''):'<div class="panel">এখনো কোনো অনুমোদিত সেবা প্রকাশিত হয়নি।</div>';
+}
+async function loadMyServiceRequests(){
+ const mine=$('myServiceRequests'),adminPanel=$('serviceRequestAdminPanel'),adminList=$('serviceRequestAdminQueue');
+ if(!mine)return;
+ if(!active()){
+  mine.innerHTML='<p class="small">আপনার সেবা অনুরোধ দেখতে লগইন করুন।</p>';
+  if(adminPanel)adminPanel.classList.add('hidden');
+  return;
+ }
+ const {data,error}=await db.rpc('get_my_service_requests');
+ if(error){mine.textContent='সেবা অনুরোধ লোড হয়নি: '+error.message;return;}
+ const labels={submitted:'নতুন অনুরোধ',quoted:'বিক্রেতার মূল্য প্রস্তাব',quote_accepted:'ক্রেতা মূল্য গ্রহণ করেছেন',quote_declined:'ক্রেতা প্রস্তাব প্রত্যাখ্যান করেছেন',declined:'বিক্রেতা অনুরোধ গ্রহণ করেননি',withdrawn:'ক্রেতা অনুরোধ প্রত্যাহার করেছেন',archived:'অ্যাকাউন্ট মুছে ফেলার কারণে সংরক্ষণ বন্ধ'};
+ mine.innerHTML=data?.length?data.map(x=>{
+  let actions='';
+  if(currentProfile.role==='seller'&&x.status==='submitted')actions='<div class="formgrid"><label class="field">আপনার প্রস্তাবিত মূল্য (৳)<input id="serviceQuoteAmount_'+esc(x.id)+'" type="number" min="0.01" step="0.01"></label><label class="field">উত্তর<textarea id="serviceQuoteResponse_'+esc(x.id)+'" maxlength="2000" placeholder="কাজের পরিধি, সময় ও শর্ত লিখুন"></textarea></label></div><div class="row"><button class="btn primary" type="button" data-service-quote="'+esc(x.id)+'">মূল্য প্রস্তাব পাঠান</button><button class="btn" type="button" data-service-decline="'+esc(x.id)+'">অনুরোধ গ্রহণ নয়</button></div>';
+  if(currentProfile.role==='customer'&&x.status==='quoted')actions='<div class="row"><button class="btn primary" type="button" data-service-decision="'+esc(x.id)+'" data-accept="true">প্রস্তাব গ্রহণ</button><button class="btn" type="button" data-service-decision="'+esc(x.id)+'" data-accept="false">প্রস্তাব প্রত্যাখ্যান</button></div>';
+  if(currentProfile.role==='customer'&&['submitted','quoted'].includes(x.status))actions+='<button class="btn" type="button" data-service-withdraw="'+esc(x.id)+'">অনুরোধ প্রত্যাহার</button>';
+  return '<article class="tile stack"><b>'+esc(x.product_title_snapshot)+'</b><span class="small">'+esc(labels[x.status]||x.status)+' · '+esc(new Date(x.created_at).toLocaleDateString('bn-BD'))+'</span><p>'+esc(x.request_text)+'</p><span class="small">তালিকাভুক্ত মূল্য: '+money(x.product_price_snapshot_minor)+'</span>'+(x.quoted_price_minor!=null?'<b>বিক্রেতার প্রস্তাব: '+money(x.quoted_price_minor)+'</b>':'')+(x.seller_response?'<p>'+esc(x.seller_response)+'</p>':'')+actions+'</article>';
+ }).join(''):'<p class="small">এখনো কোনো সেবা অনুরোধ নেই।</p>';
+ if(adminPanel){
+  adminPanel.classList.toggle('hidden',!isAdmin());
+  if(isAdmin()&&adminList){
+   const {data:rows,error:adminError}=await db.rpc('admin_list_service_requests');
+   adminList.innerHTML=adminError?'<p class="notice">Admin তালিকা লোড হয়নি: '+esc(adminError.message)+'</p>':(rows?.length?rows.map(x=>'<article class="tile stack"><b>'+esc(x.product_title_snapshot)+' · '+esc(labels[x.status]||x.status)+'</b><p>'+esc(x.request_text)+'</p><span class="small">Customer: '+esc(x.customer_id||'মুছে ফেলা')+' · Seller: '+esc(x.seller_id||'মুছে ফেলা')+'</span></article>').join(''):'<p class="small">কোনো সেবা অনুরোধ নেই।</p>');
+  }
+ }
+}
+function openServiceRequest(button){
+ if(!active()||currentProfile?.role!=='customer'){say('phase3Status','সেবা অনুরোধ পাঠাতে সক্রিয় Customer অ্যাকাউন্টে লগইন করুন।');return;}
+ selectedServiceRequestProductId=button.dataset.serviceRequest;
+ serviceRequestIdempotencyKey=null;serviceRequestPayload=null;
+ $('serviceRequestText').value='';
+ $('serviceRequestProductName').textContent=button.dataset.serviceTitle||'নির্বাচিত সেবা';
+ $('serviceRequestPanel').classList.remove('hidden');
+ $('serviceRequestText').focus();
+ $('serviceRequestPanel').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function submitServiceRequest(){
+ if(!active()||currentProfile?.role!=='customer'||!selectedServiceRequestProductId){say('serviceRequestMsg','সক্রিয় Customer অ্যাকাউন্ট থেকে একটি সেবা নির্বাচন করুন।');return;}
+ const requestText=$('serviceRequestText').value.trim();
+ if(requestText.length<20||requestText.length>3000){say('serviceRequestMsg','অনুরোধের বিবরণ ২০–৩০০০ অক্ষরের মধ্যে লিখুন।');return;}
+ const payload=selectedServiceRequestProductId+'|'+requestText;
+ if(payload!==serviceRequestPayload){serviceRequestPayload=payload;serviceRequestIdempotencyKey=crypto.randomUUID();}
+ const button=$('submitServiceRequestBtn');button.disabled=true;
+ const {data,error}=await db.rpc('create_service_request',{p_product_id:selectedServiceRequestProductId,p_request_text:requestText,p_idempotency_key:serviceRequestIdempotencyKey});
+ button.disabled=false;
+ if(error){say('serviceRequestMsg','অনুরোধ পাঠানো যায়নি: '+error.message);return;}
+ say('serviceRequestMsg','সেবা অনুরোধ পাঠানো হয়েছে। বিক্রেতার মূল্য প্রস্তাব এলে এখানে দেখা যাবে। কোনো পেমেন্ট নেওয়া হয়নি.');
+ $('serviceRequestPanel').classList.add('hidden');selectedServiceRequestProductId=null;serviceRequestIdempotencyKey=null;serviceRequestPayload=null;
+ await loadMyServiceRequests();
+}
+async function quoteServiceRequest(button){
+ const id=button.dataset.serviceQuote,price=Number($('serviceQuoteAmount_'+id)?.value),minor=Math.round(price*100),response=$('serviceQuoteResponse_'+id)?.value.trim()||'';
+ if(!Number.isFinite(price)||price<=0||!Number.isSafeInteger(minor)||response.length<10||response.length>2000){say('phase3Status','সঠিক মূল্য এবং কমপক্ষে ১০ অক্ষরের উত্তর দিন।');return;}
+ const {error}=await db.rpc('respond_service_request',{p_request_id:id,p_quote_minor:minor,p_response:response});
+ say('phase3Status',error?'মূল্য প্রস্তাব পাঠানো যায়নি: '+error.message:'মূল্য প্রস্তাব ক্রেতার কাছে পাঠানো হয়েছে।');if(!error)await loadMyServiceRequests();
+}
+async function declineServiceRequest(button){
+ const reason=window.prompt('অনুরোধ গ্রহণ না করার কারণ (১০–১০০০ অক্ষর):');if(!reason||reason.trim().length<10)return;
+ const {error}=await db.rpc('decline_service_request',{p_request_id:button.dataset.serviceDecline,p_reason:reason.trim()});
+ say('phase3Status',error?'অনুরোধ প্রত্যাখ্যান হয়নি: '+error.message:'অনুরোধটি প্রত্যাখ্যান করা হয়েছে।');if(!error)await loadMyServiceRequests();
+}
+async function decideServiceRequest(button){
+ const {error}=await db.rpc('decide_service_request',{p_request_id:button.dataset.serviceDecision,p_accept:button.dataset.accept==='true'});
+ say('phase3Status',error?'সিদ্ধান্ত সংরক্ষিত হয়নি: '+error.message:(button.dataset.accept==='true'?'মূল্য প্রস্তাব গ্রহণ করা হয়েছে। পরবর্তী অর্ডার/পেমেন্ট ধাপ এখনো চালু নয়।':'মূল্য প্রস্তাব প্রত্যাখ্যান করা হয়েছে।'));if(!error)await loadMyServiceRequests();
+}
+async function withdrawServiceRequest(button){
+ if(!window.confirm('এই সেবা অনুরোধ প্রত্যাহার করবেন?'))return;
+ const {error}=await db.rpc('withdraw_service_request',{p_request_id:button.dataset.serviceWithdraw});
+ say('phase3Status',error?'অনুরোধ প্রত্যাহার হয়নি: '+error.message:'সেবা অনুরোধ প্রত্যাহার করা হয়েছে।');if(!error)await loadMyServiceRequests();
 }
 async function loadClassifieds(){
  const el=$('classifiedCatalog');if(!el)return;
@@ -228,7 +298,7 @@ async function requestServiceOrder(button){
  const {data:preview,error:previewError}=await db.rpc('get_service_commission_preview',{p_order_id:data});
  say('phase3Status',previewError?'অর্ডার তৈরি হয়েছে; commission preview পাওয়া যায়নি: '+previewError.message:'অর্ডার তৈরি হয়েছে; কমিশন কেবল preview, payment/collection সক্রিয় নয়। '+JSON.stringify(preview));
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadAll(){await context();await Promise.all([loadServices(),loadMyServiceRequests(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -287,12 +357,18 @@ document.addEventListener('click',event=>{
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
  const saveServiceCommission=event.target.closest('[data-save-service-commission]');if(saveServiceCommission){saveServiceCommissionPolicy();return;}
- const serviceOrder=event.target.closest('[data-order-service]');if(serviceOrder){requestServiceOrder(serviceOrder);return;}
+ const serviceRequest=event.target.closest('[data-service-request]');if(serviceRequest){openServiceRequest(serviceRequest);return;}
+ const serviceQuote=event.target.closest('[data-service-quote]');if(serviceQuote){quoteServiceRequest(serviceQuote);return;}
+ const serviceDecline=event.target.closest('[data-service-decline]');if(serviceDecline){declineServiceRequest(serviceDecline);return;}
+ const serviceDecision=event.target.closest('[data-service-decision]');if(serviceDecision){decideServiceRequest(serviceDecision);return;}
+ const serviceWithdraw=event.target.closest('[data-service-withdraw]');if(serviceWithdraw){withdrawServiceRequest(serviceWithdraw);return;}
  const savePlan=event.target.closest('[data-save-classified-plan]');if(savePlan){saveClassifiedPromotionPlan(savePlan);return;}
  const promote=event.target.closest('[data-promote-classified]');if(promote){requestClassifiedPromotion(promote);return;}
  const review=event.target.closest('[data-review-phase3]');if(review)reviewListing(review);
 });
 $('classifiedSubmit')?.addEventListener('click',submitClassified);
+$('submitServiceRequestBtn')?.addEventListener('click',submitServiceRequest);
+$('cancelServiceRequestBtn')?.addEventListener('click',()=>{$('serviceRequestPanel')?.classList.add('hidden');selectedServiceRequestProductId=null;serviceRequestIdempotencyKey=null;serviceRequestPayload=null;});
 $('businessSubmit')?.addEventListener('click',submitBusiness);
 $('jobSubmit')?.addEventListener('click',submitJob);
 $('leadSubmit')?.addEventListener('click',submitLead);
