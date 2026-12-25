@@ -18,6 +18,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check account deletion Edge Function
         run: deno check supabase/functions/process-account-deletion/index.ts
+      - name: Type-check trusted product-file validation Edge Function
+        run: deno check supabase/functions/validate-product-file/index.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
