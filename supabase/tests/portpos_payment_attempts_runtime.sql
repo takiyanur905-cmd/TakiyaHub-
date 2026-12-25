@@ -56,7 +56,7 @@ end $$;
 -- Uncertain provider outcomes must keep the order slot reserved until reconciled.
 update public.portpos_payment_attempts set status='needs_review'
  where provider_reference='TH-CI-PORTPOS-2-A';
-do $
+do $$
 begin
  begin
   insert into public.portpos_payment_attempts(order_id,provider_reference,amount_minor,status)
