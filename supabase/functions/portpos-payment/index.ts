@@ -143,7 +143,12 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
     return response(409, { error: "An invoice is already being created; retry shortly" }, cors);
   }
 
-  const mode = modeFromEnv();
+  // Validate the configured environment before reserving an attempt. Otherwise a
+  // missing/invalid mode could strand the order in a permanent "creating" state.
+  let mode: Mode;
+  try { mode = modeFromEnv(); }
+  catch { return response(503, { error: "Payment mode is not configured" }, cors); }
+
   const reference = "TH-" + order.order_number + "-" + crypto.randomUUID().slice(0, 8);
   const { data: attempt, error: attemptError } = await admin.from("portpos_payment_attempts")
     .insert({ order_id: order.id, provider_reference: reference, amount_minor: order.total_minor, currency: "BDT", status: "creating" })
@@ -214,7 +219,10 @@ async function handleIpn(req: Request) {
   const appKey = Deno.env.get("PORTPOS_APP_KEY");
   const secretKey = Deno.env.get("PORTPOS_SECRET_KEY");
   if (!url || !serviceKey || !appKey || !secretKey) return response(503, { error: "Payment verifier is not configured" });
-  const mode = modeFromEnv();
+  let mode: Mode;
+  try { mode = modeFromEnv(); }
+  catch { return response(503, { error: "Payment verifier mode is not configured" }); }
+
   const rawBody = await readBoundedBody(req, 16 * 1024);
   if (!rawBody) return response(413, { error: "IPN payload is too large" });
   let payload: Record<string, unknown>;
