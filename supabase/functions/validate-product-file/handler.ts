@@ -74,7 +74,7 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
   if (file.bucket_id !== "takiya-product-files" ||
       typeof file.object_path !== "string" ||
       !file.object_path.startsWith(`${body.product_id}/`) ||
-      pathSegments.length !== 2 || pathSegments.some(segment => !segment || segment === "." || segment === "..")) {
+      pathSegments.length !== 2 || pathSegments.some((segment: string) => !segment || segment === "." || segment === "..")) {
     return response(req, "Product file must be inside its dedicated private product folder", 403, allowedOrigin);
   }
 
