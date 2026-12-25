@@ -49,13 +49,13 @@ function starts(bytes, values) {
  * Requires closed quotes, valid escaped quotes, and consistent column counts.
  */
 function isStrictCsv(input) {
-  const text = input.replace(/^\\uFEFF/, "");
-  if (!text.length || /\\r(?!\\n)/.test(text)) return false;
+  const text = input.replace(/^\uFEFF/, "");
+  if (!text.length || /\r(?!\n)/.test(text)) return false;
   let rows = 0, columns = null, rowColumns = 1;
   let inQuotes = false, afterQuote = false, fieldStart = true, rowHasData = false;
   let fieldHasFormulaPrefix = false, fieldHasNonWhitespace = false;
   const appendFieldChar = (ch) => {
-    if (fieldHasNonWhitespace || /\\s/u.test(ch)) return;
+    if (fieldHasNonWhitespace || /\s/u.test(ch)) return;
     fieldHasNonWhitespace = true;
     if (ch === "=" || ch === "+" || ch === "-" || ch === "@") fieldHasFormulaPrefix = true;
   };
@@ -78,9 +78,9 @@ function isStrictCsv(input) {
         if (!finishField()) return false;
         rowColumns += 1; afterQuote = false; fieldStart = true; rowHasData = true; resetField(); continue;
       }
-      if (ch === '\\n' || (ch === '\\r' && text[i + 1] === '\\n')) {
+      if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
         if (!finishField()) return false;
-        if (ch === '\\r') i += 1;
+        if (ch === '\r') i += 1;
         if (columns !== null && rowColumns !== columns) return false;
         if (columns === null) columns = rowColumns;
         rows += 1; rowColumns = 1; afterQuote = false; fieldStart = true; rowHasData = false; resetField(); continue;
@@ -95,14 +95,14 @@ function isStrictCsv(input) {
       if (!finishField()) return false;
       rowColumns += 1; fieldStart = true; rowHasData = true; resetField(); continue;
     }
-    if (ch === '\\n' || (ch === '\\r' && text[i + 1] === '\\n')) {
+    if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
       if (!finishField()) return false;
-      if (ch === '\\r') i += 1;
+      if (ch === '\r') i += 1;
       if (columns !== null && rowColumns !== columns) return false;
       if (columns === null) columns = rowColumns;
       rows += 1; rowColumns = 1; fieldStart = true; rowHasData = false; resetField(); continue;
     }
-    if (ch === '\\r') return false;
+    if (ch === '\r') return false;
     appendFieldChar(ch);
     fieldStart = false; rowHasData = true;
   }
