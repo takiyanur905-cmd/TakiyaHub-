@@ -68,6 +68,14 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
     .eq("product_id", body.product_id).maybeSingle();
   if (fileError || !file) return response(req, "Product file not found", 404, allowedOrigin);
   if (file.uploaded_by !== authData.user.id) return response(req, "Forbidden", 403, allowedOrigin);
+  // Never let the service-role client read an arbitrary bucket/object referenced by seller metadata.
+  // A seller's object must live in the dedicated private bucket under that seller-owned product ID.
+  const pathSegments = typeof file.object_path === "string" ? file.object_path.split("/") : [];
+  if (file.bucket_id !== "takiya-product-files" ||
+      !file.object_path.startsWith(`${body.product_id}/`) ||
+      pathSegments.length !== 2 || pathSegments.some(segment => !segment || segment === "." || segment === "..")) {
+    return response(req, "Product file must be inside its dedicated private product folder", 403, allowedOrigin);
+  }
 
   const { data: product } = await admin.from("products")
     .select("seller_id,delivery_type,status").eq("id", body.product_id).maybeSingle();
