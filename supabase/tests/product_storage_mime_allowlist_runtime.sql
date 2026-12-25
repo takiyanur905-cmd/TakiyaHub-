@@ -7,8 +7,18 @@ do $$ begin
       and public=false
       and file_size_limit=52428800
       and allowed_mime_types is not null
-      and 'application/pdf'=any(allowed_mime_types)
-      and 'image/png'=any(allowed_mime_types)
+      and cardinality(allowed_mime_types)=9
+      and allowed_mime_types @> array[
+        'application/pdf',
+        'text/plain',
+        'text/csv',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'audio/mpeg',
+        'audio/mp4',
+        'video/mp4'
+      ]::text[]
       and not ('application/zip'=any(allowed_mime_types))
       and not ('application/epub+zip'=any(allowed_mime_types))
       and not ('application/vnd.openxmlformats-officedocument.wordprocessingml.document'=any(allowed_mime_types))
