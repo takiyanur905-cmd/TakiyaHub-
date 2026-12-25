@@ -30,3 +30,14 @@ export function isAllowedCheckoutUrl(value: unknown, mode: "sandbox" | "live"): 
 export function safeString(value: unknown, min: number, max: number): value is string {
   return typeof value === "string" && value.trim().length >= min && value.trim().length <= max;
 }
+
+/** Decide how to handle an invoice response when its conditional DB update did not win. */
+export function invoiceResponseRaceOutcome(
+  currentStatus: unknown,
+  storedInvoiceId: unknown,
+  responseInvoiceId: string,
+): "already_verified" | "reject" {
+  return currentStatus === "verified" && storedInvoiceId === responseInvoiceId
+    ? "already_verified"
+    : "reject";
+}
