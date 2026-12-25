@@ -222,6 +222,7 @@ async function downloadProductFile(productId){
 async function placeOrder(productId){
  if(!user){say('authMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
  if(profile?.role!=='customer'||!profile.is_active){say('catalogMsg','সক্রিয় ক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
+ if(cfg.portposCheckoutEnabled!==true){say('catalogMsg','PortPos merchant approval ও নিরাপদ পেমেন্ট কনফিগারেশন সম্পন্ন না হওয়া পর্যন্ত সরাসরি অর্ডার বন্ধ আছে। কোনো অর্ডার তৈরি করা হয়নি।');return;}
  const {data,error}=await db.rpc('create_order',{p_items:[{product_id:productId,quantity:1}]});
  say('catalogMsg',error?'অর্ডার তৈরি হয়নি: '+error.message:'অপরিশোধিত অর্ডার তৈরি হয়েছে। পেমেন্ট এখনো চালু হয়নি; অর্ডার নিশ্চিত নয়।');
  if(!error){await loadAccountActivity();location.hash='#account';}
