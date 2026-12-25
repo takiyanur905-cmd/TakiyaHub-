@@ -143,7 +143,7 @@ async function uploadProductFile(productId,inputId='file-'+productId){
   const {error:uploadError}=await db.storage.from('takiya-product-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
   if(uploadError){say('productMsg','ফাইল আপলোড হয়নি: '+uploadError.message);return;}
   const {error:metaError}=await db.from('product_files').upsert({product_id:productId,object_path:path,original_name:file.name,mime_type:file.type||'application/octet-stream',byte_size:file.size,uploaded_by:user.id},{onConflict:'product_id'});
-  if(metaError){await db.storage.from('takiya-product-files').remove([path]);say('productMsg','ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
+  if(metaError){const cleanup=await db.storage.from('takiya-product-files').remove([path]);say('productMsg',cleanup.error?'ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি এবং অস্থায়ী ফাইল পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন। '+metaError.message:'ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message);return;}
   // Keep the listing unpublished until the trusted Edge Function has inspected the stored bytes.
   const validation=await db.functions.invoke('validate-product-file',{body:{product_id:productId}});
   if(validation.error||validation.data?.validated!==true){
