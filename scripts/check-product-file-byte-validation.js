@@ -1,14 +1,19 @@
 const fs = require('node:fs');
-const edgePath = 'supabase/functions/validate-product-file/index.ts';
+const edgePath = 'supabase/functions/validate-product-file/handler.ts';
+const entryPath = 'supabase/functions/validate-product-file/index.ts';
 const validationPath = 'supabase/functions/validate-product-file/validation.mjs';
 const appPath = 'app.js';
 const htmlPath = 'index.html';
 const draftPath = 'supabase/ops/drafts/product_file_byte_validation_2026-12-22.sql';
 const runtimePath = 'supabase/tests/product_file_byte_validation_runtime.sql';
-for (const p of [edgePath,validationPath,appPath,htmlPath,draftPath,runtimePath]) {
+for (const p of [edgePath,entryPath,validationPath,appPath,htmlPath,draftPath,runtimePath]) {
   if (!fs.existsSync(p)) throw new Error('Missing byte-validation asset: '+p);
 }
 const edge = fs.readFileSync(edgePath,'utf8');
+const entry = fs.readFileSync(entryPath,'utf8');
+if (!entry.includes('Deno.serve(createHandler(createClient, (key) => Deno.env.get(key)))')) {
+  throw new Error('Edge entrypoint must bind the real Supabase client and environment');
+}
 const validation = fs.readFileSync(validationPath,'utf8');
 const app = fs.readFileSync(appPath,'utf8');
 const html = fs.readFileSync(htmlPath,'utf8');
