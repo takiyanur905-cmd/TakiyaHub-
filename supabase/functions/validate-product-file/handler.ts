@@ -72,6 +72,7 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
   // A seller's object must live in the dedicated private bucket under that seller-owned product ID.
   const pathSegments = typeof file.object_path === "string" ? file.object_path.split("/") : [];
   if (file.bucket_id !== "takiya-product-files" ||
+      typeof file.object_path !== "string" ||
       !file.object_path.startsWith(`${body.product_id}/`) ||
       pathSegments.length !== 2 || pathSegments.some(segment => !segment || segment === "." || segment === "..")) {
     return response(req, "Product file must be inside its dedicated private product folder", 403, allowedOrigin);
