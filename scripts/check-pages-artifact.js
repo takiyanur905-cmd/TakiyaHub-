@@ -17,11 +17,11 @@ const expected = [
 ];
 const actual = fs.readdirSync(artifact).sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-  throw new Error(`Unexpected Pages artifact files: ${actual.join(', ')}`);
+  throw new Error(\`Unexpected Pages artifact files: \${actual.join(', ')}\`);
 }
 for (const name of expected) {
   if (!fs.statSync(path.join(artifact, name)).isFile()) {
-    throw new Error(`Pages artifact entry is not a regular file: ${name}`);
+    throw new Error(\`Pages artifact entry is not a regular file: \${name}\`);
   }
 }
 const config = fs.readFileSync(path.join(artifact, 'config.js'), 'utf8');
@@ -31,16 +31,16 @@ if (!config.includes('https://sgtxegownblxckdxlmbs.supabase.co')) {
 if (!/sb_publishable_[A-Za-z0-9_-]+/.test(config)) {
   throw new Error('Pages artifact is missing a Supabase publishable key');
 }
-const executableConfig = config.split('\\n').filter((line) => !line.trimStart().startsWith('//')).join('\\n');
+const executableConfig = config.split('\n').filter((line) => !line.trimStart().startsWith('//')).join('\n');
 if (/service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i.test(executableConfig)) {
   throw new Error('Pages artifact contains a forbidden Supabase service-role/secret marker');
 }
 for (const page of expected.filter((name) => name.endsWith('.html'))) {
   const html = fs.readFileSync(path.join(artifact, page), 'utf8');
-  for (const match of html.matchAll(/href=["']\\.\\/([^"'?#]+)["']/g)) {
+  for (const match of html.matchAll(/href=["']\.\/([^"'?#]+)["']/g)) {
     const target = match[1];
     if (!expected.includes(target)) {
-      throw new Error(`Broken local Pages link in ${page}: ${target}`);
+      throw new Error(\`Broken local Pages link in \${page}: \${target}\`);
     }
   }
 }
