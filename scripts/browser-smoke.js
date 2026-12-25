@@ -20,10 +20,12 @@ const server = http.createServer((req, res) => {
 
 const supabaseStub = `
 window.__takiyaAuthCalls = [];
-window.__takiyaSession = null;
+window.__takiyaDbCalls = [];
+window.__takiyaSession = window.__takiyaSession || null;
+window.__takiyaSellerMode = window.__takiyaSellerMode === true;
 window.supabase = { createClient: () => {
   const query = (table) => {
-    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:table==='profiles'?{display_name:'Smoke Customer',phone:null,role:'customer',is_active:true}:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){return Promise.resolve({data:table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
     return q;
   };
   return {
@@ -38,8 +40,9 @@ window.supabase = { createClient: () => {
       async signOut(){window.__takiyaAuthCalls.push(['signOut']);window.__takiyaSession=null;return {error:null}}
     },
     from(table){return query(table)},
-    rpc:async()=>({data:null,error:null}),
-    storage:{from(){return {upload:async()=>({data:null,error:null}),createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async()=>({data:[],error:null})}}}
+    rpc:async(name,args)=>{window.__takiyaDbCalls.push(['rpc',name,args]);return {data:null,error:null}},
+    functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);return {data:null,error:null}}},
+    storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);return {data:[],error:null}}}}}
   };
 }};
 `;
@@ -115,6 +118,30 @@ async function main() {
       await page.locator('#saveNewPasswordBtn').click();
       // Successful recovery intentionally hides the recovery panel; assert the state transition, not hidden copy visibility.
       await page.locator('#recoveryPanel').waitFor({state:'hidden'});
+      // Exercise the seller UI in a fresh browser page with a pre-authenticated mock seller.
+      // Keeping this fixture isolated avoids races with the customer password-recovery lifecycle above.
+      const sellerPage = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      sellerPage.on('pageerror', error => failures.push(viewport.name + ' seller page error: ' + error.message));
+      sellerPage.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' seller console error: ' + msg.text()); });
+      await sellerPage.addInitScript(() => {
+        window.__takiyaSellerMode = true;
+        window.__takiyaSession = {user:{id:'smoke-seller',email:'seller-smoke@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+      });
+      await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
+      await sellerPage.locator('#sellerProductPanel').waitFor({state:'visible'});
+      await sellerPage.locator('#productTitle').fill('Seller Upload Gate Test');
+      await sellerPage.locator('#productCategory').fill('Templates');
+      await sellerPage.locator('#productPrice').fill('10');
+      await sellerPage.locator('#productSummary').fill('A sufficiently long seller upload test summary.');
+      await sellerPage.locator('#productDescription').fill('A sufficiently detailed description for the seller upload release gate browser test.');
+      await sellerPage.locator('#productFile').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('safe test content')});
+      await sellerPage.locator('#submitProductBtn').click();
+      await sellerPage.getByText('ডিজিটাল ফাইল আপলোড এখনো চালু নয়।').waitFor();
+      const sellerCalls = await sellerPage.evaluate(() => window.__takiyaDbCalls);
+      if (sellerCalls.some(call => call[0] === 'insert' && call[1] === 'products')) failures.push(viewport.name + ' disabled seller upload created a product record');
+      if (sellerCalls.some(call => call[0] === 'storage.upload' || call[0] === 'function' && call[1] === 'validate-product-file')) failures.push(viewport.name + ' disabled seller upload touched Storage or validator');
+      await sellerPage.close();
       const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
