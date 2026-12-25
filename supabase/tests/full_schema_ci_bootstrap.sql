@@ -33,6 +33,8 @@ create table storage.objects(
  bucket_id text not null references storage.buckets(id),
  name text not null,
  metadata jsonb not null default '{}'::jsonb,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
  unique(bucket_id,name)
 );
 alter table storage.objects enable row level security;
