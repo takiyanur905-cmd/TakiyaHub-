@@ -16,5 +16,6 @@ if [[ -z "$id_a" || "$id_a" != "$id_b" ]]; then
   cat /tmp/portpos-ipn-race-a.txt /tmp/portpos-ipn-race-b.txt
   exit 1
 fi
-psql "${DB_ARGS[@]}" -Atqc "do \\$\\$ declare n integer; a text; o text; begin select count(*) into n from public.payment_records where order_id='81000000-0000-0000-0000-000000000004'; select status into a from public.portpos_payment_attempts where id='83000000-0000-0000-0000-000000000004'; select status into o from public.orders where id='81000000-0000-0000-0000-000000000004'; if n<>1 or a<>'verified' or o<>'paid' then raise exception 'Concurrent IPN race left inconsistent state: %, %, %',n,a,o; end if; end \\$\\$;"
+state="$(psql "${DB_ARGS[@]}" -Atqc "select (select count(*) from public.payment_records where order_id='81000000-0000-0000-0000-000000000004')||':'||(select status from public.portpos_payment_attempts where id='83000000-0000-0000-0000-000000000004')||':'||(select status from public.orders where id='81000000-0000-0000-0000-000000000004')")"
+if [[ "$state" != "1:verified:paid" ]]; then echo "Concurrent IPN race left inconsistent state: $state"; exit 1; fi
 echo "Concurrent duplicate PortPos IPN race Release Gate passed."
