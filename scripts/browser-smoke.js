@@ -140,6 +140,8 @@ async function main() {
       let serviceCalls = await page.evaluate(() => window.__takiyaRpcCalls);
       if (!serviceCalls.some(call => call[0] === 'create_service_request' && call[1].p_product_id === 'service-smoke-id' && call[1].p_request_text.length >= 20)) failures.push(viewport.name + ' customer service request did not call create_service_request');
       await page.locator('#logoutBtn').click();
+      await page.evaluate(() => { location.hash = 'account'; });
+      await page.locator('#authPanel').waitFor({state:'visible'});
       await page.locator('#authEmail').fill('seller-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#loginBtn').click();
@@ -151,6 +153,8 @@ async function main() {
       serviceCalls = await page.evaluate(() => window.__takiyaRpcCalls);
       if (!serviceCalls.some(call => call[0] === 'respond_service_request' && call[1].p_request_id === 'service-smoke-id')) failures.push(viewport.name + ' seller quote did not call respond_service_request');
       await page.locator('#logoutBtn').click();
+      await page.evaluate(() => { location.hash = 'account'; });
+      await page.locator('#authPanel').waitFor({state:'visible'});
       await page.locator('#authEmail').fill('customer-smoke@example.invalid');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#loginBtn').click();
