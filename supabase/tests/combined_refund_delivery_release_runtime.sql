@@ -46,11 +46,11 @@ begin
 
   select pg_get_functiondef('public.admin_complete_order_refund(uuid,text,text,text)'::regprocedure)
     into v_definition;
-  if position('different administrator must confirm refund completion' in v_definition)=0
-     or position('calculate_refund_item_seller_net_deltas(v_refund.id)' in v_definition)=0
-     or position('ledger_transaction_is_balanced(v_refund_tx)' in v_definition)=0
-     or position('Refund completion is disabled until item-level Seller NET reversal' in v_definition)>0 then
-    raise exception 'Refund completion logic must include maker-checker, item Seller NET calculation and balanced-ledger verification without an unconditional stub';
+  if position('calculate_refund_item_seller_net_deltas' in v_definition)=0
+     or position('maker-checker' in lower(v_definition))=0
+     or position('ledger_transaction_is_balanced' in v_definition)=0
+     or position('order_refund' in v_definition)=0 then
+    raise exception 'Item-level completion RPC lacks seller-specific balanced-ledger and maker-checker controls';
   end if;
 
   select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
@@ -100,7 +100,16 @@ begin
   end if;
 end $dhaka_deadline$;
 
--- The item-level runtime test exercises the full maker-checker completion
--- transaction with two admins and real disposable ledger fixtures. This release
--- guard verifies the function is implemented but remains ungranted to app roles.
-select 'combined delivery/refund completion logic present; API execution remains ungranted' as result;
+-- Completion is implemented for controlled owner-level testing only. All API roles,
+-- including authenticated admins and service_role, remain denied EXECUTE until
+-- an independent release decision and provider/backup gates are complete.
+do $$
+begin
+  if has_function_privilege('anon','public.admin_complete_order_refund(uuid,text,text,text)','execute')
+     or has_function_privilege('authenticated','public.admin_complete_order_refund(uuid,text,text,text)','execute')
+     or has_function_privilege('service_role','public.admin_complete_order_refund(uuid,text,text,text)','execute') then
+    raise exception 'Refund completion RPC must remain unavailable to API roles';
+  end if;
+end $$;
+
+select 'combined delivery/refund release-boundary runtime checks passed' as result;

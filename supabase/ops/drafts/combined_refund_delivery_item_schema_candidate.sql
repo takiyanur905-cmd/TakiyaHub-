@@ -265,10 +265,16 @@ begin
   ) then
     raise exception 'Only the assigned active seller or an admin can record fulfilment';
   end if;
-  if exists(select 1 from public.refund_requests rr
+  if exists(
+    select 1
+    from public.refund_requests rr
+    join public.refund_request_items rri
+      on rri.refund_request_id=rr.id
+     and rri.order_item_id=v_item.id
     where rr.order_id=v_order.id
-      and rr.status in ('requested','approved','completed')) then
-    raise exception 'Service fulfilment is blocked while a refund is reserved or under review';
+      and rr.status in ('requested','approved','completed')
+  ) then
+    raise exception 'Service fulfilment is blocked while this item refund is reserved or under review';
   end if;
 
   select exists(select 1 from public.service_delivery_events
@@ -368,10 +374,16 @@ begin
       and pr.amount_minor=v_order.total_minor and pr.currency=v_order.currency) then
     raise exception 'Verified payment required';
   end if;
-  if exists(select 1 from public.refund_requests rr
+  if exists(
+    select 1
+    from public.refund_requests rr
+    join public.refund_request_items rri
+      on rri.refund_request_id=rr.id
+     and rri.order_item_id=v_item.id
     where rr.order_id=v_order.id
-      and rr.status in ('requested','approved','completed')) then
-    raise exception 'Digital access is blocked while a refund is reserved or under review';
+      and rr.status in ('requested','approved','completed')
+  ) then
+    raise exception 'Digital access is blocked while this item refund is reserved or under review';
   end if;
   select * into v_file from public.product_files
    where product_id=v_item.product_id;
@@ -1390,7 +1402,7 @@ begin
     raise exception 'Refund approval attribution and reason are required';
   end if;
   if v_refund.approved_by=v_actor then
-    raise exception 'A different administrator must confirm refund completion';
+    raise exception 'Maker-checker violation: a different administrator must confirm refund completion';
   end if;
   if v_refund.order_id<>v_order.id
      or v_refund.customer_id<>v_order.customer_id
