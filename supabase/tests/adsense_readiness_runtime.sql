@@ -16,9 +16,9 @@ set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99500000-0000-0000-0000-000000000001',true);
 do $block$
-declare v_publisher public.ad_publisher_readiness%rowtype; v_slots integer;
+declare v_publisher record; v_slots integer;
 begin
- select * into v_publisher from public.ad_publisher_readiness where singleton=true;
+ select publisher_id,site_review_status,consent_status,ads_enabled into v_publisher from public.ad_publisher_readiness where singleton=true;
  if v_publisher.publisher_id is not null or v_publisher.site_review_status<>'not_submitted'
     or v_publisher.consent_status<>'not_configured' or v_publisher.ads_enabled then
   raise exception 'AdSense publisher must start unconfigured and disabled';
