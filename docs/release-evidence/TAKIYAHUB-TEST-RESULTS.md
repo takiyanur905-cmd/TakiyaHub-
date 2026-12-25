@@ -142,3 +142,16 @@ The available CI evidence includes checks for:
 - These are exact-commit CI results using disposable PostgreSQL and mocked browser/hosted-service boundaries where described above.
 - They do not prove hosted Supabase Auth/Storage/Edge Function behavior or a successful PortPos sandbox/live transaction.
 - No PR was merged, no deployment or live database mutation was performed, and Refund Completion/Digital Delivery remain disabled.
+
+
+## PR #124 — latest bounded-request and amount-boundary patch (2026-12-25)
+
+- **PR:** https://github.com/takiyanur905-cmd/TakiyaHub-/pull/124
+- **Branch:** `feat/portpos-payment-backend-draft-2026-12-25`
+- **Exact tested head:** `f15fb2d65ef351d27efd922883098870f6e08b63`
+- **PortPos backend checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51778400059 — completed successfully.
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51778400009 — all 9/9 jobs succeeded: refund-release-gate, staging-payout-maker-checker-draft-test, full-schema-postgres-release-gate, migration-release-gate, payout-maker-checker-postgres-test, static-checks, digital-delivery-release-gate, browser-smoke, seller-net-payable-postgres-test.
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51778399979 — combined-refund-delivery-postgres-test succeeded.
+- Changes covered in this head include bounded 16 KiB invoice-create JSON body parsing, strict UTF-8/object JSON parsing tests, and PortPos minimum/maximum amount boundary validation tests.
+- **PR remains open and Draft; not merged or deployed.**
+- These checks use CI environments and do not establish a real PortPos sandbox transaction, merchant approval, hosted Supabase behavior, or production readiness. No provider credentials/secrets or live database changes were used.
