@@ -30,24 +30,34 @@ select id as storage_object_id from storage.objects
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',false);
-do $$
+do $
 declare n integer;
 begin
- update storage.objects set metadata='{"mimetype":"application/pdf","size":2048}'::jsonb
-  where bucket_id='takiya-product-files'
-    and name='72000000-0000-0000-0000-000000000043/content.pdf';
- get diagnostics n = row_count;
- if n<>0 then raise exception 'Seller changed a submitted Storage object during review'; end if;
+ begin
+  update storage.objects set metadata='{"mimetype":"application/pdf","size":2048}'::jsonb
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000043/content.pdf';
+  get diagnostics n = row_count;
+  if n<>0 then raise exception 'Seller changed a submitted Storage object during review'; end if;
+ exception when raise_exception then
+  if sqlerrm='Seller changed a submitted Storage object during review' then raise; end if;
+  if position('immutable' in sqlerrm)=0 then raise; end if;
+ end;
  update public.product_files set byte_size=2048
   where product_id='72000000-0000-0000-0000-000000000043';
  get diagnostics n = row_count;
  if n<>0 then raise exception 'Seller changed submitted file metadata during review'; end if;
- delete from storage.objects
-  where bucket_id='takiya-product-files'
-    and name='72000000-0000-0000-0000-000000000043/content.pdf';
- get diagnostics n = row_count;
- if n<>0 then raise exception 'Seller deleted a submitted Storage object during review'; end if;
-end $$;
+ begin
+  delete from storage.objects
+   where bucket_id='takiya-product-files'
+     and name='72000000-0000-0000-0000-000000000043/content.pdf';
+  get diagnostics n = row_count;
+  if n<>0 then raise exception 'Seller deleted a submitted Storage object during review'; end if;
+ exception when raise_exception then
+  if sqlerrm='Seller deleted a submitted Storage object during review' then raise; end if;
+  if position('immutable' in sqlerrm)=0 then raise; end if;
+ end;
+end $;
 reset role;
 
 set role authenticated;
