@@ -154,5 +154,49 @@ for delete to authenticated using (
       and p.status in ('draft','rejected')
       and s.role='seller' and s.is_active=true)
 );
+create or replace function public.prevent_submitted_digital_product_storage_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_product_text text;
+  v_product_id uuid;
+  v_status text;
+  v_delivery_type text;
+begin
+  if old.bucket_id='takiya-product-files' then
+    v_product_text:=split_part(old.name,'/',1);
+    if v_product_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+ then
+      v_product_id:=v_product_text::uuid;
+      select status,delivery_type into v_status,v_delivery_type
+        from public.products where id=v_product_id;
+      if v_delivery_type='digital_file' and coalesce(v_status,'') not in ('draft','rejected') then
+        raise exception 'Submitted digital product file is immutable until listing is rejected';
+      end if;
+    end if;
+  end if;
+  if tg_op='UPDATE' and new.bucket_id='takiya-product-files' then
+    v_product_text:=split_part(new.name,'/',1);
+    if v_product_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+ then
+      v_product_id:=v_product_text::uuid;
+      select status,delivery_type into v_status,v_delivery_type
+        from public.products where id=v_product_id;
+      if v_delivery_type='digital_file' and coalesce(v_status,'') not in ('draft','rejected') then
+        raise exception 'Submitted digital product file is immutable until listing is rejected';
+      end if;
+    end if;
+    return new;
+  end if;
+  return old;
+end $;
+
+drop trigger if exists submitted_digital_product_storage_immutable on storage.objects;
+create trigger submitted_digital_product_storage_immutable
+before update or delete on storage.objects
+for each row execute function public.prevent_submitted_digital_product_storage_mutation();
 
 commit;
