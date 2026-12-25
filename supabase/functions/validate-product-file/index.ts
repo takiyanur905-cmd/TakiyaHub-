@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: before, error: beforeError } = await admin.schema("storage").from("objects")
-    .select("id,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
+    .select("id,metadata,updated_at").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
   if (beforeError || !before?.id) return response(req, "Storage object version unavailable", 409, allowedOrigin);
   const { data: blob, error: downloadError } = await admin.storage.from(file.bucket_id).download(file.object_path);
   if (downloadError || !blob) return response(req, "Private object unavailable", 404, allowedOrigin);
@@ -90,9 +90,10 @@ Deno.serve(async (req) => {
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const { data: after, error: afterError } = await admin.schema("storage").from("objects")
-    .select("id,metadata").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
+    .select("id,metadata,updated_at").eq("bucket_id", file.bucket_id).eq("name", file.object_path).maybeSingle();
   if (afterError || !after?.id || after.id !== before.id ||
-      JSON.stringify(after.metadata) !== JSON.stringify(before.metadata)) {
+      JSON.stringify(after.metadata) !== JSON.stringify(before.metadata) ||
+      after.updated_at !== before.updated_at) {
     return response(req, "Storage object changed during validation; retry upload", 409, allowedOrigin);
   }
   const detected = sniff(bytes, file.mime_type);
@@ -109,6 +110,7 @@ Deno.serve(async (req) => {
     p_byte_size: bytes.byteLength,
     p_sha256_hex: hash,
     p_storage_object_id: before.id,
+    p_storage_object_updated_at: before.updated_at,
   });
   if (recordError) return response(req, "Validation evidence could not be stored", 409, allowedOrigin);
   return new Response(JSON.stringify({ validated: true, detected_mime_type: detected, byte_size: bytes.byteLength, sha256: hash }), { status: 200, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowedOrigin, "Vary": "Origin" } });
