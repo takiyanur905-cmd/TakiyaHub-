@@ -100,13 +100,20 @@ reset role;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $$
+do $
+declare
+ v_storage_object_id uuid;
+ v_storage_object_updated_at timestamptz;
 begin
+ select id,updated_at into v_storage_object_id,v_storage_object_updated_at
+  from storage.objects
+  where bucket_id='takiya-product-files'
+    and name='72000000-0000-0000-0000-000000000043/content.pdf';
  begin
   perform public.record_product_file_content_validation(
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
-   'application/pdf',1024,repeat('a',64), :'storage_object_id'::uuid, :'storage_object_updated_at'::timestamptz - interval '1 day'
+   'application/pdf',1024,repeat('a',64),v_storage_object_id,v_storage_object_updated_at - interval '1 day'
   );
   raise exception 'Stale Storage object update timestamp accepted';
  exception when others then
