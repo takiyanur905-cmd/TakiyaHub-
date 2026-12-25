@@ -7,8 +7,8 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Public website: https://takiyanur905-cmd.github.io/TakiyaHub-/
 - Hosting: GitHub Pages, deployed from `main`.
 - Canonical Supabase project: `sgtxegownblxckdxlmbs` (Postgres 17, ap-southeast-1).
-- Live database migration history: 21 Marketplace migrations applied and verified.
-- Latest release commit: `cafb96e64e3b7a62792f0df535fa94c15807a8f7`.
+- Read-only canonical Supabase migration inventory currently records 34 Marketplace migration versions; this is a history count, not proof that the full transaction Release Gate has passed.
+- Latest verified GitHub Pages deployment commit: `993e6945726583cf1e27c99827cc7bed69f983e8` (workflow run completed successfully on 2026-12-23).
 
 ## Repository implementation
 
