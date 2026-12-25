@@ -13,7 +13,7 @@ function body(name,next){
 }
 const purchase=body('requestClassifiedPromotion','loadAll');
 if(!purchase.includes('if(!CLASSIFIED_PROMOTION_PURCHASE_ENABLED||!CLASSIFIED_PAYMENT_GATEWAY_ENABLED)')||
-   purchase.indexOf('if(!CLASSIFIED_PROMOTION_PURCHASE_ENABLED||!CLASSIFIED_PAYMENT_GATEWAY_ENABLED)')>purchase.indexOf("db.rpc('create_classified_promotion_order'"))){
+   purchase.indexOf('if(!CLASSIFIED_PROMOTION_PURCHASE_ENABLED||!CLASSIFIED_PAYMENT_GATEWAY_ENABLED)')>purchase.indexOf("db.rpc('create_classified_promotion_order'")){
  failures.push('promotion order creation must be blocked before the RPC unless both explicit flags are enabled');
 }
 const admin=body('saveClassifiedPromotionPlan','requestClassifiedPromotion');
