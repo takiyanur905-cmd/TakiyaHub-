@@ -45,6 +45,33 @@ function validBilling(value: unknown): value is Billing {
     (a.country === "BD" || a.country === "BGD");
 }
 
+async function readBoundedBody(req: Request, maxBytes: number): Promise<Uint8Array | null> {
+  const declared = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return body;
+}
+
 function response(status: number, body: Record<string, unknown>, headers: Record<string, string> = {}) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
@@ -176,12 +203,21 @@ async function handleIpn(req: Request) {
   const secretKey = Deno.env.get("PORTPOS_SECRET_KEY");
   if (!url || !serviceKey || !appKey || !secretKey) return response(503, { error: "Payment verifier is not configured" });
   const mode = modeFromEnv();
+  const rawBody = await readBoundedBody(req, 16 * 1024);
+  if (!rawBody) return response(413, { error: "IPN payload is too large" });
   let payload: Record<string, unknown>;
   try {
     const type = req.headers.get("content-type") || "";
-    payload = type.includes("application/json")
-      ? await req.json()
-      : Object.fromEntries(await req.formData());
+    if (type.includes("application/json")) {
+      const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rawBody));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid body");
+      payload = parsed as Record<string, unknown>;
+    } else if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
+      const boundedRequest = new Request(req.url, { method: "POST", headers: req.headers, body: rawBody });
+      payload = Object.fromEntries(await boundedRequest.formData());
+    } else {
+      return response(415, { error: "Unsupported IPN content type" });
+    }
   } catch { return response(400, { error: "Invalid IPN payload" }); }
 
   const invoiceId = payload.invoice;
