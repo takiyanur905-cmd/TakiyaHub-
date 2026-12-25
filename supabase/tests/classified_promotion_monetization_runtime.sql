@@ -129,7 +129,8 @@ select public.record_classified_promotion_payment(
  current_setting('test.classified_promotion_order_id')::uuid,
  'gateway-fixture','classified-promo-reference-001',5000,'BDT'
 );
-do $$
+reset role;
+do $
 declare v_status text; v_expiry timestamptz; v_amount bigint;
 begin
  select status,expires_at,amount_minor into v_status,v_expiry,v_amount
