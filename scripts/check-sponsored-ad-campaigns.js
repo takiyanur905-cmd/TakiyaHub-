@@ -15,6 +15,7 @@ for(const x of [
  'public.record_sponsored_ad_payment',
  "auth.role() is distinct from 'service_role'",
  'p_amount_minor is distinct from v_campaign.amount_minor',
+ "v_campaign.review_status is distinct from 'approved'",
  'with (security_barrier=true)',
  "c.review_status='approved' and c.payment_status='paid'",
  'revoke all on public.sponsored_ad_campaigns from public,anon,authenticated'
