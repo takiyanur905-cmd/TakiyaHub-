@@ -25,6 +25,7 @@ jobs:
           node --check config.js
           node --check scripts/check.js
           node --check scripts/check-pages-artifact.js
+          node --check scripts/check-sponsored-ad-campaigns.js
           node --check scripts/check-storage-contract.js
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
@@ -55,6 +56,8 @@ jobs:
           rm -rf _site
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
+      - name: Check Sponsored Ads campaign draft contract
+        run: node scripts/check-sponsored-ad-campaigns.js
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
@@ -420,6 +423,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
+      - name: Apply Sponsored Ads campaign draft to disposable full-schema database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225_sponsored_ad_campaigns.sql
+      - name: Run Sponsored Ads independent PostgreSQL Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/sponsored_ad_campaigns_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
