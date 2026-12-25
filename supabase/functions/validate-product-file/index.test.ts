@@ -92,6 +92,10 @@ function makeScenario(options: {
   productSeller?: string;
   sellerRole?: string;
   sellerActive?: boolean;
+  productStatus?: string;
+  deliveryType?: string;
+  bucketId?: string;
+  objectPath?: string;
   byteSize?: number;
   afterObjectId?: string;
   afterUpdatedAt?: string;
@@ -99,14 +103,15 @@ function makeScenario(options: {
 } = {}) {
   const evidenceCalls: unknown[] = [];
   let objectReadCount = 0;
+  let downloadCalls = 0;
   const file = {
-    product_id: productId, bucket_id: "private-products", object_path: "seller/file.txt",
+    product_id: productId, bucket_id: options.bucketId ?? "takiya-product-files", object_path: options.objectPath ?? `${productId}/file.txt`,
     mime_type: "text/plain", byte_size: options.byteSize ?? 5,
     uploaded_by: options.uploadedBy ?? sellerId,
   };
   const product = {
     seller_id: options.productSeller ?? sellerId,
-    delivery_type: "digital_file", status: "draft",
+    delivery_type: options.deliveryType ?? "digital_file", status: options.productStatus ?? "draft",
   };
   const seller = {
     role: options.sellerRole ?? "seller",
@@ -140,7 +145,7 @@ function makeScenario(options: {
   const admin = {
     from: (table: string) => query(table),
     schema: (_name: string) => ({ from: (table: string) => query(table) }),
-    storage: { from: (_bucket: string) => ({ download: async (_path: string) => ({ data: new Blob(["hello"], { type: "text/plain" }), error: null }) }) },
+    storage: { from: (_bucket: string) => ({ download: async (_path: string) => { downloadCalls += 1; return { data: new Blob(["hello"], { type: "text/plain" }), error: null }; } }) },
     rpc: async (...args: unknown[]) => { evidenceCalls.push(args); return { error: options.evidenceError ? new Error("write failed") : null }; },
   };
   const factory = (_url: string, key: string) => key === "service-test"
@@ -152,8 +157,32 @@ function makeScenario(options: {
     headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
     body: JSON.stringify({ product_id: productId }),
   });
-  return { handler, request, evidenceCalls };
+  return { handler, request, evidenceCalls, get downloadCalls() { return downloadCalls; } };
 }
+
+Deno.test("rejects a file record outside the dedicated private bucket before privileged download", async () => {
+  const scenario = makeScenario({ bucketId: "another-bucket" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.downloadCalls, 0);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects an object path outside the product folder before privileged download", async () => {
+  const scenario = makeScenario({ objectPath: "22222222-2222-4222-8222-222222222222/file.txt" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.downloadCalls, 0);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects traversal-like object paths before privileged download", async () => {
+  const scenario = makeScenario({ objectPath: `${productId}/../other/file.txt` });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.downloadCalls, 0);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
 
 Deno.test("rejects a file record uploaded by a different account", async () => {
   const scenario = makeScenario({ uploadedBy: "another-user" });
@@ -164,6 +193,20 @@ Deno.test("rejects a file record uploaded by a different account", async () => {
 
 Deno.test("rejects a product not owned by the authenticated seller", async () => {
   const scenario = makeScenario({ productSeller: "another-user" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects a non-editable product state before inspecting file bytes", async () => {
+  const scenario = makeScenario({ productStatus: "published" });
+  const response = await scenario.handler(scenario.request());
+  assertEquals(response.status, 403);
+  assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+Deno.test("rejects a non-file delivery type before inspecting file bytes", async () => {
+  const scenario = makeScenario({ deliveryType: "service" });
   const response = await scenario.handler(scenario.request());
   assertEquals(response.status, 403);
   assertEquals(scenario.evidenceCalls.length, 0);
@@ -207,6 +250,15 @@ Deno.test("records evidence and returns verified metadata for a valid owned file
   assertEquals(body.byte_size, 5);
   assertEquals(typeof body.sha256, "string");
   assertEquals(scenario.evidenceCalls.length, 1);
+  const call = scenario.evidenceCalls[0] as [string, Record<string, unknown>];
+  assertEquals(call[0], "record_product_file_content_validation");
+  assertEquals(call[1].p_product_id, productId);
+  assertEquals(call[1].p_object_path, `${productId}/file.txt`);
+  assertEquals(call[1].p_detected_mime_type, "text/plain");
+  assertEquals(call[1].p_byte_size, 5);
+  assertEquals(call[1].p_storage_object_id, "storage-object-1");
+  assertEquals(call[1].p_storage_object_updated_at, "2026-12-25T10:00:00Z");
+  assertEquals(call[1].p_sha256_hex, body.sha256);
 });
 
 
