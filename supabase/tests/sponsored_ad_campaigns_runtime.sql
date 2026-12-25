@@ -113,7 +113,7 @@ reset role;
 -- Payment callback is service-role-only, amount-bound and idempotent.
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
-do $
+do $$
 begin
  begin
   perform public.record_sponsored_ad_payment(
