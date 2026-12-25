@@ -101,16 +101,16 @@ reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
 select public.record_sponsored_ad_payment(
- :'sponsored_campaign_id'::uuid,
+ current_setting('test.sponsored_campaign_id')::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
 select public.record_sponsored_ad_payment(
- :'sponsored_campaign_id'::uuid,
+ current_setting('test.sponsored_campaign_id')::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
 do $$
 begin
  begin
   perform public.record_sponsored_ad_payment(
-   :'sponsored_campaign_id'::uuid,
+   current_setting('test.sponsored_campaign_id')::uuid,
    'test_gateway','sponsored-payment-reference-001',2400);
   raise exception 'Expected mismatched payment amount to fail';
  exception when raise_exception then
