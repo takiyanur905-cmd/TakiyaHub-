@@ -165,3 +165,34 @@ The available CI evidence includes checks for:
 - This head also corrects the Bengali Help/FAQ wording: approved sellers may upload files to Draft listings for server-side validation; buyer downloads remain disabled pending entitlement and delivery Release Gates.
 - PR remains open and Draft; no merge, deployment, hosted Storage test, or live database change occurred.
 - CI uses disposable PostgreSQL and repository smoke tests; it does not prove hosted Supabase Storage or production seller uploads.
+
+
+## Combined integration PR #126 — trusted digital uploads + PortPos checkout (2026-12-25)
+
+- **PR:** https://github.com/takiyanur905-cmd/TakiyaHub-/pull/126
+- **Branch:** `integration/digital-upload-portpos-2026-12-25`
+- **Exact tested head:** `eef138accd60141476f127db2babc1b568688a86`
+
+### Exact-head automated results
+
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51780317554 — all 9/9 jobs succeeded:
+  - `static-checks`
+  - `digital-delivery-release-gate`
+  - `refund-release-gate`
+  - `full-schema-postgres-release-gate`
+  - `staging-payout-maker-checker-draft-test`
+  - `payout-maker-checker-postgres-test`
+  - `seller-net-payable-postgres-test`
+  - `migration-release-gate`
+  - `browser-smoke`
+- **Combined refund/delivery draft runtime:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51780317517 — `combined-refund-delivery-postgres-test` succeeded.
+- **PortPos backend checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51780317523 — `portpos-edge-function` succeeded; Deno type-check and helper tests passed.
+
+### Integration coverage and boundaries
+
+- The integration preserves PR #122 trusted seller file validation and PR #124 PortPos server-side invoice/IPN verification.
+- Frontend JavaScript syntax, DOM references, desktop/mobile browser smoke, full disposable PostgreSQL schema, migration inventory, payout, refund and digital-delivery fail-closed checks passed.
+- `DIGITAL_FILE_TRANSFER_ENABLED` remains `false`; Refund Completion and payout settlement remain disabled.
+- PortPos payment-attempt SQL remains under `supabase/ops/drafts/`, not an active migration.
+- No PortPos credentials, merchant approval, sandbox API round-trip, hosted Supabase Auth/Storage test, live migration, Edge Function deployment, or production deployment was performed.
+- PR #126 remains open and Draft. No merge or production change is authorized by this CI evidence.
