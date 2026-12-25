@@ -33,12 +33,10 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99700000-0000-0000-0000-000000000002',true);
-select public.create_classified_ad(
+select set_config('test.classified_ad_id',public.create_classified_ad(
  'Used study desk for sale','Furniture',
  'Solid wooden study desk in good condition with minor surface wear.',
- 450000,'Dhaka','phone','01700000000');
-select set_config('test.classified_ad_id',id::text,true)
-from public.classified_ads where seller_id=auth.uid();
+ 450000,'Dhaka','phone','01700000000')::text,true);
 do $$
 begin
  if (select count(*) from public.get_my_classified_ads())<>1 then
@@ -104,7 +102,7 @@ begin
  if exists(select 1 from public.classified_ads_public where id=current_setting('test.classified_ad_id')::uuid) then
   raise exception 'Edited ad must return to pending review and disappear from public catalogue';
  end if;
- if (select status from public.classified_ads where id=current_setting('test.classified_ad_id')::uuid)<>'pending_review' then
+ if (select status from public.get_my_classified_ads() where id=current_setting('test.classified_ad_id')::uuid)<>'pending_review' then
   raise exception 'Edited listing must require re-review';
  end if;
 end $$;
