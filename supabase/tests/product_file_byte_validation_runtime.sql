@@ -22,7 +22,7 @@ insert into public.product_files(
  '11000000-0000-0000-0000-000000000004'
 );
 
-select created_at as storage_created_at from storage.objects
+select id as storage_object_id from storage.objects
  where bucket_id='takiya-product-files'
    and name='72000000-0000-0000-0000-000000000043/content.pdf' \gset
 
@@ -107,7 +107,7 @@ select public.record_product_file_content_validation(
  '72000000-0000-0000-0000-000000000043',
  '72000000-0000-0000-0000-000000000043/content.pdf',
  'application/pdf',1024,repeat('a',64),
- :'storage_created_at'::timestamptz
+ :'storage_object_id'::uuid
 );
 reset role;
 
@@ -121,7 +121,7 @@ reset role;
 
 -- Replacing the object in place with same MIME/size must invalidate its old evidence.
 update storage.objects
- set created_at=created_at+interval '1 second'
+ set id=gen_random_uuid()
  where bucket_id='takiya-product-files'
    and name='72000000-0000-0000-0000-000000000043/content.pdf';
 do $$
