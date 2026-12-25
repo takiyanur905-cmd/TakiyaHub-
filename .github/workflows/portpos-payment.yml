@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/functions/portpos-payment/**"
       - "supabase/ops/drafts/*portpos*"
+      - "supabase/tests/portpos_payment_attempts_*.sql"
       - "supabase/config.toml"
       - ".github/workflows/portpos-payment.yml"
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - "supabase/functions/portpos-payment/**"
       - "supabase/ops/drafts/*portpos*"
+      - "supabase/tests/portpos_payment_attempts_*.sql"
       - "supabase/config.toml"
       - ".github/workflows/portpos-payment.yml"
 
@@ -30,3 +32,37 @@ jobs:
         run: deno check supabase/functions/portpos-payment/index.ts supabase/functions/portpos-payment/portpos.ts
       - name: Run payment helper tests
         run: deno test --allow-env supabase/functions/portpos-payment/portpos.test.ts
+
+  portpos-payment-attempts-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Build isolated payment-attempt fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/portpos_payment_attempts_fixture.sql
+      - name: Apply PortPos payment-attempt SQL to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261225150000_portpos_payment_attempts.sql
+      - name: Run PortPos payment-attempt constraints and ACL Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/portpos_payment_attempts_runtime.sql
