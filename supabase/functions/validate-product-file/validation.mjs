@@ -4,10 +4,7 @@ export const ALLOWED = new Set([
   "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",
 ]);
 
-/**
- * Read a request stream with a hard byte ceiling before allocating the final buffer.
- * Cancels the source immediately when the next chunk would exceed the limit.
- */
+/** Read a request stream with a hard byte ceiling before allocating the final buffer. */
 export async function readBodyBounded(stream, maxBytes) {
   if (!stream || typeof stream.getReader !== "function" ||
       !Number.isSafeInteger(maxBytes) || maxBytes < 0) {
@@ -48,31 +45,27 @@ function ascii4(bytes, offset) {
   return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
 
-/**
- * Classify an ISO-BMFF ftyp box conservatively. Audio MIME is accepted only
- * when an explicit M4A-family brand is present; ambiguous audio/video branding
- * and malformed/truncated boxes fail closed.
- */
+/** Conservative ISO-BMFF ftyp brand classification; not a full media parser. */
 function sniffMp4(bytes) {
   if (bytes.length < 16 || ascii4(bytes, 4) !== "ftyp") return null;
   const boxSize = bytes[0] * 0x1000000 + bytes[1] * 0x10000 + bytes[2] * 0x100 + bytes[3];
   if (boxSize < 16 || boxSize > bytes.length || boxSize % 4 !== 0) return null;
 
+  // ftyp layout: size, type, major_brand, minor_version, compatible_brands...
   const brands = [ascii4(bytes, 8)];
   for (let offset = 16; offset < boxSize; offset += 4) brands.push(ascii4(bytes, offset));
 
   const audioBrands = new Set(["M4A ", "M4B ", "M4P ", "F4A ", "F4B "]);
-  const videoBrands = new Set(["M4V ", "avc1", "mp4v", "3gp4", "3gp5", "3g2a", "qt  "]);
+  const explicitVideoBrands = new Set(["M4V ", "avc1", "mp4v", "3gp4", "3gp5", "3g2a", "qt  "]);
   const hasAudio = brands.some(brand => audioBrands.has(brand));
-  const hasVideo = brands.some(brand => videoBrands.has(brand));
-  if (hasAudio && hasVideo) return null;
-  return hasAudio ? "audio/mp4" : "video/mp4";
+  const hasExplicitVideo = brands.some(brand => explicitVideoBrands.has(brand));
+  if (hasAudio && hasExplicitVideo) return null;
+  if (hasAudio) return "audio/mp4";
+  if (hasExplicitVideo || brands.some(brand => ["isom", "iso2", "mp41", "mp42"].includes(brand))) return "video/mp4";
+  return null;
 }
 
-/**
- * Conservative byte-signature validation for supported upload formats.
- * This is format identification, not malware scanning or content sanitization.
- */
+/** Format identification only; this is not malware scanning or content sanitization. */
 export function sniff(bytes, declared) {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0 || typeof declared !== "string") return null;
   if (starts(bytes, [0x25,0x50,0x44,0x46,0x2d])) return "application/pdf";
@@ -90,6 +83,5 @@ export function sniff(bytes, declared) {
       return declared;
     } catch { return null; }
   }
-  // ZIP-based office/EPUB containers require archive-entry inspection; fail closed.
   return null;
 }
