@@ -31,7 +31,7 @@ create table if not exists public.affiliate_partner_registry (
 alter table public.affiliate_partner_registry enable row level security;
 revoke all on public.affiliate_partner_registry from public,anon,authenticated;
 grant select(partner_code,partner_name,program_status,destination_host,affiliate_url,disclosure_text,is_enabled,created_at,updated_at)
-  on public.affiliate_partner_registry to authenticated;
+  on public.affiliate_partner_registry to anon,authenticated;
 
 drop policy if exists affiliate_partner_admin_read on public.affiliate_partner_registry;
 create policy affiliate_partner_admin_read on public.affiliate_partner_registry
