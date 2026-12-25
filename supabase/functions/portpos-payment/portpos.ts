@@ -1,5 +1,5 @@
 export function minorToMajor(minor: number): string {
-  if (!Number.isSafeInteger(minor) || minor <= 0) throw new Error("Invalid minor-unit amount");
+  if (!Number.isSafeInteger(minor) || minor <= 0 || minor > 9999999999) throw new Error("Invalid minor-unit amount");
   return (minor / 100).toFixed(2);
 }
 
