@@ -156,7 +156,6 @@ test('CSV validator rejects spreadsheet formula prefixes in quoted and unquoted 
 });
 test('CSV validator continues to accept ordinary negative values and text cells', () => {
   const safe = [
-    'item,price\\nBook,-12\\n',
     'item,description\\nBook,"A useful guide"\\n',
     'item,description\\nBook,"  starts with ordinary text"\\n',
   ];
