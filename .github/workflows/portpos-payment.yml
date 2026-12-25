@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/functions/portpos-payment/**"
+      - "scripts/check-portpos-atomic-ipn-contract.js"
       - "supabase/ops/drafts/*portpos*"
       - "supabase/tests/portpos_payment_attempts_*.sql"
       - "supabase/tests/portpos_atomic_ipn_*.sql"
@@ -14,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "supabase/functions/portpos-payment/**"
+      - "scripts/check-portpos-atomic-ipn-contract.js"
       - "supabase/ops/drafts/*portpos*"
       - "supabase/tests/portpos_payment_attempts_*.sql"
       - "supabase/tests/portpos_atomic_ipn_*.sql"
@@ -36,6 +38,10 @@ jobs:
         run: deno check supabase/functions/portpos-payment/index.ts supabase/functions/portpos-payment/portpos.ts
       - name: Run payment helper tests
         run: deno test --allow-env supabase/functions/portpos-payment/portpos.test.ts
+      - name: Check atomic IPN source contract
+        run: |
+          node --check scripts/check-portpos-atomic-ipn-contract.js
+          node scripts/check-portpos-atomic-ipn-contract.js
 
   portpos-payment-attempts-postgres:
     runs-on: ubuntu-latest
