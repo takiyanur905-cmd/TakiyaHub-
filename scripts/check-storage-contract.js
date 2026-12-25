@@ -35,11 +35,11 @@ const failures = [];
 const dollarQuoteCount = (migration.match(/\$\$/g) || []).length;
 if (dollarQuoteCount % 2 !== 0) failures.push('migration has an unbalanced $ function delimiter count');
 const activePolicyDollarCount = (activeReadPolicyMigration.match(/\$\$/g) || []).length;
-if (activePolicyDollarCount % 2 !== 0 || /^as \$/m.test(activeReadPolicyMigration) || /^end \$;$/m.test(activeReadPolicyMigration)) {
+if (activePolicyDollarCount % 2 !== 0 || /^as \$(?!\$)$/m.test(activeReadPolicyMigration) || /^end \$(?!\$);$/m.test(activeReadPolicyMigration)) {
   failures.push('active Storage read policy migration has malformed PL/pgSQL delimiters');
 }
 
-if (/^as \$/m.test(migration) || /^end \$;$/m.test(migration)) {
+if (/^as \$(?!\$)$/m.test(migration) || /^end \$(?!\$);$/m.test(migration)) {
   failures.push('migration contains a malformed single-dollar PL/pgSQL function delimiter');
 }
 
