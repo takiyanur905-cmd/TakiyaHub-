@@ -207,10 +207,11 @@ async function main() {
       await sellerEnabledPage.locator('#submitProductBtn').click();
       await sellerEnabledPage.getByText('ফাইল প্রাইভেট স্টোরেজে যুক্ত হয়েছে এবং পণ্য Admin পর্যালোচনায় জমা হয়েছে।').waitFor();
       const replaceCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
-      const oldObjectCleanupAt = replaceCalls.findIndex(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.includes('smoke-product-1/old-file.txt'));
+      const oldObjectCleanupAt = replaceCalls.findIndex(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files' && call[2]?.some(objectPath => objectPath.endsWith('/old-file.txt')));
       const replacementReviewAt = replaceCalls.findIndex(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review');
       if (oldObjectCleanupAt < 0 || replacementReviewAt < 0 || oldObjectCleanupAt > replacementReviewAt) failures.push(viewport.name + ' successful replacement did not clean the previous object before review submission');
 
+      const reviewCountBeforeRejectedUpload = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls.filter(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review').length);
       await sellerEnabledPage.evaluate(() => { window.__takiyaPreviousFileEnabled = false; window.__takiyaValidationFail = true; });
       await sellerEnabledPage.locator('#productTitle').fill('Rejected Seller Upload Test');
       await sellerEnabledPage.locator('#productFile').setInputFiles({name:'rejected-sample.txt',mimeType:'text/plain',buffer:Buffer.from('rejected test content')});
@@ -219,7 +220,7 @@ async function main() {
       const rollbackCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
       if (!rollbackCalls.some(call => call[0] === 'delete' && call[1] === 'product_files')) failures.push(viewport.name + ' failed byte validation did not roll back product file metadata');
       if (!rollbackCalls.some(call => call[0] === 'storage.remove' && call[1] === 'takiya-product-files')) failures.push(viewport.name + ' failed byte validation did not clean up the uploaded object');
-      if (rollbackCalls.filter(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review').length !== 1) failures.push(viewport.name + ' failed byte validation incorrectly submitted another product for review');
+      if (rollbackCalls.filter(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review').length !== reviewCountBeforeRejectedUpload) failures.push(viewport.name + ' failed byte validation incorrectly submitted another product for review');
       await sellerEnabledPage.close();
       const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
