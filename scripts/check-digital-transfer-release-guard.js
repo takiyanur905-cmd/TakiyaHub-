@@ -1,12 +1,13 @@
 const fs = require('node:fs');
 const app = fs.readFileSync('app.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
+const config = fs.readFileSync('config.js', 'utf8');
 const failures = [];
 
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
-if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*cfg\.digitalFileUploadEnabled\s*===\s*true\s*;/.test(app)) {
+if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*cfg\.digitalFileUploadEnabled\s*===\s*true\s*;/.test(app) || !/digitalFileUploadEnabled:\s*false/.test(config)) {
   failures.push('seller upload must require an explicit boolean deployment opt-in');
 }
 const uploadDisabledByDefault = ({}).digitalFileUploadEnabled === true;
