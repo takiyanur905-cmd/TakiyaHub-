@@ -7,8 +7,14 @@ const failures = [];
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
-if (!/cfg\.portposCheckoutEnabled\s*!==\s*true/.test(app) || !/portposCheckoutEnabled:\s*false/.test(config) || app.indexOf('if(cfg.portposCheckoutEnabled!==true)') > app.indexOf("db.rpc('create_order'")) {
-  failures.push('PortPos checkout must remain disabled before any order is created until explicitly configured');
+const cartCheckout = app.slice(app.indexOf('async function checkoutCart('), app.indexOf('function renderCatalog(', app.indexOf('async function checkoutCart(')));
+const directCheckout = app.slice(app.indexOf('async function placeOrder('), app.indexOf('let catalogProducts=', app.indexOf('async function placeOrder(')));
+if (!/portposCheckoutEnabled:\s*false/.test(config) ||
+    !cartCheckout.includes('if(cfg.portposCheckoutEnabled!==true)') ||
+    cartCheckout.indexOf('if(cfg.portposCheckoutEnabled!==true)') > cartCheckout.indexOf("db.rpc('create_order'") ||
+    !directCheckout.includes('if(cfg.portposCheckoutEnabled!==true)') ||
+    directCheckout.indexOf('if(cfg.portposCheckoutEnabled!==true)') > directCheckout.indexOf("db.rpc('create_order'")) {
+  failures.push('all customer order creation paths must fail closed before create_order until PortPos is configured');
 }
 if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*cfg\.digitalFileUploadEnabled\s*===\s*true\s*;/.test(app) || !/digitalFileUploadEnabled:\s*false/.test(config)) {
   failures.push('seller upload must require an explicit boolean deployment opt-in');
