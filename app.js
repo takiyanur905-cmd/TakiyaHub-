@@ -178,12 +178,38 @@ async function uploadProductFile(productId,inputId='file-'+productId){
 }
 async function validateExistingProductFile(productId){
  if(!DIGITAL_FILE_UPLOAD_ENABLED){say('productMsg','ডিজিটাল ফাইল যাচাই এখনো চালু নয়।');return;}
- const validation=await db.functions.invoke('validate-product-file',{body:{product_id:productId}});
- if(validation.error||validation.data?.validated!==true){say('productMsg','আগের ডিজিটাল ফাইল পুনরায় যাচাই হয়নি: '+(validation.error?.message||'ফাইল যাচাই ব্যর্থ'));return;}
- const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
- if(submission.error||submission.data?.status!=='pending_review'){say('productMsg','ফাইল যাচাই হয়েছে, কিন্তু পণ্য পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি।');await loadAccountActivity();return;}
- say('productMsg','আগের ফাইল পুনরায় যাচাই হয়েছে; পণ্য Admin পর্যালোচনায় জমা হয়েছে।');
- await loadAccountActivity();
+ if(!user||profile?.role!=='seller'||profile?.is_active!==true){say('productMsg','সক্রিয় অনুমোদিত বিক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
+ if(productFileUploadsInFlight.has(productId)){say('productMsg','এই পণ্যের ফাইল আপলোড বা যাচাই ইতিমধ্যে চলছে; শেষ হলে আবার চেষ্টা করুন।');return;}
+ productFileUploadsInFlight.add(productId);
+ try{
+  const existing=await db.from('product_files')
+   .select('product_id,bucket_id,object_path,uploaded_by')
+   .eq('product_id',productId).eq('uploaded_by',user.id).maybeSingle();
+  if(existing.error||!existing.data||existing.data.bucket_id!=='takiya-product-files'||
+     !existing.data.object_path?.startsWith(productId+'/')){
+   say('productMsg','নিজের পণ্যের সঠিক প্রাইভেট ফাইল রেকর্ড পাওয়া যায়নি। নতুন ফাইল আপলোড করে চেষ্টা করুন.');
+   return;
+  }
+  const validation=await db.functions.invoke('validate-product-file',{body:{product_id:productId}});
+  if(validation.error||validation.data?.validated!==true){
+   say('productMsg','ডিজিটাল ফাইলের সার্ভার-সাইড যাচাই হয়নি: '+(validation.error?.message||'ফাইল যাচাই ব্যর্থ')+'। পণ্য Draft-এই থাকবে।');
+   return;
+  }
+  const submission=await db.from('products').update({status:'pending_review',rejection_note:null})
+   .eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected'])
+   .select('id,status').maybeSingle();
+  if(submission.error||submission.data?.status!=='pending_review'){
+   say('productMsg','ফাইল যাচাই হয়েছে, কিন্তু পণ্য Admin পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি। পণ্য প্রকাশ বন্ধ থাকবে।');
+   await loadAccountActivity();
+   return;
+  }
+  say('productMsg','আগের ডিজিটাল ফাইল পুনরায় যাচাই হয়েছে; পণ্য Admin পর্যালোচনায় জমা হয়েছে।');
+  await loadAccountActivity();
+ }catch(error){
+  say('productMsg','ডিজিটাল ফাইল পুনরায় যাচাই সম্পন্ন হয়নি: '+(error?.message||'অজানা নেটওয়ার্ক/সার্ভার সমস্যা')+'। পণ্য Draft-এই থাকবে।');
+ }finally{
+  productFileUploadsInFlight.delete(productId);
+ }
 }
 async function downloadProductFile(productId){
  if(!DIGITAL_FILE_TRANSFER_ENABLED){say('catalogMsg','ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ। নিরাপত্তা ও অনুমতি যাচাই সম্পূর্ণ হলে চালু হবে।');return;}
