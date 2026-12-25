@@ -39,6 +39,8 @@ jobs:
         run: node scripts/check-storage-contract.js
       - name: Check trusted product-file byte-validation contract
         run: node scripts/check-product-file-byte-validation.js
+      - name: Test trusted product-file byte signature validation
+        run: node --test scripts/test-product-file-sniff.mjs
       - name: Check payout maker-checker draft contract
         run: node scripts/check-payout-maker-checker-draft.js
       - name: Check read-only payout legacy preflight
