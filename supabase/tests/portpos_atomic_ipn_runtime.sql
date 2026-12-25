@@ -44,7 +44,7 @@ declare v_count integer;
 begin
  select count(*) into v_count from public.payment_records where order_id='81000000-0000-0000-0000-000000000001';
  if v_count<>1 then raise exception 'Duplicate IPN created % payment records',v_count; end if;
- if :'duplicate_payment_id' <> :'first_payment_id' then
+ if current_setting('test.duplicate_payment_id',true) is distinct from current_setting('test.first_payment_id',true) then
    raise exception 'Duplicate IPN returned a different payment ID';
  end if;
 end $$;
