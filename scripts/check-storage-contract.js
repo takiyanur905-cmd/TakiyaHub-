@@ -38,6 +38,7 @@ if (/^as \$$/m.test(migration) || /^end \$;$/m.test(migration)) {
 
 if (!readPolicy.includes("bucket_id='takiya-product-files'")) failures.push('private bucket restriction missing from read policy');
 if (!readPolicy.includes('p.seller_id=(select auth.uid())')) failures.push('seller ownership read path missing');
+if (!readPolicy.includes('seller_profile.is_active=true') || !readPolicy.includes("seller_profile.role='seller'")) failures.push('seller owner read path must require an active seller profile');
 if (!readPolicy.includes('public.is_admin()')) failures.push('admin read path missing');
 for (const status of ["'paid'", "'processing'", "'completed'"]) {
   if (!readHelper.includes(status)) failures.push('Storage entitlement helper missing eligible order state ' + status);
