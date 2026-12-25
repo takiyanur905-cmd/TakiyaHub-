@@ -6,6 +6,8 @@ on:
       - "supabase/functions/portpos-payment/**"
       - "supabase/ops/drafts/*portpos*"
       - "supabase/tests/portpos_payment_attempts_*.sql"
+      - "supabase/tests/portpos_atomic_ipn_*.sql"
+      - "supabase/migrations/*atomic_portpos_ipn*"
       - "supabase/config.toml"
       - ".github/workflows/portpos-payment.yml"
   push:
@@ -66,3 +68,15 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/portpos_payment_attempts_runtime.sql
+      - name: Build isolated atomic IPN fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/portpos_atomic_ipn_fixture.sql
+      - name: Apply atomic PortPos IPN migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261225170000_atomic_portpos_ipn_finalization.sql
+      - name: Run atomic IPN idempotency, mismatch, rollback and ACL Release Gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/portpos_atomic_ipn_runtime.sql
