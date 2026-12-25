@@ -20,10 +20,12 @@ const server = http.createServer((req, res) => {
 
 const supabaseStub = `
 window.__takiyaAuthCalls = [];
+window.__takiyaRpcCalls = [];
 window.__takiyaSession = null;
+window.__takiyaRole = 'customer';
 window.supabase = { createClient: () => {
   const query = (table) => {
-    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:table==='profiles'?{display_name:'Smoke Customer',phone:null,role:'customer',is_active:true}:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
+    const q = { select(){return q}, eq(){return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(){return q}, upsert(){return q}, update(){return q}, delete(){return q}, maybeSingle(){return Promise.resolve({data:table==='profiles'?{display_name:'Smoke User',phone:null,role:window.__takiyaRole,is_active:true}:null,error:null})}, then(resolve,reject){return Promise.resolve({data:[],error:null}).then(resolve,reject)} };
     return q;
   };
   return {
@@ -31,14 +33,14 @@ window.supabase = { createClient: () => {
       async getSession(){return {data:{session:window.__takiyaSession},error:null}},
       onAuthStateChange(callback){window.__takiyaAuthCallback=callback;return {data:{subscription:{unsubscribe(){}}}}},
       async signUp(args){window.__takiyaAuthCalls.push(['signUp',args.email]);return {data:{user:null,session:null},error:null}},
-      async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);const user={id:'smoke-user',email:args.email,email_confirmed_at:null};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
+      async signInWithPassword(args){window.__takiyaAuthCalls.push(['signInWithPassword',args.email]);window.__takiyaRole=args.email.startsWith('seller-')?'seller':args.email.startsWith('admin-')?'admin':'customer';const user={id:'smoke-user',email:args.email,email_confirmed_at:null};window.__takiyaSession={user};return {data:{user,session:window.__takiyaSession},error:null}},
       async resetPasswordForEmail(email,options){window.__takiyaAuthCalls.push(['resetPasswordForEmail',email,options?.redirectTo]);return {data:{},error:null}},
       async resend(args){window.__takiyaAuthCalls.push(['resend',args.type,args.email]);return {data:{},error:null}},
       async updateUser(args){window.__takiyaAuthCalls.push(['updateUser',args.password||null,args.email||null]);return {data:{},error:null}},
       async signOut(){window.__takiyaAuthCalls.push(['signOut']);window.__takiyaSession=null;return {error:null}}
     },
     from(table){return query(table)},
-    rpc:async()=>({data:null,error:null}),
+    rpc:async(name,args)=>{window.__takiyaRpcCalls.push([name,args]);if(name==='get_my_classified_ads'&&window.__takiyaRole==='seller')return {data:[{id:'classified-smoke-id',title:'Rejected desk listing',category:'Furniture',description:'A previously rejected listing with enough detail for the seller to update.',price_minor:450000,location:'Dhaka',contact_method:'phone',contact_value:'01700000000',status:'rejected',review_note:'Please clarify the condition.'}],error:null};if(name==='admin_list_classified_ads')return {data:[],error:null};if(name==='create_classified_ad'||name==='update_classified_ad'||name==='review_classified_ad')return {data:name==='update_classified_ad'||name==='review_classified_ad'?true:'classified-smoke-id',error:null};return {data:[],error:null}},
     storage:{from(){return {upload:async()=>({data:null,error:null}),createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async()=>({data:[],error:null})}}}
   };
 }};
@@ -120,6 +122,23 @@ async function main() {
       await page.locator('#recoveryPanel').waitFor({state:'hidden'});
       const recoveryCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!recoveryCalls.some(call => call[0] === 'updateUser' && call[1] === 'NewSmokePassword123!')) failures.push(viewport.name + ' password recovery completion did not call Auth updateUser');
+      await page.locator('#authEmail').fill('seller-smoke@example.invalid');
+      await page.locator('#authPassword').fill('SmokeTestPassword123!');
+      await page.locator('#loginBtn').click();
+      await page.locator('#classifiedSellerPanel').waitFor({state:'visible'});
+      await page.locator('[data-classified-edit="classified-smoke-id"]').waitFor({state:'visible'});
+      await page.locator('[data-classified-edit="classified-smoke-id"]').click();
+      await page.locator('#classifiedTitle').fill('Updated study desk listing');
+      await page.locator('#createClassifiedBtn').click();
+      const classifiedCalls = await page.evaluate(() => window.__takiyaRpcCalls);
+      if (!classifiedCalls.some(call => call[0] === 'update_classified_ad' && call[1].p_ad_id === 'classified-smoke-id')) failures.push(viewport.name + ' seller edit did not call owner-scoped update_classified_ad RPC');
+      await page.locator('#logoutBtn').click();
+      await page.locator('#authEmail').fill('admin-smoke@example.invalid');
+      await page.locator('#authPassword').fill('SmokeTestPassword123!');
+      await page.locator('#loginBtn').click();
+      await page.locator('#classifiedAdminPanel').waitFor({state:'visible'});
+      const adminClassifiedCalls = await page.evaluate(() => window.__takiyaRpcCalls);
+      if (!adminClassifiedCalls.some(call => call[0] === 'admin_list_classified_ads')) failures.push(viewport.name + ' Admin classified moderation queue did not load');
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       if (dimensions.scroll > dimensions.width + 1) failures.push(viewport.name + ' horizontal overflow: ' + JSON.stringify(dimensions));
       await page.close();
