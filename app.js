@@ -653,9 +653,20 @@ document.addEventListener('click',async e=>{
   const id=b.dataset.editProduct,title=$('edit-title-'+id)?.value.trim()||'',category=$('edit-category-'+id)?.value.trim()||'',summary=$('edit-summary-'+id)?.value.trim()||'',description=$('edit-description-'+id)?.value.trim()||'',priceInput=$('edit-price-'+id)?.value.trim()||'',price=Number(priceInput);
   const priceMinor=Math.round(price*100);
   if(title.length<3||title.length>160||summary.length<10||summary.length>500||description.length<20||description.length>10000||category.length<2||category.length>100||!priceInput||!Number.isFinite(price)||price<0||!Number.isSafeInteger(priceMinor)){say('productMsg','নাম, ক্যাটাগরি, সংক্ষিপ্ত ও বিস্তারিত বিবরণ এবং সঠিক মূল্য দিন।');return;}
-  const {data,error}=await db.from('products').update({title,slug:slug(title),category,summary,description,price_minor:priceMinor,status:'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']).select('id').maybeSingle();
-  say('productMsg',error?'পণ্য পুনরায় জমা হয়নি: '+error.message:(!data?'পণ্যটি আর সম্পাদনযোগ্য নয়; অবস্থা বদলে থাকতে পারে। তালিকা নতুন করে দেখুন।':'সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।'));
-  if(!error&&data)await loadAccountActivity();return;
+  const current=await db.from('products').select('delivery_type').eq('id',id).eq('seller_id',user.id).maybeSingle();
+  if(current.error||!current.data){say('productMsg','পণ্যের বর্তমান ধরন যাচাই করা যায়নি; নিরাপত্তার জন্য সম্পাদনা বন্ধ।');return;}
+  const digital=current.data.delivery_type==='digital_file';
+  const {data,error}=await db.from('products').update({title,slug:slug(title),category,summary,description,price_minor:priceMinor,status:digital?'draft':'pending_review'}).eq('id',id).eq('seller_id',user.id).in('status',['draft','rejected']).select('id').maybeSingle();
+  if(error||!data){say('productMsg','পণ্য পুনরায় জমা হয়নি: '+(error?.message||'পণ্যটি আর সম্পাদনাযোগ্য নয়; অবস্থা বদলে থাকতে পারে।'));return;}
+  if(digital){
+   const input=$('file-'+id);
+   if(input?.files?.length){await uploadProductFile(id);return;}
+   const existing=await db.from('product_files').select('product_id').eq('product_id',id).maybeSingle();
+   if(existing.error||!existing.data){say('productMsg','পণ্যের তথ্য Draft-এ সংরক্ষিত। পুনরায় জমা দিতে একটি ডিজিটাল ফাইল সংযুক্ত করুন।');await loadAccountActivity();return;}
+   await validateExistingProductFile(id);return;
+  }
+  say('productMsg','সম্পাদিত পণ্য আবার Admin পর্যালোচনার জন্য জমা হয়েছে। অনুমোদনের আগে প্রকাশ হবে না।');
+  await loadAccountActivity();return;
  }
  if(b.dataset.product){const approve=b.dataset.approve==='true';const note=document.getElementById('product-review-note-'+b.dataset.product)?.value.trim()||null;if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {error}=await db.rpc('review_product_listing',{p_product_id:b.dataset.product,p_approve:approve,p_note:note});say('adminMsg',error?'পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'পণ্যের সিদ্ধান্ত সংরক্ষিত।');await loadQueues();return loadCatalog();}
 });
