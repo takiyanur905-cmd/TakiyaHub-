@@ -155,3 +155,13 @@ The available CI evidence includes checks for:
 - Changes covered in this head include bounded 16 KiB invoice-create JSON body parsing, strict UTF-8/object JSON parsing tests, and PortPos minimum/maximum amount boundary validation tests.
 - **PR remains open and Draft; not merged or deployed.**
 - These checks use CI environments and do not establish a real PortPos sandbox transaction, merchant approval, hosted Supabase behavior, or production readiness. No provider credentials/secrets or live database changes were used.
+
+## PR #122 — trusted seller upload wording and complete CI rerun (2026-12-25)
+
+- **PR:** https://github.com/takiyanur905-cmd/TakiyaHub-/pull/122
+- **Branch:** `batch2/digital-products-marketplace-current-main-2026-12-25`
+- **Exact tested head:** `b0da96691082730f1f8e76a5b7f24daf91694909`
+- **Quality checks:** https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51779605861 — all 9/9 jobs succeeded: payout-maker-checker-postgres-test, full-schema-postgres-release-gate, migration-release-gate, static-checks, refund-release-gate, digital-delivery-release-gate, browser-smoke, seller-net-payable-postgres-test, staging-payout-maker-checker-draft-test.
+- This head also corrects the Bengali Help/FAQ wording: approved sellers may upload files to Draft listings for server-side validation; buyer downloads remain disabled pending entitlement and delivery Release Gates.
+- PR remains open and Draft; no merge, deployment, hosted Storage test, or live database change occurred.
+- CI uses disposable PostgreSQL and repository smoke tests; it does not prove hosted Supabase Storage or production seller uploads.
