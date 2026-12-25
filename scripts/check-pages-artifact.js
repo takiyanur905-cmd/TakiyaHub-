@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const artifact = path.resolve('_site');
 const expectedEntries = [
-  'about.html', 'app.js', 'config.js', 'contact.html', 'editorial-policy.html',
+  'about.html', 'affiliate.html', 'app.js', 'config.js', 'contact.html', 'editorial-policy.html',
   'guides', 'index.html', 'navigation.js', 'phase3.js', 'privacy.html', 'terms.html',
 ];
 const expectedGuides = [
@@ -47,7 +47,7 @@ const navigation = fs.readFileSync(path.join(artifact, 'navigation.js'), 'utf8')
 if (!index.includes('href="#guides"') || !navigation.includes("'guides'")) {
   throw new Error('Original guides must be linked and registered as a public route');
 }
-for (const page of ['about.html','privacy.html','terms.html','contact.html','editorial-policy.html']) {
+for (const page of ['about.html','affiliate.html','privacy.html','terms.html','contact.html','editorial-policy.html']) {
   if (!index.includes(page)) throw new Error('Main site footer is missing public policy link: '+page);
 }
 const privacy = fs.readFileSync(path.join(artifact, 'privacy.html'), 'utf8');
