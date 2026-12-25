@@ -197,6 +197,40 @@ async function main() {
       const thrownCleanupValidationAt = thrownCleanupCalls.findIndex((call,index) => index > thrownCleanupUploadAt && call[0] === 'function' && call[1] === 'validate-product-file');
       if (thrownCleanupUploadAt < 0 || thrownCleanupAt < 0 || thrownCleanupValidationAt >= 0) failures.push(viewport.name + ' thrown Storage cleanup failure did not warn admin and skip validation');
 
+      // A thrown cleanup after byte-validation rejection must keep the listing unpublished and warn Admin.
+      await sellerEnabledPage.evaluate(() => {
+        window.__takiyaMetadataFail = false;
+        window.__takiyaPreviousFileEnabled = false;
+        window.__takiyaValidationFail = true;
+        window.__takiyaStorageRemoveThrows = true;
+      });
+      await sellerEnabledPage.locator('#productTitle').fill('Validation Cleanup Network Failure Test');
+      await sellerEnabledPage.locator('#productFile').setInputFiles({name:'validation-cleanup-throws.txt',mimeType:'text/plain',buffer:Buffer.from('validation cleanup network failure')});
+      await sellerEnabledPage.locator('#submitProductBtn').click();
+      await sellerEnabledPage.getByText(/নতুন আপলোড পরিষ্কার হয়নি/).waitFor();
+      const validationCleanupCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      const validationCleanupStart = validationCleanupCalls.findIndex(call => call[0] === 'storage.upload' && call[3] === 'validation-cleanup-throws.txt');
+      if (validationCleanupCalls.some((call,index) => index > validationCleanupStart && call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review')) failures.push(viewport.name + ' validation cleanup exception incorrectly submitted the listing for review');
+
+      // A thrown cleanup while replacing a file must not submit the new listing for review.
+      await sellerEnabledPage.evaluate(() => {
+        window.__takiyaPreviousFileEnabled = true;
+        window.__takiyaValidationFail = false;
+        window.__takiyaStorageRemoveThrows = true;
+      });
+      await sellerEnabledPage.locator('#productTitle').fill('Old File Cleanup Network Failure Test');
+      await sellerEnabledPage.locator('#productFile').setInputFiles({name:'old-file-cleanup-throws.txt',mimeType:'text/plain',buffer:Buffer.from('old file cleanup network failure')});
+      await sellerEnabledPage.locator('#submitProductBtn').click();
+      await sellerEnabledPage.getByText(/পুরোনো ফাইল পরিষ্কার হয়নি/).waitFor();
+      const oldCleanupCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      const oldCleanupStart = oldCleanupCalls.findIndex(call => call[0] === 'storage.upload' && call[3] === 'old-file-cleanup-throws.txt');
+      if (oldCleanupCalls.some((call,index) => index > oldCleanupStart && call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review')) failures.push(viewport.name + ' old-file cleanup exception incorrectly submitted the listing for review');
+
+      await sellerEnabledPage.evaluate(() => {
+        window.__takiyaStorageRemoveThrows = false;
+        window.__takiyaPreviousFileEnabled = false;
+      });
+
       // When replacing an existing file, a validation failure must restore its metadata.
       await sellerEnabledPage.evaluate(() => {
         window.__takiyaMetadataFail = false;
