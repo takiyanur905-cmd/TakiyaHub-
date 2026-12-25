@@ -267,6 +267,7 @@ function addToCart(productId){const p=catalogProducts.find(x=>x.id===productId);
 async function checkoutCart(){
  if(!user){say('cartMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
  if(profile?.role!=='customer'||profile?.is_active!==true){say('cartMsg','সক্রিয় ক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
+ if(cfg.portposCheckoutEnabled!==true){say('cartMsg','PortPos merchant approval ও নিরাপদ পেমেন্ট কনফিগারেশন সম্পন্ন না হওয়া পর্যন্ত Checkout বন্ধ আছে। কোনো অর্ডার তৈরি করা হয়নি।');return;}
  const items=[...cart.entries()].map(([product_id,quantity])=>({product_id,quantity}));
  if(!items.length)return;
  if(items.length>20){say('cartMsg','একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে। Cart থেকে কিছু পণ্য বাদ দিন।');return;}
