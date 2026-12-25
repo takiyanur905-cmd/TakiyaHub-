@@ -97,9 +97,33 @@ select public.review_sponsored_ad_campaign(
  true,null);
 reset role;
 
+-- A second pending campaign must not accept payment before Admin approval.
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','99600000-0000-0000-0000-000000000002',true);
+select public.request_sponsored_ad_campaign(
+ (select id from public.products where slug='sponsored-test-product'),
+ 'catalog_featured_7d','Pending sponsored headline','This pending campaign is not yet approved.',
+ '99600000-0000-0000-0000-000000000103'
+);
+select set_config('test.sponsored_pending_campaign_id',id::text,true)
+from public.sponsored_ad_campaigns where idempotency_key='99600000-0000-0000-0000-000000000103';
+reset role;
+
 -- Payment callback is service-role-only, amount-bound and idempotent.
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
+do $
+begin
+ begin
+  perform public.record_sponsored_ad_payment(
+   current_setting('test.sponsored_pending_campaign_id')::uuid,
+   'test_gateway','pending-campaign-payment-001',2500);
+  raise exception 'Expected unapproved campaign payment to fail';
+ exception when raise_exception then
+  if sqlerrm='Expected unapproved campaign payment to fail' then raise; end if;
+ end;
+end $;
 select public.record_sponsored_ad_payment(
  current_setting('test.sponsored_campaign_id')::uuid,
  'test_gateway','sponsored-payment-reference-001',2500);
