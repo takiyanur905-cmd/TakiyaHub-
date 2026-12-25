@@ -11,8 +11,8 @@ test('supported binary signatures are identified', () => {
     [bytes(0x52,0x49,0x46,0x46,0,0,0,0,0x57,0x45,0x42,0x50), 'image/webp', 'image/webp'],
     [bytes(0x49,0x44,0x33,0x04), 'audio/mpeg', 'audio/mpeg'],
     [bytes(0xff,0xfb,0x90,0x64), 'audio/mpeg', 'audio/mpeg'],
-    [bytes(0,0,0,0,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d), 'video/mp4', 'video/mp4'],
-    [bytes(0,0,0,0,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d), 'audio/mp4', 'audio/mp4'],
+    [bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x6d,0x70,0x34,0x32), 'video/mp4', 'video/mp4'],
+    [bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x4d,0x34,0x41,0x20), 'audio/mp4', 'audio/mp4'],
   ];
   for (const [input, declared, expected] of samples) {
     assert.equal(sniff(input, declared), expected);
@@ -35,6 +35,12 @@ test('declared MIME must agree with detected bytes; archive containers fail clos
   assert.equal(sniff(bytes(0x50,0x4b,0x03,0x04), 'application/zip'), null);
   assert.equal(sniff(bytes(0x50,0x4b,0x03,0x04), 'application/pdf'), null);
   assert.equal(sniff(bytes(), 'text/plain'), null);
+  const videoBrand = bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x6d,0x70,0x34,0x32);
+  const audioBrand = bytes(0,0,0,16,0x66,0x74,0x79,0x70,0x4d,0x34,0x41,0x20);
+  assert.equal(sniff(videoBrand, 'audio/mp4'), null, 'video brand must not pass as audio');
+  assert.equal(sniff(audioBrand, 'video/mp4'), null, 'audio brand must not pass as video');
+  assert.equal(sniff(bytes(0,0,0,0,0x66,0x74,0x79,0x70,0x6d,0x70,0x34,0x32), 'video/mp4'), null,
+    'invalid ftyp box length must fail closed');
 });
 test('size ceiling is 50 MiB and invalid input types fail closed', () => {
   assert.equal(MAX_BYTES, 50 * 1024 * 1024);
