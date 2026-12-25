@@ -36,14 +36,16 @@ const expected = new Set([
   '20261223115543_account_deletion_worker_atomic_lease.sql',
   '20261223130714_item_level_refund_delivery.sql',
   '20261223101736_add_admin_fk_indexes_concurrently.sql',
-  '20261223130714_item_level_refund_delivery.sql',
   '20261223131659_refund_delivery_fk_indexes.sql',
   '20261223131937_worker_claims_explicit_deny_policy.sql',
   '20261225160000_product_file_content_validation.sql',
   '20261225160001_portpos_payment_attempts.sql',
-  '20261225170000_atomic_portpos_ipn_finalization.sql'
+  '20261225170000_atomic_portpos_ipn_finalization.sql',
+  '20261225170718_tighten_product_file_mime_allowlist.sql'
 ]);
 
+const expectedList = [...expected];
+const duplicateExpected = expectedList.length !== new Set(expectedList).size;
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
 const missing = [...expected].filter(name => !actual.includes(name));
 const extra = actual.filter(name => !expected.has(name));
@@ -54,8 +56,9 @@ const malformedSql = actual.filter(name => {
   return quoteCount % 2 !== 0 || /^as \$$/m.test(sql) || /^end \$;$/m.test(sql);
 });
 
-if (missing.length || extra.length || malformedSql.length) {
+if (duplicateExpected || missing.length || extra.length || malformedSql.length) {
   console.error('MIGRATION RELEASE GATE: BLOCKED');
+  if (duplicateExpected) console.error('Duplicate migration entries exist in the reviewed allowlist.');
   if (missing.length) console.error('Missing reviewed migrations:', missing.join(', '));
   if (extra.length) console.error('Unreviewed/legacy SQL migrations:', extra.join(', '));
   if (malformedSql.length) console.error('Malformed or unbalanced SQL function delimiters:', malformedSql.join(', '));

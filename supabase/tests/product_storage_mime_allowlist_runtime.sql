@@ -7,11 +7,23 @@ do $$ begin
       and public=false
       and file_size_limit=52428800
       and allowed_mime_types is not null
-      and 'application/pdf'=any(allowed_mime_types)
-      and 'image/png'=any(allowed_mime_types)
-      and 'application/zip'=any(allowed_mime_types)
-      and not ('application/octet-stream'=any(allowed_mime_types))
-      and not ('text/html'=any(allowed_mime_types))
+      and cardinality(allowed_mime_types)=9
+      and allowed_mime_types @> array[
+        'application/pdf',
+        'text/plain',
+        'text/csv',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'audio/mpeg',
+        'audio/mp4',
+        'video/mp4'
+      ]::text[]
+      and not ('application/zip'=any(allowed_mime_types))
+      and not ('application/epub+zip'=any(allowed_mime_types))
+      and not ('application/vnd.openxmlformats-officedocument.wordprocessingml.document'=any(allowed_mime_types))
+      and not ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'=any(allowed_mime_types))
+      and not ('application/vnd.openxmlformats-officedocument.presentationml.presentation'=any(allowed_mime_types))
  ) then
    raise exception 'private product-file bucket MIME/size contract is not enforced';
  end if;
@@ -37,7 +49,7 @@ insert into public.product_files(
 delete from public.product_files
  where object_path='72000000-0000-0000-0000-000000000001/test-pdf.pdf';
 
--- Generic binary and HTML metadata are rejected.
+-- Generic binary, HTML, ZIP, EPUB and Office metadata are rejected.
 do $$ begin
  begin
   insert into public.product_files(
@@ -62,6 +74,32 @@ do $$ begin
    '11000000-0000-0000-0000-000000000001'
   );
   raise exception 'HTML MIME unexpectedly accepted';
+ exception when check_violation then
+  null;
+ end;
+ begin
+  insert into public.product_files(
+   product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+  ) values (
+   '72000000-0000-0000-0000-000000000001',
+   '72000000-0000-0000-0000-000000000001/unsafe.zip',
+   'unsafe.zip','application/zip',1024,
+   '11000000-0000-0000-0000-000000000001'
+  );
+  raise exception 'ZIP MIME unexpectedly accepted';
+ exception when check_violation then
+  null;
+ end;
+ begin
+  insert into public.product_files(
+   product_id,object_path,original_name,mime_type,byte_size,uploaded_by
+  ) values (
+   '72000000-0000-0000-0000-000000000001',
+   '72000000-0000-0000-0000-000000000001/unsafe.docx',
+   'unsafe.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',1024,
+   '11000000-0000-0000-0000-000000000001'
+  );
+  raise exception 'Office MIME unexpectedly accepted';
  exception when check_violation then
   null;
  end;
