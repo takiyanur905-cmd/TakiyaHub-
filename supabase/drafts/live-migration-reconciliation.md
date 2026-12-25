@@ -45,6 +45,20 @@ A second catalog pass compared the Live effects with the two repository migratio
 
 This confirms the **resulting schema effects** for the two timestamp-mismatched migrations, but it does not recover the exact original SQL text or prove which deployment command produced the history versions. Preserve that provenance gap; do not repair migration history just because the catalog appears aligned.
 
+
+## Atomic PortPos wrapper compatibility review (read-only)
+
+The Live `record_verified_order_payment(uuid,text,text,bigint,bigint,text)` function was read in full and compared with the source atomic wrapper migration:
+
+- The Live ledger RPC requires the `service_role` JWT, locks the order row, requires `pending_payment` (or returns the exact same verified payment on an idempotent retry), checks the captured amount against the order total, and requires BDT.
+- It enforces the current zero-commission rule by requiring the Seller NET argument to equal the full captured amount. The source wrapper passes `p_amount_minor` for both captured amount and Seller NET, matching that rule.
+- It writes a verified `payment_records` row using provider `portpos` and the invoice ID as provider reference. The source wrapper's already-verified retry lookup uses the same provider/reference/amount/currency/status fields.
+- The Live payment-record unique key is `(provider, provider_reference)`; its amount and currency checks match the wrapper assumptions.
+
+**Conclusion:** the source atomic wrapper is compatible with the currently observed Live ledger RPC and payment-record schema at the SQL-contract level. This is not a runtime payment test and does not authorize applying the migration. PortPos credentials, merchant approval, provider IPN authentication, and the Edge Function remain unverified/not deployed.
+
+The two timestamp-mismatched migration effects also match the catalog, but their original SQL provenance remains unknown. A safe next step is to obtain the original migration execution/export logs from the operator or deployment environment; do not infer the exact applied SQL from matching catalog objects alone.
+
 ## Reconciliation blocker and safe next steps
 
 Do **not** run `supabase db push`, `supabase migration repair`, or apply the new MIME migration to Live yet.
