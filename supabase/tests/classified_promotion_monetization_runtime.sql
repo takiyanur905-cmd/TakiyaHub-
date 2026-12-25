@@ -69,7 +69,7 @@ begin
 end $$;
 -- A non-owner cannot create a promotion order for another user's listing.
 select set_config('request.jwt.claim.sub','99300000-0000-0000-0000-000000000004',true);
-do $
+do $block$
 begin
  begin
   perform public.create_classified_promotion_order('99310000-0000-0000-0000-000000000001','featured_7d','99320000-0000-0000-0000-000000000099');
@@ -77,7 +77,7 @@ begin
  exception when raise_exception then
   if sqlerrm='Expected non-owner promotion purchase to be rejected' then raise; end if;
  end;
-end $$;
+end $block$;
 reset role;
 
 -- Listing owner creates one pending order; retries are idempotent and do not duplicate pending orders.
