@@ -6,7 +6,7 @@ const failures = [];
 if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('buyer digital file transfer must remain explicitly disabled');
 }
-if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*true\s*;/.test(app)) {
+if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*false\s*;/.test(app)) {
   failures.push('draft seller upload must use a separate explicit enablement flag');
 }
 function functionBody(name, nextName) {
