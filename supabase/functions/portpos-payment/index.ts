@@ -182,16 +182,26 @@ async function handleCreateInvoice(req: Request, cors: Record<string, string>) {
         !isAllowedCheckoutUrl(checkoutUrl, mode) || data?.order?.status !== "PENDING") {
       throw new Error("PortPos returned an unexpected invoice response");
     }
+    // IPN can arrive before this invoice response is persisted. Never downgrade
+    // an attempt that the IPN handler has already marked verified.
     const saved = await admin.from("portpos_payment_attempts").update({
       invoice_id: invoiceId, checkout_url: checkoutUrl, status: "pending", provider_status: "PENDING",
       updated_at: new Date().toISOString(),
-    }).eq("id", attempt.id);
+    }).eq("id", attempt.id).eq("status", "creating").select("id").maybeSingle();
     if (saved.error) throw new Error("Could not save provider invoice metadata");
+    if (!saved.data) {
+      const { data: latest, error: latestError } = await admin.from("portpos_payment_attempts")
+        .select("status,invoice_id").eq("id", attempt.id).maybeSingle();
+      if (latestError || latest?.status !== "verified" || latest.invoice_id !== invoiceId) {
+        throw new Error("Payment attempt changed before invoice metadata was saved");
+      }
+    }
     return response(200, { checkout_url: checkoutUrl, invoice_id: invoiceId }, cors);
   } catch {
+    // Only fail an attempt still in creation; an IPN may have verified it concurrently.
     await admin.from("portpos_payment_attempts").update({
       status: "failed", failure_code: "invoice_creation_failed", updated_at: new Date().toISOString(),
-    }).eq("id", attempt.id);
+    }).eq("id", attempt.id).eq("status", "creating");
     return response(502, { error: "Could not create a PortPos invoice; no payment was confirmed" }, cors);
   }
 }
