@@ -118,7 +118,7 @@ begin
     raise exception 'Same finance administrator unexpectedly completed the refund';
   exception when others then
     if sqlerrm='Same finance administrator unexpectedly completed the refund' then raise; end if;
-    if sqlerrm not like '%maker-checker%' then raise; end if;
+    if sqlerrm not like '%Maker-checker%' then raise; end if;
   end;
   -- Admin B completes after separate external-refund evidence is supplied.
   perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
