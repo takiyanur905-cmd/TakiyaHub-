@@ -165,7 +165,7 @@ function fillCheckoutBilling(){
 }
 function readCheckoutBilling(){
  const billing={name:$('checkoutName').value.trim(),email:$('checkoutEmail').value.trim(),phone:$('checkoutPhone').value.trim(),address:{street:$('checkoutStreet').value.trim(),city:$('checkoutCity').value.trim(),state:$('checkoutState').value.trim(),zipcode:$('checkoutZipcode').value.trim(),country:'BD'}};
- if(billing.name.length<2||billing.name.length>50||billing.email.length<3||billing.email.length>50||! /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(billing.email)||billing.phone.length<9||billing.phone.length>15||billing.address.street.length<2||billing.address.street.length>200||billing.address.city.length<2||billing.address.city.length>200||billing.address.state.length<2||billing.address.state.length>50||billing.address.zipcode.length<3||billing.address.zipcode.length>8)throw new Error('PortPos-এর জন্য নাম, ইমেইল, ফোন ও সম্পূর্ণ বিলিং ঠিকানা দিন।');
+ if(billing.name.length<2||billing.name.length>50||billing.email.length<3||billing.email.length>50||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billing.email)||billing.phone.length<9||billing.phone.length>15||billing.address.street.length<2||billing.address.street.length>200||billing.address.city.length<2||billing.address.city.length>200||billing.address.state.length<2||billing.address.state.length>50||billing.address.zipcode.length<3||billing.address.zipcode.length>8)throw new Error('PortPos-এর জন্য নাম, ইমেইল, ফোন ও সম্পূর্ণ বিলিং ঠিকানা দিন।');
  return billing;
 }
 function renderCart(){
