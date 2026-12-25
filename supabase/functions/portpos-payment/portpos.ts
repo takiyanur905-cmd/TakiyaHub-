@@ -41,3 +41,13 @@ export function invoiceResponseRaceOutcome(
     ? "already_verified"
     : "reject";
 }
+
+
+/** Parse a bounded UTF-8 JSON object; reject arrays, primitives and invalid UTF-8. */
+export function parseBoundedObjectJson(bytes: Uint8Array): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Expected a JSON object");
+  }
+  return parsed as Record<string, unknown>;
+}
