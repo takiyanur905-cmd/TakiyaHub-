@@ -32,8 +32,8 @@ if (adminDashboardIds.some(id => !htmlIdSet.has(id) || !js.includes(id))) {
 }
 const userSellerChecks = [
   [js.includes('pendingSellerApplicationOwnerId') && js.includes('previousUserId!==(user?.id||null)'), 'pending seller application state must reset when the signed-in account changes'],
-  [js.includes("||!priceInput||!Number.isFinite(price)||price<0") && js.includes("if(deliveryType!=='service')"), 'seller product submission must reject blank prices and unsupported delivery types'],
-  [js.includes("||!priceInput||!Number.isFinite(price)||price<0") && js.includes("if(!error&&data)await loadAccountActivity()"), 'seller product edits must require a real updated row before reporting success'],
+  [js.includes("||!priceInput||!Number.isFinite(price)||price<0") && js.includes("if(deliveryType!=='digital_file'&&deliveryType!=='service')") && js.includes("status:deliveryType==='digital_file'?'draft':'pending_review'"), 'seller product submission must reject blank prices/unsupported types and keep digital listings in Draft until file validation'],
+  [js.includes(".select('id').maybeSingle()") && js.includes("if(error||!data){say('productMsg'") && js.includes("await validateExistingProductFile(id)"), 'seller product edits must confirm the updated row and revalidate digital files before review'],
   [js.includes(".eq('id',user.id).select('id').maybeSingle()") && js.includes('if(error||!data){say(\'profileMsg\''), 'profile edits must confirm that the owner row was actually updated'],
   [js.includes("request=request.eq('id',query)") && js.includes("request=request.ilike('display_name','%'+query+'%')"), 'Admin user search must support both exact User ID and display name'],
   [js.includes('reviewed_by,reviewed_at,completed_at') && js.includes('পর্যালোচনার সময়:') && js.includes('সম্পন্নের সময়:'), 'Admin lifecycle history must display decision and completion audit details'],
