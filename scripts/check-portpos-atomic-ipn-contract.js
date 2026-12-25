@@ -19,8 +19,7 @@ for (const arg of ['p_attempt_id:', 'p_invoice_id:', 'p_provider_reference:', 'p
 }
 assert.ok(!ipn.includes('record_verified_order_payment'),
   'IPN must not call the legacy non-atomic payment RPC');
-assert.ok(!ipn.includes('.from("portpos_payment_attempts")') ||
-  !ipn.includes('.from("portpos_payment_attempts").update'),
+assert.ok(!ipn.includes('.update('),
   'IPN must not update the payment attempt outside the atomic RPC');
 
 for (const condition of [
