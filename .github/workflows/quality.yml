@@ -52,8 +52,9 @@ jobs:
         run: node scripts/check.js
       - name: Check GitHub Pages public artifact
         run: |
-          mkdir -p _site
-          cp index.html app.js navigation.js phase3.js config.js _site/
+          mkdir -p _site/guides
+          cp index.html app.js navigation.js phase3.js config.js about.html privacy.html terms.html contact.html editorial-policy.html _site/
+          cp guides/*.html _site/guides/
           node scripts/check-pages-artifact.js
           rm -rf _site
       - name: Check digital Storage access contract
