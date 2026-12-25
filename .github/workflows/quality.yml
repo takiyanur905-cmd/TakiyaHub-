@@ -76,6 +76,8 @@ jobs:
         run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check refund-aware digital entitlement contract
         run: node scripts/check-refund-aware-digital-entitlement.js
+      - name: Check Classified Ads Marketplace security contract
+        run: node scripts/check-classified-ads-marketplace.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
@@ -122,7 +124,6 @@ jobs:
           node scripts/check-payout-maker-checker-active.js
       - name: Check SQL dollar-quote delimiters
         run: node scripts/check-sql-delimiters.js
-          node scripts/check-classified-ads-marketplace.js
 
   payout-maker-checker-postgres-test:
     runs-on: ubuntu-latest
