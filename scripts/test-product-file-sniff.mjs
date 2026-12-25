@@ -87,3 +87,45 @@ test('bounded request reader rejects invalid UTF-8 and invalid limits', async ()
   await assert.rejects(readBodyBounded(invalid, 8), /encoded data|UTF-8/i);
   await assert.rejects(readBodyBounded(new ReadableStream(), -1), /byte limit/);
 });
+
+
+test('text validator rejects hidden markup and dangerous control characters', () => {
+  const cases = [
+    ['\\uFEFF<html><body>active</body></html>', 'text/plain'],
+    ['ordinary prefix <script>alert(1)</script>', 'text/plain'],
+    ['<!-- comment --><svg onload=alert(1)>', 'text/plain'],
+    ['safe text\\u0001hidden control', 'text/plain'],
+    ['safe text\\u007fDEL', 'text/plain'],
+    ['safe text\\u0085NEL', 'text/csv'],
+  ];
+  for (const [value, mime] of cases) {
+    assert.equal(sniff(new TextEncoder().encode(value), mime), null, JSON.stringify(value));
+  }
+  assert.equal(sniff(new TextEncoder().encode('tab\\there\\nnext line\\r\\n'), 'text/plain'), 'text/plain');
+});
+
+test('CSV validator rejects malformed quoting and inconsistent rows', () => {
+  const invalid = [
+    'name,price\\n"book,100\\n',
+    'name,price\\nbook,100"\\n',
+    'name,price\\nbook\\n',
+    'name,price\\n"book"x,100\\n',
+    'name,price\\nbook,100\\rbroken',
+    'name,price\\nbook,100\\nextra,columns,here\\n',
+  ];
+  for (const value of invalid) {
+    assert.equal(sniff(new TextEncoder().encode(value), 'text/csv'), null, value);
+  }
+});
+
+test('CSV validator accepts quoted commas, escaped quotes, BOM and final newline', () => {
+  const valid = [
+    'name,price\\nBook,100\\n',
+    '\\uFEFFname,description\\r\\nBook,"A, practical guide"\\r\\n',
+    'name,description\\nBook,"He said ""hello"""\\n',
+    'single-column\\nsecond row\\n',
+  ];
+  for (const value of valid) {
+    assert.equal(sniff(new TextEncoder().encode(value), 'text/csv'), 'text/csv', value);
+  }
+});
