@@ -15,7 +15,7 @@ create table if not exists public.portpos_payment_attempts (
   amount_minor bigint not null check (amount_minor > 0),
   currency char(3) not null default 'BDT' check (currency = 'BDT'),
   status text not null default 'creating'
-    check (status in ('creating','pending','verified','failed','expired')),
+    check (status in ('creating','pending','verified','failed','expired','needs_review')),
   checkout_url text,
   provider_status text,
   failure_code text,
@@ -29,7 +29,7 @@ create table if not exists public.portpos_payment_attempts (
 
 create unique index if not exists portpos_attempt_one_active_per_order_idx
   on public.portpos_payment_attempts(order_id)
-  where status in ('creating','pending');
+  where status in ('creating','pending','needs_review');
 
 create index if not exists portpos_attempt_order_created_idx
   on public.portpos_payment_attempts(order_id, created_at desc);
