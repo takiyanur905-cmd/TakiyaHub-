@@ -92,7 +92,7 @@ alter table public.product_files
     'audio/mpeg',
     'audio/mp4',
     'video/mp4'
-  ]::text[])
+  ]::text[]))
   not valid;
 
 alter table public.product_files
