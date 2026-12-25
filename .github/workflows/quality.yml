@@ -1,7 +1,7 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, 'batch1/**']
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
   workflow_dispatch:
