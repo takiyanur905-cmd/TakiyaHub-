@@ -15,6 +15,10 @@ const CLASSIFIED_PAYMENT_GATEWAY_ENABLED = false;
 const SERVICE_ORDER_REQUEST_ENABLED = false;
 const SERVICE_PAYMENT_ENABLED = false;
 const SERVICE_COMMISSION_COLLECTION_ENABLED = false;
+const ADSENSE_ENABLED = false;
+const ADSENSE_PUBLISHER_ID = null;
+const ADSENSE_CONSENT_READY = false;
+const ADSENSE_SITE_APPROVED = false;
 async function context(){
  const {data:{user}}=await db.auth.getUser();currentUser=user||null;currentProfile=null;
  if(user){const {data}=await db.from('profiles').select('id,role,is_active,display_name').eq('id',user.id).maybeSingle();currentProfile=data||null;}
@@ -228,7 +232,27 @@ async function requestServiceOrder(button){
  const {data:preview,error:previewError}=await db.rpc('get_service_commission_preview',{p_order_id:data});
  say('phase3Status',previewError?'অর্ডার তৈরি হয়েছে; commission preview পাওয়া যায়নি: '+previewError.message:'অর্ডার তৈরি হয়েছে; কমিশন কেবল preview, payment/collection সক্রিয় নয়। '+JSON.stringify(preview));
 }
-async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
+async function loadAdSenseReadinessAdmin(){
+ const panel=$('adPublisherReadinessAdmin');if(!panel)return;
+ panel.classList.toggle('hidden',!isAdmin());if(!isAdmin())return;
+ const {data,error}=await db.from('ad_publisher_readiness').select('publisher_id,site_review_status,consent_status,ads_enabled').eq('singleton',true).maybeSingle();
+ if(error||!data){$('adsenseServingStatus').textContent='Readiness registry এখনো পাওয়া যাচ্ছে না; বিজ্ঞাপন বন্ধ থাকবে।';return;}
+ $('adsensePublisherId').value=data.publisher_id||'';
+ $('adsenseSiteStatus').value=data.site_review_status;
+ $('adsenseConsentStatus').value=data.consent_status;
+ $('adsenseServingStatus').textContent=data.ads_enabled?'Unexpected ads-enabled state; release blocked.':'Ads disabled structurally. Publisher ID/site status/CMP status শুধু readiness record; ads.txt ও ad code তৈরি হয় না।';
+}
+async function saveAdSenseReadiness(){
+ if(!isAdmin())return;
+ const publisherId=$('adsensePublisherId')?.value.trim()||null;
+ const siteStatus=$('adsenseSiteStatus')?.value;
+ const consentStatus=$('adsenseConsentStatus')?.value;
+ if(publisherId&&!/^pub-[0-9]{16}$/.test(publisherId)){say('adsenseReadinessMsg','Publisher ID অবশ্যই pub- এবং ১৬টি সংখ্যা দিয়ে গঠিত হতে হবে।');return;}
+ const {error}=await db.rpc('manage_adsense_readiness',{p_publisher_id:publisherId,p_site_review_status:siteStatus,p_consent_status:consentStatus});
+ say('adsenseReadinessMsg',error?'AdSense readiness সংরক্ষণ হয়নি: '+error.message:'Readiness সংরক্ষিত; বিজ্ঞাপন, ads.txt ও tracking এখনও বন্ধ।');
+ if(!error)await loadAdSenseReadinessAdmin();
+}
+async function loadAll(){await context();await Promise.all([loadServices(),loadClassifieds(),loadClassifiedPromotionPlans(),loadClassifiedPromotionAdmin(),loadServiceCommissionPolicyAdmin(),loadAdSenseReadinessAdmin(),loadBusinesses(),loadJobs(),loadLeadInbox(),loadModeration(),loadReportQueue(),loadServiceReviewQueue(),loadOwnerDashboards(),loadEmployerApplications()]);}
 async function submitClassified(){
  if(!active()){say('classifiedMsg','বিজ্ঞাপন জমা দিতে লগইন করুন।');return;}
  const title=$('classifiedTitle').value.trim(),description=$('classifiedDescription').value.trim(),category=$('classifiedCategory').value.trim(),district=$('classifiedDistrict').value.trim(),price=$('classifiedPrice').value;
@@ -286,6 +310,7 @@ document.addEventListener('click',event=>{
  const apply=event.target.closest('[data-apply-job]');if(apply){applyJob(apply.dataset.applyJob);return;}
  const lead=event.target.closest('[data-lead-status]');if(lead){updateLeadStatus(lead);return;}
  const application=event.target.closest('[data-job-app-status]');if(application){updateJobApplication(application);return;}
+ const saveAdsense=event.target.closest('[data-save-adsense-readiness]');if(saveAdsense){saveAdSenseReadiness();return;}
  const saveServiceCommission=event.target.closest('[data-save-service-commission]');if(saveServiceCommission){saveServiceCommissionPolicy();return;}
  const serviceOrder=event.target.closest('[data-order-service]');if(serviceOrder){requestServiceOrder(serviceOrder);return;}
  const savePlan=event.target.closest('[data-save-classified-plan]');if(savePlan){saveClassifiedPromotionPlan(savePlan);return;}
