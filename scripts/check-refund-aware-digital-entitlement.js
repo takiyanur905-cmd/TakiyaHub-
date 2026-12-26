@@ -34,7 +34,7 @@ const runtimeRequired = [
   'Non-refunded sibling digital item lost Storage access',
   'Refund-aware predicate still grants refunded item',
 ];
-if (/update public\\.refund_requests[\\s\\S]{0,250}set status='completed'/i.test(runtime)) {
+if (/update public\.refund_requests[\s\S]{0,250}set status='completed'/i.test(runtime)) {
   console.error('Runtime coverage must use the maker-checker completion RPC, not direct refund status mutation.');
   process.exit(1);
 }
