@@ -711,7 +711,10 @@ end $refund_completion$;
 
 
 -- Assert the refund-to-order-item relation and exact predicate independently
--- before exercising Storage RLS; distinguish predicate bugs from policy bypass.
+-- as the actual buyer, before exercising Storage RLS; distinguish predicate bugs
+-- from policy bypass.
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
 do $refund_entitlement_diagnostic$
 declare v_item uuid; v_status text;
 begin
