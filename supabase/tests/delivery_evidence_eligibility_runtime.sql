@@ -626,7 +626,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 insert into delivery_test_payments(kind,payment_id)
 select 'two_digital',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='two_digital'),
- 'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,0,'BDT'
+ 'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,10000,'BDT'
 );
 -- Record trusted access for the item that will enter exception review.
 select public.record_digital_access_grant(
