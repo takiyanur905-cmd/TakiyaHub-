@@ -23,16 +23,16 @@ insert into public.ledger_entries(transaction_id,account_id,debit_minor,credit_m
 select '51000000-0000-0000-0000-000000000001'::uuid,a.id,25000,0 from public.ledger_accounts a where a.code='1000'
 union all
 select '51000000-0000-0000-0000-000000000001'::uuid,a.id,0,25000 from public.ledger_accounts a where a.seller_id='10000000-0000-0000-0000-000000000001';
-do $ begin
+do $$ begin
  if not public.ledger_transaction_is_balanced('51000000-0000-0000-0000-000000000001'::uuid) then raise exception 'seed journal not balanced'; end if;
-end $;
+end $$;
 
 -- Seller payable summary must use the same active BDT-liability scope as
 -- request_seller_payout. Wrong account classifications/currencies must not
 -- appear as withdrawable earnings.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare
   v_currency char(3);
   v_amount bigint;
@@ -43,7 +43,7 @@ begin
   if v_currency<>'BDT' or v_amount<>25000 then
     raise exception 'valid BDT liability missing from seller payable summary: %/%',v_currency,v_amount;
   end if;
-end $;
+end $$;
 reset role;
 
 -- An asset account is not a seller payable, even if it has a credit balance.
@@ -51,7 +51,7 @@ update public.ledger_accounts set account_type='asset'
  where seller_id='10000000-0000-0000-0000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare v_currency char(3); v_amount bigint; v_message text;
 begin
   select currency,accrued_payable_minor into v_currency,v_amount
@@ -66,7 +66,7 @@ begin
     get stacked diagnostics v_message=message_text;
     if v_message<>'No accrued seller payable is available' then raise; end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- A BDT-independent currency is also excluded from the seller's payable view.
@@ -74,7 +74,7 @@ update public.ledger_accounts set account_type='liability',currency='USD'
  where seller_id='10000000-0000-0000-0000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare v_currency char(3); v_amount bigint; v_message text;
 begin
   select currency,accrued_payable_minor into v_currency,v_amount
@@ -89,7 +89,7 @@ begin
     get stacked diagnostics v_message=message_text;
     if v_message<>'No accrued seller payable is available' then raise; end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- Restore the valid fixture before exercising the normal payout lifecycle.
@@ -97,7 +97,7 @@ update public.ledger_accounts set account_type='liability',currency='BDT'
  where seller_id='10000000-0000-0000-0000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 declare v_currency char(3); v_amount bigint;
 begin
   select currency,accrued_payable_minor into v_currency,v_amount
@@ -105,7 +105,7 @@ begin
   if v_currency<>'BDT' or v_amount<>25000 then
     raise exception 'seller payable summary did not recover after valid account restoration: %/%',v_currency,v_amount;
   end if;
-end $;
+end $$;
 reset role;
 
 insert into public.seller_payout_requests(id,seller_id,amount_minor)
