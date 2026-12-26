@@ -164,7 +164,55 @@ begin
  end if;
 end $assert$;
 
--- A pending refund reserves the order: a later signed-URL grant must fail closed.
+-- Exercise the real refund-aware entitlement functions against paid fixtures.
+-- A non-digital historical snapshot must remain ineligible even if the current
+-- catalog row is later changed to digital_file and a matching private file exists.
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values('72000000-0000-0000-0000-000000000022','takiya-product-files',
+       '72000000-0000-0000-0000-000000000022/service-as-digital.pdf','service-as-digital.pdf',
+       'application/pdf',512,'11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+update public.products set delivery_type='digital_file'
+ where id='72000000-0000-0000-0000-000000000022';
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $snapshot_entitlement$
+begin
+ if not public.can_read_digital_product_file(
+   '72000000-0000-0000-0000-000000000021',
+   '72000000-0000-0000-0000-000000000021/evidence.pdf'
+ ) then
+   raise exception 'Verified paid digital snapshot did not authorize its private file';
+ end if;
+ if not exists (
+   select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000021')
+ ) then
+   raise exception 'Entitlement RPC did not return the verified paid digital file';
+ end if;
+
+ if public.can_read_digital_product_file(
+   '72000000-0000-0000-0000-000000000022',
+   '72000000-0000-0000-0000-000000000022/service-as-digital.pdf'
+ ) then
+   raise exception 'Service order snapshot incorrectly authorized a digital file after catalog type changed';
+ end if;
+ begin
+   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000022');
+   raise exception 'Entitlement RPC accepted a non-digital historical order snapshot';
+ exception when others then
+   if sqlerrm='Entitlement RPC accepted a non-digital historical order snapshot' then raise; end if;
+   if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
+end $snapshot_entitlement$;
+reset role;
+
+-- Restore the service catalog configuration after the negative snapshot test.
+update public.products set delivery_type='service'
+ where id='72000000-0000-0000-0000-000000000022';
+
+-- A pending refund reserves the order: a later signed-URL grant must fail closed. a later signed-URL grant must fail closed.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
