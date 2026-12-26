@@ -53,6 +53,22 @@ begin
     raise exception 'Refund completion logic must include maker-checker, item Seller NET calculation and balanced-ledger verification without an unconditional stub';
   end if;
 
+  -- Digital download authorization must match the immutable order-item
+  -- delivery snapshot, not only the mutable current product configuration.
+  select pg_get_functiondef('public.can_read_digital_product_file(text,text)'::regprocedure)
+    into v_definition;
+  if position('oi.delivery_type_snapshot' in v_definition)=0
+     or position("'digital_file'" in v_definition)=0 then
+    raise exception 'Storage read predicate does not enforce the immutable digital delivery snapshot';
+  end if;
+
+  select pg_get_functiondef('public.get_entitled_product_file(uuid)'::regprocedure)
+    into v_definition;
+  if position('oi.delivery_type_snapshot' in v_definition)=0
+     or position("'digital_file'" in v_definition)=0 then
+    raise exception 'Entitled-file RPC does not enforce the immutable digital delivery snapshot';
+  end if;
+
   select pg_get_functiondef('public.admin_review_order_refund(uuid,text,text)'::regprocedure)
     into v_definition;
   if position('v_payment.order_id<>v_order.id' in v_definition)=0 then
