@@ -164,3 +164,25 @@ Before any Live migration:
 5. Prepare a versioned migration plan with exact checksums, rollback/compensation steps, and a separate owner approval.
 
 No Live DDL, migration-history repair, Auth-user creation, email, Storage object mutation, Edge Function deployment, secret change, frontend deployment, payment, refund, payout, or money movement was performed during this inspection. Keep upload, checkout, digital delivery, refund completion and payout execution disabled until their independent Release Gates and approvals are complete.
+
+
+## Exact Live recheck — 2026-12-27 (read-only)
+
+A fresh read-only inspection was performed against the canonical project after the PR #141 integration CI completed. No database or project settings were changed.
+
+- **Migration history:** 38 entries are present. The latest entries remain `20261225141201_product_file_content_validation` and `20261225141206_portpos_payment_attempts`. The atomic PortPos IPN finalization migration is still not recorded in Live.
+- **Edge Functions:** only `process-account-deletion` is deployed and ACTIVE. Neither `validate-product-file` nor `portpos-payment` is deployed.
+- **Private product bucket:** `takiya-product-files` remains private, has a 50 MiB limit, and allows 14 MIME types. The reviewed validator and forward migration target 9 types. Do not narrow the live bucket until the separate migration preflight and backup gate are approved.
+- **Product files:** `public.product_files` has 0 rows and `storage.objects` has 0 objects in `takiya-product-files` at the time of this recheck.
+- **Storage access policies:** the live product bucket has authenticated INSERT, UPDATE and DELETE policies (`takiyah_private_insert/update/delete`) but no SELECT policy for buyer entitlement. The only SELECT policy on `storage.objects` is for seller application documents, not product downloads.
+- **PortPos atomic RPC:** no public function with a PortPos name exists; `record_verified_portpos_payment` remains absent.
+- **Frontend configuration:** the repository's public `config.js` still sets `digitalFileUploadEnabled: false` and `portposCheckoutEnabled: false`. These are deliberate fail-closed settings, not a defect to bypass.
+- **Security Advisor:** the latest warning-level read still reports leaked-password protection disabled and 17 authenticated-callable SECURITY DEFINER functions. These warnings must be interpreted with the existing function-by-function review; do not blanket-revoke application RPCs.
+
+### Updated release gate decision
+
+The disposable PostgreSQL and CI evidence is now green on PR #141 head `8ef4a56b423eba1755766663965ff44cada5a0f6` (Quality Checks #3330, PortPos Backend Checks #64, Combined Refund/Delivery Gate #1144). This does **not** close hosted Auth/Storage, payment-provider, backup/restore, or external browser gates.
+
+The next safe operational dependency is a verified off-site backup and isolated restore rehearsal, followed by a versioned Live migration plan with checksums and compensating steps. The Supabase connector used here exposes read-only project inspection and SQL for this task; it does not provide a backup artifact/restore workflow. No database password, service-role key, or payment secret should be pasted into chat. No paid plan or add-on is authorized.
+
+No Live DDL, migration-history repair, Storage policy, bucket setting, Edge Function, secret, Auth setting, or frontend flag was changed during this recheck. Keep upload, checkout, buyer download, refund completion and payout execution disabled.
