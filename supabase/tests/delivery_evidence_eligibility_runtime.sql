@@ -626,7 +626,12 @@ select set_config('request.jwt.claim.role','service_role',false);
 insert into delivery_test_payments(kind,payment_id)
 select 'two_digital',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='two_digital'),
- 'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,10000,'BDT'
+ 'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,0,'BDT'
+);
+-- Record trusted access for the item that will enter exception review.
+select public.record_digital_access_grant(
+ (select item_id from delivery_test_items where kind='two_digital_first'),
+ 'backend-request-two-digital-first-0001','file-version-two-digital-first-0001'
 );
 reset role;
 
@@ -664,18 +669,45 @@ select public.request_order_refund_items(
 );
 reset role;
 
--- Simulate an externally settled refund in disposable CI only; no provider call.
-update public.refund_requests
- set status='completed',
-     approved_by='22000000-0000-0000-0000-000000000001',
-     reviewed_at=now(),
-     completed_by='22000000-0000-0000-0000-000000000002',
-     completed_at=now(),
-     completion_reason='CI simulated settlement',
-     provider_reference='CI-STORAGE-REFUND-0001',
-     proof_reference='CI-proof-storage-refund-0001'
- where order_id=(select order_id from delivery_test_orders where kind='two_digital')
-   and customer_reason='refund first digital product only';
+-- Complete the refund through the real maker-checker RPCs in disposable CI.
+-- The accessed item requires exception review; a second admin confirms completion.
+do $refund_completion$
+declare
+ v_refund uuid;
+ v_refund_tx uuid;
+begin
+ select rr.id into v_refund
+ from public.refund_requests rr
+ join public.refund_request_items rri on rri.refund_request_id=rr.id
+ where rri.order_item_id=(select item_id from delivery_test_items where kind='two_digital_first')
+   and rr.customer_reason='refund first digital product only';
+ if v_refund is null then
+   raise exception 'Digital item refund request was not created';
+ end if;
+ if (select review_class from public.refund_requests where id=v_refund)<>'exception_review' then
+   raise exception 'Accessed digital item did not require exception review';
+ end if;
+ perform set_config('request.jwt.claim.role','authenticated',true);
+ perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+ perform public.admin_review_order_refund(v_refund,'approved','Approve accessed digital item exception refund');
+ perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+ perform public.admin_complete_order_refund(
+   v_refund,'CI-DIGITAL-REFUND-PROVIDER-0001','CI-proof-digital-refund-0001',
+   'Provider settlement independently confirmed in disposable CI'
+ );
+ if (select status from public.refund_requests where id=v_refund)<>'completed'
+    or (select status from public.payment_records
+         where id=(select payment_id from delivery_test_payments where kind='two_digital'))<>'partially_refunded'
+    or (select sum(amount_minor) from public.refund_seller_adjustments
+         where refund_request_id=v_refund)<>5000 then
+   raise exception 'Digital item refund completion or Seller NET adjustment is incorrect';
+ end if;
+ select id into v_refund_tx from public.ledger_transactions
+  where reference_type='order_refund' and reference_id=v_refund;
+ if v_refund_tx is null or not public.ledger_transaction_is_balanced(v_refund_tx) then
+   raise exception 'Digital item refund journal is missing or unbalanced';
+ end if;
+end $refund_completion$;
 
 
 -- Assert the refund-to-order-item relation and exact predicate independently
