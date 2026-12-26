@@ -48,6 +48,9 @@ BEGIN
       AND pr.amount_minor=o.total_minor
       AND pr.currency=o.currency
       AND p.id=v_product_id
+      -- The immutable order-item snapshot is the entitlement contract; current
+      -- catalog configuration alone must never rewrite historical delivery type.
+      AND oi.delivery_type_snapshot='digital_file'
       AND EXISTS (
         SELECT 1 FROM public.product_files f
         WHERE f.product_id=p.id
@@ -111,6 +114,9 @@ BEGIN
         AND pr.amount_minor=o.total_minor
         AND pr.currency=o.currency
         AND oi.product_id=p_product_id
+        -- Require the purchased line's immutable delivery snapshot as well as
+        -- the current product type before resolving a downloadable file.
+        AND oi.delivery_type_snapshot='digital_file'
         AND NOT EXISTS (
           SELECT 1
           FROM public.refund_request_items rri
