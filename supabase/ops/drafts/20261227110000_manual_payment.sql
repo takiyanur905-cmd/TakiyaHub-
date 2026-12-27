@@ -272,11 +272,14 @@ begin
   end if;
 
   update public.manual_payment_submissions
-     set status=p_decision, reviewed_by=p_reviewer_id, reviewed_at=v_now,
+     set status=case when p_decision='reject' then 'rejected' else 'needs_review' end,
+         reviewed_by=p_reviewer_id, reviewed_at=v_now,
          review_reason=trim(p_review_reason), updated_at=v_now
    where id=v_submission.id;
   insert into public.manual_payment_audit_events(submission_id,actor_id,event_type,reason)
-  values(v_submission.id,p_reviewer_id,p_decision,trim(p_review_reason));
+  values(v_submission.id,p_reviewer_id,
+         case when p_decision='reject' then 'rejected' else 'needs_review' end,
+         trim(p_review_reason));
   return null;
 end
 $mp$;
