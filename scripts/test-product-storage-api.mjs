@@ -91,6 +91,18 @@ try {
     method: "POST", token: sellerA.token, body: { prefix: productA, limit: 20, offset: 0 },
   });
   console.log(`DIAGNOSTIC owner object listing after insert: ${ownObjectListing.response.status} ${ownObjectListing.text}`);
+  const ownProductRead = await request(`/rest/v1/products?id=eq.${productA}&select=id,seller_id,status`, { token: sellerA.token });
+  console.log(`DIAGNOSTIC seller product visibility: ${ownProductRead.response.status} ${ownProductRead.text}`);
+  const ownObjectRead = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, { token: sellerA.token });
+  console.log(`DIAGNOSTIC seller direct object read: ${ownObjectRead.response.status} ${ownObjectRead.text.slice(0,300)}`);
+  const ownObjectListingSlash = await request(`/storage/v1/object/list/${bucket}`, {
+    method: "POST", token: sellerA.token, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
+  });
+  console.log(`DIAGNOSTIC owner object listing with slash: ${ownObjectListingSlash.response.status} ${ownObjectListingSlash.text}`);
+  const adminObjectListing = await request(`/storage/v1/object/list/${bucket}`, {
+    method: "POST", key: service, token: service, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
+  });
+  console.log(`DIAGNOSTIC service object listing: ${adminObjectListing.response.status} ${adminObjectListing.text}`);
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
   assert.ok([400, 403].includes(cross.response.status), `Cross-seller upload unexpectedly allowed: ${cross.response.status} ${cross.text}`);
