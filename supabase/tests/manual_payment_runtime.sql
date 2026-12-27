@@ -179,3 +179,13 @@ do $test$ declare v_failed boolean:=false; begin
 end $test$;
 
 select 'manual payment runtime gate passed' as result;
+
+-- Leave a dedicated submission pending for the two-session concurrency gate.
+do $test$
+begin
+ perform public.submit_manual_payment_claim(
+  '92000000-0000-0000-0000-000000000004','91000000-0000-0000-0000-000000000002',
+  'bkash','TX-CONCURRENT',null,12000,now());
+end
+$test$;
+
