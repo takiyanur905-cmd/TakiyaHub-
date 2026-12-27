@@ -67,7 +67,7 @@ export async function encryptAccountNumber(number:string,keyringJson:string|unde
 }
 
 export async function decryptAccountNumber(ciphertext:string,keyringJson:string|undefined):Promise<string> {
-  if(typeof ciphertext!=="string") throw new Error("Encrypted account data is invalid");
+  if(typeof ciphertext!=="string" || ciphertext.length>4096) throw new Error("Encrypted account data is invalid");
   const parts=ciphertext.split(":");
   if(parts.length!==3 || parts[0]!=="v2" || !KEY_ID_PATTERN.test(parts[1])) throw new Error("Unsupported encrypted account format");
   const keyring=await parseKeyring(keyringJson);
