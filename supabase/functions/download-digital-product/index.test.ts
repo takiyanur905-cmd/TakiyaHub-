@@ -6,7 +6,7 @@ function assertEquals(actual: unknown, expected: unknown) {
 const origin = "https://marketplace.example";
 const productId = "11111111-1111-4111-8111-111111111111";
 const env = (key: string) => ({
-  ALLOWED_ORIGIN: origin, SUPABASE_URL: "https://project.example",
+  FRONTEND_URL: origin, SUPABASE_URL: "https://project.example",
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
