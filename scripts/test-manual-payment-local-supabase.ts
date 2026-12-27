@@ -26,7 +26,8 @@ async function createUser(label: string) {
   });
   const session = await jsonResponse(signed);
   assert(signed.ok && session.access_token, `Auth password sign-in failed: ${JSON.stringify(session)}`);
-  // The real Auth signup trigger creates the profile row; do not seed it manually.\n  return { id: user.id as string, token: session.access_token as string };
+  // The real Auth signup trigger creates the profile row; do not seed it manually.
+  return { id: user.id as string, token: session.access_token as string };
 }
 function userHeaders(token: string, extra: Record<string,string> = {}) {
   return { apikey: anon, Authorization: `Bearer ${token}`, ...extra };
