@@ -76,7 +76,20 @@ async function main() {
       if (await page.locator('#authPassword').getAttribute('type') !== 'password') failures.push(viewport.name + ' password hide control did not mask the password');
       await page.locator('#loginBtn').click();
       await page.locator('#logoutBtn').waitFor({state:'visible'});
-      await page.locator('#primaryNav').waitFor({state:'visible'});
+      await page.waitForTimeout(250);
+      const authNavState = await page.evaluate(() => ({
+        bodyClass: document.body.className,
+        authFlag: window.__takiyaHubAuthenticated,
+        navCallbackType: typeof window.__takiyaHubAuthState,
+        navClass: document.querySelector('#primaryNav')?.className,
+        loginCalls: window.__takiyaAuthCalls,
+        authMessage: document.querySelector('#authMsg')?.textContent
+      }));
+      if (!authNavState.bodyClass.includes('is-authenticated') || !await page.locator('#primaryNav').isVisible()) {
+        failures.push(viewport.name + ' navigation did not unlock after login: ' + JSON.stringify(authNavState));
+        await page.close();
+        continue;
+      }
       if (!(await page.locator('body').evaluate(el=>el.classList.contains('is-authenticated')))) failures.push(viewport.name + ' authenticated body state was not applied');
       const loginCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!loginCalls.some(call => call[0] === 'signInWithPassword' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' login button did not call Auth signInWithPassword');
