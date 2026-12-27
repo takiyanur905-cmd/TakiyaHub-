@@ -74,7 +74,12 @@ const ownUpload = await upload(a.token, `${a.id}/proof.txt`);
 assert(ownUpload.ok, `Owner Storage upload failed: ${await ownUpload.text()}`);
 const foreignUpload = await upload(a.token, `${b.id}/forbidden.txt`);
 assert(!foreignUpload.ok, "Storage allowed upload into another user's folder");
-const foreignDownload = await fetch(`${api}/storage/v1/object/manual-payment-integration/${a.id}/proof.txt`, {
+const ownDownload = await fetch(`${api}/storage/v1/object/authenticated/manual-payment-integration/${a.id}/proof.txt`, {
+  headers: userHeaders(a.token),
+});
+assert(ownDownload.ok && (await ownDownload.text()) === "synthetic-local-test",
+  "Storage owner could not download their private object");
+const foreignDownload = await fetch(`${api}/storage/v1/object/authenticated/manual-payment-integration/${a.id}/proof.txt`, {
   headers: userHeaders(b.token),
 });
 assert(!foreignDownload.ok, "Storage allowed another user to download a private object");
