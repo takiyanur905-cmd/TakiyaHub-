@@ -48,7 +48,7 @@ if (!upload.includes("db.functions.invoke('validate-product-file',{body:{product
   failures.push('seller upload must pass trusted byte validation before review submission');
 }
 if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
-    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.functions.invoke('download-digital-product'")) ||
+    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.functions.invoke('download-digital-product'") ||
     !download.includes("db.functions.invoke('download-digital-product',{body:{product_id:productId}})") ||
     download.includes("db.rpc('get_entitled_product_file'") ||
     download.includes('db.storage.from(')) {
