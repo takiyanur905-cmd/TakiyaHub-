@@ -123,7 +123,7 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
       return json(req, 404, { error: "No paid order item is available" }, origin);
     }
 
-    const eligibleItems = [];
+    const eligibleItems: { id: string; order_id: string }[] = [];
     for (const item of items) {
       const { data: order, error: orderError } = await admin.from("orders")
         .select("id,customer_id,status").eq("id", item.order_id).maybeSingle();
