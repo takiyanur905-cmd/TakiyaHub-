@@ -42,7 +42,8 @@ const expected = new Set([
   '20261225160001_portpos_payment_attempts.sql',
   '20261225170000_atomic_portpos_ipn_finalization.sql',
   '20261225170718_tighten_product_file_mime_allowlist.sql',
-  '20261227100000_align_seller_payable_summary_account_scope.sql'
+  '20261227100000_align_seller_payable_summary_account_scope.sql',
+  '20261227120000_restore_private_product_file_read_policy.sql'
 ]);
 
 const expectedList = [...expected];
