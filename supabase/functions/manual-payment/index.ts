@@ -158,7 +158,7 @@ Deno.serve(async (req: Request) => {
       p_confirmed_fingerprint:body.configuration_fingerprint
     });
     if(error) return reply(409,{error:"Approval failed; requester and approver must be different active Admins"});
-    return reply(200,{success:true,approved:true});
+    return reply(200,{success:true,approved:true,enabled:false,activation_blocked:true});
   }
 
   if (action==="configure") {
