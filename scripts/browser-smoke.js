@@ -23,9 +23,14 @@ window.__takiyaAuthCalls = [];
 window.__takiyaDbCalls = [];
 window.__takiyaSession = window.__takiyaSession || null;
 window.__takiyaSellerMode = window.__takiyaSellerMode === true;
+window.__takiyaAdminMode = window.__takiyaAdminMode === true;
+window.__takiyaProducts = window.__takiyaProducts || [];
+window.__takiyaManualMethods = window.__takiyaManualMethods || [];
+window.__takiyaManualQueue = window.__takiyaManualQueue || [];
+window.__takiyaOrder = window.__takiyaOrder || {id:'smoke-order',order_number:'TH-SMOKE-1',customer_id:'smoke-customer',total_minor:9900,currency:'BDT',status:'pending_payment'};
 window.supabase = { createClient: () => {
   const query = (table) => {
-    const q = { updateValue:null, insertValue:null, select(){return q}, eq(column,value){q.filters=q.filters||[];q.filters.push([column,value]);return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){q.insertValue=value;window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const productId=q.filters?.find(([column])=>column==='product_id')?.[1];const insertedId='smoke-product-'+window.__takiyaDbCalls.filter(call=>call[0]==='insert'&&call[1]==='products').length;const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='product_files'&&window.__takiyaPreviousFileEnabled&&productId?{product_id:productId,object_path:productId+'/old-file.txt',original_name:'old-file.txt',mime_type:'text/plain',byte_size:8,uploaded_by:'smoke-seller',bucket_id:'takiya-product-files'}:table==='products'&&q.insertValue?{id:insertedId,status:q.insertValue.status}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, then(resolve,reject){const last=window.__takiyaDbCalls[window.__takiyaDbCalls.length-1];const result=window.__takiyaMetadataFail&&last?.[0]==='upsert'&&last?.[1]==='product_files'?{data:null,error:{message:'metadata write rejected'}}:{data:[],error:null};return Promise.resolve(result).then(resolve,reject)} };
+    const q = { updateValue:null, insertValue:null, select(){return q}, eq(column,value){q.filters=q.filters||[];q.filters.push([column,value]);return q}, neq(){return q}, in(){return q}, order(){return q}, range(){return q}, limit(){return q}, insert(value){q.insertValue=value;window.__takiyaDbCalls.push(['insert',table,value]);return q}, upsert(value){window.__takiyaDbCalls.push(['upsert',table,value]);return q}, update(value){q.updateValue=value;window.__takiyaDbCalls.push(['update',table,value]);return q}, delete(){window.__takiyaDbCalls.push(['delete',table]);return q}, maybeSingle(){const productId=q.filters?.find(([column])=>column==='product_id')?.[1];const insertedId='smoke-product-'+window.__takiyaDbCalls.filter(call=>call[0]==='insert'&&call[1]==='products').length;const data=table==='profiles'?{display_name:window.__takiyaSellerMode?'Smoke Seller':'Smoke Customer',phone:null,role:window.__takiyaAdminMode?'admin':window.__takiyaSellerMode?'seller':'customer',is_active:true}:table==='product_files'&&window.__takiyaPreviousFileEnabled&&productId?{product_id:productId,object_path:productId+'/old-file.txt',original_name:'old-file.txt',mime_type:'text/plain',byte_size:8,uploaded_by:'smoke-seller',bucket_id:'takiya-product-files'}:table==='products'&&q.insertValue?{id:insertedId,status:q.insertValue.status}:table==='products'&&q.updateValue?.status==='pending_review'?{id:'smoke-product',status:'pending_review'}:null;return Promise.resolve({data,error:null})}, single(){return Promise.resolve({data:table==='orders'?window.__takiyaOrder:null,error:null})}, then(resolve,reject){const last=window.__takiyaDbCalls[window.__takiyaDbCalls.length-1];const result=window.__takiyaMetadataFail&&last?.[0]==='upsert'&&last?.[1]==='product_files'?{data:null,error:{message:'metadata write rejected'}} :{data:table==='products'?(window.__takiyaProducts||[]):[],error:null};return Promise.resolve(result).then(resolve,reject)} };
     return q;
   };
   return {
@@ -40,8 +45,8 @@ window.supabase = { createClient: () => {
       async signOut(){window.__takiyaAuthCalls.push(['signOut']);window.__takiyaSession=null;return {error:null}}
     },
     from(table){return query(table)},
-    rpc:async(name,args)=>{window.__takiyaDbCalls.push(['rpc',name,args]);return {data:null,error:null}},
-    functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);return window.__takiyaValidationFail?{data:{validated:false},error:null}:{data:{validated:true},error:null}}},
+    rpc:async(name,args)=>{window.__takiyaDbCalls.push(['rpc',name,args]);return name==='create_order'?{data:window.__takiyaOrder.id,error:null}:{data:null,error:null}},
+    functions:{invoke:async(name,args)=>{window.__takiyaDbCalls.push(['function',name,args]);if(name==='manual-payment'){const body=args?.body||{};if(body.action==='methods')return {data:{methods:window.__takiyaManualMethods||[]},error:null};if(body.action==='submit')return {data:{submission:{id:'smoke-manual-submission'}},error:null};if(body.action==='review_queue')return {data:{submissions:window.__takiyaManualQueue||[]},error:null};if(body.action==='review')return {data:{success:true,payment_id:'smoke-manual-payment',decision:body.decision},error:null};return {data:{error:'unsupported mock action'},error:null};}return window.__takiyaValidationFail?{data:{validated:false},error:null}:{data:{validated:true},error:null}}},
     storage:{from(bucket){return {upload:async(path,file,options)=>{window.__takiyaDbCalls.push(['storage.upload',bucket,path,file?.name,options]);return {data:null,error:null}},createSignedUrl:async()=>({data:{signedUrl:'#'},error:null}),remove:async(paths)=>{window.__takiyaDbCalls.push(['storage.remove',bucket,paths]);if(window.__takiyaStorageRemoveThrows)throw new Error('storage cleanup network failure');return window.__takiyaStorageRemoveFail?{data:null,error:{message:'storage cleanup rejected'}}:{data:[],error:null}}}}}
   };
 }};
@@ -120,6 +125,80 @@ async function main() {
       await page.locator('#saveNewPasswordBtn').click();
       // Successful recovery intentionally hides the recovery panel; assert the state transition, not hidden copy visibility.
       await page.locator('#recoveryPanel').waitFor({state:'hidden'});
+      // Exercise Manual Payment customer checkout with no enabled provider: it must not create an order.
+      const manualDisabledPage = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      manualDisabledPage.on('pageerror', error => failures.push(viewport.name + ' Manual Payment disabled page error: ' + error.message));
+      await manualDisabledPage.addInitScript(() => {
+        window.__takiyaSession = {user:{id:'smoke-customer',email:'manual-customer@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+        window.__takiyaProducts = [{id:'manual-product',title:'Manual Payment Test Product',summary:'Test product',description:'Test description',category:'Templates',price_minor:9900,currency:'BDT',delivery_type:'service',published_at:'2026-01-01T00:00:00Z'}];
+        window.__takiyaManualMethods = [];
+        sessionStorage.setItem('takiyahub_cart_v1',JSON.stringify([['manual-product',1]]));
+      });
+      await manualDisabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await manualDisabledPage.goto('http://127.0.0.1:4173/index.html#market', { waitUntil: 'networkidle' });
+      await manualDisabledPage.locator('#manualCheckoutBtn').waitFor({state:'visible'});
+      await manualDisabledPage.waitForFunction(() => !document.querySelector('#manualCheckoutBtn').disabled);
+      await manualDisabledPage.locator('#manualCheckoutBtn').click();
+      await manualDisabledPage.getByText('এখন কোনো Provider-approved bKash PRA বা Nagad Merchant পদ্ধতি চালু নেই। কোনো অর্ডার তৈরি হয়নি।').waitFor();
+      const disabledManualCalls = await manualDisabledPage.evaluate(() => window.__takiyaDbCalls);
+      if (disabledManualCalls.some(call => call[0] === 'rpc' && call[1] === 'create_order')) failures.push(viewport.name + ' disabled Manual Payment created an order');
+      await manualDisabledPage.close();
+
+      // Exercise the customer claim path with a deterministic, provider-approved test method.
+      const manualCustomerPage = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      manualCustomerPage.on('pageerror', error => failures.push(viewport.name + ' Manual Payment customer page error: ' + error.message));
+      manualCustomerPage.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' Manual Payment customer console error: ' + msg.text()); });
+      await manualCustomerPage.addInitScript(() => {
+        window.__takiyaSession = {user:{id:'smoke-customer',email:'manual-customer@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+        window.__takiyaProducts = [{id:'manual-product',title:'Manual Payment Test Product',summary:'Test product',description:'Test description',category:'Templates',price_minor:9900,currency:'BDT',delivery_type:'service',published_at:'2026-01-01T00:00:00Z'}];
+        window.__takiyaManualMethods = [{provider:'bkash',account_type:'pra',recipient_name:'TakiyaHub Test Recipient',account_number:'01712345678'}];
+        sessionStorage.setItem('takiyahub_cart_v1',JSON.stringify([['manual-product',1]]));
+      });
+      await manualCustomerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await manualCustomerPage.goto('http://127.0.0.1:4173/index.html#market', { waitUntil: 'networkidle' });
+      await manualCustomerPage.waitForFunction(() => !document.querySelector('#manualCheckoutBtn').disabled);
+      await manualCustomerPage.locator('#manualCheckoutBtn').click();
+      await manualCustomerPage.locator('#manualReceiverDetails').waitFor();
+      const displayedManualReceiver = await manualCustomerPage.locator('#manualReceiverDetails').textContent();
+      if (!displayedManualReceiver?.includes('TakiyaHub Test Recipient')) failures.push(viewport.name + ' Manual Payment did not display the server-provided recipient details');
+      await manualCustomerPage.locator('#manualTransactionId').fill('TXN-123456');
+      await manualCustomerPage.locator('#manualSenderLast4').fill('4321');
+      await manualCustomerPage.locator('#submitManualClaim').click();
+      await manualCustomerPage.getByText(/তথ্য জমা হয়েছে। Reference:/).waitFor();
+      const customerManualCalls = await manualCustomerPage.evaluate(() => window.__takiyaDbCalls);
+      const createManualOrder = customerManualCalls.findIndex(call => call[0] === 'rpc' && call[1] === 'create_order');
+      const submitManualClaim = customerManualCalls.findIndex(call => call[0] === 'function' && call[1] === 'manual-payment' && call[2]?.body?.action === 'submit');
+      if (createManualOrder < 0 || submitManualClaim < 0 || createManualOrder >= submitManualClaim) failures.push(viewport.name + ' Manual Payment customer flow did not create the order before submitting the claim');
+      if (customerManualCalls.some(call => call[0] === 'insert' && ['payment_records','ledger_journals'].includes(call[1]))) failures.push(viewport.name + ' customer browser attempted a direct payment or ledger write');
+      await manualCustomerPage.close();
+
+      // Exercise the Admin review queue; approval must require a matching receiver and verified amount.
+      const manualAdminPage = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      manualAdminPage.on('pageerror', error => failures.push(viewport.name + ' Manual Payment Admin page error: ' + error.message));
+      manualAdminPage.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' Manual Payment Admin console error: ' + msg.text()); });
+      await manualAdminPage.addInitScript(() => {
+        window.__takiyaAdminMode = true;
+        window.__takiyaSession = {user:{id:'smoke-admin',email:'manual-admin@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
+        window.__takiyaManualQueue = [{id:'smoke-submission',order_id:'smoke-order',customer_id:'smoke-customer',provider:'bkash',transaction_id_normalized:'TXN-123456',claimed_amount_minor:9900,claimed_at:'2026-01-01T00:00:00Z',status:'submitted'}];
+      });
+      await manualAdminPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await manualAdminPage.goto('http://127.0.0.1:4173/index.html#admin', { waitUntil: 'networkidle' });
+      await manualAdminPage.locator('#manualPaymentQueue').getByText('TXN-123456').waitFor();
+      const approveButton = manualAdminPage.locator('[data-manual-review="smoke-submission"][data-decision="approve"]');
+      await manualAdminPage.locator('#manualReviewReason-smoke-submission').fill('Verified against the test wallet statement.');
+      await approveButton.click();
+      await manualAdminPage.getByText('Approve করতে statement-এ receiver match ও verified amount আবশ্যক।').waitFor();
+      let adminManualCalls = await manualAdminPage.evaluate(() => window.__takiyaDbCalls);
+      if (adminManualCalls.some(call => call[0] === 'function' && call[1] === 'manual-payment' && call[2]?.body?.action === 'review')) failures.push(viewport.name + ' Admin approval bypassed receiver/amount confirmation');
+      await manualAdminPage.locator('#manualReceiverMatch-smoke-submission').check();
+      await manualAdminPage.locator('#manualVerifiedAmount-smoke-submission').fill('99.00');
+      await approveButton.click();
+      await manualAdminPage.getByText('সিদ্ধান্ত সংরক্ষিত হয়েছে।').waitFor();
+      adminManualCalls = await manualAdminPage.evaluate(() => window.__takiyaDbCalls);
+      const approvedReview = adminManualCalls.find(call => call[0] === 'function' && call[1] === 'manual-payment' && call[2]?.body?.action === 'review');
+      if (!approvedReview || approvedReview[2].body.receiver_matches !== true || approvedReview[2].body.verified_amount_minor !== 9900 || approvedReview[2].body.decision !== 'approve') failures.push(viewport.name + ' Admin approval did not submit exact verified receiver/amount evidence');
+      await manualAdminPage.close();
+
       // Exercise the seller UI in a fresh browser page with a pre-authenticated mock seller.
       // Keeping this fixture isolated avoids races with the customer password-recovery lifecycle above.
       const sellerPage = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });

@@ -1,0 +1,148 @@
+name: Manual Payment Draft Checks
+
+on:
+  pull_request:
+    paths:
+      - "supabase/ops/drafts/*manual_payment.sql"
+      - "supabase/functions/manual-payment/**"
+      - "app.js"
+      - "index.html"
+      - "supabase/config.toml"
+      - "supabase/tests/manual_payment_*.sql"
+      - "scripts/test-manual-payment-concurrency.sh"
+      - "scripts/test-manual-payment-local-supabase.ts"
+      - ".github/workflows/manual-payment.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "index.html"
+      - "supabase/ops/drafts/*manual_payment.sql"
+      - "supabase/functions/manual-payment/**"
+      - "supabase/config.toml"
+      - "supabase/tests/manual_payment_*.sql"
+      - "scripts/test-manual-payment-concurrency.sh"
+      - ".github/workflows/manual-payment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  manual-payment-edge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Manual Payment Edge Function and rotation module
+        run: deno check supabase/functions/manual-payment/index.ts supabase/functions/manual-payment/handler.ts supabase/functions/manual-payment/rotation.ts
+      - name: Test Manual Payment encryption and key rotation
+        run: deno test supabase/functions/manual-payment/crypto.test.ts supabase/functions/manual-payment/rotation.test.ts supabase/functions/manual-payment/index.test.ts
+
+  manual-payment-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Build isolated manual payment fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_fixture.sql
+      - name: Apply draft migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261227110000_manual_payment.sql
+      - name: Run Manual Payment RLS, duplicate, ownership, review, idempotency and rollback gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_runtime.sql
+      - name: Run concurrent Manual Payment Admin approval gate
+        env:
+          PGPASSWORD: postgres
+        run: bash scripts/test-manual-payment-concurrency.sh
+      - name: Test real PostgreSQL rotation adapter and database plus keyring restore
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: deno run --allow-env --allow-net --allow-read --allow-write --allow-run supabase/functions/manual-payment/rotation.postgres.integration.ts
+
+  manual-payment-local-supabase:
+    name: Local Supabase Auth, Edge Function and Storage integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.0.0
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Start isolated local Supabase stack (no hosted project)
+        run: supabase start --exclude studio,logflare,vector,imgproxy,postgres-meta,realtime,supavisor,mailpit
+      - name: Export disposable local connection details
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            printf 'API_URL=%s\n' "$API_URL"
+            printf 'DB_URL=%s\n' "$DB_URL"
+            printf 'ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+      - name: Create minimal disposable API fixture
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_local_api.sql
+      - name: Serve the real Manual Payment Edge Function against local APIs
+        shell: bash
+        run: |
+          cat > /tmp/manual-payment-local.env <<EOF
+          SUPABASE_URL=$API_URL
+          SUPABASE_ANON_KEY=$ANON_KEY
+          SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
+          FRONTEND_URL=https://marketplace.example
+          EOF
+          supabase functions serve manual-payment --env-file /tmp/manual-payment-local.env > /tmp/manual-payment-edge.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            body="$(curl -sS "$API_URL/functions/v1/manual-payment" \
+              -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+              -H "Origin: https://marketplace.example" -H "Content-Type: application/json" \
+              --data '{"action":"methods"}' || true)"
+            if echo "$body" | grep -q "Valid sign-in required"; then
+              echo "Local Edge Runtime and Manual Payment handler are ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/manual-payment-edge.log
+          exit 1
+      - name: Test real local Auth, PostgREST RLS, Storage RLS and Edge Function
+        env:
+          API_URL: ${{ env.API_URL }}
+          ANON_KEY: ${{ env.ANON_KEY }}
+          SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+        run: deno run --allow-env=API_URL,ANON_KEY,SERVICE_ROLE_KEY --allow-net=127.0.0.1 scripts/test-manual-payment-local-supabase.ts
+      - name: Stop disposable local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
