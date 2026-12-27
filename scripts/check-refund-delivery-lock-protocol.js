@@ -44,7 +44,7 @@ const grant = functionBody(
 );
 ordered(grant, [
   /from public\.orders where id=v_order_id for update/i,
-  /from public\.order_items[\s\S]*?for update/i,
+  /where id=p_order_item_id and order_id=v_order.id for update/i,
   /from public\.payment_records[\s\S]*?v_order\.currency/i,
   /from public\.refund_request_items rri[\s\S]*?rr\.status in \('requested','approved','completed'\)/i,
   /insert into public\.digital_access_grants/i
