@@ -10,6 +10,7 @@ on:
       - "supabase/config.toml"
       - "supabase/tests/manual_payment_*.sql"
       - "scripts/test-manual-payment-concurrency.sh"
+      - "scripts/test-manual-payment-local-supabase.ts"
       - ".github/workflows/manual-payment.yml"
   push:
     branches: [main]
