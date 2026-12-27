@@ -13,6 +13,16 @@ insert into public.products(
  'Disposable concurrency fixture','Disposable concurrency fixture',
  'test',5000,'BDT','digital_file','published'
 ) on conflict(id) do nothing;
+-- record_digital_access_grant requires the product's private-file metadata row.
+-- This disposable race test exercises entitlement/refund locking, not Storage bytes.
+insert into public.product_files(
+ product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by
+) values (
+ '72000000-0000-0000-0000-000000000098','takiya-product-files',
+ '72000000-0000-0000-0000-000000000098/race-fixture.pdf',
+ 'race-fixture.pdf','application/pdf',1024,
+ '11000000-0000-0000-0000-000000000001'
+) on conflict(product_id) do nothing;
 create table if not exists public.ci_grant_refund_race_fixture (
  scenario text primary key check(scenario in ('grant_first','refund_first')),
  order_id uuid not null,
