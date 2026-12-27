@@ -241,3 +241,97 @@ begin
  if not v_failed then raise exception 'provider audit mutation unexpectedly succeeded'; end if;
 end
 $test$;
+
+
+-- Maker-checker: requester cannot approve their own provider configuration.
+do $test$
+declare v_id uuid; v_fingerprint text; v_failed boolean:=false;
+begin
+ v_id:=public.request_manual_payment_provider_config(
+  'bkash','pra','Test PRA Recipient','v1:encrypted-ciphertext-placeholder-123456',
+  'PRA-APPROVAL-REF','internal-evidence-doc-001','91000000-0000-0000-0000-000000000003');
+ select configuration_fingerprint into v_fingerprint
+  from public.manual_payment_provider_config_requests where id=v_id;
+ begin
+  perform public.approve_manual_payment_provider_config(
+   v_id,'91000000-0000-0000-0000-000000000003',v_fingerprint);
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'requester approved own provider configuration'; end if;
+ if (select enabled from public.manual_payment_provider_settings where provider='bkash') then
+  raise exception 'provider enabled before second Admin approval';
+ end if;
+end
+$test$;
+
+-- An inactive Admin cannot approve; a mismatched fingerprint cannot approve.
+do $test$
+declare v_id uuid; v_fingerprint text; v_failed boolean:=false;
+begin
+ select id,configuration_fingerprint into v_id,v_fingerprint
+  from public.manual_payment_provider_config_requests where provider='bkash' and status='pending';
+ begin
+  perform public.approve_manual_payment_provider_config(
+   v_id,'91000000-0000-0000-0000-000000000004',v_fingerprint);
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'inactive Admin approved provider config'; end if;
+ v_failed:=false;
+ begin
+  perform public.approve_manual_payment_provider_config(
+   v_id,'91000000-0000-0000-0000-000000000005',repeat('0',64));
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'wrong fingerprint approved provider config'; end if;
+ if (select enabled from public.manual_payment_provider_settings where provider='bkash') then
+  raise exception 'failed approval attempt enabled provider';
+ end if;
+end
+$test$;
+
+-- A distinct active Admin can approve the exact pending fingerprint.
+do $test$
+declare v_id uuid; v_fingerprint text; v_events integer;
+begin
+ select id,configuration_fingerprint into v_id,v_fingerprint
+  from public.manual_payment_provider_config_requests where provider='bkash' and status='pending';
+ perform public.approve_manual_payment_provider_config(
+  v_id,'91000000-0000-0000-0000-000000000005',v_fingerprint);
+ if not (select enabled from public.manual_payment_provider_settings where provider='bkash') then
+  raise exception 'second Admin approval did not enable provider';
+ end if;
+ if (select status from public.manual_payment_provider_config_requests where id=v_id)<>'approved'
+    or (select reviewed_by from public.manual_payment_provider_config_requests where id=v_id)<>'91000000-0000-0000-0000-000000000005' then
+  raise exception 'approved config reviewer metadata incorrect';
+ end if;
+ select count(*) into v_events from public.manual_payment_provider_audit_events
+  where provider='bkash' and event_type='config_approved' and actor_id='91000000-0000-0000-0000-000000000005';
+ if v_events<>1 then raise exception 'second Admin approval audit event missing'; end if;
+end
+$test$;
+
+-- A newer request supersedes the previous pending request and keeps the provider disabled.
+do $test$
+declare v_old uuid; v_new uuid; v_old_status text;
+begin
+ v_old:=public.request_manual_payment_provider_config(
+  'nagad','merchant','Test Merchant','v1:encrypted-ciphertext-placeholder-987654',
+  'NAGAD-APPROVAL-1','internal-evidence-doc-002','91000000-0000-0000-0000-000000000003');
+ v_new:=public.request_manual_payment_provider_config(
+  'nagad','merchant','Test Merchant Updated','v1:encrypted-ciphertext-placeholder-987655',
+  'NAGAD-APPROVAL-2','internal-evidence-doc-003','91000000-0000-0000-0000-000000000005');
+ select status into v_old_status from public.manual_payment_provider_config_requests where id=v_old;
+ if v_old_status<>'superseded' then raise exception 'old pending config was not superseded'; end if;
+ if (select count(*) from public.manual_payment_provider_config_requests where provider='nagad' and status='pending')<>1 then
+  raise exception 'expected exactly one pending Nagad config';
+ end if;
+ if (select enabled from public.manual_payment_provider_settings where provider='nagad') then
+  raise exception 'Nagad enabled before independent approval';
+ end if;
+ perform public.clear_manual_payment_provider_account(
+  'nagad','91000000-0000-0000-0000-000000000003','clear pending test account');
+ if (select status from public.manual_payment_provider_config_requests where id=v_new)<>'superseded' then
+  raise exception 'clear operation did not invalidate pending config';
+ end if;
+end
+$test$;
