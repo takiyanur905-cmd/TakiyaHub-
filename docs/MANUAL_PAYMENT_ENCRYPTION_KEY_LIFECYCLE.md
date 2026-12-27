@@ -39,8 +39,9 @@ Status: DRAFT IMPLEMENTATION + OPERATIONS DESIGN. The v2 keyring code and isolat
 - v2 round-trip for valid UTF-8 values; different encryptions of the same plaintext produce different IV/ciphertext.
 - Wrong key, unknown key ID, tampered IV/ciphertext/tag, truncated envelope, invalid base64, invalid UTF-8, unsupported version, and missing key all fail closed.
 - v1 compatibility tests, if retained, prove it uses only the designated legacy key.
-- Rotation tests prove old ciphertext decrypts before re-encryption, new writes use only the active key ID, batch retry is idempotent, compare-and-swap prevents overwriting concurrent changes, and old-key retirement is blocked while any row still references it.
-- Recovery test restores a disposable database snapshot and the matching keyring, then decrypts representative synthetic rows.
+- Current isolated unit tests prove old ciphertext remains decryptable while its key is retained, new writes use the active key ID, and decryption fails after the old key is removed. They do **not** implement or prove a database re-encryption batch, retry idempotency, compare-and-swap behavior, zero-reference scans, or key retirement orchestration.
+- A future rotation implementation must add isolated integration tests for bounded/resumable batches, idempotent retries, compare-and-swap protection against concurrent updates, complete row-reference scans, and retirement blocking while any row still references the old key.
+- A separate recovery test must restore a disposable database snapshot and its matching keyring, then decrypt representative synthetic rows. This restore/recovery exercise has not yet been performed.
 - No test prints keys, plaintext receiving numbers, or full ciphertext.
 
 ## Release gate
