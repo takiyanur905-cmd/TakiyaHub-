@@ -32,3 +32,13 @@ A passing database-only RLS test is not proof of hosted Storage API behavior. Ke
 - Exact-head CI evidence (2026-12-27, PR #141 head `1adc103fb27e504cb34ae275c8ea546550046ed6`): Quality Checks 9/9 jobs, PortPos Backend Checks 2/2 jobs, and Combined Refund/Delivery Runtime Gate 1/1 job all completed successfully. This includes the disposable full-schema PostgreSQL, browser smoke, PortPos backend, and refund/delivery runtime suites; it does not establish hosted Auth/Storage behavior or production readiness.
 - Remaining gates: hosted Auth/Storage API tests; short-lived URL expiry and post-refund behavior; browser smoke against a disposable hosted-like environment; independent security review; backup/restore and rollback evidence.
 - Signed URLs are bearer credentials until expiry. With the current 60-second TTL, a URL already issued may remain usable until it expires even if a later exception-review refund completes; this bounded revocation window must be explicitly accepted or replaced with a streaming proxy before buyer delivery can be released.
+
+
+## Follow-up exact-head CI verification — 2026-12-27
+
+- PR #141 documentation-integrated head: `a98cb52093fbc6e7561c943c65e2d656c067302b`.
+- Quality Checks run [52087786403](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52087786403): **9/9 jobs passed**, including full-schema PostgreSQL, seller NET payable, payout maker-checker, desktop/mobile browser smoke, static checks, migration gate, and independent refund/digital-delivery fail-closed checks.
+- PortPos Backend Checks run [52087786347](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52087786347): **2/2 jobs passed**, including disposable PostgreSQL atomic IPN/idempotency, rollback, ACL and concurrent duplicate-IPN checks, plus Edge Function checks.
+- Combined Refund/Delivery Gate run [52087786527](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52087786527): **1/1 job passed**, including item-level refund reservation concurrency, delivery access-grant/refund races, and assertions that refund completion remains hard-disabled and ungranted.
+- These are exact-commit CI results on disposable environments. They do not close hosted Auth/Storage API, provider onboarding/sandbox, backup/restore, rollback, independent security review, or legal/operational gates.
+- No Live Supabase change, merge, deployment, feature activation, or payment collection occurred.
