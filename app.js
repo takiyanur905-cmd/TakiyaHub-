@@ -374,7 +374,7 @@ async function completePasswordRecovery(){
  if(!error){recoveryMode=false;$('recoveryPanel').classList.add('hidden');$('newPassword').value='';}
 }
 async function auth(action){
- const email=$('authEmail').value.trim(),password=$('authPassword').value,name=$('authName')?.value.trim()||'';
+ const email=$('authEmail').value.trim(),password=$('authPassword').value,name='';
  if(!email||!$('authEmail').validity.valid){say('authMsg','সঠিক ইমেইল ঠিকানা লিখুন।');return;}
  if(action==='signup'&&name.length<2){say('authMsg','নতুন অ্যাকাউন্টের জন্য নাম কমপক্ষে ২ অক্ষরের দিন।');return;}
  if((action==='signup'||action==='login')&&password.length<8){say('authMsg','পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
