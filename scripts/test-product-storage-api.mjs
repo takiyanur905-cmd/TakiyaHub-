@@ -111,6 +111,12 @@ try {
   const sql = "select to_jsonb(o)::text from storage.objects o where o.bucket_id = '" + bucket + "' and o.name = '" + productA + "/owned.pdf';";
   const rawObjectRow = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { encoding: "utf8" }).trim();
   console.log("DIAGNOSTIC raw storage.objects row (service database connection): " + (rawObjectRow || "NO ROW"));
+  const policySql = "select coalesce(jsonb_agg(jsonb_build_object('policyname', policyname, 'roles', roles, 'cmd', cmd, 'qual', qual, 'with_check', with_check)), '[]'::jsonb)::text from pg_policies where schemaname = 'storage' and tablename = 'objects';";
+  const policyRows = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", policySql], { encoding: "utf8" }).trim();
+  console.log("DIAGNOSTIC storage.objects policies: " + policyRows);
+  const roleSql = "begin; set local role authenticated; select set_config('request.jwt.claim.sub', '" + sellerA.id + "', true); select json_build_object('auth_uid', auth.uid(), 'can_select_table', has_table_privilege(current_user, 'storage.objects', 'SELECT'), 'visible_rows', count(*))::text from storage.objects where bucket_id = '" + bucket + "' and name = '" + productA + "/owned.pdf'; rollback;";
+  const roleResult = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", roleSql], { encoding: "utf8" }).trim();
+  console.log("DIAGNOSTIC authenticated-role direct RLS evaluation: " + roleResult);
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
   assert.ok([400, 403].includes(cross.response.status), `Cross-seller upload unexpectedly allowed: ${cross.response.status} ${cross.text}`);
