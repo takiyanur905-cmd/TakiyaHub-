@@ -189,3 +189,55 @@ begin
 end
 $test$;
 
+
+
+-- Audited receiving-account clearing disables the provider and removes ciphertext
+-- while retaining payment claims and their historical audit trail.
+do $test$
+declare v_before integer; v_after integer; v_events integer;
+begin
+ select count(*) into v_before from public.manual_payment_submissions;
+ perform public.clear_manual_payment_provider_account(
+   'bkash','91000000-0000-0000-0000-000000000003','owner requested account removal');
+ if (select enabled from public.manual_payment_provider_settings where provider='bkash') then
+   raise exception 'clear operation left provider enabled';
+ end if;
+ if (select account_number_ciphertext from public.manual_payment_provider_settings where provider='bkash') is not null
+    or (select recipient_name from public.manual_payment_provider_settings where provider='bkash') is not null
+    or (select approval_reference from public.manual_payment_provider_settings where provider='bkash') is not null
+    or (select approved_at from public.manual_payment_provider_settings where provider='bkash') is not null then
+   raise exception 'clear operation retained receiving-account data or approval metadata';
+ end if;
+ select count(*) into v_after from public.manual_payment_submissions;
+ if v_after<>v_before then raise exception 'clear operation deleted payment history'; end if;
+ select count(*) into v_events from public.manual_payment_provider_audit_events
+  where provider='bkash' and actor_id='91000000-0000-0000-0000-000000000003'
+    and event_type='account_cleared';
+ if v_events<>1 then raise exception 'provider clear audit event missing'; end if;
+end
+$test$;
+
+-- Only an active Admin may clear a receiving account.
+do $test$
+declare v_failed boolean:=false;
+begin
+ begin
+  perform public.clear_manual_payment_provider_account(
+    'nagad','91000000-0000-0000-0000-000000000004','inactive admin attempt');
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'inactive Admin cleared provider account'; end if;
+end
+$test$;
+
+-- Provider lifecycle audit is immutable.
+do $test$
+declare v_failed boolean:=false;
+begin
+ begin
+  update public.manual_payment_provider_audit_events set reason='tampered';
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'provider audit mutation unexpectedly succeeded'; end if;
+end
+$test$;
