@@ -43,9 +43,13 @@ create table if not exists public.manual_payment_submissions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint manual_payment_review_metadata_guard check (
-    (status in ('submitted','needs_review') and reviewed_by is null and reviewed_at is null and payment_record_id is null)
+    (status='submitted' and reviewed_by is null and reviewed_at is null and payment_record_id is null)
     or
-    (status in ('approved','rejected') and reviewed_by is not null and reviewed_at is not null)
+    (status='needs_review' and reviewed_by is not null and reviewed_at is not null and payment_record_id is null)
+    or
+    (status='rejected' and reviewed_by is not null and reviewed_at is not null and payment_record_id is null)
+    or
+    (status='approved' and reviewed_by is not null and reviewed_at is not null and payment_record_id is not null)
   )
 );
 
@@ -162,6 +166,7 @@ begin
     raise exception 'Active Admin reviewer required';
   end if;
   if p_submission_id is null
+     or p_decision is null
      or p_decision not in ('approve','reject','needs_review')
      or p_review_reason is null
      or length(p_review_reason) > 1000 then
