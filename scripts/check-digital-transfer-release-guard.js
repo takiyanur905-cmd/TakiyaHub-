@@ -47,9 +47,12 @@ if (!upload.includes("db.functions.invoke('validate-product-file',{body:{product
     upload.indexOf("db.functions.invoke('validate-product-file'") > upload.indexOf("update({status:'pending_review',rejection_note:null})")) {
   failures.push('seller upload must pass trusted byte validation before review submission');
 }
+const downloadRequest = download.indexOf("db.functions.invoke('download-digital-product'");
 if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
-    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.rpc('get_entitled_product_file'")) {
-  failures.push('download handler must fail closed before entitlement or signed-URL requests');
+    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') < 0 ||
+    downloadRequest < 0 ||
+    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > downloadRequest) {
+  failures.push('download handler must fail closed before the server-side entitlement and signed-URL request');
 }
 if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('id="productFile"')) {
   failures.push('seller form must provide a draft-only digital product upload field');
