@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 
 const base = process.env.SUPABASE_URL;
 const anon = process.env.SUPABASE_ANON_KEY;
@@ -105,8 +106,11 @@ try {
     method: "POST", key: service, token: service, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
   });
   console.log(`DIAGNOSTIC service object listing: ${adminObjectListing.response.status} ${adminObjectListing.text}`);
-  const serviceObjectRow = await request(`/rest/v1/objects?bucket_id=eq.${bucket}&name=eq.${productA}%2Fowned.pdf&select=*`, { key: service, token: service });
-  console.log(`DIAGNOSTIC service raw storage.objects row: ${serviceObjectRow.response.status} ${serviceObjectRow.text.slice(0,1200)}`);
+  const dbUrl = process.env.SUPABASE_DB_URL;
+  if (!dbUrl) throw new Error("SUPABASE_DB_URL is required for raw Storage catalog diagnostics.");
+  const sql = "select to_jsonb(o)::text from storage.objects o where o.bucket_id = '" + bucket + "' and o.name = '" + productA + "/owned.pdf';";
+  const rawObjectRow = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { encoding: "utf8" }).trim();
+  console.log("DIAGNOSTIC raw storage.objects row (service database connection): " + (rawObjectRow || "NO ROW"));
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
   assert.ok([400, 403].includes(cross.response.status), `Cross-seller upload unexpectedly allowed: ${cross.response.status} ${cross.text}`);
