@@ -289,7 +289,7 @@ begin
 end
 $test$;
 
--- A distinct active Admin can approve the exact pending fingerprint.
+-- A distinct active Admin can record review, but independent provider verification is a separate release gate.
 do $test$
 declare v_id uuid; v_fingerprint text; v_events integer;
 begin
@@ -297,8 +297,11 @@ begin
   from public.manual_payment_provider_config_requests where provider='bkash' and status='pending';
  perform public.approve_manual_payment_provider_config(
   v_id,'91000000-0000-0000-0000-000000000005',v_fingerprint);
- if not (select enabled from public.manual_payment_provider_settings where provider='bkash') then
-  raise exception 'second Admin approval did not enable provider';
+ if (select enabled from public.manual_payment_provider_settings where provider='bkash') then
+  raise exception 'second Admin approval must not enable provider before independent provider verification';
+ end if;
+ if (select account_number_ciphertext from public.manual_payment_provider_settings where provider='bkash') is null then
+  raise exception 'approved configuration ciphertext was not retained for gated future verification';
  end if;
  if (select status from public.manual_payment_provider_config_requests where id=v_id)<>'approved'
     or (select reviewed_by from public.manual_payment_provider_config_requests where id=v_id)<>'91000000-0000-0000-0000-000000000005' then
