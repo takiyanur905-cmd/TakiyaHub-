@@ -1,0 +1,38 @@
+name: Product Storage API integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "scripts/test-product-storage-api.mjs"
+      - ".github/workflows/product-storage-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  storage-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable local Supabase stack
+        run: supabase start
+      - name: Apply repository migrations to disposable local database
+        run: supabase db reset
+      - name: Exercise real Storage HTTP API with isolated test accounts
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+            node scripts/test-product-storage-api.mjs
+      - name: Stop disposable local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
