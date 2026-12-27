@@ -97,6 +97,8 @@ Deno.test("does not return a URL if the trusted access grant cannot be recorded"
   const response = await s.handler(s.request());
   assertEquals(response.status, 403);
   assertEquals(s.grantCalls, 1);
+  assertEquals(s.signedUrlCalls, 0);
+  assertEquals(s.events.join(","), "access_grant_rpc");
 });
 
 Deno.test("records a trusted access grant before returning a short-lived URL", async () => {
@@ -111,7 +113,7 @@ Deno.test("records a trusted access grant before returning a short-lived URL", a
   assertEquals(response.headers.get("Vary"), "Origin");
   assertEquals(s.grantCalls, 1);
   assertEquals(s.signedUrlCalls, 1);
-  assertEquals(s.events.join(","), "signed_url_created,access_grant_rpc");
+  assertEquals(s.events.join(","), "access_grant_rpc,signed_url_created");
 });
 
 Deno.test("rejects oversized streamed request bodies", async () => {
