@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable full canonical-schema integration only. Uses the real
 -- record_verified_order_payment() function and real ledger tables.
 insert into auth.users(id,raw_user_meta_data) values
