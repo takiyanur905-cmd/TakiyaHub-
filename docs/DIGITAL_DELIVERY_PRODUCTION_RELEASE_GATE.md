@@ -6,7 +6,7 @@ Status: **BLOCKED — do not enable Digital File Transfer.**
 - [x] Product file bucket `takiya-product-files` is private with MIME and size allowlists.
 - [x] Seller ownership and listing-approval checks are covered by disposable PostgreSQL tests.
 - [x] Paid-order entitlement and item-level settled-refund revocation logic is covered in CI draft tests.
-- [ ] Reconcile and apply the reviewed refund-aware Storage policy migration only after final release review. Read-only Production inspection on 2026-12-27 found three existing `storage.objects` policies for `takiya-product-files`: `takiyah_private_insert`, `takiyah_private_update`, and `takiyah_private_delete`. They scope seller writes to the active owning seller and editable draft/rejected product records. No buyer `SELECT` policy is present. Preserve/review these existing policies rather than assuming the bucket has no policies; do not make the bucket public.
+- [ ] Review and apply the seller/admin-only private Storage read-policy migration only after final release review. It restores seller read of the seller's own draft/rejected files and Admin review access, while revoking browser execution of the legacy one-argument buyer entitlement predicate. It deliberately does not grant buyers direct Storage `SELECT`; buyer downloads must use the entitlement-checked Edge Function. Preserve the existing seller-scoped INSERT/UPDATE/DELETE policies; do not make the bucket public.
 - [ ] Run real hosted Storage API tests for seller upload/update/delete, paid buyer download, unentitled buyer denial, refunded-item denial, and non-refunded item retention.
 - [ ] Verify signed URL expiry, path tampering, MIME spoofing, oversized upload, and cross-seller isolation against the hosted Storage API.
 - [ ] Confirm digital entitlement and refund revocation remain synchronized under concurrent requests.
@@ -25,7 +25,7 @@ A passing database-only RLS test is not proof of hosted Storage API behavior. Ke
 
 - Added `supabase/functions/download-digital-product/` as a server-controlled buyer download path.
 - The handler validates the configured `FRONTEND_URL` origin, customer JWT, product UUID, caller-scoped `get_entitled_product_file` result, private bucket/path, Storage object presence, and ownership of a paid order item.
-- It creates a 60-second signed URL server-side, then calls the service-role-only `record_digital_access_grant` RPC. The URL is returned only after the grant RPC succeeds; otherwise it is discarded.
+- It first calls the service-role-only `record_digital_access_grant` RPC after rechecking the caller's paid order item. Only after that grant succeeds does it mint a 60-second signed URL. A failed grant does not mint any URL.
 - The browser now calls `download-digital-product` and no longer calls the entitlement RPC or creates a Storage signed URL directly. The existing buyer transfer flag remains hard-disabled.
 - Added Deno type-check and handler tests to Quality Checks, including no entitlement, missing object, cross-customer order, failed grant, successful grant ordering, and repeat purchase coverage.
 - This is PR-only draft code. The Edge Function is not deployed, no new database RPC or Storage policy was applied, and no signed URL has been issued in Production.
@@ -42,3 +42,12 @@ A passing database-only RLS test is not proof of hosted Storage API behavior. Ke
 - Combined Refund/Delivery Gate run [52087786527](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52087786527): **1/1 job passed**, including item-level refund reservation concurrency, delivery access-grant/refund races, and assertions that refund completion remains hard-disabled and ungranted.
 - These are exact-commit CI results on disposable environments. They do not close hosted Auth/Storage API, provider onboarding/sandbox, backup/restore, rollback, independent security review, or legal/operational gates.
 - No Live Supabase change, merge, deployment, feature activation, or payment collection occurred.
+
+
+## Private Storage read boundary and post-grant URL minting — 2026-12-27
+
+- Added forward migration `20261227120000_restore_private_product_file_read_policy.sql` after disposable Storage API evidence showed the SELECT policy was missing. The policy grants direct reads only to the owning seller and Admin; the legacy one-argument buyer predicate is no longer executable by browser roles.
+- Buyer direct Storage reads remain denied. The buyer path is the `download-digital-product` Edge Function, which validates caller-scoped entitlement, verifies the paid order item, records `record_digital_access_grant`, and only then creates a 60-second signed URL.
+- Improved the handler so a failed access-grant RPC results in **zero signed URLs minted**. Deno regression asserts grant-before-sign ordering and no URL creation on grant failure.
+- Exact-head CI on `355c096ec7e88426f70bcf01398b74ac26972e15`: Quality Checks #3490, PortPos Backend Checks #239, and Combined Refund/Delivery #1213 passed on disposable CI environments. The Storage API integration job exercised owner upload/list/read/replace/delete and denied other seller, buyer, anonymous, cross-owner upload, and disallowed MIME cases.
+- This does not close hosted Auth/Storage tests, signed URL expiry/post-refund behavior, independent security review, or backup/restore and rollback evidence. No Live policy, function, flag, or deployment was changed.
