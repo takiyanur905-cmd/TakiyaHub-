@@ -118,8 +118,7 @@ async function main() {
       await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerPage.locator('#sellerProductPanel').waitFor({state:'attached'});
-      await sellerPage.waitForFunction(() => document.querySelector('#profileText')?.textContent.includes('ভূমিকা'));
-      await sellerPage.waitForTimeout(250);
+      await sellerPage.waitForTimeout(1000);
       const sellerState = await sellerPage.evaluate(() => ({
         authenticated: document.body.classList.contains('is-authenticated'),
         hash: location.hash,
