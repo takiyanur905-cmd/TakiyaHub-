@@ -38,6 +38,15 @@ Status: DRAFT IMPLEMENTATION + OPERATIONS DESIGN. The v2 keyring code and isolat
 - The Manual Payment workflow now type-checks the rotation module and runs both crypto and rotation unit tests. On code commit `aa6eb77`, the Edge job passed all 14 tests (8 crypto + 6 rotation) and the disposable PostgreSQL Manual Payment job passed. This validates the coordinator against an in-memory adapter, **not** a real Supabase/database adapter.
 - Still not implemented or tested: a production database adapter, durable cursor/checkpoint storage, an end-to-end bounded migration over database rows, full-table reference scan, coordinated write freeze, database snapshot/keyring restore, and actual old-key retirement. No real key, account ciphertext, or database row was touched.
 
+## Disposable PostgreSQL adapter and paired restore integration (new draft test)
+
+- `rotation.postgres.integration.ts` implements the `RotationStore` contract using a real PostgreSQL connection via the pinned `postgres` npm driver. It uses a dedicated test schema and synthetic ciphertext rows only.
+- The integration exercises keyset pagination with a strict page bound, conditional SQL compare-and-swap, an actual concurrent row change between page read and update, conflict reporting, retry via a complete rescan, and a complete key-ID reference count.
+- It creates a custom-format `pg_dump` of the isolated schema, restores it into a separate disposable database, then verifies the restored encrypted rows decrypt with the matching synthetic keyring and fail with a wrong or missing keyring. The synthetic keyring is written only to the CI runner's temporary directory and is not committed or used as a real secret.
+- The Manual Payment workflow runs this integration only in its PostgreSQL 16 service container after installing the PostgreSQL client. No hosted Supabase project, production database, account ciphertext, real key, or paid service is involved.
+- CI for implementation commit `8ad8bc318969c0609c57ca8a3e5872866679cf31` is currently running; the Edge type-check and existing 14 crypto/rotation unit tests have passed, but the PostgreSQL integration and restore result are not yet confirmed.
+- This test proves the adapter against a disposable PostgreSQL table, not against the hosted Supabase REST client or a live production schema. Durable operational checkpoint persistence, coordinated write freeze, backup retention policy, restore drills for real infrastructure, and key retirement remain separate release blockers.
+
 ## Recovery and incident handling
 
 - Keep an encrypted, access-controlled backup of every key version required to decrypt retained ciphertext. Database backups without matching key backups are not sufficient.
