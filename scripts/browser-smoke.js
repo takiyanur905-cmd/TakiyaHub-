@@ -82,7 +82,7 @@ async function main() {
         await page.locator('#mobileNavToggle').click();
         if (await page.locator('#primaryNav').isVisible() !== true) failures.push('mobile navigation toggle did not open the menu after login');
       }
-      for (const route of ['home','market','cart','seller','account','profile','help']) {
+      for (const route of ['home','market','cart','orders','seller','seller-earnings','account','profile','refunds','help']) {
         const link=page.locator('#primaryNav a[href="#'+route+'"]');
         if (await link.count() !== 1) failures.push(viewport.name + ' missing separate top navigation item: '+route);
         if (viewport.name === 'mobile' && route !== 'home') await page.locator('#mobileNavToggle').click();
