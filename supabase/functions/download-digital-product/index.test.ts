@@ -12,6 +12,7 @@ const env = (key: string) => ({
 
 function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean } = {}) {
   const calls: string[] = [];
+  const events: string[] = [];
   let signedUrlCalls = 0;
   let grantCalls = 0;
   const file = { bucket_id: "takiya-product-files", object_path: productId + "/manual.pdf", original_name: "manual.pdf", mime_type: "application/pdf", byte_size: 2048 };
@@ -29,8 +30,8 @@ function scenario(options: { userId?: string; entitled?: boolean; objectExists?:
         maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: "paid" }, error: null }) };
       return query;
     },
-    storage: { from: () => ({ createSignedUrl: async () => { signedUrlCalls++; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
-    rpc: async (name: string) => { calls.push(name); grantCalls++; return { data: options.grantFails ? null : "grant-1", error: options.grantFails ? new Error("blocked") : null }; },
+    storage: { from: () => ({ createSignedUrl: async () => { events.push("signed_url_created"); signedUrlCalls++; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
+    rpc: async (name: string) => { events.push("access_grant_rpc"); calls.push(name); grantCalls++; return { data: options.grantFails ? null : "grant-1", error: options.grantFails ? new Error("blocked") : null }; },
   };
   const caller = {
     auth: { getUser: async () => ({ data: { user: { id: options.userId ?? "buyer-1" } }, error: null }) },
@@ -42,7 +43,7 @@ function scenario(options: { userId?: string; entitled?: boolean; objectExists?:
     method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
     body: JSON.stringify(body),
   });
-  return { handler, request, calls, get signedUrlCalls() { return signedUrlCalls; }, get grantCalls() { return grantCalls; } };
+  return { handler, request, calls, events, get signedUrlCalls() { return signedUrlCalls; }, get grantCalls() { return grantCalls; } };
 }
 
 Deno.test("rejects missing or invalid origin configuration", async () => {
@@ -108,6 +109,7 @@ Deno.test("records a trusted access grant before returning a short-lived URL", a
   assertEquals(body.download_url, "https://storage.example/signed");
   assertEquals(s.grantCalls, 1);
   assertEquals(s.signedUrlCalls, 1);
+  assertEquals(s.events.join(","), "signed_url_created,access_grant_rpc");
 });
 
 Deno.test("rejects oversized streamed request bodies", async () => {
