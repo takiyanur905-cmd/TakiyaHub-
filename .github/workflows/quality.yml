@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, batch2/digital-products-marketplace-current-main-2026-12-25]
   pull_request:
-    branches: [main, fix/connect-canonical-takiyahub-supabase]
+    branches: [main, fix/connect-canonical-takiyahub-supabase, integration/digital-marketplace-pr139-pr140-2026-12-27]
   workflow_dispatch:
 jobs:
   static-checks:
@@ -443,6 +443,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_release_runtime.sql
+      - name: Apply disabled Manual Payment draft overlay to full disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261227110000_manual_payment.sql
+      - name: Test Manual Payment against real accounting and ledger RPC
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_full_schema_runtime.sql
 
   staging-payout-maker-checker-draft-test:
     runs-on: ubuntu-latest
