@@ -75,7 +75,7 @@ begin
   if sqlerrm='Digital listing published without trusted byte validation' then raise; end if;
   if sqlerrm not like '%Trusted file-content validation is required%' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- A rejected Admin approval must leave the listing pending review; the trigger failure
