@@ -471,7 +471,7 @@ begin
    raise exception 'Configuration fingerprint mismatch';
  end if;
  update public.manual_payment_provider_settings
-  set enabled=true,account_type=v_req.account_type,recipient_name=v_req.recipient_name,
+  set enabled=false,account_type=v_req.account_type,recipient_name=v_req.recipient_name,
       account_number_ciphertext=v_req.account_number_ciphertext,
       approval_reference=v_req.approval_reference,approved_at=now(),updated_at=now()
   where provider=v_req.provider;
