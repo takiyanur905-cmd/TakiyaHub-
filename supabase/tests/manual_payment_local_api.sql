@@ -1,18 +1,8 @@
 \set ON_ERROR_STOP on
--- Disposable local Supabase API fixture. Never apply to a hosted project.
-create table public.profiles (
-  id uuid primary key,
-  role text not null check (role in ('customer','seller','admin')),
-  is_active boolean not null default true
-);
-alter table public.profiles enable row level security;
-create policy "local integration users read own profile"
-  on public.profiles for select to authenticated
-  using ((select auth.uid()) = id);
-grant select on public.profiles to authenticated;
-grant all on public.profiles to service_role;
-
-create table public.manual_payment_provider_settings (
+-- Disposable local Supabase API fixture. The local CLI has already applied
+-- the repository migrations, including Auth -> profiles trigger and profile RLS.
+-- Create only the draft-only Manual Payment table absent from production migrations.
+create table if not exists public.manual_payment_provider_settings (
   provider text primary key check (provider in ('bkash','nagad')),
   enabled boolean not null default false,
   account_type text,
