@@ -138,7 +138,7 @@ jobs:
           API_URL: ${{ env.API_URL }}
           ANON_KEY: ${{ env.ANON_KEY }}
           SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
-        run: deno run --allow-env=API_URL,ANON_KEY,SERVICE_ROLE_KEY --allow-net=127.0.0.1 supabase/tests/../functions/manual-payment/../../../../scripts/test-manual-payment-local-supabase.ts
+        run: deno run --allow-env=API_URL,ANON_KEY,SERVICE_ROLE_KEY --allow-net=127.0.0.1 scripts/test-manual-payment-local-supabase.ts
       - name: Stop disposable local Supabase stack
         if: always()
         run: supabase stop --no-backup
