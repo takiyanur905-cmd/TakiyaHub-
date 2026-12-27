@@ -103,10 +103,10 @@ jobs:
         run: |
           eval "$(supabase status -o env)"
           {
-            printf 'API_URL=%s\\n' "$API_URL"
-            printf 'DB_URL=%s\\n' "$DB_URL"
-            printf 'ANON_KEY=%s\\n' "$ANON_KEY"
-            printf 'SERVICE_ROLE_KEY=%s\\n' "$SERVICE_ROLE_KEY"
+            printf 'API_URL=%s\n' "$API_URL"
+            printf 'DB_URL=%s\n' "$DB_URL"
+            printf 'ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
           } >> "$GITHUB_ENV"
       - name: Create minimal disposable API fixture
         run: |
