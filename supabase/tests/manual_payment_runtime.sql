@@ -16,8 +16,11 @@ do $$ begin
  end if;
 end $$;
 
-insert into public.manual_payment_provider_settings(provider,enabled,account_type,recipient_name,account_number_ciphertext,approval_reference,approved_at)
-values('bkash',true,'pra','Approved PRA','ciphertext-placeholder-long-enough-123456','provider-approval-ref',now());
+update public.manual_payment_provider_settings
+   set enabled=true,account_type='pra',recipient_name='Approved PRA',
+       account_number_ciphertext='ciphertext-placeholder-long-enough-123456',
+       approval_reference='provider-approval-ref',approved_at=now()
+ where provider='bkash';
 
 -- Claim creation is atomic with the audit event and provider transaction ID is unique.
 do $$
