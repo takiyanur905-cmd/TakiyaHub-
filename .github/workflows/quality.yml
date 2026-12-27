@@ -582,7 +582,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
       - name: Start disposable local Supabase stack
-        run: supabase start
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Docker Hub can temporarily rate-limit parallel GitHub-hosted runners.
+          # Retry stack startup with bounded backoff; fail normally after the final attempt.
+          for attempt in 1 2 3; do
+            if supabase start; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Supabase startup failed (attempt $attempt/3); retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Supabase stack failed to start after 3 attempts." >&2
+          exit 1
       - name: Apply repository migrations to disposable local database
         run: supabase db reset
       - name: Exercise real Storage HTTP API with isolated test accounts
