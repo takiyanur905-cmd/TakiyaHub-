@@ -370,6 +370,10 @@ begin
    for update;
   if not found then raise exception 'Provider configuration not found'; end if;
 
+  update public.manual_payment_provider_config_requests
+     set status='superseded',reviewed_by=p_actor_id,reviewed_at=now()
+   where provider=p_provider and status='pending';
+
   insert into public.manual_payment_provider_audit_events(
     provider,actor_id,event_type,prior_ciphertext_sha256,reason
   ) values (
