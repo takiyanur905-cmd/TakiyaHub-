@@ -56,6 +56,9 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -76,3 +79,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: bash scripts/test-manual-payment-concurrency.sh
+      - name: Test real PostgreSQL rotation adapter and database plus keyring restore
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: deno run --allow-env --allow-net --allow-read --allow-write --allow-run supabase/functions/manual-payment/rotation.postgres.integration.ts
