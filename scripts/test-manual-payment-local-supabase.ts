@@ -26,16 +26,7 @@ async function createUser(label: string) {
   });
   const session = await jsonResponse(signed);
   assert(signed.ok && session.access_token, `Auth password sign-in failed: ${JSON.stringify(session)}`);
-  const profile = await fetch(`${api}/rest/v1/profiles`, {
-    method: "POST",
-    headers: {
-      apikey: service, Authorization: `Bearer ${service}`,
-      "Content-Type": "application/json", Prefer: "return=minimal",
-    },
-    body: JSON.stringify({ id: user.id, role: "customer", is_active: true }),
-  });
-  assert(profile.ok, `Profile seed failed: ${await profile.text()}`);
-  return { id: user.id as string, token: session.access_token as string };
+  // The real Auth signup trigger creates the profile row; do not seed it manually.\n  return { id: user.id as string, token: session.access_token as string };
 }
 function userHeaders(token: string, extra: Record<string,string> = {}) {
   return { apikey: anon, Authorization: `Bearer ${token}`, ...extra };
