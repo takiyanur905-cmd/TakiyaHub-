@@ -74,7 +74,7 @@ async function main() {
       if (await page.locator('#authPassword').getAttribute('type') !== 'text') failures.push(viewport.name + ' password show control did not reveal the password');
       await page.locator('#togglePassword').click();
       if (await page.locator('#authPassword').getAttribute('type') !== 'password') failures.push(viewport.name + ' password hide control did not mask the password');
-      await page.locator('#loginBtn').click();
+      await page.locator('#authPassword').press('Enter');
       await page.locator('#logoutBtn').waitFor({state:'visible'});
       await page.waitForTimeout(250);
       const authNavState = await page.evaluate(() => ({
