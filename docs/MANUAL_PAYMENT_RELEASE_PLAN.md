@@ -154,8 +154,11 @@ Target: Bangladesh-first Marketplace, BDT only. This document records the draft 
 
 ## Latest exact-head verification (2026-12-27)
 
-- Latest PR head: `ae282c2d623e41a868e6b7d67191a40d806d62ea`.
-- Exact-head CI passed: TakiyaHub Quality Checks run `52078888007`, PortPos Payment Backend Checks run `52078888021`, and Manual Payment Draft Checks run `52078888053`.
-- The focused source review checked the current Edge Function authentication/role checks, service-role-only RPC boundaries, SQL lock order and maker-checker lifecycle, append-only provider audit trigger, and AES-GCM v2 keyring implementation/tests. This is an internal source review, not an independent third-party audit.
+- Latest code-bearing PR head verified: `b4deae006858be1e979d645198c9c0dde014304b`.
+- Exact-head CI passed on that commit: TakiyaHub Quality Checks run `52072822259`, PortPos Payment Backend Checks run `52072822561`, and Manual Payment Draft Checks run `52072822254`.
+- The final code commit corrected the browser smoke assertion to scope the recipient-name check to the dedicated `#manualReceiverDetails` checkout element.
+- The full-schema disposable PostgreSQL job ran Manual Payment against the real accounting and ledger RPC. Separate Manual Payment tests covered RLS, duplicate claims, order ownership, review, idempotency, rollback, and concurrent Admin approval.
+- This exact-head CI does not constitute hosted Supabase Auth/API testing or a real provider payment round trip.
+- The focused source review remains an internal review, not an independent third-party security audit.
 - Provider approval remains an internal attestation, not independently verified issuer evidence. Both provider methods remain disabled and the draft contains no activation path.
 - No key, receiving number, production setting, live migration, deployment, or paid service was configured or changed.
