@@ -1,6 +1,11 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUCKET = "takiya-product-files";
 const URL_TTL_SECONDS = 60;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set([
+  "application/pdf", "image/jpeg", "image/png", "image/webp",
+  "audio/mpeg", "audio/mp4", "video/mp4", "text/plain", "text/csv",
+]);
 
 function corsHeaders(req: Request, allowedOrigin: string | null): Headers {
   const headers = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin" });
@@ -110,7 +115,8 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
         file.object_path.split("/").some((part: string) => !part || part === "." || part === "..") ||
         typeof file.original_name !== "string" || file.original_name.length < 1 || file.original_name.length > 255 ||
         /[\\\\/\\r\\n\\u0000-\\u001f]/.test(file.original_name) || typeof file.mime_type !== "string" ||
-        !Number.isSafeInteger(Number(file.byte_size)) || Number(file.byte_size) < 1) {
+        !Number.isSafeInteger(Number(file.byte_size)) || Number(file.byte_size) < 1 ||
+        Number(file.byte_size) > MAX_FILE_BYTES || !ALLOWED_MIME_TYPES.has(file.mime_type)) {
       return json(req, 409, { error: "Entitled file metadata is invalid" }, origin);
     }
 
