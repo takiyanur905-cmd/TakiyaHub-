@@ -93,6 +93,8 @@ try {
   console.log(`DIAGNOSTIC owner object listing after insert: ${ownObjectListing.response.status} ${ownObjectListing.text}`);
   const ownProductRead = await request(`/rest/v1/products?id=eq.${productA}&select=id,seller_id,status`, { token: sellerA.token });
   console.log(`DIAGNOSTIC seller product visibility: ${ownProductRead.response.status} ${ownProductRead.text}`);
+  const ownProfileRead = await request(`/rest/v1/profiles?id=eq.${sellerA.id}&select=id,role,is_active`, { token: sellerA.token });
+  console.log(`DIAGNOSTIC seller profile visibility: ${ownProfileRead.response.status} ${ownProfileRead.text}`);
   const ownObjectRead = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, { token: sellerA.token });
   console.log(`DIAGNOSTIC seller direct object read: ${ownObjectRead.response.status} ${ownObjectRead.text.slice(0,300)}`);
   const ownObjectListingSlash = await request(`/storage/v1/object/list/${bucket}`, {
