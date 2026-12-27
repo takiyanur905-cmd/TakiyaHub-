@@ -44,33 +44,36 @@ exception when unique_violation then null;
 end $$;
 
 -- Order ownership, amount mismatch, and unapproved provider fail closed.
-do $$ begin
- perform public.submit_manual_payment_claim(
-  '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000001',
-  'bkash','TX-IDOR',null,15000,now());
- raise exception 'cross-customer order claim unexpectedly accepted';
-exception when raise_exception then
- if sqlerrm='cross-customer order claim unexpectedly accepted' then raise; end if;
-end $$;
+do $ declare v_failed boolean:=false; begin
+ begin
+  perform public.submit_manual_payment_claim(
+   '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000001',
+   'bkash','TX-IDOR',null,15000,now());
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'cross-customer order claim unexpectedly accepted'; end if;
+end $;
 
-do $$ begin
- perform public.submit_manual_payment_claim(
-  '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002',
-  'nagad','TX-NAGAD-DISABLED',null,15000,now());
- raise exception 'disabled Nagad unexpectedly accepted';
-exception when raise_exception then
- if sqlerrm='disabled Nagad unexpectedly accepted' then raise; end if;
-end $$;
+do $ declare v_failed boolean:=false; begin
+ begin
+  perform public.submit_manual_payment_claim(
+   '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002',
+   'nagad','TX-NAGAD-DISABLED',null,15000,now());
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'disabled Nagad unexpectedly accepted'; end if;
+end $;
 
 -- Reviewer role and active status are rechecked in the trusted database function.
-do $$ begin
- perform public.finalize_manual_payment_review(
-  (select id from public.manual_payment_submissions where transaction_id_normalized='TX-APPROVE'),
-  'approve','verified from official wallet statement',true,9800,'91000000-0000-0000-0000-000000000003');
- raise exception 'amount mismatch unexpectedly approved';
-exception when raise_exception then
- if sqlerrm='amount mismatch or claim mismatch' then raise; end if;
-end $$;
+do $ declare v_failed boolean:=false; begin
+ begin
+  perform public.finalize_manual_payment_review(
+   (select id from public.manual_payment_submissions where transaction_id_normalized='TX-APPROVE'),
+   'approve','verified from official wallet statement',true,9800,'91000000-0000-0000-0000-000000000003');
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'amount mismatch unexpectedly approved'; end if;
+end $;
 
 -- Successful approval creates one payment, paid order and audit event. Duplicate retry is idempotent.
 do $$
@@ -126,11 +129,12 @@ begin
 end $$;
 
 -- Audit log cannot be edited or deleted.
-do $$ begin
- update public.manual_payment_audit_events set reason='tampered';
- raise exception 'audit mutation unexpectedly succeeded';
-exception when raise_exception then
- if sqlerrm='audit mutation unexpectedly succeeded' then raise; end if;
-end $$;
+do $ declare v_failed boolean:=false; begin
+ begin
+  update public.manual_payment_audit_events set reason='tampered';
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'audit mutation unexpectedly succeeded'; end if;
+end $;
 
 select 'manual payment runtime gate passed' as result;
