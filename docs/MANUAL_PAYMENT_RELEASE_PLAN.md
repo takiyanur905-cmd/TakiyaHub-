@@ -173,3 +173,12 @@ Target: Bangladesh-first Marketplace, BDT only. This document records the draft 
 - The focused source review remains an internal review, not an independent third-party security audit.
 - Provider approval remains an internal attestation, not independently verified issuer evidence. Both provider methods remain disabled and the draft contains no activation path.
 - No key, receiving number, production setting, live migration, deployment, or paid service was configured or changed.
+
+## Follow-up exact-head verification — 2026-12-27
+
+- PR #143 documentation-integrated head: `6418908eac060886d59a559313349dfc0466c432`.
+- Manual Payment Draft Checks run [52084556360](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52084556360): **3/3 jobs passed** — Edge Function tests, disposable PostgreSQL runtime tests, and local Supabase Auth/Edge Function/Storage integration.
+- TakiyaHub Quality Checks run [52084556376](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52084556376): **9/9 jobs passed**, including full-schema PostgreSQL, browser smoke, migration checks, payout and seller NET tests, and fail-closed refund/digital-delivery checks.
+- PortPos Payment Backend Checks run [52084556389](https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/52084556389): **2/2 jobs passed**.
+- The local Supabase integration uses a disposable local stack and synthetic users. It is not a hosted production project test and does not establish provider permission, real receiving-account ownership, live payment reconciliation, or production readiness.
+- Both bKash PRA and Nagad Merchant remain disabled; no receiving number, keyring secret, provider approval, migration, deployment, or live payment configuration was added. PR remains Draft/Open.
