@@ -16,6 +16,7 @@ on:
       - "supabase/functions/manual-payment/**"
       - "supabase/config.toml"
       - "supabase/tests/manual_payment_*.sql"
+      - "scripts/test-manual-payment-concurrency.sh"
       - ".github/workflows/manual-payment.yml"
 
 permissions:
