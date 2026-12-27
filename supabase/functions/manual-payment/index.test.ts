@@ -77,11 +77,11 @@ Deno.test("answers preflight and rejects unsupported methods", async () => {
 });
 
 Deno.test("requires configured Supabase keys and a valid bearer session", async () => {
-  const noConfig = createHandler(() => ({}), () => undefined);
-  const missing = await noConfig(new Request("https://edge.example/manual-payment", {
+  const missingKeys = createHandler(() => ({}), (key) => key === "FRONTEND_URL" ? origin : undefined);
+  const missing = await missingKeys(new Request("https://edge.example/manual-payment", {
     method: "POST", headers: { Origin: origin, Authorization: "Bearer valid" }, body: "{}",
   }));
-  assertEquals(missing.status, 403);
+  assertEquals(missing.status, 503);
   const invalid = scenario({ userId: null });
   assertEquals((await invalid.handler(invalid.request({ action: "methods" }))).status, 401);
 });
