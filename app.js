@@ -611,6 +611,7 @@ $('catalogCategory')?.addEventListener('change',renderCatalog);
 $('catalogSort')?.addEventListener('change',renderCatalog);
 $('catalogClear')?.addEventListener('click',()=>{$('catalogSearch').value='';$('catalogCategory').value='';$('catalogSort').value='newest';renderCatalog();});
 $('catalogMoreBtn')?.addEventListener('click',loadMoreCatalog);
+document.addEventListener('submit',event=>{if(event.target?.id!=='loginForm')return;event.preventDefault();auth('login');});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='requestReactivationBtn'){
@@ -708,7 +709,7 @@ document.addEventListener('click',async e=>{
   const input=$('authPassword');if(input){const reveal=input.type==='password';input.type=reveal?'text':'password';b.setAttribute('aria-pressed',String(reveal));b.setAttribute('aria-label',reveal?'পাসওয়ার্ড লুকান':'পাসওয়ার্ড দেখান');b.textContent=reveal?'🙈':'👁️';}return;
  }
  if(b.id==='saveProfileBtn')return saveProfile();
- if(b.id==='signupBtn')return auth('signup');if(b.id==='loginBtn')return auth('login');if(b.id==='resetBtn')return auth('reset');if(b.id==='resendConfirmationBtn')return resendConfirmation();if(b.id==='requestEmailChangeBtn')return requestEmailChange();if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
+ if(b.id==='signupBtn')return auth('signup');if(b.id==='resetBtn')return auth('reset');if(b.id==='resendConfirmationBtn')return resendConfirmation();if(b.id==='requestEmailChangeBtn')return requestEmailChange();if(b.id==='saveNewPasswordBtn')return completePasswordRecovery();
  if(b.id==='logoutBtn'){const {error}=await db.auth.signOut();if(error){say('authMsg','লগআউট সম্পন্ন হয়নি: '+error.message);return;}user=null;profile=null;recoveryMode=false;say('authMsg','নিরাপদে লগআউট হয়েছে।');return refresh();}
  if(b.id==='applySellerBtn')return applySeller();if(b.id==='submitProductBtn')return submitProduct();
  if(b.dataset.uploadProduct)return uploadProductFile(b.dataset.uploadProduct);
