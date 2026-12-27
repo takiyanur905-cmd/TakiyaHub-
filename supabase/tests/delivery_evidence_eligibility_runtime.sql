@@ -245,7 +245,7 @@ begin
    raise exception 'Digital access grant succeeded during refund reservation';
  exception when others then
    if sqlerrm='Digital access grant succeeded during refund reservation' then raise; end if;
-   if sqlerrm not like '%refund is reserved or under review%' then raise; end if;
+   if sqlerrm not like '%this item refund is reserved or under review%' then raise; end if;
  end;
 end $$;
 reset role;
@@ -724,7 +724,7 @@ begin
     raise exception 'Settled-refunded item unexpectedly received a new access grant';
   exception when others then
     if sqlerrm='Settled-refunded item unexpectedly received a new access grant' then raise; end if;
-    if sqlerrm not like '%refund is reserved or under review%' then raise; end if;
+    if sqlerrm not like '%this item refund is reserved or under review%' then raise; end if;
   end;
   perform public.record_digital_access_grant(
     (select item_id from delivery_test_items where kind='two_digital_sibling'),
