@@ -2,6 +2,20 @@ const fs = require('node:fs');
 const path = 'supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql';
 const sql = fs.readFileSync(path, 'utf8');
 const runtime = fs.readFileSync('supabase/tests/delivery_evidence_eligibility_runtime.sql', 'utf8');
+const storagePolicyMigration = fs.readFileSync('supabase/migrations/20261227120000_restore_private_product_file_read_policy.sql', 'utf8');
+const storagePolicyRequired = [
+  'revoke all on function public.can_read_digital_product_file(text)',
+  'from public, anon, authenticated, service_role',
+  'create policy takiyah_private_read on storage.objects',
+  'and p.seller_id = (select auth.uid())',
+  'or public.is_admin()',
+  'Buyer downloads must use the Edge Function',
+];
+const storagePolicyFailures = storagePolicyRequired.filter((item) => !storagePolicyMigration.includes(item));
+if (storagePolicyFailures.length || /can_read_digital_product_file\\(\\(storage\\.foldername\\(name\\)\\)\\[1\\]\\)/.test(storagePolicyMigration)) {
+  console.error('Private Storage read policy must keep buyer access behind the entitlement-checked download Edge Function:', storagePolicyFailures.join('; '));
+  process.exit(1);
+}
 const required = [
   "rr.status='completed'",
   'rri.order_item_id=oi.id',
