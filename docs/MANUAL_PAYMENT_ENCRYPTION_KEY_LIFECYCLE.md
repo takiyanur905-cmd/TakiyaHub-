@@ -1,11 +1,15 @@
 # Manual Payment — Encryption Key Lifecycle (Draft)
 
-Status: DESIGN ONLY. No key has been generated, no secret has been provisioned, and no receiving account ciphertext is known to exist. This document authorizes no live secret, database, or deployment change.
+Status: DRAFT IMPLEMENTATION + OPERATIONS DESIGN. The v2 keyring code and isolated tests are in the draft branch. No key has been generated, no secret has been provisioned, and no real receiving account ciphertext is known to exist. This document authorizes no live secret, database, or deployment change.
 
 ## Current draft implementation boundary
 
 - `crypto.ts` now writes and reads only the `v2:<key-id>:<base64(iv || ciphertext || tag)>` envelope.
 - The Edge Function reads `MANUAL_PAYMENT_KEYRING_JSON`, a JSON object with `activeKeyId` and a `keys` map of key IDs to base64-encoded 32-byte AES keys.
+- Expected secret shape (illustrative only; never paste a real key into GitHub, chat, or CI):
+  ```json
+  {"activeKeyId":"2026-12","keys":{"2026-12":"<base64-encoded-32-byte-key>"}}
+  ```
 - New writes always use the active key ID. Decryption selects the exact key ID embedded in the ciphertext and fails closed for unknown IDs, malformed JSON, invalid base64, invalid key lengths, authentication failures, and unsupported versions.
 - AES-GCM additional authenticated data binds the ciphertext to the v2 version and key ID, so changing the header cannot redirect decryption to another key.
 - The parser bounds keyring size and key count, validates key IDs, and requires canonical base64. Tests cover fresh IVs, tampering, wrong/unknown keys, rotation with old decrypt keys retained, and retirement after zero references.
