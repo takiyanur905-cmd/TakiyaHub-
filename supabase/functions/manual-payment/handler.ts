@@ -1,6 +1,7 @@
 import { encryptAccountNumber, decryptAccountNumber } from "./crypto.ts";
 
 type Provider = "bkash" | "nagad";
+export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (key: string) => string | undefined) {
 const frontendOrigin = (() => {
   const configured = getEnv("FRONTEND_URL");
   try { return configured ? new URL(configured).origin : ""; }
@@ -49,7 +50,6 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   } catch { return null; }
 }
 
-export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (key: string) => string | undefined) {
   return async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok",{headers:corsHeaders});
   if (req.method !== "POST") return reply(405,{error:"Method not allowed"});
