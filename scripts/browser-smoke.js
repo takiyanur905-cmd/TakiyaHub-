@@ -156,7 +156,9 @@ async function main() {
       await manualCustomerPage.goto('http://127.0.0.1:4173/index.html#market', { waitUntil: 'networkidle' });
       await manualCustomerPage.waitForFunction(() => !document.querySelector('#manualCheckoutBtn').disabled);
       await manualCustomerPage.locator('#manualCheckoutBtn').click();
-      await manualCustomerPage.getByText('TakiyaHub Test Recipient').waitFor();
+      await manualCustomerPage.locator('#manualReceiverDetails').waitFor();
+      const displayedManualReceiver = await manualCustomerPage.locator('#manualReceiverDetails').textContent();
+      if (!displayedManualReceiver?.includes('TakiyaHub Test Recipient')) failures.push(viewport.name + ' Manual Payment did not display the server-provided recipient details');
       await manualCustomerPage.locator('#manualTransactionId').fill('TXN-123456');
       await manualCustomerPage.locator('#manualSenderLast4').fill('4321');
       await manualCustomerPage.locator('#submitManualClaim').click();
