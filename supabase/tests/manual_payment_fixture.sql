@@ -40,6 +40,7 @@ begin
  if not found or v_order.status<>'pending_payment' or v_order.total_minor<>p_amount_minor
    or v_order.currency<>p_currency then raise exception 'order mismatch'; end if;
  if p_provider_reference='TX-ROLLBACK' then raise exception 'simulated ledger failure'; end if;
+ if p_order_id='92000000-0000-0000-0000-000000000004' then perform pg_sleep(1); end if;
  insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
  values(p_order_id,p_provider,p_provider_reference,p_amount_minor,p_currency,'verified')
  returning id into v_id;
@@ -57,4 +58,5 @@ insert into public.profiles values
 insert into public.orders values
  ('92000000-0000-0000-0000-000000000001','91000000-0000-0000-0000-000000000001','pending_payment','BDT',9900),
  ('92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002','pending_payment','BDT',15000),
- ('92000000-0000-0000-0000-000000000003','91000000-0000-0000-0000-000000000001','pending_payment','BDT',5000);
+ ('92000000-0000-0000-0000-000000000003','91000000-0000-0000-0000-000000000001','pending_payment','BDT',5000),
+ ('92000000-0000-0000-0000-000000000004','91000000-0000-0000-0000-000000000002','pending_payment','BDT',12000);
