@@ -99,6 +99,10 @@ Deno.serve(async (req: Request) => {
     if(!isProvider(body.provider) || typeof body.enabled!=="boolean")
       return reply(400,{error:"Invalid provider configuration"});
     const provider=body.provider;
+    // Fail closed: provider activation is blocked until the database-backed
+    // two-person approval workflow and immutable evidence audit are implemented.
+    // Admin self-attestation (provider_approved + free-text reference) is not proof.
+    if(body.enabled===true) return reply(409,{error:"Provider activation is temporarily blocked pending independent two-person approval"});
     if(body.enabled!==true) {
       const {error}=await admin.from("manual_payment_provider_settings")
         .update({enabled:false,updated_at:new Date().toISOString()}).eq("provider",provider);
