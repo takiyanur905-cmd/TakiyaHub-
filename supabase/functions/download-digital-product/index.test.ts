@@ -10,7 +10,7 @@ const env = (key: string) => ({
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
-function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean } = {}) {
+function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean } = {}) {
   const calls: string[] = [];
   let signedUrlCalls = 0;
   let grantCalls = 0;
@@ -34,7 +34,7 @@ function scenario(options: { userId?: string; entitled?: boolean; objectExists?:
   };
   const caller = {
     auth: { getUser: async () => ({ data: { user: { id: options.userId ?? "buyer-1" } }, error: null }) },
-    rpc: async () => ({ data: options.entitled === false ? [] : [file], error: null }),
+    rpc: async () => ({ data: options.entitled === false ? [] : options.duplicateEntitlement ? [file, file] : [file], error: null }),
   };
   const factory = (_url: string, key: string) => key === "service-test" ? admin : caller;
   const handler = createHandler(factory, env);
@@ -117,4 +117,11 @@ Deno.test("rejects oversized streamed request bodies", async () => {
     body: JSON.stringify({ product_id: productId, padding: "x".repeat(1100) }),
   }));
   assertEquals(response.status, 413);
+});
+
+Deno.test("accepts repeat purchases when every entitlement resolves to the same immutable file", async () => {
+  const s = scenario({ duplicateEntitlement: true });
+  const response = await s.handler(s.request());
+  assertEquals(response.status, 200);
+  assertEquals(s.grantCalls, 1);
 });
