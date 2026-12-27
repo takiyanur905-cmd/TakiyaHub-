@@ -100,7 +100,15 @@ psql \
   --dbname "$RESTORE_DATABASE_URL"
 ```
 
-The `privileges.sql` file must contain only the reviewed default-privilege reset statements from the official restore guide and must be applied to the disposable target, never Live. Verify `RESTORE_DATABASE_URL` identifies the isolated target before running.
+Create `privileges.sql` with exactly these default-privilege reset statements from the official restore guide:
+
+```sql
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+```
+
+Apply this file to the disposable target only, never Live. Verify `RESTORE_DATABASE_URL` identifies the isolated target before running.
 
 Then:
 - Restore the selected custom Auth/Storage policies and triggers using the official extraction/review process; do not apply the raw managed-schema dump.
