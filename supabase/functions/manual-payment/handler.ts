@@ -54,13 +54,13 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   if (req.method === "OPTIONS") return new Response("ok",{headers:corsHeaders});
   if (req.method !== "POST") return reply(405,{error:"Method not allowed"});
 
-  const frontend = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/,"");
+  const frontend = getEnv("FRONTEND_URL")?.replace(/\/+$/,"");
   const origin = req.headers.get("Origin")?.replace(/\/+$/,"");
   if (!frontend || origin !== frontend) return reply(403,{error:"Origin not allowed"});
 
-  const url=Deno.env.get("SUPABASE_URL");
-  const anon=Deno.env.get("SUPABASE_ANON_KEY");
-  const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url=getEnv("SUPABASE_URL");
+  const anon=getEnv("SUPABASE_ANON_KEY");
+  const service=getEnv("SUPABASE_SERVICE_ROLE_KEY");
   const auth=req.headers.get("Authorization");
   if (!url || !anon || !service || !auth?.startsWith("Bearer ")) return reply(503,{error:"Payment service unavailable"});
 
@@ -87,7 +87,7 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
       const expected=row.provider==="bkash"?"pra":"merchant";
       if(row.account_type!==expected || !row.account_number_ciphertext || !row.recipient_name) continue;
       try {
-        const account_number=await decryptAccountNumber(row.account_number_ciphertext,Deno.env.get("MANUAL_PAYMENT_KEYRING_JSON"));
+        const account_number=await decryptAccountNumber(row.account_number_ciphertext,getEnv("MANUAL_PAYMENT_KEYRING_JSON"));
         methods.push({provider:row.provider,account_type:row.account_type,recipient_name:row.recipient_name,account_number});
       } catch { return reply(503,{error:"Secure payment configuration unavailable"}); }
     }
@@ -120,7 +120,7 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
        body.provider_approved!==true)
       return reply(400,{error:"Valid PRA/Merchant details, written approval reference and evidence reference are required"});
     let encrypted:string;
-    try { encrypted=await encryptAccountNumber(body.account_number as string,Deno.env.get("MANUAL_PAYMENT_KEYRING_JSON")); }
+    try { encrypted=await encryptAccountNumber(body.account_number as string,getEnv("MANUAL_PAYMENT_KEYRING_JSON")); }
     catch { return reply(503,{error:"Secure configuration unavailable; no account data was saved"}); }
     const {data:requestId,error}=await admin.rpc("request_manual_payment_provider_config",{
       p_provider:provider,p_account_type:expectedType,
