@@ -100,22 +100,22 @@ Deno.serve(async (req: Request) => {
     }
 
     const tx=(body.transaction_id as string).trim().toUpperCase();
-    const {data:submission,error:insertError}=await admin.from("manual_payment_submissions").insert({
-      order_id:order.id,customer_id:userData.user.id,provider:body.provider,
-      transaction_id_normalized:tx,
-      sender_last4:body.sender_last4 ?? null,
-      claimed_amount_minor:order.total_minor,
-      claimed_at:new Date(body.claimed_at as string).toISOString(),
-      status:"submitted"
-    }).select("id,status,created_at").single();
-    if (insertError) {
-      if (insertError.code==="23505") return reply(409,{error:"This transaction ID was already submitted or this order already has an active submission"});
-      return reply(503,{error:"Could not save payment submission"});
-    }
-    const {error:auditError}=await admin.from("manual_payment_audit_events").insert({
-      submission_id:submission.id,actor_id:userData.user.id,event_type:"submitted"
+    const {data:submissionId,error:submitError}=await admin.rpc("submit_manual_payment_claim",{
+      p_order_id:order.id,
+      p_customer_id:userData.user.id,
+      p_provider:body.provider,
+      p_transaction_id:tx,
+      p_sender_last4:body.sender_last4 ?? null,
+      p_claimed_amount_minor:order.total_minor,
+      p_claimed_at:new Date(body.claimed_at as string).toISOString()
     });
-    if (auditError) return reply(503,{error:"Submission saved but audit confirmation failed; contact support before retrying"});
+    if (submitError || !submissionId) {
+      if (submitError?.code==="23505") return reply(409,{error:"This transaction ID was already submitted or this order already has an active submission"});
+      return reply(409,{error:"Payment submission was not accepted; verify the transaction details and order status"});
+    }
+    const {data:submission}=await admin.from("manual_payment_submissions")
+      .select("id,status,created_at").eq("id",submissionId).maybeSingle();
+    if (!submission) return reply(503,{error:"Submission was saved; its status could not be loaded"});
     return reply(201,{submission});
   }
 
