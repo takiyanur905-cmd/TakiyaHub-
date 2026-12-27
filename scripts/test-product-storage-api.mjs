@@ -81,7 +81,8 @@ try {
   const sellerA = await createUser("seller-a", true);
   const sellerB = await createUser("seller-b", true);
   const buyer = await createUser("buyer");
-  // The Auth trigger creates a normal non-seller customer profile for the buyer.\n  const productA = await createProduct(sellerA, "a");
+  // The Auth trigger creates a normal non-seller customer profile for the buyer.
+  const productA = await createProduct(sellerA, "a");
   const productB = await createProduct(sellerB, "b");
 
   const own = await upload(sellerA, productA, "owned.pdf");
