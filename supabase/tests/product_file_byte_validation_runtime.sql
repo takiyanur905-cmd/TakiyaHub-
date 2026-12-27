@@ -75,8 +75,19 @@ begin
   if sqlerrm='Digital listing published without trusted byte validation' then raise; end if;
   if sqlerrm not like '%Trusted file-content validation is required%' then raise; end if;
  end;
-end $$;
+end $;
 reset role;
+
+-- A rejected Admin approval must leave the listing pending review; the trigger failure
+-- must not partially publish the row or silently move it to another state.
+do $approval_atomicity$
+begin
+ if (select status from public.products
+      where id='72000000-0000-0000-0000-000000000043') <> 'pending_review' then
+   raise exception 'Failed Admin approval changed the listing state';
+ end if;
+end
+$approval_atomicity$;
 
 -- Authenticated users cannot register trusted evidence.
 set role authenticated;
