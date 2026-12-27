@@ -94,38 +94,30 @@ Deno.serve(async (req: Request) => {
     return reply(200,{methods});
   }
 
+  if (action==="clear_account") {
+    if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    if(!isProvider(body.provider) || !boundedText(body.reason,3,500))
+      return reply(400,{error:"Provider and clear reason are required"});
+    const {error}=await admin.rpc("clear_manual_payment_provider_account",{
+      p_provider:body.provider,
+      p_actor_id:userData.user.id,
+      p_reason:(body.reason as string).trim()
+    });
+    if(error) return reply(409,{error:"Receiving account could not be cleared"});
+    return reply(200,{success:true,provider:body.provider,cleared:true,enabled:false});
+  }
+
   if (action==="configure") {
     if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
     if(!isProvider(body.provider) || typeof body.enabled!=="boolean")
       return reply(400,{error:"Invalid provider configuration"});
     const provider=body.provider;
-    // Fail closed: provider activation is blocked until the database-backed
-    // two-person approval workflow and immutable evidence audit are implemented.
-    // Admin self-attestation (provider_approved + free-text reference) is not proof.
-    if(body.enabled===true) return reply(409,{error:"Provider activation is temporarily blocked pending independent two-person approval"});
-    if(body.enabled!==true) {
-      const {error}=await admin.from("manual_payment_provider_settings")
-        .update({enabled:false,updated_at:new Date().toISOString()}).eq("provider",provider);
-      if(error) return reply(409,{error:"Payment method could not be disabled"});
-      return reply(200,{success:true,enabled:false});
-    }
-    const expected=provider==="bkash"?"pra":"merchant";
-    const accountType=typeof body.account_type==="string"?body.account_type.toLowerCase():"";
-    const number=typeof body.account_number==="string"?body.account_number.replace(/\s+/g,""):"";
-    if(accountType!==expected || !/^01[3-9][0-9]{8}$/.test(number) ||
-       !boundedText(body.recipient_name,2,100) || !boundedText(body.approval_reference,3,200) ||
-       body.provider_approved!==true)
-      return reply(400,{error:"Approved provider account type, valid receiving number, recipient and approval reference are required"});
-    let ciphertext:string;
-    try { ciphertext=await encryptAccountNumber(number,Deno.env.get("MANUAL_PAYMENT_ENCRYPTION_KEY")); }
-    catch { return reply(503,{error:"Encryption is not configured; account number was not saved"}); }
-    const {error}=await admin.from("manual_payment_provider_settings").update({
-      enabled:true,account_type:expected,recipient_name:(body.recipient_name as string).trim(),
-      account_number_ciphertext:ciphertext,approval_reference:(body.approval_reference as string).trim(),
-      approved_at:new Date().toISOString(),updated_at:new Date().toISOString()
-    }).eq("provider",provider);
-    if(error) return reply(409,{error:"Provider configuration was not saved"});
-    return reply(200,{success:true,enabled:true,provider});
+    if(body.enabled===true)
+      return reply(409,{error:"Provider activation is blocked pending independent two-person approval"});
+    const {error}=await admin.from("manual_payment_provider_settings")
+      .update({enabled:false,updated_at:new Date().toISOString()}).eq("provider",provider);
+    if(error) return reply(409,{error:"Payment method could not be disabled"});
+    return reply(200,{success:true,enabled:false,provider});
   }
 
   if (action==="submit") {
