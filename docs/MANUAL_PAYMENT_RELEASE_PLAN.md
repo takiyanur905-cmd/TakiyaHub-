@@ -1,8 +1,8 @@
 # Manual Payment — Draft Architecture and Release Plan
 
-Status: **DRAFT / NOT IMPLEMENTED / NOT LIVE**
+Status: **IMPLEMENTED IN DRAFT PR #143 / NOT MERGED / NOT DEPLOYED / NOT LIVE**
 
-Target: Bangladesh-first Marketplace, BDT only. This document is a design record for a future implementation branch. It does not authorize a database migration, deployment, provider onboarding, payment collection, or feature activation.
+Target: Bangladesh-first Marketplace, BDT only. This document records the draft implementation and its release gates. It does not authorize a database migration, deployment, provider onboarding, payment collection, or feature activation.
 
 ## Confirmed product decisions
 
@@ -138,7 +138,7 @@ Target: Bangladesh-first Marketplace, BDT only. This document is a design record
 - The Edge Function type-check has passed in GitHub Actions on the latest code at the time of this snapshot.
 - Latest exact-head GitHub Actions run `52070690039`: Deno type-check and disposable PostgreSQL migration/runtime gates both passed, including a two-session concurrent Admin approval test. The tests cover disabled-by-default provider settings, ordinary personal-wallet rejection, direct-table privilege denial, duplicate transaction ID, order ownership, disabled Nagad, amount mismatch, active Admin verification, inactive Admin denial, approval idempotency, rejection/audit, no-payment-on-reject, audit immutability, rollback on simulated ledger-posting failure, and concurrent approval producing exactly one payment and one approval audit event.
 - The PostgreSQL fixture uses a test double for `record_verified_order_payment`. It verifies the manual-payment wrapper's atomicity and authorization boundary, but does not replace a full-schema test of the real accounting RPC. Broader concurrency stress and hosted Supabase API tests remain outstanding.
-- Customer checkout UI, Admin review UI, recipient-number delivery/decryption, hosted Supabase API tests, full-schema ledger integration, concurrency stress tests, and independent security review remain outstanding.
+- Customer Cart and Admin review/configuration UI, server-mediated recipient-number delivery/decryption, Deno crypto tests, and disposable PostgreSQL runtime tests are implemented in the draft. Hosted Supabase API tests, real provider onboarding, operational backup/restore and key-recovery exercises, and independent third-party security review remain outstanding.
 - No merge, deployment, live migration, production configuration, payment activation, or paid service has been performed.
 
 
@@ -149,4 +149,13 @@ Target: Bangladesh-first Marketplace, BDT only. This document is a design record
 - Receiving numbers are encrypted in the Edge Function with AES-256-GCM. The required Edge Function secret is `MANUAL_PAYMENT_KEYRING_JSON`: JSON keyring containing an active key ID and base64-encoded 32-byte AES keys. The key must be generated and stored only in Supabase Edge Function secrets, never in the browser, GitHub, SQL, or chat. Without it, configure/decrypt fails closed and no account number is saved or returned.
 - The Edge Function returns a decrypted receiving number only to an authenticated active customer after checking the enabled provider row and the exact allowed account type. The browser does not read provider settings directly.
 - No encryption secret has been generated or configured, no receiving number has been entered, and neither provider has been enabled. The form is not operational until provider approval evidence and secure secret provisioning are separately completed.
-- The UI changes are still draft source. Customer browser smoke tests, Admin workflow tests, encrypted-config tests, key-rotation/recovery plan, and independent security review are required before release.
+- The UI changes are still draft source. The current exact-head CI includes browser smoke and Deno crypto tests; this does not constitute hosted Supabase Auth/API testing or real-provider reconciliation. Isolated hosted API tests, Admin operational workflow verification, key-rotation/recovery and backup-restore exercises, and independent third-party security review remain required before release.
+
+
+## Latest exact-head verification (2026-12-27)
+
+- Latest PR head: `ae282c2d623e41a868e6b7d67191a40d806d62ea`.
+- Exact-head CI passed: TakiyaHub Quality Checks run `52078888007`, PortPos Payment Backend Checks run `52078888021`, and Manual Payment Draft Checks run `52078888053`.
+- The focused source review checked the current Edge Function authentication/role checks, service-role-only RPC boundaries, SQL lock order and maker-checker lifecycle, append-only provider audit trigger, and AES-GCM v2 keyring implementation/tests. This is an internal source review, not an independent third-party audit.
+- Provider approval remains an internal attestation, not independently verified issuer evidence. Both provider methods remain disabled and the draft contains no activation path.
+- No key, receiving number, production setting, live migration, deployment, or paid service was configured or changed.
