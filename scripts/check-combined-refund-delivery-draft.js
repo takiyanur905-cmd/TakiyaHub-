@@ -36,6 +36,11 @@ requireText('v_refund.approved_by=v_actor', 'Completion must enforce a different
 requireText('if v_delta_total<>v_refund.amount_minor then', 'Seller NET reversal must equal the exact customer refund amount');
 requireText('insert into public.refund_seller_adjustments(', 'Completion must persist seller-specific refund adjustments');
 requireText('public.ledger_transaction_is_balanced(v_refund_tx)', 'Completion must verify the refund journal is balanced');
+requireText('commission_minor stores total Seller NET, not a Marketplace fee', 'The legacy commission field semantics must be documented for the zero-fee Seller NET contract');
+requireText('or v_order.commission_minor<>v_payment.amount_minor then', 'Refund completion must reconcile the legacy Seller NET total to the captured payment');
+if (sql.includes('or v_order.commission_minor<>0 then')) {
+  failures.push('Refund completion must not treat the legacy Seller NET total as a Marketplace fee amount');
+}
 requireText("update public.payment_records", 'Completion must update captured payment refund state');
 requireText('revoke all on function public.admin_complete_order_refund(uuid,text,text,text)', 'Refund completion EXECUTE must be revoked from API roles');
 requireText('from public,anon,authenticated,service_role;', 'Refund completion must also be revoked from service_role');

@@ -4,3 +4,7 @@ project_id = "takiyahub"
 # PortPos IPN requests do not carry Supabase JWTs. The function validates
 # customer JWTs itself for invoice creation and validates IPNs server-to-server.
 verify_jwt = false
+
+[functions.download-digital-product]
+# Require a valid Supabase JWT at the gateway; the handler also calls auth.getUser().
+verify_jwt = true

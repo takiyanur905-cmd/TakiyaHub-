@@ -143,4 +143,61 @@ for (const forbidden of [
 ]) {
   if (allowedBlock.includes(forbidden)) throw new Error('ZIP container format must remain rejected until bounded parsing is implemented: '+forbidden);
 }
+
+const uploadStart = app.indexOf('async function uploadProductFile(');
+const uploadEnd = app.indexOf('async function validateExistingProductFile(', uploadStart);
+if (uploadStart < 0 || uploadEnd <= uploadStart) throw new Error('Cannot locate complete seller upload workflow');
+const uploadFlow = app.slice(uploadStart, uploadEnd);
+const uploadStages = [
+  "if(!DIGITAL_FILE_UPLOAD_ENABLED)",
+  "profile?.role!=='seller'||!profile.is_active",
+  "db.from('product_files').select('*').eq('product_id',productId).maybeSingle()",
+  "db.storage.from('takiya-product-files').upload(path,file,{upsert:false",
+  "db.from('product_files').upsert({product_id:productId,object_path:path",
+  "db.functions.invoke('validate-product-file',{body:{product_id:productId}})",
+  "db.from('products').update({status:'pending_review',rejection_note:null})",
+  "submission.data?.status!=='pending_review'",
+];
+let lastStage = -1;
+for (const stage of uploadStages) {
+  const position = uploadFlow.indexOf(stage);
+  if (position < 0) throw new Error('Seller upload workflow missing required stage: ' + stage);
+  if (position <= lastStage) throw new Error('Seller upload workflow stage is out of safe order: ' + stage);
+  lastStage = position;
+}
+for (const forbidden of [
+  "db.from('products').update({status:'published'",
+  "db.functions.invoke('portpos-payment'",
+]) {
+  if (uploadFlow.includes(forbidden)) throw new Error('Seller upload workflow must not publish products or initiate payment: ' + forbidden);
+}
+for (const required of [
+  "if(uploadError){",
+  "if(metaError){let cleanupError=null;try{const cleanup=await db.storage.from('takiya-product-files').remove([path]);cleanupError=cleanup.error;}",
+  "say('productMsg',cleanupError?'ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি এবং অস্থায়ী ফাইল পরিষ্কার হয়নি। Admin সহায়তা প্রয়োজন। '+metaError.message:'ফাইলের নিরাপদ রেকর্ড তৈরি হয়নি: '+metaError.message)",
+  "if(validation.error||validation.data?.validated!==true)",
+  "const rollback=previous.data",
+  "if(rollback.error)",
+  "const cleanup=await db.storage.from('takiya-product-files').remove([path])",
+  "productFileUploadsInFlight.delete(productId)",
+]) {
+  if (!uploadFlow.includes(required)) throw new Error('Seller upload failure recovery missing: ' + required);
+}
+if (!app.includes("const DIGITAL_FILE_UPLOAD_ENABLED = cfg.digitalFileUploadEnabled === true;")) {
+  throw new Error('Seller upload must remain explicitly disabled unless config boolean is true');
+}
+const submitStart = app.indexOf('async function submitProduct(');
+const submitEnd = app.indexOf('let adminUsersOffset', submitStart);
+const submitFlow = app.slice(submitStart, submitEnd);
+for (const required of [
+  "deliveryType==='digital_file'&&!DIGITAL_FILE_UPLOAD_ENABLED",
+  "status:deliveryType==='digital_file'?'draft':'pending_review'",
+  "await uploadProductFile(data.id,'productFile')",
+]) {
+  if (!submitFlow.includes(required)) throw new Error('Digital product submission is not fail-closed: ' + required);
+}
+if (!html.includes('id="productFile"') || !html.includes('value="digital_file">ডিজিটাল ফাইল</option>')) {
+  throw new Error('Seller product form must expose the digital file input and delivery type');
+}
+
 console.log('Trusted product-file byte-validation source contract passed.');

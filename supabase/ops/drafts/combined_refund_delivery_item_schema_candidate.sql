@@ -265,8 +265,9 @@ begin
   ) then
     raise exception 'Only the assigned active seller or an admin can record fulfilment';
   end if;
-  if exists(select 1 from public.refund_requests rr
-    where rr.order_id=v_order.id
+  if exists(select 1 from public.refund_request_items rri
+    join public.refund_requests rr on rr.id=rri.refund_request_id
+    where rri.order_item_id=v_item.id and rr.order_id=v_order.id
       and rr.status in ('requested','approved','completed')) then
     raise exception 'Service fulfilment is blocked while a refund is reserved or under review';
   end if;
@@ -364,14 +365,19 @@ begin
     raise exception 'Digital order item not found or delivery type is unknown';
   end if;
   if not exists(select 1 from public.payment_records pr
-    where pr.order_id=v_order.id and pr.status='verified'
+    where pr.order_id=v_order.id and pr.status in ('verified','partially_refunded')
       and pr.amount_minor=v_order.total_minor and pr.currency=v_order.currency) then
     raise exception 'Verified payment required';
   end if;
-  if exists(select 1 from public.refund_requests rr
-    where rr.order_id=v_order.id
-      and rr.status in ('requested','approved','completed')) then
-    raise exception 'Digital access is blocked while a refund is reserved or under review';
+  if exists(
+    select 1
+    from public.refund_request_items rri
+    join public.refund_requests rr on rr.id=rri.refund_request_id
+    where rri.order_item_id=v_item.id
+      and rr.order_id=v_order.id
+      and rr.status in ('requested','approved','completed')
+  ) then
+    raise exception 'Digital access is blocked while this item refund is reserved or under review';
   end if;
   select * into v_file from public.product_files
    where product_id=v_item.product_id;
@@ -1434,7 +1440,9 @@ begin
      or v_order.currency<>'BDT'
      or v_order.total_minor<>v_payment.amount_minor
      or v_order.subtotal_minor<>v_payment.amount_minor
-     or v_order.commission_minor<>v_payment.amount_minor then
+     -- The legacy column name is retained: under the approved 0% Marketplace-fee
+   -- contract, commission_minor stores total Seller NET, not a Marketplace fee.
+      or v_order.commission_minor<>v_payment.amount_minor then
     raise exception 'Refund is blocked: original payment does not satisfy the approved 0%% Seller NET accounting contract';
   end if;
   if v_refund.amount_minor<=0 then

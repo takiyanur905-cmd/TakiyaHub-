@@ -38,9 +38,9 @@ begin
     select 1 from storage.buckets b
      where b.id='takiya-product-files'
        and b.public=false
-       and cardinality(b.allowed_mime_types)=14
+       and cardinality(b.allowed_mime_types)=9
   ) then
-    raise exception 'Product Storage MIME allowlist must contain exactly 14 types on a private bucket';
+    raise exception 'Product Storage MIME allowlist must contain exactly 9 validator-supported types on a private bucket';
   end if;
 
   if not exists (

@@ -48,8 +48,11 @@ if (!upload.includes("db.functions.invoke('validate-product-file',{body:{product
   failures.push('seller upload must pass trusted byte validation before review submission');
 }
 if (!download.includes('if(!DIGITAL_FILE_TRANSFER_ENABLED)') ||
-    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.rpc('get_entitled_product_file'")) {
-  failures.push('download handler must fail closed before entitlement or signed-URL requests');
+    download.indexOf('if(!DIGITAL_FILE_TRANSFER_ENABLED)') > download.indexOf("db.functions.invoke('download-digital-product'") ||
+    !download.includes("db.functions.invoke('download-digital-product',{body:{product_id:productId}})") ||
+    download.includes("db.rpc('get_entitled_product_file'") ||
+    download.includes('db.storage.from(')) {
+  failures.push('buyer downloads must remain disabled and, when separately released, use only the trusted download Edge Function rather than direct browser RPC/Storage signing');
 }
 if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('id="productFile"')) {
   failures.push('seller form must provide a draft-only digital product upload field');

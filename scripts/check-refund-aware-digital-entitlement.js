@@ -2,6 +2,20 @@ const fs = require('node:fs');
 const path = 'supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql';
 const sql = fs.readFileSync(path, 'utf8');
 const runtime = fs.readFileSync('supabase/tests/delivery_evidence_eligibility_runtime.sql', 'utf8');
+const storagePolicyMigration = fs.readFileSync('supabase/migrations/20261227120000_restore_private_product_file_read_policy.sql', 'utf8');
+const storagePolicyRequired = [
+  'revoke all on function public.can_read_digital_product_file(text)',
+  'from public, anon, authenticated, service_role',
+  'create policy takiyah_private_read on storage.objects',
+  'and p.seller_id = (select auth.uid())',
+  'or public.is_admin()',
+  'Buyer downloads must use the Edge Function',
+];
+const storagePolicyFailures = storagePolicyRequired.filter((item) => !storagePolicyMigration.includes(item));
+if (storagePolicyFailures.length || /can_read_digital_product_file\\(\\(storage\\.foldername\\(name\\)\\)\\[1\\]\\)/.test(storagePolicyMigration)) {
+  console.error('Private Storage read policy must keep buyer access behind the entitlement-checked download Edge Function:', storagePolicyFailures.join('; '));
+  process.exit(1);
+}
 const required = [
   "rr.status='completed'",
   'rri.order_item_id=oi.id',
@@ -23,14 +37,21 @@ const runtimeRequired = [
   'A pending refund reserves the order',
   'record_digital_access_grant',
   "values('two_digital',public.create_order(",
-  "set status='completed',",
-  "completed_by='22000000-0000-0000-0000-000000000002'",
+  "admin_review_order_refund(v_refund,'approved'",
+  'admin_complete_order_refund(',
+  'CI-DIGITAL-REFUND-PROVIDER-0001',
+  "review_class from public.refund_requests where id=v_refund)<>'exception_review'",
+  'ledger_transaction_is_balanced(v_refund_tx)',
   'storage_before_refund',
   'storage_after_refund',
   'Settled-refunded digital item remains readable through Storage RLS',
   'Non-refunded sibling digital item lost Storage access',
   'Refund-aware predicate still grants refunded item',
 ];
+if (/update public\.refund_requests[\s\S]{0,250}set status='completed'/i.test(runtime)) {
+  console.error('Runtime coverage must use the maker-checker completion RPC, not direct refund status mutation.');
+  process.exit(1);
+}
 const runtimeFailures = runtimeRequired.filter((item) => !runtime.includes(item));
 if (runtimeFailures.length) {
   console.error('Settled-refund Storage RLS runtime coverage is incomplete:', runtimeFailures.join('; '));
