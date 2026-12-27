@@ -21,17 +21,23 @@ create table if not exists public.ci_grant_refund_race_fixture (
 );
 truncate public.ci_grant_refund_race_fixture;
 begin;
+-- Keep fixture temp tables owned by the migration/test runner, not by either
+-- simulated application role. Grant only the cross-role operations required
+-- by this disposable test.
+create temporary table race_orders(scenario text primary key,order_id uuid) on commit drop;
+create temporary table race_payments(scenario text primary key,payment_id uuid) on commit drop;
+grant insert,select on race_orders to authenticated;
+grant select on race_orders to service_role;
+grant insert,select on race_payments to service_role;
 set local role authenticated;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000098',true);
-create temporary table race_orders(scenario text primary key,order_id uuid) on commit drop;
 insert into race_orders values
  ('grant_first',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000098","quantity":1}]'::jsonb)),
  ('refund_first',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000098","quantity":1}]'::jsonb));
 reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
-create temporary table race_payments(scenario text primary key,payment_id uuid) on commit drop;
 insert into race_payments
 select scenario,public.record_verified_order_payment(
  order_id,'test-provider','CI-GRANT-REFUND-'||upper(scenario),5000,5000,'BDT'
