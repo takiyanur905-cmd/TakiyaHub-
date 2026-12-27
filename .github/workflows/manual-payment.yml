@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/ops/drafts/*manual_payment.sql"
       - "supabase/functions/manual-payment/**"
+      - "supabase/config.toml"
       - "supabase/tests/manual_payment_*.sql"
       - ".github/workflows/manual-payment.yml"
   push:
