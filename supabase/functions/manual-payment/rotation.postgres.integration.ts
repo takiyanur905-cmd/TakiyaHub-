@@ -17,6 +17,7 @@ const newKeyring = JSON.stringify({ activeKeyId: "new-test", keys: { "old-test":
 const wrongKeyring = JSON.stringify({ activeKeyId: "new-test", keys: { "new-test": btoa(String.fromCharCode(...new Uint8Array(32).fill(99))) } });
 
 class PostgresRotationStore implements RotationStore {
+  concurrentMutation: { id: string; ciphertext: string } | null = null;
   constructor(private readonly db: typeof sql) {}
   async listPage(afterId: string | null, limit: number): Promise<RotationPage> {
     const found = afterId === null
@@ -24,6 +25,14 @@ class PostgresRotationStore implements RotationStore {
       : await this.db`select id, ciphertext from ${this.db(schema)}.rotation_rows where id > ${afterId} order by id limit ${limit + 1}`;
     const hasMore = found.length > limit;
     const rows = found.slice(0, limit).map((row) => ({ id: String(row.id), ciphertext: String(row.ciphertext) }));
+    // Inject a concurrent database write after SELECT has materialized the page
+    // but before the coordinator performs its compare-and-swap update.
+    if (this.concurrentMutation) {
+      const mutation = this.concurrentMutation;
+      this.concurrentMutation = null;
+      await this.db`update ${this.db(schema)}.rotation_rows
+        set ciphertext = ${mutation.ciphertext}, updated_at = now() where id = ${mutation.id}`;
+    }
     return { rows, nextCursor: hasMore ? rows.at(-1)?.id ?? null : null };
   }
   async compareAndSwap(id: string, expectedCiphertext: string, replacementCiphertext: string): Promise<boolean> {
@@ -83,7 +92,7 @@ try {
 
   // Simulate a real concurrent writer between page read and compare-and-swap.
   const concurrentCiphertext = await encryptAccountNumber("01799999999", newKeyring);
-  await sql`update ${sql(schema)}.rotation_rows set ciphertext = ${concurrentCiphertext} where id = 'row-003'`;
+  store.concurrentMutation = { id: "row-003", ciphertext: concurrentCiphertext };
   const second = await rotateCiphertextBatch(store, newKeyring, first.nextCursor, 2);
   assertEquals(second.scanned, 2);
   assertEquals(second.conflicts, 1);
