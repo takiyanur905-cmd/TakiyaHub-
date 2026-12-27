@@ -10,6 +10,8 @@ const loginCta=document.getElementById('loginCta');
 const accountPageTitle=document.getElementById('accountPageTitle');
 let current='';
 let authenticated=false;
+const initialRequestedRoute=location.hash.replace(/^#/,'').trim();
+let initialAuthResolution=true;
 function adminAllowed(){return !!adminPanel&&!adminPanel.classList.contains('hidden');}
 function syncAdminLink(){
  if(!adminLink)return;
@@ -25,6 +27,11 @@ function setAuthenticated(value){
  if(loginCta)loginCta.classList.toggle('hidden',authenticated);
  if(accountPageTitle)accountPageTitle.textContent=authenticated?'অ্যাকাউন্ট সেটিংস':'লগইন';
  if(!authenticated)navigate('account',true);
+ else if(initialAuthResolution){
+  initialAuthResolution=false;
+  const requested=pages.includes(initialRequestedRoute)&&initialRequestedRoute!=='account'?initialRequestedRoute:'home';
+  navigate(requested,true);
+ }
  else if(!current||current==='account')navigate('home',true);
  syncAdminLink();
 }
