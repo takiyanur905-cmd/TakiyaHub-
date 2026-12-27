@@ -97,8 +97,8 @@ try {
   assertEquals(second.scanned, 2);
   assertEquals(second.conflicts, 1);
   assertEquals(second.rotated, 1);
-  assertEquals(second.nextCursor, null);
-  assertEquals(second.complete, true);
+  assertEquals(second.nextCursor, "row-004");
+  assertEquals(second.complete, false);
 
   // A conflict is not silently treated as completion: a full rescan retries it.
   let cursor: string | null = null;
@@ -110,7 +110,7 @@ try {
     cursor = result.nextCursor;
     if (page === 9) throw new Error("Rotation pagination did not terminate");
   }
-  assertEquals(totalRotated, 1);
+  assertEquals(totalRotated, 2);
   assertEquals(await inspectKeyRetirement(store, "old-test"), {
     keyId: "old-test", remainingReferences: 0, zeroReferences: true,
   });
