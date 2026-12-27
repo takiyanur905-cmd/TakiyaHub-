@@ -5,6 +5,8 @@ on:
     paths:
       - "supabase/ops/drafts/*manual_payment.sql"
       - "supabase/functions/manual-payment/**"
+      - "app.js"
+      - "index.html"
       - "supabase/config.toml"
       - "supabase/tests/manual_payment_*.sql"
       - "scripts/test-manual-payment-concurrency.sh"
