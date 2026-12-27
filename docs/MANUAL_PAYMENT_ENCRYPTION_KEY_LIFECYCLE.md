@@ -2,26 +2,14 @@
 
 Status: DESIGN ONLY. No key has been generated, no secret has been provisioned, and no receiving account ciphertext is known to exist. This document authorizes no live secret, database, or deployment change.
 
-## Current implementation boundary
+## Current draft implementation boundary
 
-- `crypto.ts` currently writes and reads the `v1:` envelope: 12-byte random AES-GCM IV followed by authenticated ciphertext/tag, encoded as base64.
-- The current Edge Function reads one secret, `MANUAL_PAYMENT_ENCRYPTION_KEY`, containing base64-encoded 32 random bytes.
-- There is no key identifier in v1 ciphertext. Replacing the single secret while any v1 ciphertext exists would make that data undecryptable.
-- Therefore the current single-key format is acceptable only for the draft state with no configured receiving number. It is not an acceptable rotation design once ciphertext exists.
-
-## Required envelope before first live configuration
-
-Introduce a versioned envelope before any real receiving number is configured:
-
-- New writes use `v2:<key-id>:<base64(iv || ciphertext || tag)>`.
-- Key IDs are opaque, non-secret identifiers (for example, `2026-01`); never derive them from key material.
-- AES-256-GCM uses a fresh cryptographically random 96-bit IV for every encryption. Never reuse an IV with the same key.
-- The keyring is held only in Edge Function secrets. It maps key IDs to base64-encoded 32-byte keys and declares one active write key ID. No key bytes, keyring JSON, or account number may enter Git, SQL, logs, browser bundles, chat, or CI artifacts.
-- Decryption selects the exact key ID embedded in the envelope. Unknown IDs, malformed envelopes, invalid lengths, authentication failures, and missing keys fail closed with a generic response.
-- Do not silently fall back to a different key or treat failed decryption as plaintext.
-- Keep strict parsing and size bounds for key IDs, base64 input, and decoded ciphertext.
-
-The v1 reader may be retained only as a temporary compatibility path mapped to one explicitly named legacy key. Do not change that legacy key while any v1 rows remain. If the project chooses not to support legacy ciphertext, require a verified zero-row check before removing v1 support.
+- `crypto.ts` now writes and reads only the `v2:<key-id>:<base64(iv || ciphertext || tag)>` envelope.
+- The Edge Function reads `MANUAL_PAYMENT_KEYRING_JSON`, a JSON object with `activeKeyId` and a `keys` map of key IDs to base64-encoded 32-byte AES keys.
+- New writes always use the active key ID. Decryption selects the exact key ID embedded in the ciphertext and fails closed for unknown IDs, malformed JSON, invalid base64, invalid key lengths, authentication failures, and unsupported versions.
+- AES-GCM additional authenticated data binds the ciphertext to the v2 version and key ID, so changing the header cannot redirect decryption to another key.
+- The parser bounds keyring size and key count, validates key IDs, and requires canonical base64. Tests cover fresh IVs, tampering, wrong/unknown keys, rotation with old decrypt keys retained, and retirement after zero references.
+- No keyring secret has been generated or configured. No real receiving account is known to have been entered. No v1 compatibility reader is retained; before rollout, the owner must verify that no v1 ciphertext exists in any environment or backup that must remain readable.
 
 ## Rotation runbook (future, gated)
 
