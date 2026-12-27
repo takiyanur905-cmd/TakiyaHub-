@@ -106,6 +106,12 @@ begin
   'bkash','TX-REJECT',null,15000,now());
  perform public.finalize_manual_payment_review(v_id,'reject','not found in wallet statement',false,null,
    '91000000-0000-0000-0000-000000000003');
+ if (select status from public.manual_payment_submissions where id=v_id)<>'rejected' then
+  raise exception 'reject decision did not persist rejected status';
+ end if;
+ select count(*) into v_count from public.manual_payment_audit_events
+  where submission_id=v_id and event_type='rejected';
+ if v_count<>1 then raise exception 'rejection audit event missing'; end if;
  select count(*) into v_count from public.payment_records where order_id='92000000-0000-0000-0000-000000000002';
  if v_count<>0 then raise exception 'rejected submission created payment record'; end if;
 end $test$;
