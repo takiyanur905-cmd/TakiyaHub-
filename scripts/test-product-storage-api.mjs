@@ -34,16 +34,18 @@ async function admin(path, options = {}) {
   if (!result.response.ok) throw new Error(`Admin API ${path} failed (${result.response.status}): ${result.text}`);
   return result.data;
 }
-async function createUser(label) {
+async function createUser(label, makeSeller = false) {
   const email = `storage-${label}-${suffix}@example.test`;
   const password = `Test-${suffix}-Aa9!`;
   const created = await admin("/auth/v1/admin/users", {
     method: "POST", body: { email, password, email_confirm: true, user_metadata: { display_name: label } },
   });
   users.push(created.id);
-  const profile = await admin(`/rest/v1/profiles?id=eq.${created.id}`, {
-    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { role: "seller", is_active: true },
-  });
+  if (makeSeller) {
+    await admin(`/rest/v1/profiles?id=eq.${created.id}`, {
+      method: "PATCH", headers: { Prefer: "return=minimal" }, body: { role: "seller", is_active: true },
+    });
+  }
   const login = await request("/auth/v1/token?grant_type=password", {
     method: "POST", body: { email, password },
   });
@@ -76,8 +78,8 @@ async function upload(user, productId, filename, bytes = pdf, contentType = "app
   });
 }
 try {
-  const sellerA = await createUser("seller-a");
-  const sellerB = await createUser("seller-b");
+  const sellerA = await createUser("seller-a", true);
+  const sellerB = await createUser("seller-b", true);
   const buyer = await createUser("buyer");
   // The Auth trigger creates a normal non-seller customer profile for the buyer.\n  const productA = await createProduct(sellerA, "a");
   const productB = await createProduct(sellerB, "b");
