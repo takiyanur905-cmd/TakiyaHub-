@@ -117,7 +117,22 @@ async function main() {
       });
       await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
-      await sellerPage.locator('#sellerProductPanel').waitFor({state:'visible'});
+      await sellerPage.locator('#sellerProductPanel').waitFor({state:'attached'});
+      await sellerPage.waitForFunction(() => document.querySelector('#profileText')?.textContent.includes('ভূমিকা'));
+      await sellerPage.waitForTimeout(250);
+      const sellerState = await sellerPage.evaluate(() => ({
+        authenticated: document.body.classList.contains('is-authenticated'),
+        hash: location.hash,
+        sellerRouteActive: document.querySelector('#seller')?.classList.contains('is-active'),
+        profileText: document.querySelector('#profileText')?.textContent || '',
+        sellerPanelClass: document.querySelector('#sellerProductPanel')?.className || '',
+        sellerPanelVisible: !!document.querySelector('#sellerProductPanel') && getComputedStyle(document.querySelector('#sellerProductPanel')).display !== 'none' && !document.querySelector('#sellerProductPanel').classList.contains('hidden')
+      }));
+      if (!sellerState.sellerPanelVisible) {
+        failures.push(viewport.name + ' seller page state did not expose seller controls: ' + JSON.stringify(sellerState));
+        await sellerPage.close();
+        continue;
+      }
       await sellerPage.locator('#productTitle').fill('Seller Upload Gate Test');
       await sellerPage.locator('#productCategory').fill('Templates');
       await sellerPage.locator('#productPrice').fill('10');
