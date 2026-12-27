@@ -738,7 +738,8 @@ function showPaymentReturnNotice(){
  if(params.get('payment')!=='return')return;
  // A provider redirect is not proof of settlement. Only the server-verified
  // order status shown under the signed-in account can confirm payment.
- say('cartMsg','পেমেন্ট পেজ থেকে ফিরে এসেছেন। Redirect পেমেন্ট নিশ্চিত করে না। আপনার অ্যাকাউন্টের অর্ডার তালিকায় অবস্থা দেখুন; সার্ভার যাচাই সম্পন্ন না হওয়া পর্যন্ত অর্ডার অপরিশোধিত থাকতে পারে।');
+ const notice=$('paymentReturnNotice');
+ if(notice){notice.textContent='পেমেন্ট পেজ থেকে ফিরে এসেছেন। Redirect পেমেন্ট নিশ্চিত করে না। আপনার অ্যাকাউন্টের অর্ডার তালিকায় অবস্থা দেখুন; সার্ভার যাচাই সম্পন্ন না হওয়া পর্যন্ত অর্ডার অপরিশোধিত থাকতে পারে।';notice.classList.remove('hidden');}
  const clean=new URL(window.location.href);
  clean.searchParams.delete('payment');
  clean.searchParams.delete('order');
