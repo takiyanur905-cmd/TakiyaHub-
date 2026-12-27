@@ -1,7 +1,7 @@
 name: Product Storage API integration
 on:
   pull_request:
-    branches: [main]
+    branches: [main, integration/digital-marketplace-pr139-pr140-2026-12-27]
     paths:
       - "supabase/**"
       - "scripts/test-product-storage-api.mjs"
