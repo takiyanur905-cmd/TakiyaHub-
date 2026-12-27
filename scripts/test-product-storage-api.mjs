@@ -105,6 +105,8 @@ try {
     method: "POST", key: service, token: service, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
   });
   console.log(`DIAGNOSTIC service object listing: ${adminObjectListing.response.status} ${adminObjectListing.text}`);
+  const serviceObjectRow = await request(`/rest/v1/objects?bucket_id=eq.${bucket}&name=eq.${productA}%2Fowned.pdf&select=*`, { key: service, token: service });
+  console.log(`DIAGNOSTIC service raw storage.objects row: ${serviceObjectRow.response.status} ${serviceObjectRow.text.slice(0,1200)}`);
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
   assert.ok([400, 403].includes(cross.response.status), `Cross-seller upload unexpectedly allowed: ${cross.response.status} ${cross.text}`);
