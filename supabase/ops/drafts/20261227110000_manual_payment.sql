@@ -110,7 +110,8 @@ create or replace function public.finalize_manual_payment_review(
   p_decision text,
   p_review_reason text,
   p_receiver_matches boolean,
-  p_verified_amount_minor bigint
+  p_verified_amount_minor bigint,
+  p_reviewer_id uuid
 ) returns uuid
 language plpgsql
 security definer
@@ -120,10 +121,18 @@ declare
   v_submission public.manual_payment_submissions%rowtype;
   v_order public.orders%rowtype;
   v_payment_id uuid;
+  v_reviewer_role public.account_role;
+  v_reviewer_active boolean;
   v_now timestamptz := now();
 begin
   if auth.role() is distinct from 'service_role' then
     raise exception 'Trusted payment review backend required';
+  end if;
+  if p_reviewer_id is null then raise exception 'Admin reviewer is required'; end if;
+  select role,is_active into v_reviewer_role,v_reviewer_active
+    from public.profiles where id=p_reviewer_id;
+  if not found or v_reviewer_role <> 'admin' or v_reviewer_active is distinct from true then
+    raise exception 'Active Admin reviewer required';
   end if;
   if p_submission_id is null
      or p_decision not in ('approve','reject','needs_review')
@@ -176,12 +185,12 @@ begin
     );
 
     update public.manual_payment_submissions
-       set status='approved', reviewed_by=auth.uid(), reviewed_at=v_now,
+       set status='approved', reviewed_by=p_reviewer_id, reviewed_at=v_now,
            review_reason=nullif(trim(p_review_reason),''), payment_record_id=v_payment_id,
            updated_at=v_now
      where id=v_submission.id;
     insert into public.manual_payment_audit_events(submission_id,actor_id,event_type,reason)
-    values(v_submission.id,auth.uid(),'approved',nullif(trim(p_review_reason),''));
+    values(v_submission.id,p_reviewer_id,'approved',nullif(trim(p_review_reason),''));
     return v_payment_id;
   end if;
 
@@ -190,12 +199,12 @@ begin
          review_reason=trim(p_review_reason), updated_at=v_now
    where id=v_submission.id;
   insert into public.manual_payment_audit_events(submission_id,actor_id,event_type,reason)
-  values(v_submission.id,auth.uid(),p_decision,trim(p_review_reason));
+  values(v_submission.id,p_reviewer_id,p_decision,trim(p_review_reason));
   return null;
 end
 $$;
 
-revoke all on function public.finalize_manual_payment_review(uuid,text,text,boolean,bigint)
+revoke all on function public.finalize_manual_payment_review(uuid,text,text,boolean,bigint,uuid)
   from public, anon, authenticated;
 grant execute on function public.finalize_manual_payment_review(uuid,text,text,boolean,bigint)
   to service_role;
