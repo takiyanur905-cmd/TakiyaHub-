@@ -138,7 +138,7 @@ async function main() {
       await sellerPage.locator('#productSummary').fill('A sufficiently long seller upload test summary.');
       await sellerPage.locator('#productDescription').fill('A sufficiently detailed description for the seller upload release gate browser test.');
       const digitalOption = sellerPage.locator('#deliveryType option[value="digital_file"]');
-      if (!(await digitalOption.isDisabled())) failures.push(viewport.name + ' disabled digital upload option remained selectable');
+      if (!(await digitalOption.evaluate(option => option.disabled))) failures.push(viewport.name + ' disabled digital upload option remained selectable');
       if (!(await sellerPage.locator('#productFile').isDisabled())) failures.push(viewport.name + ' disabled digital upload file input remained enabled');
       await sellerPage.locator('#productFile').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('safe test content')});
       // Force the disabled option only to exercise the server-side fail-closed guard;
