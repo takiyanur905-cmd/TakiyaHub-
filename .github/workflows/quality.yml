@@ -570,6 +570,17 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - name: Isolate local Supabase database ports for parallel CI
+        run: |
+          cat >> supabase/config.toml <<'EOF'
+          [db]
+          port = 55432
+          shadow_port = 55430
+          EOF
+      - name: Install PostgreSQL client for Storage catalog diagnostics
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
       - name: Start disposable local Supabase stack
         run: supabase start
       - name: Apply repository migrations to disposable local database
@@ -582,6 +593,7 @@ jobs:
           SUPABASE_URL="$API_URL" \
           SUPABASE_ANON_KEY="$ANON_KEY" \
           SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          SUPABASE_DB_URL="$DB_URL" \
             node scripts/test-product-storage-api.mjs
       - name: Stop disposable local Supabase stack
         if: always()
