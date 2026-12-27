@@ -136,7 +136,7 @@ Target: Bangladesh-first Marketplace, BDT only. This document is a design record
 - bKash account type is restricted to PRA; Nagad to Merchant. Ordinary personal-wallet business collection is not enabled by this implementation.
 - Both provider rows are inserted disabled. No receiving number or provider approval has been configured.
 - The Edge Function type-check has passed in GitHub Actions on the latest code at the time of this snapshot.
-- PostgreSQL migration application has passed in an earlier CI run; runtime test assertions are still being corrected and have not yet passed on the latest code.
-- The PostgreSQL fixture uses a test double for `record_verified_order_payment`. It verifies the manual-payment wrapper's atomicity and authorization boundary, but does not replace a full-schema test of the real accounting RPC.
+- Latest exact-head GitHub Actions run `52070430117`: Deno type-check and disposable PostgreSQL migration/runtime gates both passed. The tests cover disabled-by-default provider settings, ordinary personal-wallet rejection, direct-table privilege denial, duplicate transaction ID, order ownership, disabled Nagad, amount mismatch, Admin approval, idempotent approval retry, rejection/audit, no-payment-on-reject, audit immutability, and rollback on simulated ledger-posting failure.
+- The PostgreSQL fixture uses a test double for `record_verified_order_payment`. It verifies the manual-payment wrapper's atomicity and authorization boundary, but does not replace a full-schema test of the real accounting RPC. Concurrency stress and hosted Supabase API tests remain outstanding.
 - Customer checkout UI, Admin review UI, recipient-number delivery/decryption, hosted Supabase API tests, full-schema ledger integration, concurrency stress tests, and independent security review remain outstanding.
 - No merge, deployment, live migration, production configuration, payment activation, or paid service has been performed.
