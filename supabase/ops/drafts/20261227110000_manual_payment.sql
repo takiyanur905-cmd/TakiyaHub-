@@ -473,7 +473,7 @@ begin
  update public.manual_payment_provider_settings
   set enabled=false,account_type=v_req.account_type,recipient_name=v_req.recipient_name,
       account_number_ciphertext=v_req.account_number_ciphertext,
-      approval_reference=v_req.approval_reference,approved_at=now(),updated_at=now()
+      approval_reference=v_req.approval_reference,approved_at=null,updated_at=now()
   where provider=v_req.provider;
  update public.manual_payment_provider_config_requests
   set status='approved',reviewed_by=p_approver_id,reviewed_at=now()
