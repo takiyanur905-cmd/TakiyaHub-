@@ -124,3 +124,19 @@ Target: Bangladesh-first Marketplace, BDT only. This document is a design record
 - No customer-supplied proof or transaction ID can automatically mark an order paid.
 - No refund completion, seller payout settlement, or digital delivery activation.
 - No new paid service or Preview Branch without explicit cost approval.
+
+
+## Implementation snapshot (2026-12-27)
+
+- Draft PR: https://github.com/takiyanur905-cmd/TakiyaHub-/pull/143
+- Edge Function source: `supabase/functions/manual-payment/index.ts`.
+- Draft SQL (not in the canonical migration directory): `supabase/ops/drafts/20261227110000_manual_payment.sql`.
+- Function gateway config requires JWT verification in `supabase/config.toml`.
+- Disposable test fixture and runtime assertions: `supabase/tests/manual_payment_fixture.sql` and `supabase/tests/manual_payment_runtime.sql`.
+- bKash account type is restricted to PRA; Nagad to Merchant. Ordinary personal-wallet business collection is not enabled by this implementation.
+- Both provider rows are inserted disabled. No receiving number or provider approval has been configured.
+- The Edge Function type-check has passed in GitHub Actions on the latest code at the time of this snapshot.
+- PostgreSQL migration application has passed in an earlier CI run; runtime test assertions are still being corrected and have not yet passed on the latest code.
+- The PostgreSQL fixture uses a test double for `record_verified_order_payment`. It verifies the manual-payment wrapper's atomicity and authorization boundary, but does not replace a full-schema test of the real accounting RPC.
+- Customer checkout UI, Admin review UI, recipient-number delivery/decryption, hosted Supabase API tests, full-schema ledger integration, concurrency stress tests, and independent security review remain outstanding.
+- No merge, deployment, live migration, production configuration, payment activation, or paid service has been performed.
