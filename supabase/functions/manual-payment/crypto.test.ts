@@ -58,3 +58,37 @@ Deno.test("keyring parser rejects missing, malformed, weak and incomplete key ma
   await assertRejects(()=>decryptAccountNumber("v2:2026-12:"+"A".repeat(5000),oldKeyring));
   await assertRejects(()=>encryptAccountNumber("",oldKeyring));
 });
+
+async function encryptedEnvelope(keyId:string,plaintext:Uint8Array):Promise<string> {
+  const raw=new Uint8Array(32).fill(7);
+  const cryptoKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
+  const iv=new Uint8Array(12).fill(3);
+  const aad=new TextEncoder().encode("takiya-manual-payment:v2:"+keyId);
+  const encrypted=await crypto.subtle.encrypt(
+    {name:"AES-GCM",iv,additionalData:aad,tagLength:128},
+    cryptoKey,plaintext
+  );
+  const combined=new Uint8Array(iv.length+encrypted.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(encrypted),iv.length);
+  return "v2:"+keyId+":"+btoa(String.fromCharCode(...combined));
+}
+
+Deno.test("AES-GCM v2 rejects truncated envelopes and malformed key IDs",async()=>{
+  const shortPayload=btoa(String.fromCharCode(...new Uint8Array(20).fill(1)));
+  await assertRejects(()=>decryptAccountNumber("v2:2026-12:"+shortPayload,oldKeyring));
+  await assertRejects(()=>decryptAccountNumber("v2:bad:key:"+shortPayload,oldKeyring));
+  await assertRejects(()=>decryptAccountNumber("v2:bad.key:"+shortPayload,oldKeyring));
+  await assertRejects(()=>decryptAccountNumber("v2:2026-12:",oldKeyring));
+});
+
+Deno.test("AES-GCM v2 rejects authenticated plaintext that is not valid UTF-8",async()=>{
+  const invalidUtf8=await encryptedEnvelope("2026-12",new Uint8Array([0xc3,0x28]));
+  await assertRejects(()=>decryptAccountNumber(invalidUtf8,oldKeyring));
+});
+
+Deno.test("AES-GCM v2 rejects a missing decryption key and unsupported envelope versions",async()=>{
+  const encrypted=await encryptAccountNumber("01712345678",oldKeyring);
+  await assertRejects(()=>decryptAccountNumber(encrypted,undefined));
+  await assertRejects(()=>decryptAccountNumber(encrypted.replace(/^v2:/,"v3:"),oldKeyring));
+});
