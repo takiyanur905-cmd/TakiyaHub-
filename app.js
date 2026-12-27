@@ -733,11 +733,22 @@ document.addEventListener('click',async e=>{
  }
  if(b.dataset.product){const approve=b.dataset.approve==='true';const note=document.getElementById('product-review-note-'+b.dataset.product)?.value.trim()||null;if(!approve&&(!note||note.length<5)){say('adminMsg','প্রত্যাখ্যানের কারণ কমপক্ষে ৫ অক্ষরের লিখুন।');return;}const {error}=await db.rpc('review_product_listing',{p_product_id:b.dataset.product,p_approve:approve,p_note:note});say('adminMsg',error?'পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message:'পণ্যের সিদ্ধান্ত সংরক্ষিত।');await loadQueues();return loadCatalog();}
 });
+function showPaymentReturnNotice(){
+ const params=new URLSearchParams(window.location.search);
+ if(params.get('payment')!=='return')return;
+ // A provider redirect is not proof of settlement. Only the server-verified
+ // order status shown under the signed-in account can confirm payment.
+ say('cartMsg','পেমেন্ট পেজ থেকে ফিরে এসেছেন। Redirect পেমেন্ট নিশ্চিত করে না। আপনার অ্যাকাউন্টের অর্ডার তালিকায় অবস্থা দেখুন; সার্ভার যাচাই সম্পন্ন না হওয়া পর্যন্ত অর্ডার অপরিশোধিত থাকতে পারে।');
+ const clean=new URL(window.location.href);
+ clean.searchParams.delete('payment');
+ clean.searchParams.delete('order');
+ window.history.replaceState(null,'',clean.pathname+clean.search+clean.hash);
+}
 async function start(){
  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$('configNotice').classList.remove('hidden');$('configNotice').textContent='সংযোগ সেটআপ বাকি: config.js-এ সঠিক Supabase Project URL ও public anon/publishable key দিতে হবে। Service-role key কখনো এখানে দেবেন না।';$('catalog').innerHTML='<div class="tile">Supabase সংযোগ কনফিগার না হওয়া পর্যন্ত বাস্তব ক্যাটালগ বন্ধ।</div>';return;}
  if(!window.supabase?.createClient){$('configNotice').classList.remove('hidden');$('configNotice').textContent='Supabase client library লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।';return;}
  db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
- db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}if(event!=='INITIAL_SESSION')setTimeout(()=>refresh().catch(e=>say('authMsg','অ্যাকাউন্ট আপডেট লোড হয়নি: '+e.message)),0);});await refresh();
+ db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode=true;$('recoveryPanel').classList.remove('hidden');}if(event!=='INITIAL_SESSION')setTimeout(()=>refresh().catch(e=>say('authMsg','অ্যাকাউন্ট আপডেট লোড হয়নি: '+e.message)),0);});await refresh();showPaymentReturnNotice();
 }
 start().catch(e=>{say('authMsg','অ্যাপ চালু হয়নি: '+e.message);});
 })();
