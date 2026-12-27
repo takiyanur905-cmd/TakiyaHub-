@@ -140,3 +140,13 @@ Target: Bangladesh-first Marketplace, BDT only. This document is a design record
 - The PostgreSQL fixture uses a test double for `record_verified_order_payment`. It verifies the manual-payment wrapper's atomicity and authorization boundary, but does not replace a full-schema test of the real accounting RPC. Broader concurrency stress and hosted Supabase API tests remain outstanding.
 - Customer checkout UI, Admin review UI, recipient-number delivery/decryption, hosted Supabase API tests, full-schema ledger integration, concurrency stress tests, and independent security review remain outstanding.
 - No merge, deployment, live migration, production configuration, payment activation, or paid service has been performed.
+
+
+## UI and encrypted receiving-account configuration (draft)
+
+- The customer Cart now has a separate Manual Payment path. It checks the server for approved methods before creating an order, then shows the provider-approved recipient, amount, and order reference. It collects transaction ID, transaction time, and sender-number last four digits only. A claim remains unpaid until an Admin independently verifies the provider statement.
+- The Admin panel has a provider configuration form and a Manual Payment review queue. The configuration endpoint accepts only bKash PRA or Nagad Merchant account types and requires an Admin attestation plus a provider approval reference. Disable is always available.
+- Receiving numbers are encrypted in the Edge Function with AES-256-GCM. The required Edge Function secret is `MANUAL_PAYMENT_ENCRYPTION_KEY`: base64-encoded 32 random bytes. The key must be generated and stored only in Supabase Edge Function secrets, never in the browser, GitHub, SQL, or chat. Without it, configure/decrypt fails closed and no account number is saved or returned.
+- The Edge Function returns a decrypted receiving number only to an authenticated active customer after checking the enabled provider row and the exact allowed account type. The browser does not read provider settings directly.
+- No encryption secret has been generated or configured, no receiving number has been entered, and neither provider has been enabled. The form is not operational until provider approval evidence and secure secret provisioning are separately completed.
+- The UI changes are still draft source. Customer browser smoke tests, Admin workflow tests, encrypted-config tests, key-rotation/recovery plan, and independent security review are required before release.
