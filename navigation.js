@@ -78,5 +78,6 @@ window.addEventListener('takiyahub:auth-state',event=>setAuthenticated(event.det
 window.addEventListener('hashchange',fromHash);
 window.addEventListener('popstate',fromHash);
 if(adminPanel&&window.MutationObserver)new MutationObserver(syncAdminLink).observe(adminPanel,{attributes:true,attributeFilter:['class']});
-setAuthenticated(false);
+window.__takiyaHubAuthState=setAuthenticated;
+setAuthenticated(window.__takiyaHubAuthenticated===true);
 })();
