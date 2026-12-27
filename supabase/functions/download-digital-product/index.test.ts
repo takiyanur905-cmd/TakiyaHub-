@@ -1,0 +1,113 @@
+import { createHandler } from "./handler.ts";
+
+function assertEquals(actual: unknown, expected: unknown) {
+  if (actual !== expected) throw new Error(`Expected ${String(expected)}, received ${String(actual)}`);
+}
+const origin = "https://marketplace.example";
+const productId = "11111111-1111-4111-8111-111111111111";
+const env = (key: string) => ({
+  ALLOWED_ORIGIN: origin, SUPABASE_URL: "https://project.example",
+  SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
+} as Record<string, string>)[key];
+
+function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean } = {}) {
+  const calls: string[] = [];
+  let signedUrlCalls = 0;
+  let grantCalls = 0;
+  const file = { bucket_id: "takiya-product-files", object_path: productId + "/manual.pdf", original_name: "manual.pdf", mime_type: "application/pdf", byte_size: 2048 };
+  const item = { id: "order-item-1", order_id: "order-1" };
+  const object = { id: "storage-object-1", updated_at: "2026-12-26T10:00:00Z", metadata: { size: "2048" } };
+  const admin = {
+    schema: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: options.objectExists === false ? null : object, error: null }) }) }) }) }) }),
+    from: (table: string) => ({
+      select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: table === "order_items" ? [item] : [], error: null }), maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: "paid" }, error: null }) }) }) }),
+    }),
+    storage: { from: () => ({ createSignedUrl: async () => { signedUrlCalls++; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
+    rpc: async (name: string) => { calls.push(name); grantCalls++; return { data: options.grantFails ? null : "grant-1", error: options.grantFails ? new Error("blocked") : null }; },
+  };
+  const caller = {
+    auth: { getUser: async () => ({ data: { user: { id: options.userId ?? "buyer-1" } }, error: null }) },
+    rpc: async () => ({ data: options.entitled === false ? [] : [file], error: null }),
+  };
+  const factory = (_url: string, key: string) => key === "service-test" ? admin : caller;
+  const handler = createHandler(factory, env);
+  const request = (body: unknown = { product_id: productId }) => new Request("https://edge.example/download", {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
+    body: JSON.stringify(body),
+  });
+  return { handler, request, calls, get signedUrlCalls() { return signedUrlCalls; }, get grantCalls() { return grantCalls; } };
+}
+
+Deno.test("rejects missing or invalid origin configuration", async () => {
+  const handler = createHandler(() => ({}), () => undefined);
+  const response = await handler(new Request("https://edge.example/download", { method: "POST", headers: { Origin: origin } }));
+  assertEquals(response.status, 503);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), null);
+});
+
+Deno.test("rejects foreign origins and never reflects them", async () => {
+  const s = scenario();
+  const response = await s.handler(new Request("https://edge.example/download", { method: "POST", headers: { Origin: "https://evil.example" } }));
+  assertEquals(response.status, 403);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), null);
+});
+
+Deno.test("rejects unsupported method and content type", async () => {
+  const s = scenario();
+  assertEquals((await s.handler(new Request("https://edge.example/download", { method: "GET", headers: { Origin: origin } }))).status, 405);
+  assertEquals((await s.handler(new Request("https://edge.example/download", { method: "POST", headers: { Origin: origin, "Content-Type": "text/plain" }, body: "{}" }))).status, 415);
+});
+
+Deno.test("requires a bearer session and rejects malformed product IDs", async () => {
+  const s = scenario();
+  assertEquals((await s.handler(new Request("https://edge.example/download", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: "{}" }))).status, 401);
+  assertEquals((await s.handler(s.request({ product_id: "not-a-uuid" }))).status, 400);
+});
+
+Deno.test("does not create a URL without a customer entitlement", async () => {
+  const s = scenario({ entitled: false });
+  assertEquals((await s.handler(s.request())).status, 404);
+  assertEquals(s.signedUrlCalls, 0);
+  assertEquals(s.grantCalls, 0);
+});
+
+Deno.test("rejects missing private Storage objects before signing", async () => {
+  const s = scenario({ objectExists: false });
+  assertEquals((await s.handler(s.request())).status, 404);
+  assertEquals(s.signedUrlCalls, 0);
+});
+
+Deno.test("does not return a URL when the order item belongs to another customer", async () => {
+  const s = scenario({ itemOwner: "another-buyer" });
+  assertEquals((await s.handler(s.request())).status, 403);
+  assertEquals(s.signedUrlCalls, 1);
+  assertEquals(s.grantCalls, 0);
+});
+
+Deno.test("does not return a URL if the trusted access grant cannot be recorded", async () => {
+  const s = scenario({ grantFails: true });
+  const response = await s.handler(s.request());
+  assertEquals(response.status, 403);
+  assertEquals(s.grantCalls, 1);
+});
+
+Deno.test("records a trusted access grant before returning a short-lived URL", async () => {
+  const s = scenario();
+  const response = await s.handler(s.request());
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.access_grant_recorded, true);
+  assertEquals(body.expires_in_seconds, 60);
+  assertEquals(body.download_url, "https://storage.example/signed");
+  assertEquals(s.grantCalls, 1);
+  assertEquals(s.signedUrlCalls, 1);
+});
+
+Deno.test("rejects oversized streamed request bodies", async () => {
+  const s = scenario();
+  const response = await s.handler(new Request("https://edge.example/download", {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
+    body: JSON.stringify({ product_id: productId, padding: "x".repeat(1100) }),
+  }));
+  assertEquals(response.status, 413);
+});
