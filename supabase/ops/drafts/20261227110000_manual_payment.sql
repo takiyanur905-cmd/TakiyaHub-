@@ -370,6 +370,10 @@ begin
    for update;
   if not found then raise exception 'Provider configuration not found'; end if;
 
+  insert into public.manual_payment_provider_audit_events(provider,actor_id,event_type,reason)
+   select provider,p_actor_id,'config_superseded','pending request '||id::text||' superseded by account clear'
+    from public.manual_payment_provider_config_requests
+   where provider=p_provider and status='pending';
   update public.manual_payment_provider_config_requests
      set status='superseded',reviewed_by=p_actor_id,reviewed_at=now()
    where provider=p_provider and status='pending';
@@ -550,6 +554,10 @@ begin
  perform 1 from public.manual_payment_provider_settings where provider=p_provider for update;
  if not found then raise exception 'Provider setting not found'; end if;
  update public.manual_payment_provider_settings set enabled=false,updated_at=now() where provider=p_provider;
+ insert into public.manual_payment_provider_audit_events(provider,actor_id,event_type,reason)
+  select provider,p_requester_id,'config_superseded','pending request '||id::text||' superseded by replacement request'
+   from public.manual_payment_provider_config_requests
+  where provider=p_provider and status='pending';
  update public.manual_payment_provider_config_requests
     set status='superseded',reviewed_by=p_requester_id,reviewed_at=now()
   where provider=p_provider and status='pending';
