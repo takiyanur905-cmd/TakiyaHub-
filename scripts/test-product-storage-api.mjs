@@ -87,6 +87,10 @@ try {
 
   const own = await upload(sellerA, productA, "owned.pdf");
   assert.equal(own.response.status, 200, `Seller cannot upload to own draft: ${own.text}`);
+  const ownObjectListing = await request(`/storage/v1/object/list/${bucket}`, {
+    method: "POST", token: sellerA.token, body: { prefix: productA, limit: 20, offset: 0 },
+  });
+  console.log(`DIAGNOSTIC owner object listing after insert: ${ownObjectListing.response.status} ${ownObjectListing.text}`);
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
   assert.ok([400, 403].includes(cross.response.status), `Cross-seller upload unexpectedly allowed: ${cross.response.status} ${cross.text}`);
