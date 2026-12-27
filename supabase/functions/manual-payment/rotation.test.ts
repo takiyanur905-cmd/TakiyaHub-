@@ -19,15 +19,19 @@ const rotatedKeyring = JSON.stringify({
 
 class MemoryRotationStore implements RotationStore {
   rows: RotationCipherRow[];
-  conflicts = new Set<string>();
+  conflictReplacements = new Map<string, string>();
   constructor(rows: RotationCipherRow[]) { this.rows = rows.map((row) => ({ ...row })); }
   async listPage(_afterId: string | null, limit: number): Promise<RotationPage> {
     const rows = this.rows.slice(0, limit).map((row) => ({ ...row }));
     return { rows, nextCursor: this.rows.length > limit ? rows.at(-1)?.id ?? null : null };
   }
   async compareAndSwap(id: string, expected: string, replacement: string): Promise<boolean> {
-    if (this.conflicts.has(id)) return false;
     const row = this.rows.find((item) => item.id === id);
+    const concurrentReplacement = this.conflictReplacements.get(id);
+    if (concurrentReplacement !== undefined) {
+      if (row) row.ciphertext = concurrentReplacement;
+      return false;
+    }
     if (!row || row.ciphertext !== expected) return false;
     row.ciphertext = replacement;
     return true;
@@ -65,8 +69,7 @@ Deno.test("compare-and-swap conflict is reported and concurrent value is not ove
   const ciphertext = await encryptAccountNumber("01912345678", oldKeyring);
   const concurrentValue = await encryptAccountNumber("01999999999", rotatedKeyring);
   const store = new MemoryRotationStore([{ id: "row-1", ciphertext }]);
-  store.conflicts.add("row-1");
-  store.rows[0].ciphertext = concurrentValue;
+  store.conflictReplacements.set("row-1", concurrentValue);
   const result = await rotateCiphertextBatch(store, rotatedKeyring);
   assertEquals(result.conflicts, 1);
   assertEquals(result.rotated, 0);
