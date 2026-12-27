@@ -220,11 +220,29 @@ begin
     raise exception 'Invalid review request';
   end if;
 
+  -- Read the immutable order_id first, then lock order before submission.
+  -- Submission creation also locks the order first; preserve one global lock order.
+  select * into v_submission
+    from public.manual_payment_submissions
+   where id=p_submission_id;
+  if not found then raise exception 'Payment submission not found'; end if;
+
+  select * into v_order
+    from public.orders
+   where id=v_submission.order_id
+   for update;
+  if not found then raise exception 'Submission order not found'; end if;
+
+  -- Re-read under lock because another reviewer may have changed the submission
+  -- while this transaction waited for the order row.
   select * into v_submission
     from public.manual_payment_submissions
    where id=p_submission_id
    for update;
-  if not found then raise exception 'Payment submission not found'; end if;
+  if not found or v_submission.order_id <> v_order.id
+     or v_order.customer_id <> v_submission.customer_id then
+    raise exception 'Submission order ownership mismatch';
+  end if;
 
   if v_submission.status='approved' then
     if p_decision='approve' then return v_submission.payment_record_id; end if;
@@ -235,11 +253,6 @@ begin
   end if;
   if v_submission.status not in ('submitted','needs_review') then
     raise exception 'Submission is not eligible for review';
-  end if;
-
-  select * into v_order from public.orders where id=v_submission.order_id for update;
-  if not found or v_order.customer_id <> v_submission.customer_id then
-    raise exception 'Submission order ownership mismatch';
   end if;
   if v_order.currency <> 'BDT' then raise exception 'Unsupported order currency'; end if;
 
