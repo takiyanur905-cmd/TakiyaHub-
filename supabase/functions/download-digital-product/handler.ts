@@ -148,13 +148,6 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
 
     const requestId = crypto.randomUUID();
     const fileFingerprint = await fingerprint(file, object);
-    const signed = await admin.storage.from(BUCKET).createSignedUrl(file.object_path, URL_TTL_SECONDS, {
-      download: file.original_name,
-    });
-    if (signed.error || !signed.data?.signedUrl) {
-      return json(req, 503, { error: "Could not prepare a private download" }, origin);
-    }
-
     // Record the immutable access grant before releasing the URL. The database
     // RPC re-locks the order/item and rechecks payment/refund state. If every
     // candidate fails, the signed URL is discarded and never returned.
@@ -168,6 +161,14 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
       if (!grant.error && grant.data) { grantRecorded = true; break; }
     }
     if (!grantRecorded) return json(req, 403, { error: "Download entitlement changed or access is blocked" }, origin);
+
+    // Do not even mint a bearer URL until the access grant has been committed.
+    const signed = await admin.storage.from(BUCKET).createSignedUrl(file.object_path, URL_TTL_SECONDS, {
+      download: file.original_name,
+    });
+    if (signed.error || !signed.data?.signedUrl) {
+      return json(req, 503, { error: "Could not prepare a private download" }, origin);
+    }
 
     return json(req, 200, {
       download_url: signed.data.signedUrl,
