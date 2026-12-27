@@ -238,7 +238,7 @@ $$;
 
 revoke all on function public.finalize_manual_payment_review(uuid,text,text,boolean,bigint,uuid)
   from public, anon, authenticated;
-grant execute on function public.finalize_manual_payment_review(uuid,text,text,boolean,bigint)
+grant execute on function public.finalize_manual_payment_review(uuid,text,text,boolean,bigint,uuid)
   to service_role;
 
 insert into public.manual_payment_provider_settings(provider,enabled,account_type)
