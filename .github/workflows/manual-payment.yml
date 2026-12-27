@@ -36,6 +36,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Manual Payment Edge Function
         run: deno check supabase/functions/manual-payment/index.ts
+      - name: Test Manual Payment receiving-account encryption
+        run: deno test supabase/functions/manual-payment/crypto.test.ts
 
   manual-payment-postgres:
     runs-on: ubuntu-latest
