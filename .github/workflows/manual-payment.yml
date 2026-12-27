@@ -35,9 +35,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Manual Payment Edge Function and rotation module
-        run: deno check supabase/functions/manual-payment/index.ts supabase/functions/manual-payment/rotation.ts
+        run: deno check supabase/functions/manual-payment/index.ts supabase/functions/manual-payment/handler.ts supabase/functions/manual-payment/rotation.ts
       - name: Test Manual Payment encryption and key rotation
-        run: deno test supabase/functions/manual-payment/crypto.test.ts supabase/functions/manual-payment/rotation.test.ts
+        run: deno test supabase/functions/manual-payment/crypto.test.ts supabase/functions/manual-payment/rotation.test.ts supabase/functions/manual-payment/index.test.ts
 
   manual-payment-postgres:
     runs-on: ubuntu-latest
