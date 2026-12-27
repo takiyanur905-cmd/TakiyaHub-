@@ -312,6 +312,91 @@ create table if not exists public.manual_payment_provider_audit_events (
   event_type text not null check (event_type in ('account_cleared')),
   prior_ciphertext_sha256 text check (
     prior_ciphertext_sha256 is null or prior_ciphertext_sha256 ~ '^[0-9a-f]{64}
+  reason text not null check (length(trim(reason)) between 3 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists manual_payment_provider_audit_idx
+  on public.manual_payment_provider_audit_events(provider,created_at);
+alter table public.manual_payment_provider_audit_events enable row level security;
+revoke all on public.manual_payment_provider_audit_events from public,anon,authenticated;
+grant all on public.manual_payment_provider_audit_events to service_role;
+comment on table public.manual_payment_provider_audit_events is
+  'Append-only audit history for provider receiving-account lifecycle actions.';
+
+create or replace function public.reject_manual_payment_provider_audit_mutation()
+returns trigger language plpgsql set search_path = ''
+as $mp$
+begin
+  raise exception 'Manual payment provider audit history is append-only';
+end
+$mp$;
+revoke all on function public.reject_manual_payment_provider_audit_mutation() from public,anon,authenticated;
+drop trigger if exists manual_payment_provider_audit_immutable on public.manual_payment_provider_audit_events;
+create trigger manual_payment_provider_audit_immutable
+before update or delete on public.manual_payment_provider_audit_events
+for each row execute function public.reject_manual_payment_provider_audit_mutation();
+
+create or replace function public.clear_manual_payment_provider_account(
+  p_provider text,
+  p_actor_id uuid,
+  p_reason text
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $mp$
+declare
+  v_setting public.manual_payment_provider_settings%rowtype;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Trusted provider lifecycle backend required';
+  end if;
+  if p_provider not in ('bkash','nagad')
+     or p_actor_id is null
+     or p_reason is null
+     or length(trim(p_reason)) not between 3 and 500 then
+    raise exception 'Invalid provider clear request';
+  end if;
+  if not exists (
+    select 1 from public.profiles
+     where id=p_actor_id and role='admin' and is_active=true
+  ) then
+    raise exception 'Active Admin required';
+  end if;
+
+  select * into v_setting
+    from public.manual_payment_provider_settings
+   where provider=p_provider
+   for update;
+  if not found then raise exception 'Provider configuration not found'; end if;
+
+  insert into public.manual_payment_provider_audit_events(
+    provider,actor_id,event_type,prior_ciphertext_sha256,reason
+  ) values (
+    p_provider,p_actor_id,'account_cleared',
+    case when v_setting.account_number_ciphertext is null then null
+         else encode(extensions.digest(v_setting.account_number_ciphertext,'sha256'),'hex') end,
+    trim(p_reason)
+  );
+
+  update public.manual_payment_provider_settings
+     set enabled=false,
+         account_type='unverified',
+         recipient_name=null,
+         account_number_ciphertext=null,
+         approval_reference=null,
+         approved_at=null,
+         updated_at=now()
+   where provider=p_provider;
+end
+$mp$;
+revoke all on function public.clear_manual_payment_provider_account(text,uuid,text)
+  from public,anon,authenticated;
+grant execute on function public.clear_manual_payment_provider_account(text,uuid,text)
+  to service_role;
+
+commit;
+
   ),
   reason text not null check (length(trim(reason)) between 3 and 500),
   created_at timestamptz not null default now()
