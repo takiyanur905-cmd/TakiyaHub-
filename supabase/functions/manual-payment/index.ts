@@ -1,8 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 type Provider = "bkash" | "nagad";
+const frontendOrigin = (() => {
+  const configured = Deno.env.get("FRONTEND_URL");
+  try { return configured ? new URL(configured).origin : ""; }
+  catch { return ""; }
+})();
 const corsHeaders = {
-  "Access-Control-Allow-Origin": Deno.env.get("FRONTEND_URL")?.replace(/\\/+$/,"") || "",
+  "Access-Control-Allow-Origin": frontendOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "no-store",
