@@ -125,7 +125,7 @@ async function main() {
         sellerRouteActive: document.querySelector('#seller')?.classList.contains('is-active'),
         profileText: document.querySelector('#profileText')?.textContent || '',
         sellerPanelClass: document.querySelector('#sellerProductPanel')?.className || '',
-        sellerPanelVisible: !!document.querySelector('#sellerProductPanel') && getComputedStyle(document.querySelector('#sellerProductPanel')).display !== 'none' && !document.querySelector('#sellerProductPanel').classList.contains('hidden')
+        sellerPanelVisible: !!document.querySelector('#seller')?.classList.contains('is-active') && !!document.querySelector('#sellerProductPanel') && getComputedStyle(document.querySelector('#sellerProductPanel')).display !== 'none' && !document.querySelector('#sellerProductPanel').classList.contains('hidden')
       }));
       if (!sellerState.sellerPanelVisible) {
         failures.push(viewport.name + ' seller page state did not expose seller controls: ' + JSON.stringify(sellerState));
