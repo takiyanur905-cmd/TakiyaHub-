@@ -2,7 +2,7 @@
 select set_config('request.jwt.claim.role','service_role',false);
 
 -- The migration creates two disabled provider settings and server-only tables.
-do $$ begin
+do $test$ begin
  if (select count(*) from public.manual_payment_provider_settings where enabled)<>0 then
    raise exception 'providers must default disabled';
  end if;
@@ -14,7 +14,7 @@ do $$ begin
    'public.finalize_manual_payment_review(uuid,text,text,boolean,bigint,uuid)','execute') then
    raise exception 'authenticated must not execute trusted finalizer';
  end if;
-end $$;
+end $test$;
 
 update public.manual_payment_provider_settings
    set enabled=true,account_type='pra',recipient_name='Approved PRA',
@@ -23,7 +23,7 @@ update public.manual_payment_provider_settings
  where provider='bkash';
 
 -- Claim creation is atomic with the audit event and provider transaction ID is unique.
-do $$
+do $test$
 declare v_id uuid; v_count integer;
 begin
  v_id:=public.submit_manual_payment_claim(
@@ -35,19 +35,19 @@ begin
  if (select status from public.manual_payment_submissions where id=v_id)<>'submitted' then
   raise exception 'submission status incorrect';
  end if;
-end $$;
+end $test$;
 
 -- Duplicate provider transaction IDs cannot be reused by another customer/order.
-do $$ begin
+do $test$ begin
  perform public.submit_manual_payment_claim(
   '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002',
   'bkash','TX-APPROVE',null,15000,now());
  raise exception 'duplicate transaction ID unexpectedly accepted';
 exception when unique_violation then null;
-end $$;
+end $test$;
 
 -- Order ownership, amount mismatch, and unapproved provider fail closed.
-do $ declare v_failed boolean:=false; begin
+do $test$ declare v_failed boolean:=false; begin
  begin
   perform public.submit_manual_payment_claim(
    '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000001',
@@ -55,9 +55,9 @@ do $ declare v_failed boolean:=false; begin
  exception when others then v_failed:=true;
  end;
  if not v_failed then raise exception 'cross-customer order claim unexpectedly accepted'; end if;
-end $;
+end $test$;
 
-do $ declare v_failed boolean:=false; begin
+do $test$ declare v_failed boolean:=false; begin
  begin
   perform public.submit_manual_payment_claim(
    '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002',
@@ -65,10 +65,10 @@ do $ declare v_failed boolean:=false; begin
  exception when others then v_failed:=true;
  end;
  if not v_failed then raise exception 'disabled Nagad unexpectedly accepted'; end if;
-end $;
+end $test$;
 
 -- Reviewer role and active status are rechecked in the trusted database function.
-do $ declare v_failed boolean:=false; begin
+do $test$ declare v_failed boolean:=false; begin
  begin
   perform public.finalize_manual_payment_review(
    (select id from public.manual_payment_submissions where transaction_id_normalized='TX-APPROVE'),
@@ -76,10 +76,10 @@ do $ declare v_failed boolean:=false; begin
  exception when others then v_failed:=true;
  end;
  if not v_failed then raise exception 'amount mismatch unexpectedly approved'; end if;
-end $;
+end $test$;
 
 -- Successful approval creates one payment, paid order and audit event. Duplicate retry is idempotent.
-do $$
+do $test$
 declare v_id uuid; v_payment uuid; v_again uuid; v_count integer;
 begin
  select id into v_id from public.manual_payment_submissions where transaction_id_normalized='TX-APPROVE';
@@ -95,10 +95,10 @@ begin
  if v_count<>1 then raise exception 'expected exactly one payment record'; end if;
  select count(*) into v_count from public.manual_payment_audit_events where submission_id=v_id and event_type='approved';
  if v_count<>1 then raise exception 'expected exactly one approval audit event'; end if;
-end $$;
+end $test$;
 
 -- Rejected submission must not create a payment record.
-do $$
+do $test$
 declare v_id uuid; v_count integer;
 begin
  v_id:=public.submit_manual_payment_claim(
@@ -108,10 +108,10 @@ begin
    '91000000-0000-0000-0000-000000000003');
  select count(*) into v_count from public.payment_records where order_id='92000000-0000-0000-0000-000000000002';
  if v_count<>0 then raise exception 'rejected submission created payment record'; end if;
-end $$;
+end $test$;
 
 -- Failed accounting/posting rolls back submission approval and leaves order unpaid.
-do $$
+do $test$
 declare v_id uuid; v_status text;
 begin
  v_id:=public.submit_manual_payment_claim(
@@ -129,15 +129,15 @@ begin
  if (select status from public.orders where id='92000000-0000-0000-0000-000000000003')<>'pending_payment' then
   raise exception 'failed posting changed order status';
  end if;
-end $$;
+end $test$;
 
 -- Audit log cannot be edited or deleted.
-do $ declare v_failed boolean:=false; begin
+do $test$ declare v_failed boolean:=false; begin
  begin
   update public.manual_payment_audit_events set reason='tampered';
  exception when others then v_failed:=true;
  end;
  if not v_failed then raise exception 'audit mutation unexpectedly succeeded'; end if;
-end $;
+end $test$;
 
 select 'manual payment runtime gate passed' as result;
