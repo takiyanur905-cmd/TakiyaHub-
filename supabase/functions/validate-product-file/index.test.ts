@@ -244,6 +244,7 @@ Deno.test("records evidence and returns verified metadata for a valid owned file
   const scenario = makeScenario();
   const response = await scenario.handler(scenario.request());
   assertEquals(response.status, 200);
+  assertEquals(response.headers.get("Cache-Control"), "no-store");
   const body = await response.json();
   assertEquals(body.validated, true);
   assertEquals(body.detected_mime_type, "text/plain");
@@ -278,4 +279,22 @@ Deno.test("rejects an authenticated account whose profile is not a seller", asyn
   const response = await scenario.handler(scenario.request());
   assertEquals(response.status, 403);
   assertEquals(scenario.evidenceCalls.length, 0);
+});
+
+
+Deno.test("marks preflight and authentication error responses as non-cacheable", async () => {
+  const handler = createHandler(clientFactory, env);
+  const preflight = await handler(new Request("https://edge.example/validate", {
+    method: "OPTIONS", headers: { Origin: origin },
+  }));
+  assertEquals(preflight.status, 204);
+  assertEquals(preflight.headers.get("Cache-Control"), "no-store");
+
+  const unauthorized = await handler(new Request("https://edge.example/validate", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer invalid" },
+    body: JSON.stringify({ product_id: productId }),
+  }));
+  assertEquals(unauthorized.status, 401);
+  assertEquals(unauthorized.headers.get("Cache-Control"), "no-store");
 });
