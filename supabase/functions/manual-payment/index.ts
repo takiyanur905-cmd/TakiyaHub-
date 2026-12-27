@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
       const expected=row.provider==="bkash"?"pra":"merchant";
       if(row.account_type!==expected || !row.account_number_ciphertext || !row.recipient_name) continue;
       try {
-        const account_number=await decryptAccountNumber(row.account_number_ciphertext,Deno.env.get("MANUAL_PAYMENT_ENCRYPTION_KEY"));
+        const account_number=await decryptAccountNumber(row.account_number_ciphertext,Deno.env.get("MANUAL_PAYMENT_KEYRING_JSON"));
         methods.push({provider:row.provider,account_type:row.account_type,recipient_name:row.recipient_name,account_number});
       } catch { return reply(503,{error:"Secure payment configuration unavailable"}); }
     }
@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
        body.provider_approved!==true)
       return reply(400,{error:"Valid PRA/Merchant details, written approval reference and evidence reference are required"});
     let encrypted:string;
-    try { encrypted=await encryptAccountNumber(body.account_number as string,Deno.env.get("MANUAL_PAYMENT_ENCRYPTION_KEY")); }
+    try { encrypted=await encryptAccountNumber(body.account_number as string,Deno.env.get("MANUAL_PAYMENT_KEYRING_JSON")); }
     catch { return reply(503,{error:"Secure configuration unavailable; no account data was saved"}); }
     const {data:requestId,error}=await admin.rpc("request_manual_payment_provider_config",{
       p_provider:provider,p_account_type:expectedType,
