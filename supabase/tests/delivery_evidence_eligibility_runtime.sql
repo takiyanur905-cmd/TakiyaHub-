@@ -710,6 +710,29 @@ begin
 end $refund_completion$;
 
 
+-- A completed partial refund blocks the refunded item but must not block a
+-- sibling item in the same order from receiving its first digital access grant.
+set role service_role;
+select set_config('request.jwt.claim.role','service_role',false);
+do $partial_refund_sibling_grant$
+begin
+  begin
+    perform public.record_digital_access_grant(
+      (select item_id from delivery_test_items where kind='two_digital_first'),
+      'backend-request-refunded-item-after-settlement-0001','file-version-refunded-item-0001'
+    );
+    raise exception 'Settled-refunded item unexpectedly received a new access grant';
+  exception when others then
+    if sqlerrm='Settled-refunded item unexpectedly received a new access grant' then raise; end if;
+    if sqlerrm not like '%refund is reserved or under review%' then raise; end if;
+  end;
+  perform public.record_digital_access_grant(
+    (select item_id from delivery_test_items where kind='two_digital_sibling'),
+    'backend-request-unrefunded-sibling-after-settlement-0001','file-version-sibling-0001'
+  );
+end $partial_refund_sibling_grant$;
+reset role;
+
 -- Assert the refund-to-order-item relation and exact predicate independently
 -- as the actual buyer, before exercising Storage RLS; distinguish predicate bugs
 -- from policy bypass.
