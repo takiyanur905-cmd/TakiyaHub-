@@ -27,6 +27,17 @@ Status: DRAFT IMPLEMENTATION + OPERATIONS DESIGN. The v2 keyring code and isolat
 8. Verify independently that no rows reference the old key ID, all expected rows decrypt with the new key, and a restore test can recover using the backed-up keyring.
 9. Retain the old key, disabled for new writes, through the agreed recovery window. Destroy it only after the owner approves retirement and zero-reference + restore evidence is recorded.
 
+## Draft rotation engine (isolated adapter only)
+
+- `supabase/functions/manual-payment/rotation.ts` adds a database-agnostic, bounded batch coordinator. It accepts a `RotationStore` adapter; it does not create a Supabase client, call a database, read environment secrets, or perform network I/O.
+- Each batch is limited to 1–100 rows (default 25). The adapter supplies a page and cursor. Old-key ciphertext is decrypted in memory and immediately re-encrypted with the active key; plaintext is never returned in the batch result or logged.
+- Updates use an adapter-provided compare-and-swap contract: replace only when the stored ciphertext still equals the value read. Conflicts and failures are counted separately and must block key retirement.
+- Re-running a page skips rows already using the active key. Malformed envelopes and unavailable old keys fail closed without mutating the row.
+- `inspectKeyRetirement` reports a reference count only. It does not delete or retire keys. A zero-reference result is not sufficient by itself: callers must prevent concurrent old-key writes and complete restore/recovery checks before any owner-approved retirement.
+- `rotation.test.ts` contains six in-memory adapter tests for bounded batch limits, successful re-encryption, idempotent retry, concurrent-write compare-and-swap protection, malformed/unknown-key fail-closed behavior, and zero-reference inspection. These tests use synthetic keys and values only.
+- The Manual Payment workflow now type-checks the rotation module and runs both crypto and rotation unit tests. On code commit `aa6eb77`, the Edge job passed all 14 tests (8 crypto + 6 rotation) and the disposable PostgreSQL Manual Payment job passed. This validates the coordinator against an in-memory adapter, **not** a real Supabase/database adapter.
+- Still not implemented or tested: a production database adapter, durable cursor/checkpoint storage, an end-to-end bounded migration over database rows, full-table reference scan, coordinated write freeze, database snapshot/keyring restore, and actual old-key retirement. No real key, account ciphertext, or database row was touched.
+
 ## Recovery and incident handling
 
 - Keep an encrypted, access-controlled backup of every key version required to decrypt retained ciphertext. Database backups without matching key backups are not sufficient.
