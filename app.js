@@ -214,11 +214,9 @@ async function validateExistingProductFile(productId){
 }
 async function downloadProductFile(productId){
  if(!DIGITAL_FILE_TRANSFER_ENABLED){say('catalogMsg','ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ। নিরাপত্তা ও অনুমতি যাচাই সম্পূর্ণ হলে চালু হবে।');return;}
- const {data,error}=await db.rpc('get_entitled_product_file',{p_product_id:productId});
- if(error||!data?.length){say('catalogMsg','ডাউনলোড অনুমতি পাওয়া যায়নি: '+(error?.message||'ফাইল পাওয়া যায়নি'));return;}
- const {data:signed,error:signedError}=await db.storage.from(data[0].bucket_id).createSignedUrl(data[0].object_path,60);
- if(signedError){say('catalogMsg','নিরাপদ ডাউনলোড লিংক তৈরি হয়নি: '+signedError.message);return;}
- const link=document.createElement('a');link.href=signed.signedUrl;link.target='_blank';link.rel='noopener';link.download=data[0].original_name;document.body.appendChild(link);link.click();link.remove();
+ const {data,error}=await db.functions.invoke('download-digital-product',{body:{product_id:productId}});
+ if(error||!data?.download_url||data.access_grant_recorded!==true){say('catalogMsg','ডাউনলোড অনুমতি পাওয়া যায়নি: '+(error?.message||'সার্ভার অনুমতি নিশ্চিত করেনি'));return;}
+ const link=document.createElement('a');link.href=data.download_url;link.target='_blank';link.rel='noopener';link.click();link.remove();
 }
 async function placeOrder(productId){
  if(!user){say('authMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
