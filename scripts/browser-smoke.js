@@ -85,7 +85,10 @@ async function main() {
         loginCalls: window.__takiyaAuthCalls,
         authMessage: document.querySelector('#authMsg')?.textContent
       }));
-      if (!authNavState.bodyClass.includes('is-authenticated') || !await page.locator('#primaryNav').isVisible()) {
+      const navigationReady = viewport.name === 'mobile'
+        ? await page.locator('#mobileNavToggle').isVisible()
+        : await page.locator('#primaryNav').isVisible();
+      if (!authNavState.bodyClass.includes('is-authenticated') || !navigationReady) {
         failures.push(viewport.name + ' navigation did not unlock after login: ' + JSON.stringify(authNavState));
         await page.close();
         continue;
