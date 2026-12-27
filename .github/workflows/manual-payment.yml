@@ -124,9 +124,12 @@ jobs:
           EOF
           supabase functions serve manual-payment --env-file /tmp/manual-payment-local.env > /tmp/manual-payment-edge.log 2>&1 &
           for attempt in $(seq 1 60); do
-            code="$(curl -sS -o /dev/null -w '%{http_code}' "$API_URL/functions/v1/manual-payment" || true)"
-            if [ "$code" != "000" ]; then
-              echo "Local Edge Runtime responded (HTTP $code)."
+            body="$(curl -sS "$API_URL/functions/v1/manual-payment" \
+              -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+              -H "Origin: https://marketplace.example" -H "Content-Type: application/json" \
+              --data '{"action":"methods"}' || true)"
+            if echo "$body" | grep -q "Valid sign-in required"; then
+              echo "Local Edge Runtime and Manual Payment handler are ready."
               exit 0
             fi
             sleep 2
