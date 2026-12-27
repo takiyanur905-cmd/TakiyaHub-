@@ -105,6 +105,14 @@ try {
   });
   assert.ok([400, 403, 404].includes(readByOtherSeller.response.status), `Other seller read private object: ${readByOtherSeller.response.status}`);
 
+  const readByBuyer = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, {
+    token: buyer.token,
+  });
+  assert.ok([400, 403, 404].includes(readByBuyer.response.status), `Unentitled buyer read private object: ${readByBuyer.response.status}`);
+
+  const spoofedMime = await upload(sellerA, productA, "spoofed.exe", Buffer.from("not a PDF"), "application/x-msdownload");
+  assert.ok([400, 415].includes(spoofedMime.response.status), `Disallowed MIME upload unexpectedly allowed: ${spoofedMime.response.status} ${spoofedMime.text}`);
+
   const replace = await upload(sellerA, productA, "owned.pdf", Buffer.from("%PDF-1.7\nreplacement\n"), "application/pdf", true);
   assert.equal(replace.response.status, 200, `Owner cannot replace own draft object: ${replace.text}`);
 
