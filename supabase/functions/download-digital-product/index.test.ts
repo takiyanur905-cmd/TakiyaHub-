@@ -10,12 +10,13 @@ const env = (key: string) => ({
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
-function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number } = {}) {
+function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number; objectPath?: string; originalName?: string } = {}) {
   const calls: string[] = [];
   const events: string[] = [];
   let signedUrlCalls = 0;
+  let signedUrlTtl = 0;
   let grantCalls = 0;
-  const file = { bucket_id: "takiya-product-files", object_path: productId + "/manual.pdf", original_name: "manual.pdf", mime_type: options.mimeType ?? "application/pdf", byte_size: options.byteSize ?? 2048 };
+  const file = { bucket_id: "takiya-product-files", object_path: options.objectPath ?? productId + "/manual.pdf", original_name: options.originalName ?? "manual.pdf", mime_type: options.mimeType ?? "application/pdf", byte_size: options.byteSize ?? 2048 };
   const item = { id: "order-item-1", order_id: "order-1" };
   const object = { id: "storage-object-1", updated_at: "2026-12-26T10:00:00Z", metadata: { size: "2048" } };
   const admin = {
@@ -30,7 +31,7 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
         maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: options.orderStatus ?? "paid" }, error: null }) };
       return query;
     },
-    storage: { from: () => ({ createSignedUrl: async () => { events.push("signed_url_created"); signedUrlCalls++; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
+    storage: { from: () => ({ createSignedUrl: async (_path: string, ttl: number) => { events.push("signed_url_created"); signedUrlCalls++; signedUrlTtl = ttl; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
     rpc: async (name: string) => { events.push("access_grant_rpc"); calls.push(name); grantCalls++; return { data: options.grantFails ? null : "grant-1", error: options.grantFails ? new Error("blocked") : null }; },
   };
   const caller = {
@@ -45,7 +46,7 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
     method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
     body: JSON.stringify(body),
   });
-  return { handler, request, calls, events, get signedUrlCalls() { return signedUrlCalls; }, get grantCalls() { return grantCalls; } };
+  return { handler, request, calls, events, get signedUrlCalls() { return signedUrlCalls; }, get signedUrlTtl() { return signedUrlTtl; }, get grantCalls() { return grantCalls; } };
 }
 
 Deno.test("rejects missing or invalid origin configuration", async () => {
@@ -134,6 +135,7 @@ Deno.test("records a trusted access grant before returning a short-lived URL", a
   assertEquals(response.headers.get("Vary"), "Origin");
   assertEquals(s.grantCalls, 1);
   assertEquals(s.signedUrlCalls, 1);
+  assertEquals(s.signedUrlTtl, 60);
   assertEquals(s.events.join(","), "access_grant_rpc,signed_url_created");
 });
 
@@ -151,6 +153,22 @@ Deno.test("accepts repeat purchases when every entitlement resolves to the same 
   const response = await s.handler(s.request());
   assertEquals(response.status, 200);
   assertEquals(s.grantCalls, 1);
+});
+
+
+Deno.test("rejects tampered product paths and unsafe download filenames before signing", async () => {
+  for (const objectPath of [
+    "another-product/manual.pdf",
+    productId + "/../private.pdf",
+    productId + "/nested/manual.pdf",
+  ]) {
+    const s = scenario({ objectPath });
+    assertEquals((await s.handler(s.request())).status, 409);
+    assertEquals(s.signedUrlCalls, 0);
+  }
+  const unsafeName = scenario({ originalName: "../private.pdf" });
+  assertEquals((await unsafeName.handler(unsafeName.request())).status, 409);
+  assertEquals(unsafeName.signedUrlCalls, 0);
 });
 
 Deno.test("rejects unsupported MIME types and oversized file metadata", async () => {
