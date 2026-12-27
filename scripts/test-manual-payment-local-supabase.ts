@@ -86,6 +86,32 @@ const edgeBody = await jsonResponse(edge);
 assert(edge.ok && Array.isArray(edgeBody.methods) && edgeBody.methods.length === 0,
   `Manual Payment Edge Function local Auth/REST integration failed: ${JSON.stringify(edgeBody)}`);
 
+const customerAdminAction = await fetch(`${api}/functions/v1/manual-payment`, {
+  method: "POST",
+  headers: userHeaders(a.token, { Origin: origin, "Content-Type": "application/json" }),
+  body: JSON.stringify({ action: "pending_configs" }),
+});
+const customerAdminBody = await jsonResponse(customerAdminAction);
+assert(customerAdminAction.status === 403 && customerAdminBody.error === "Admin access required",
+  "Local Edge Function did not deny Admin-only action to a real customer JWT");
+
+const foreignOrigin = await fetch(`${api}/functions/v1/manual-payment`, {
+  method: "POST",
+  headers: userHeaders(a.token, { Origin: "https://attacker.example", "Content-Type": "application/json" }),
+  body: JSON.stringify({ action: "methods" }),
+});
+assert(foreignOrigin.status === 403, "Local Edge Function accepted a foreign browser Origin");
+
+const invalidJwt = await fetch(`${api}/functions/v1/manual-payment`, {
+  method: "POST",
+  headers: userHeaders("invalid-local-jwt", { Origin: origin, "Content-Type": "application/json" }),
+  body: JSON.stringify({ action: "methods" }),
+});
+assert(invalidJwt.status === 401, "Local Edge Function accepted an invalid JWT");
+
+console.log("PASS: real customer JWT denied Admin-only Edge Function action");
+console.log("PASS: foreign Origin and invalid JWT rejected by local Edge Function");
+
 console.log("PASS: local Auth admin-create + password sign-in for two synthetic users");
 console.log("PASS: PostgREST profile row-level ownership (own row visible, foreign row hidden)");
 console.log("PASS: private Storage bucket upload/read ownership and cross-user denial");
