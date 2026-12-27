@@ -123,6 +123,17 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
       return json(req, 404, { error: "No paid order item is available" }, origin);
     }
 
+    const eligibleItems = [];
+    for (const item of items) {
+      const { data: order, error: orderError } = await admin.from("orders")
+        .select("id,customer_id,status").eq("id", item.order_id).maybeSingle();
+      if (!orderError && order && order.customer_id === authData.user.id &&
+          ["paid", "processing", "completed"].includes(order.status)) eligibleItems.push(item);
+    }
+    if (eligibleItems.length === 0) {
+      return json(req, 403, { error: "Download entitlement changed or access is blocked" }, origin);
+    }
+
     const requestId = crypto.randomUUID();
     const fileFingerprint = await fingerprint(file, object);
     const signed = await admin.storage.from(BUCKET).createSignedUrl(file.object_path, URL_TTL_SECONDS, {
@@ -133,14 +144,10 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
     }
 
     // Record the immutable access grant before releasing the URL. The database
-    // RPC verifies customer/order/payment/refund state under locks. If every
+    // RPC re-locks the order/item and rechecks payment/refund state. If every
     // candidate fails, the signed URL is discarded and never returned.
     let grantRecorded = false;
-    for (const item of items) {
-      const { data: order, error: orderError } = await admin.from("orders")
-        .select("id,customer_id,status").eq("id", item.order_id).maybeSingle();
-      if (orderError || !order || order.customer_id !== authData.user.id ||
-          !["paid", "processing", "completed"].includes(order.status)) continue;
+    for (const item of eligibleItems) {
       const grant = await admin.rpc("record_digital_access_grant", {
         p_order_item_id: item.id,
         p_backend_request_id: requestId,
