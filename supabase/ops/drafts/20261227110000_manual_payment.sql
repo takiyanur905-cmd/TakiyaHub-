@@ -257,7 +257,7 @@ begin
       'manual_' || v_submission.provider,
       v_submission.transaction_id_normalized,
       v_order.total_minor,
-      0,
+      v_order.total_minor,
       'BDT'
     );
 
