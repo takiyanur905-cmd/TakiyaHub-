@@ -152,6 +152,17 @@ Target: Bangladesh-first Marketplace, BDT only. This document records the draft 
 - The UI changes are still draft source. The current exact-head CI includes browser smoke and Deno crypto tests; this does not constitute hosted Supabase Auth/API testing or real-provider reconciliation. Isolated hosted API tests, Admin operational workflow verification, key-rotation/recovery and backup-restore exercises, and independent third-party security review remain required before release.
 
 
+## Latest exact-head verification (2026-12-27, follow-up)
+
+- Latest code-bearing PR head: `dc87049e80c906e2962c4177de45d66b7219f549`.
+- Exact-head TakiyaHub Quality Checks run `52079987158`: all 9 jobs passed, including full-schema PostgreSQL release gate, browser smoke, migration gate, refund and digital-delivery gates, and payout maker-checker tests.
+- Exact-head PortPos Payment Backend Checks run `52079987149`: both PostgreSQL payment-attempts and Edge Function jobs passed.
+- Exact-head Manual Payment Draft Checks run `52079987172`: both `manual-payment-edge` and `manual-payment-postgres` passed. The Edge job includes Deno type-check and AES-GCM tests, including malformed/truncated envelope and invalid UTF-8 rejection. The PostgreSQL job applies the draft migration to a disposable full-schema database and runs the manual-payment runtime and concurrent Admin approval gates.
+- The new crypto test helper was corrected to pass an `ArrayBuffer` to WebCrypto after the preceding `cc00a1e` run exposed a TypeScript `BufferSource` type error. The corrected helper and tests passed on `dc87049`.
+- These CI results do not establish hosted Supabase Auth/API behavior, actual bKash/Nagad account permission, a real provider payment round trip, backup restore/key recovery in a hosted environment, or an independent third-party security audit.
+- PR remains Draft/Open. No merge, deployment, live database change, secret provisioning, receiving account configuration, provider activation, or paid service occurred.
+
+
 ## Latest exact-head verification (2026-12-27)
 
 - Latest code-bearing PR head verified: `b4deae006858be1e979d645198c9c0dde014304b`.
