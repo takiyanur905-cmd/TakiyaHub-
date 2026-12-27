@@ -107,6 +107,60 @@ Deno.serve(async (req: Request) => {
     return reply(200,{success:true,provider:body.provider,cleared:true,enabled:false});
   }
 
+  if (action==="request_config") {
+    if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    const provider=body.provider;
+    const expectedType=provider==="bkash"?"pra":provider==="nagad"?"merchant":null;
+    if(!expectedType || body.account_type!==expectedType ||
+       !boundedText(body.recipient_name,2,100) ||
+       !boundedText(body.account_number,11,11) ||
+       !/^01[3-9][0-9]{8}$/.test(body.account_number as string) ||
+       !boundedText(body.approval_reference,3,200) ||
+       !boundedText(body.evidence_reference,3,500) ||
+       body.provider_approved!==true)
+      return reply(400,{error:"Valid PRA/Merchant details, written approval reference and evidence reference are required"});
+    let encrypted:string;
+    try { encrypted=await encryptAccountNumber(body.account_number as string,Deno.env.get("MANUAL_PAYMENT_ENCRYPTION_KEY")); }
+    catch { return reply(503,{error:"Secure configuration unavailable; no account data was saved"}); }
+    const {data:requestId,error}=await admin.rpc("request_manual_payment_provider_config",{
+      p_provider:provider,p_account_type:expectedType,
+      p_recipient_name:(body.recipient_name as string).trim(),
+      p_account_number_ciphertext:encrypted,
+      p_approval_reference:(body.approval_reference as string).trim(),
+      p_evidence_reference:(body.evidence_reference as string).trim(),
+      p_requester_id:userData.user.id
+    });
+    if(error || !requestId) return reply(409,{error:"Configuration request was not saved"});
+    const {data:request}=await admin.from("manual_payment_provider_config_requests")
+      .select("id,provider,account_type,requested_by,configuration_fingerprint,status")
+      .eq("id",requestId).maybeSingle();
+    if(!request) return reply(503,{error:"Request saved but confirmation could not be loaded"});
+    return reply(201,{request});
+  }
+
+  if (action==="pending_configs") {
+    if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    const {data:requests,error}=await admin.from("manual_payment_provider_config_requests")
+      .select("id,provider,account_type,recipient_name,approval_reference,evidence_reference,configuration_fingerprint,requested_by,requested_at,status")
+      .eq("status","pending").order("requested_at",{ascending:true}).limit(20);
+    if(error) return reply(503,{error:"Pending provider requests unavailable"});
+    return reply(200,{requests:requests||[]});
+  }
+
+  if (action==="approve_config") {
+    if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    if(!uuid(body.request_id) || !boundedText(body.configuration_fingerprint,64,64) ||
+       !/^[0-9a-f]{64}$/.test(body.configuration_fingerprint as string) ||
+       body.confirmed_written_approval!==true)
+      return reply(400,{error:"Second Admin confirmation and exact configuration fingerprint are required"});
+    const {error}=await admin.rpc("approve_manual_payment_provider_config",{
+      p_request_id:body.request_id,p_approver_id:userData.user.id,
+      p_confirmed_fingerprint:body.configuration_fingerprint
+    });
+    if(error) return reply(409,{error:"Approval failed; requester and approver must be different active Admins"});
+    return reply(200,{success:true,approved:true});
+  }
+
   if (action==="configure") {
     if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
     if(!isProvider(body.provider) || typeof body.enabled!=="boolean")
