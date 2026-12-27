@@ -83,7 +83,7 @@ reset role;
 do $approval_atomicity$
 begin
  if (select status from public.products
-      where id='72000000-0000-0000-0000-000000000043') <> 'pending_review' then
+      where id='72000000-0000-0000-0000-000000000043') is distinct from 'pending_review' then
    raise exception 'Failed Admin approval changed the listing state';
  end if;
 end
