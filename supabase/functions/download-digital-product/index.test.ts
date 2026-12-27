@@ -18,10 +18,17 @@ function scenario(options: { userId?: string; entitled?: boolean; objectExists?:
   const item = { id: "order-item-1", order_id: "order-1" };
   const object = { id: "storage-object-1", updated_at: "2026-12-26T10:00:00Z", metadata: { size: "2048" } };
   const admin = {
-    schema: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: options.objectExists === false ? null : object, error: null }) }) }) }) }) }),
-    from: (table: string) => ({
-      select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: table === "order_items" ? [item] : [], error: null }), maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: "paid" }, error: null }) }) }) }),
-    }),
+    schema: () => ({ from: () => {
+      const query: any = { select: () => query, eq: () => query,
+        maybeSingle: async () => ({ data: options.objectExists === false ? null : object, error: null }) };
+      return query;
+    } }),
+    from: (table: string) => {
+      const query: any = { select: () => query, eq: () => query,
+        limit: async () => ({ data: table === "order_items" ? [item] : [], error: null }),
+        maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: "paid" }, error: null }) };
+      return query;
+    },
     storage: { from: () => ({ createSignedUrl: async () => { signedUrlCalls++; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
     rpc: async (name: string) => { calls.push(name); grantCalls++; return { data: options.grantFails ? null : "grant-1", error: options.grantFails ? new Error("blocked") : null }; },
   };
@@ -80,7 +87,7 @@ Deno.test("rejects missing private Storage objects before signing", async () => 
 Deno.test("does not return a URL when the order item belongs to another customer", async () => {
   const s = scenario({ itemOwner: "another-buyer" });
   assertEquals((await s.handler(s.request())).status, 403);
-  assertEquals(s.signedUrlCalls, 1);
+  assertEquals(s.signedUrlCalls, 0);
   assertEquals(s.grantCalls, 0);
 });
 
