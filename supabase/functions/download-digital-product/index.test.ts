@@ -10,7 +10,7 @@ const env = (key: string) => ({
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
-function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number } = {}) {
+function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number } = {}) {
   const calls: string[] = [];
   const events: string[] = [];
   let signedUrlCalls = 0;
@@ -27,14 +27,16 @@ function scenario(options: { userId?: string; entitled?: boolean; objectExists?:
     from: (table: string) => {
       const query: any = { select: () => query, eq: () => query,
         limit: async () => ({ data: table === "order_items" ? [item] : [], error: null }),
-        maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: "paid" }, error: null }) };
+        maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: options.orderStatus ?? "paid" }, error: null }) };
       return query;
     },
     storage: { from: () => ({ createSignedUrl: async () => { events.push("signed_url_created"); signedUrlCalls++; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
     rpc: async (name: string) => { events.push("access_grant_rpc"); calls.push(name); grantCalls++; return { data: options.grantFails ? null : "grant-1", error: options.grantFails ? new Error("blocked") : null }; },
   };
   const caller = {
-    auth: { getUser: async () => ({ data: { user: { id: options.userId ?? "buyer-1" } }, error: null }) },
+    auth: { getUser: async () => options.authInvalid
+      ? ({ data: { user: null }, error: new Error("invalid session") })
+      : ({ data: { user: { id: options.userId ?? "buyer-1" } }, error: null }) },
     rpc: async () => ({ data: options.entitled === false ? [] : options.duplicateEntitlement ? [file, file] : [file], error: null }),
   };
   const factory = (_url: string, key: string) => key === "service-test" ? admin : caller;
@@ -70,6 +72,25 @@ Deno.test("requires a bearer session and rejects malformed product IDs", async (
   const s = scenario();
   assertEquals((await s.handler(new Request("https://edge.example/download", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: "{}" }))).status, 401);
   assertEquals((await s.handler(s.request({ product_id: "not-a-uuid" }))).status, 400);
+});
+
+
+Deno.test("rejects an invalid or expired customer session before entitlement lookup", async () => {
+  const s = scenario({ authInvalid: true });
+  const response = await s.handler(s.request());
+  assertEquals(response.status, 401);
+  assertEquals(s.grantCalls, 0);
+  assertEquals(s.signedUrlCalls, 0);
+});
+
+Deno.test("does not return a URL for unpaid, cancelled, or otherwise ineligible order states", async () => {
+  for (const orderStatus of ["pending", "cancelled", "refunded", "failed"]) {
+    const s = scenario({ orderStatus });
+    const response = await s.handler(s.request());
+    assertEquals(response.status, 403);
+    assertEquals(s.grantCalls, 0);
+    assertEquals(s.signedUrlCalls, 0);
+  }
 });
 
 Deno.test("does not create a URL without a customer entitlement", async () => {
