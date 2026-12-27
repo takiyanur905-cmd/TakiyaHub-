@@ -8,3 +8,7 @@ verify_jwt = false
 [functions.download-digital-product]
 # Require a valid Supabase JWT at the gateway; the handler also calls auth.getUser().
 verify_jwt = true
+
+[functions.manual-payment]
+# Require a Supabase JWT at the gateway; the handler independently calls auth.getUser().
+verify_jwt = true
