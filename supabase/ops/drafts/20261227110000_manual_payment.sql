@@ -160,6 +160,8 @@ begin
      where provider=p_provider and enabled=true and approved_at is not null
        and approval_reference is not null and recipient_name is not null
        and account_number_ciphertext is not null
+       and ((provider='bkash' and account_type='pra')
+         or (provider='nagad' and account_type='merchant'))
   ) then
     raise exception 'Payment provider is not approved and enabled';
   end if;
