@@ -25,11 +25,13 @@ The configure endpoint accepts `provider_approved: true` and a free-text `approv
 
 **Required before release:** obtain provider-issued written approval for the exact account type and collection purpose; have a second authorized reviewer verify the document and account ownership; store a non-public evidence reference plus reviewer identity and verification timestamp in a controlled evidence process. Keep provider enablement blocked until this review is complete. The checkbox and free-text reference alone are not proof.
 
-### P1 — Maker-checker workflow implemented; provider evidence remains independently unverified
+### P1 — Maker-checker records review only; provider activation remains blocked
+
+The approval RPC previously enabled the provider immediately after a second Admin attestation. That was inconsistent with the independent-verification release requirement. The draft has been hardened so the RPC records the second Admin review and approved configuration metadata while explicitly keeping `enabled=false`. The Edge Function response and Admin UI now state that activation remains blocked. The customer methods path and payment-claim RPC still require `enabled=true`, so no customer can use the method.
 
 The draft now stages an encrypted configuration request and requires a distinct active Admin to approve the exact provider, account type, recipient, encrypted-account fingerprint, and evidence reference. The requester cannot approve their own request. The approval RPC locks the provider row before the request row, rechecks the exact fingerprint, and records append-only audit events. Replacement requests invalidate pending requests and disable the provider.
 
-**Remaining release blocker:** the second Admin's checkbox and evidence reference are still an internal attestation. The system does not independently verify the document with bKash/Nagad or cryptographically validate an issuer-signed approval. Keep activation unavailable in production until provider-issued written permission is independently verified through a controlled owner process.
+**Remaining release blocker:** the second Admin's review remains an internal attestation. The system does not independently verify the document with bKash/Nagad or cryptographically validate an issuer-signed approval. There is deliberately no activation path in this draft. A future activation mechanism must be designed and separately reviewed only after provider-issued written permission is independently verified through a controlled owner process.
 
 ### P2 — Disable and clear have deliberately different retention behavior
 
@@ -56,4 +58,4 @@ Current `v1:` ciphertext has no key ID and the function reads one environment se
 
 ## Release decision
 
-**NOT READY.** Keep both providers disabled. Before any activation, implement maker-checker approval and an audited clear-account operation, complete the versioned encryption key lifecycle, obtain and independently verify provider-issued permission, then pass disposable full-schema, Edge Function, browser, concurrency, restore, and independent security gates. Merge, live migration, deployment, account configuration, and activation each require separate explicit owner approval.
+**NOT READY.** Keep both providers disabled. Before any activation, retain maker-checker review without activation, complete the versioned encryption key lifecycle, obtain and independently verify provider-issued permission, design a separate activation gate, then pass disposable full-schema, Edge Function, browser, concurrency, restore, and independent security gates. Merge, live migration, deployment, account configuration, and activation each require separate explicit owner approval.
