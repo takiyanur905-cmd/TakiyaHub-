@@ -44,7 +44,7 @@ update public.manual_payment_provider_settings
        approval_reference='CI-ONLY-PROVIDER-APPROVAL',approved_at=now()
  where provider='bkash';
 
-set role service_role;
+-- Run fixture assertions as the disposable database owner; emulate the server role claim.
 select set_config('request.jwt.claim.role','service_role',false);
 
 create temporary table manual_payment_result(submission_id uuid,payment_id uuid);
@@ -149,5 +149,4 @@ begin
  if v_count<>0 then raise exception 'ledger failure left an approval audit event'; end if;
 end $$;
 
-reset role;
 select 'full-schema manual payment / real ledger integration passed' as result;
