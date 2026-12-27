@@ -64,9 +64,11 @@ async function encryptedEnvelope(keyId:string,plaintext:Uint8Array):Promise<stri
   const cryptoKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
   const iv=new Uint8Array(12).fill(3);
   const aad=new TextEncoder().encode("takiya-manual-payment:v2:"+keyId);
+  const plaintextBuffer=new Uint8Array(plaintext.byteLength);
+  plaintextBuffer.set(plaintext);
   const encrypted=await crypto.subtle.encrypt(
     {name:"AES-GCM",iv,additionalData:aad,tagLength:128},
-    cryptoKey,plaintext
+    cryptoKey,plaintextBuffer.buffer
   );
   const combined=new Uint8Array(iv.length+encrypted.byteLength);
   combined.set(iv);
