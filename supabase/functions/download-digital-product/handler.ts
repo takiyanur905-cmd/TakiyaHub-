@@ -61,7 +61,7 @@ async function fingerprint(file: Record<string, unknown>, object: Record<string,
 
 export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (key: string) => string | undefined) {
   return async (req: Request): Promise<Response> => {
-    const origin = configuredOrigin(getEnv("FRONTEND_URL"));
+    const origin = configuredOrigin(getEnv("FRONTEND_URL")?.replace(/\\/+$/, ""));
     if (!origin) return json(req, 503, { error: "Download service is not configured" }, null);
     if (req.headers.get("Origin") !== origin) return json(req, 403, { error: "Origin not allowed" }, null);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, origin) });
@@ -95,10 +95,15 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
     // Resolve entitlement using the caller's JWT; the service-role client must
     // never decide which customer is entitled based only on a supplied user ID.
     const entitled = await caller.rpc("get_entitled_product_file", { p_product_id: body.product_id });
-    if (entitled.error || !Array.isArray(entitled.data) || entitled.data.length !== 1) {
+    if (entitled.error || !Array.isArray(entitled.data) || entitled.data.length === 0) {
       return json(req, 404, { error: "No paid entitlement or downloadable file is available" }, origin);
     }
     const file = entitled.data[0] as Record<string, unknown>;
+    if (entitled.data.some((candidate: Record<string, unknown>) =>
+      candidate.bucket_id !== file.bucket_id || candidate.object_path !== file.object_path ||
+      candidate.mime_type !== file.mime_type || candidate.byte_size !== file.byte_size)) {
+      return json(req, 409, { error: "Entitled file metadata is inconsistent" }, origin);
+    }
     if (file.bucket_id !== BUCKET || typeof file.object_path !== "string" ||
         !file.object_path.startsWith(body.product_id + "/") ||
         file.object_path.split("/").length !== 2 ||
