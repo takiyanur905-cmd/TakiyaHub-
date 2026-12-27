@@ -67,6 +67,19 @@ do $test$ declare v_failed boolean:=false; begin
  if not v_failed then raise exception 'disabled Nagad unexpectedly accepted'; end if;
 end $test$;
 
+-- Ordinary personal wallets are not accepted for commercial collection.
+update public.manual_payment_provider_settings set account_type='personal' where provider='bkash';
+do $test$ declare v_failed boolean:=false; begin
+ begin
+  perform public.submit_manual_payment_claim(
+   '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002',
+   'bkash','TX-PERSONAL-WALLET',null,15000,now());
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'ordinary personal wallet unexpectedly accepted'; end if;
+end $test$;
+update public.manual_payment_provider_settings set account_type='pra' where provider='bkash';
+
 -- Reviewer role and active status are rechecked in the trusted database function.
 do $test$ declare v_failed boolean:=false; begin
  begin
