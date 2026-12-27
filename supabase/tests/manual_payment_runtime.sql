@@ -303,6 +303,9 @@ begin
  if (select account_number_ciphertext from public.manual_payment_provider_settings where provider='bkash') is null then
   raise exception 'approved configuration ciphertext was not retained for gated future verification';
  end if;
+ if (select approved_at from public.manual_payment_provider_settings where provider='bkash') is not null then
+  raise exception 'internal Admin review must not set the external provider approval timestamp';
+ end if;
  if (select status from public.manual_payment_provider_config_requests where id=v_id)<>'approved'
     or (select reviewed_by from public.manual_payment_provider_config_requests where id=v_id)<>'91000000-0000-0000-0000-000000000005' then
   raise exception 'approved config reviewer metadata incorrect';
