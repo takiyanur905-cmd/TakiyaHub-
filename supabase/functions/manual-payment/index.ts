@@ -24,6 +24,36 @@ function boundedText(v: unknown, min: number, max: number): v is string {
 function uuid(v: unknown): v is string {
   return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 }
+function decodeBase64(value: string): Uint8Array {
+  const binary=atob(value);
+  return Uint8Array.from(binary,c=>c.charCodeAt(0));
+}
+function encodeBase64(value: Uint8Array): string {
+  let binary="";
+  for (const byte of value) binary+=String.fromCharCode(byte);
+  return btoa(binary);
+}
+async function encryptionKey() {
+  const encoded=Deno.env.get("MANUAL_PAYMENT_ENCRYPTION_KEY");
+  if(!encoded) throw new Error("Manual payment encryption key is not configured");
+  const raw=decodeBase64(encoded);
+  if(raw.length!==32) throw new Error("Manual payment encryption key must be 32 bytes");
+  return crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+async function encryptAccountNumber(number: string): Promise<string> {
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},await encryptionKey(),new TextEncoder().encode(number));
+  const combined=new Uint8Array(iv.length+encrypted.byteLength);
+  combined.set(iv);combined.set(new Uint8Array(encrypted),iv.length);
+  return "v1:"+encodeBase64(combined);
+}
+async function decryptAccountNumber(ciphertext: string): Promise<string> {
+  if(!ciphertext.startsWith("v1:")) throw new Error("Unsupported encrypted account format");
+  const combined=decodeBase64(ciphertext.slice(3));
+  if(combined.length<29) throw new Error("Encrypted account data is invalid");
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:combined.slice(0,12)},await encryptionKey(),combined.slice(12));
+  return new TextDecoder("utf-8",{fatal:true}).decode(plain);
+}
 async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   const declared = Number(req.headers.get("content-length") || "0");
   if (declared > 8192) return null;
@@ -74,6 +104,54 @@ Deno.serve(async (req: Request) => {
   const {data:profile,error:profileError}=await admin.from("profiles")
     .select("id,role,is_active").eq("id",userData.user.id).maybeSingle();
   if (profileError || !profile || profile.is_active !== true) return reply(403,{error:"Active account required"});
+
+  if (action==="methods") {
+    if(profile.role!=="customer") return reply(403,{error:"Active customer account required"});
+    const {data:rows,error}=await admin.from("manual_payment_provider_settings")
+      .select("provider,account_type,recipient_name,account_number_ciphertext")
+      .eq("enabled",true).not("approved_at","is",null).not("approval_reference","is",null);
+    if(error) return reply(503,{error:"Payment methods unavailable"});
+    const methods=[];
+    for(const row of rows||[]) {
+      const expected=row.provider==="bkash"?"pra":"merchant";
+      if(row.account_type!==expected || !row.account_number_ciphertext || !row.recipient_name) continue;
+      try {
+        const account_number=await decryptAccountNumber(row.account_number_ciphertext);
+        methods.push({provider:row.provider,account_type:row.account_type,recipient_name:row.recipient_name,account_number});
+      } catch { return reply(503,{error:"Secure payment configuration unavailable"}); }
+    }
+    return reply(200,{methods});
+  }
+
+  if (action==="configure") {
+    if(profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    if(!isProvider(body.provider) || typeof body.enabled!=="boolean")
+      return reply(400,{error:"Invalid provider configuration"});
+    const provider=body.provider;
+    if(body.enabled!==true) {
+      const {error}=await admin.from("manual_payment_provider_settings")
+        .update({enabled:false,updated_at:new Date().toISOString()}).eq("provider",provider);
+      if(error) return reply(409,{error:"Payment method could not be disabled"});
+      return reply(200,{success:true,enabled:false});
+    }
+    const expected=provider==="bkash"?"pra":"merchant";
+    const accountType=typeof body.account_type==="string"?body.account_type.toLowerCase():"";
+    const number=typeof body.account_number==="string"?body.account_number.replace(/\s+/g,""):"";
+    if(accountType!==expected || !/^01[3-9][0-9]{8}$/.test(number) ||
+       !boundedText(body.recipient_name,2,100) || !boundedText(body.approval_reference,3,200) ||
+       body.provider_approved!==true)
+      return reply(400,{error:"Approved provider account type, valid receiving number, recipient and approval reference are required"});
+    let ciphertext:string;
+    try { ciphertext=await encryptAccountNumber(number); }
+    catch { return reply(503,{error:"Encryption is not configured; account number was not saved"}); }
+    const {error}=await admin.from("manual_payment_provider_settings").update({
+      enabled:true,account_type:expected,recipient_name:(body.recipient_name as string).trim(),
+      account_number_ciphertext:ciphertext,approval_reference:(body.approval_reference as string).trim(),
+      approved_at:new Date().toISOString(),updated_at:new Date().toISOString()
+    }).eq("provider",provider);
+    if(error) return reply(409,{error:"Provider configuration was not saved"});
+    return reply(200,{success:true,enabled:true,provider});
+  }
 
   if (action==="submit") {
     if (profile.role !== "customer") return reply(403,{error:"Active customer account required"});
