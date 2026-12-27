@@ -58,7 +58,7 @@ async function main() {
       page.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' console error: ' + msg.text()); });
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await page.goto('http://127.0.0.1:4173/index.html?payment=return&order=81000000-0000-0000-0000-000000000001', { waitUntil: 'networkidle' });
-      await page.locator('#cartMsg').filter({hasText:'Redirect পেমেন্ট নিশ্চিত করে না'}).waitFor();
+      await page.locator('#paymentReturnNotice').filter({hasText:'Redirect পেমেন্ট নিশ্চিত করে না'}).waitFor();
       if ((await page.evaluate(() => window.location.search)).includes('payment=return')) failures.push(viewport.name + ' payment-return query was not cleared after showing the safe notice');
       await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
       await page.locator('#market').waitFor({state:'hidden'});
