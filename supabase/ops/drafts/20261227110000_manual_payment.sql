@@ -310,7 +310,7 @@ create table if not exists public.manual_payment_provider_audit_events (
   provider text not null check (provider in ('bkash','nagad')),
   actor_id uuid not null references public.profiles(id) on delete restrict,
   event_type text not null check (event_type in (
-    'account_cleared','config_requested','config_approved','config_superseded'
+    'account_cleared','config_requested','config_approved','config_superseded','config_data_cleared'
   )),
   prior_ciphertext_sha256 text check (
     prior_ciphertext_sha256 is null or prior_ciphertext_sha256 ~ '^[0-9a-f]{64}$'
@@ -347,7 +347,11 @@ create table if not exists public.manual_payment_provider_config_requests (
     (provider='nagad' and account_type='merchant')
   ),
   recipient_name text not null check (length(trim(recipient_name)) between 2 and 100),
-  account_number_ciphertext text not null check (length(trim(account_number_ciphertext)) >= 32),
+  account_number_ciphertext text check (
+    account_number_ciphertext is null or length(trim(account_number_ciphertext)) >= 32
+  ),
+  cleared_by uuid references public.profiles(id) on delete restrict,
+  cleared_at timestamptz,
   approval_reference text not null check (length(trim(approval_reference)) between 3 and 200),
   evidence_reference text not null check (length(trim(evidence_reference)) between 3 and 500),
   configuration_fingerprint text not null check (configuration_fingerprint ~ '^[0-9a-f]{64}$'),
@@ -359,6 +363,10 @@ create table if not exists public.manual_payment_provider_config_requests (
   constraint manual_payment_provider_config_review_guard check (
     (status='pending' and reviewed_by is null and reviewed_at is null) or
     (status in ('approved','superseded') and reviewed_by is not null and reviewed_at is not null)
+  ),
+  constraint manual_payment_provider_config_clear_guard check (
+    (cleared_by is null and cleared_at is null) or
+    (cleared_by is not null and cleared_at is not null)
   )
 );
 create unique index if not exists manual_payment_one_pending_config
@@ -396,7 +404,10 @@ begin
  end if;
  perform 1 from public.manual_payment_provider_settings where provider=p_provider for update;
  if not found then raise exception 'Provider setting not found'; end if;
- update public.manual_payment_provider_settings set enabled=false,updated_at=now() where provider=p_provider;
+ update public.manual_payment_provider_settings
+  set enabled=false,account_type='unverified',recipient_name=null,account_number_ciphertext=null,
+      approval_reference=null,approved_at=null,updated_at=now()
+  where provider=p_provider;
  insert into public.manual_payment_provider_audit_events(provider,actor_id,event_type,reason)
   select provider,p_requester_id,'config_superseded','pending request '||id::text||' superseded by replacement request'
    from public.manual_payment_provider_config_requests
@@ -404,9 +415,16 @@ begin
  update public.manual_payment_provider_config_requests
     set status='superseded',reviewed_by=p_requester_id,reviewed_at=now()
   where provider=p_provider and status='pending';
+ insert into public.manual_payment_provider_audit_events(provider,actor_id,event_type,reason)
+  select provider,p_requester_id,'config_data_cleared','encrypted request account data cleared during replacement; request '||id::text
+   from public.manual_payment_provider_config_requests
+  where provider=p_provider and account_number_ciphertext is not null;
+ update public.manual_payment_provider_config_requests
+  set account_number_ciphertext=null,cleared_by=p_requester_id,cleared_at=now()
+  where provider=p_provider and account_number_ciphertext is not null;
  v_fingerprint:=encode(extensions.digest(
-   convert_to(concat_ws('|',p_provider,p_account_type,trim(p_recipient_name),
-     p_account_number_ciphertext,trim(p_approval_reference),trim(p_evidence_reference)),'UTF8'),'sha256'),'hex');
+   convert_to(jsonb_build_array(p_provider,p_account_type,trim(p_recipient_name),
+     p_account_number_ciphertext,trim(p_approval_reference),trim(p_evidence_reference))::text,'UTF8'),'sha256'),'hex');
  insert into public.manual_payment_provider_config_requests(
   provider,account_type,recipient_name,account_number_ciphertext,approval_reference,
   evidence_reference,configuration_fingerprint,requested_by
@@ -445,9 +463,10 @@ begin
  if not exists(select 1 from public.profiles where id=p_approver_id and role='admin' and is_active=true) then
    raise exception 'Second active Admin required';
  end if;
+ if v_req.account_number_ciphertext is null then raise exception 'Configuration data was cleared'; end if;
  v_expected:=encode(extensions.digest(
-   convert_to(concat_ws('|',v_req.provider,v_req.account_type,trim(v_req.recipient_name),
-    v_req.account_number_ciphertext,trim(v_req.approval_reference),trim(v_req.evidence_reference)),'UTF8'),'sha256'),'hex');
+   convert_to(jsonb_build_array(v_req.provider,v_req.account_type,trim(v_req.recipient_name),
+    v_req.account_number_ciphertext,trim(v_req.approval_reference),trim(v_req.evidence_reference))::text,'UTF8'),'sha256'),'hex');
  if v_expected<>v_req.configuration_fingerprint or p_confirmed_fingerprint<>v_req.configuration_fingerprint then
    raise exception 'Configuration fingerprint mismatch';
  end if;
@@ -501,6 +520,13 @@ begin
        else encode(extensions.digest(v_setting.account_number_ciphertext,'sha256'),'hex') end,
   trim(p_reason)
  );
+ insert into public.manual_payment_provider_audit_events(provider,actor_id,event_type,reason)
+  select provider,p_actor_id,'config_data_cleared','encrypted request account data cleared; request '||id::text
+   from public.manual_payment_provider_config_requests
+  where provider=p_provider and account_number_ciphertext is not null;
+ update public.manual_payment_provider_config_requests
+  set account_number_ciphertext=null,cleared_by=p_actor_id,cleared_at=now()
+  where provider=p_provider and account_number_ciphertext is not null;
  update public.manual_payment_provider_settings
   set enabled=false,account_type='unverified',recipient_name=null,
       account_number_ciphertext=null,approval_reference=null,approved_at=null,updated_at=now()
