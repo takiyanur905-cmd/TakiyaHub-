@@ -322,6 +322,10 @@ begin
   'NAGAD-APPROVAL-2','internal-evidence-doc-003','91000000-0000-0000-0000-000000000005');
  select status into v_old_status from public.manual_payment_provider_config_requests where id=v_old;
  if v_old_status<>'superseded' then raise exception 'old pending config was not superseded'; end if;
+ if (select account_number_ciphertext from public.manual_payment_provider_config_requests where id=v_old) is not null
+    or (select cleared_by from public.manual_payment_provider_config_requests where id=v_old)<>'91000000-0000-0000-0000-000000000005' then
+  raise exception 'replacement request retained prior encrypted account data';
+ end if;
  if (select count(*) from public.manual_payment_provider_config_requests where provider='nagad' and status='pending')<>1 then
   raise exception 'expected exactly one pending Nagad config';
  end if;
@@ -332,6 +336,14 @@ begin
   'nagad','91000000-0000-0000-0000-000000000003','clear pending test account');
  if (select status from public.manual_payment_provider_config_requests where id=v_new)<>'superseded' then
   raise exception 'clear operation did not invalidate pending config';
+ end if;
+ if (select account_number_ciphertext from public.manual_payment_provider_config_requests where id=v_new) is not null
+    or (select cleared_by from public.manual_payment_provider_config_requests where id=v_new)<>'91000000-0000-0000-0000-000000000003' then
+  raise exception 'clear operation retained encrypted config request data';
+ end if;
+ if (select count(*) from public.manual_payment_provider_audit_events
+      where provider='nagad' and event_type='config_data_cleared')<>2 then
+  raise exception 'encrypted request data clear audit events missing';
  end if;
 end
 $test$;
