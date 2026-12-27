@@ -29,7 +29,9 @@ async function refresh(){
  $('sellerQueue').replaceChildren();$('productQueue').replaceChildren();$('adminRefundQueue').replaceChildren();
  const previousUserId=user?.id||null;
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
+ window.__takiyaHubAuthenticated=!!user;
  window.dispatchEvent(new CustomEvent('takiyahub:auth-state',{detail:{authenticated:!!user}}));
+ window.__takiyaHubAuthState?.(!!user);
  if(previousUserId!==(user?.id||null)){pendingSellerApplicationId=null;pendingSellerApplicationOwnerId=null;}
  if(pendingCheckout&&pendingCheckout.userId!==(user?.id||null)){pendingCheckout=null;try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){}}
  $('userBadge').textContent=user?(user.email||'সাইন ইন'):'অতিথি';
