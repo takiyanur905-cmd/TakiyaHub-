@@ -41,8 +41,11 @@ body.is-authenticated #authPanel{display:none!important}
 .password-toggle{flex:0 0 auto;padding:10px 12px;border:1px solid #ccd3e1;border-radius:9px;background:#fff;cursor:pointer}
 
 
-/* Focused, responsive login experience. */
-.auth-wrap{max-width:480px;padding-top:clamp(30px,8vh,76px);padding-bottom:48px}
+/* Focused, responsive login experience: keep the signed-out screen limited to login. */
+body:not(.is-authenticated)>header{display:none!important}
+body:not(.is-authenticated)>main{min-height:100svh;display:grid;place-items:center;padding:24px 0}
+body:not(.is-authenticated) #account{width:100%;padding:0}
+.auth-wrap{max-width:480px;width:100%;padding-top:0;padding-bottom:0}
 .auth-heading{text-align:center;margin:0 auto 22px;max-width:420px}
 .auth-mark{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:17px;background:linear-gradient(135deg,#4f46e5,#0f766e);color:#fff;font-size:27px;font-weight:900;box-shadow:0 10px 24px #4f46e533}
 .auth-eyebrow{margin:12px 0 4px;color:var(--brand);font-size:11px;letter-spacing:2px;font-weight:850}
