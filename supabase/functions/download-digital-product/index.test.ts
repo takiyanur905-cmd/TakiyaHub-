@@ -107,6 +107,8 @@ Deno.test("records a trusted access grant before returning a short-lived URL", a
   assertEquals(body.access_grant_recorded, true);
   assertEquals(body.expires_in_seconds, 60);
   assertEquals(body.download_url, "https://storage.example/signed");
+  assertEquals(response.headers.get("Cache-Control"), "no-store");
+  assertEquals(response.headers.get("Vary"), "Origin");
   assertEquals(s.grantCalls, 1);
   assertEquals(s.signedUrlCalls, 1);
   assertEquals(s.events.join(","), "signed_url_created,access_grant_rpc");
