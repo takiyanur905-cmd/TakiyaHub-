@@ -129,6 +129,25 @@ begin
  if v_count<>0 then raise exception 'rejected submission created payment record'; end if;
 end $test$;
 
+-- An inactive Admin cannot approve a payment, even through the trusted review RPC.
+do $test$
+declare v_id uuid; v_failed boolean:=false;
+begin
+ v_id:=public.submit_manual_payment_claim(
+  '92000000-0000-0000-0000-000000000002','91000000-0000-0000-0000-000000000002',
+  'bkash','TX-INACTIVE-ADMIN',null,15000,now());
+ begin
+  perform public.finalize_manual_payment_review(v_id,'approve','attempt by inactive admin',true,15000,
+    '91000000-0000-0000-0000-000000000004');
+ exception when others then v_failed:=true;
+ end;
+ if not v_failed then raise exception 'inactive Admin unexpectedly approved payment'; end if;
+ if (select status from public.manual_payment_submissions where id=v_id)<>'submitted' then
+  raise exception 'inactive Admin changed submission state';
+ end if;
+end
+$test$;
+
 -- Failed accounting/posting rolls back submission approval and leaves order unpaid.
 do $test$
 declare v_id uuid; v_status text;
