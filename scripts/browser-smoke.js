@@ -137,9 +137,15 @@ async function main() {
       await sellerPage.locator('#productPrice').fill('10');
       await sellerPage.locator('#productSummary').fill('A sufficiently long seller upload test summary.');
       await sellerPage.locator('#productDescription').fill('A sufficiently detailed description for the seller upload release gate browser test.');
+      const digitalOption = sellerPage.locator('#deliveryType option[value="digital_file"]');
+      if (!(await digitalOption.isDisabled())) failures.push(viewport.name + ' disabled digital upload option remained selectable');
+      if (!(await sellerPage.locator('#productFile').isDisabled())) failures.push(viewport.name + ' disabled digital upload file input remained enabled');
       await sellerPage.locator('#productFile').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('safe test content')});
+      // Force the disabled option only to exercise the server-side fail-closed guard;
+      // ordinary users cannot select it through the UI.
+      await sellerPage.locator('#deliveryType').evaluate(el => { el.value = 'digital_file'; });
       await sellerPage.locator('#submitProductBtn').click();
-      await sellerPage.getByText('ডিজিটাল ফাইল আপলোড এখনো চালু নয়।').waitFor();
+      await sellerPage.locator('#productMsg').getByText('ডিজিটাল ফাইল আপলোড এখনো চালু নয়।').waitFor();
       const sellerCalls = await sellerPage.evaluate(() => window.__takiyaDbCalls);
       if (sellerCalls.some(call => call[0] === 'insert' && call[1] === 'products')) failures.push(viewport.name + ' disabled seller upload created a product record');
       if (sellerCalls.some(call => call[0] === 'storage.upload' || call[0] === 'function' && call[1] === 'validate-product-file')) failures.push(viewport.name + ' disabled seller upload touched Storage or validator');
