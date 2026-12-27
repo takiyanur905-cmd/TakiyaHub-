@@ -7,6 +7,7 @@ on:
       - "supabase/functions/manual-payment/**"
       - "supabase/config.toml"
       - "supabase/tests/manual_payment_*.sql"
+      - "scripts/test-manual-payment-concurrency.sh"
       - ".github/workflows/manual-payment.yml"
   push:
     branches: [main]
@@ -64,3 +65,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_runtime.sql
+      - name: Run concurrent Manual Payment Admin approval gate
+        env:
+          PGPASSWORD: postgres
+        run: bash scripts/test-manual-payment-concurrency.sh
