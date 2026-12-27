@@ -25,17 +25,19 @@ The configure endpoint accepts `provider_approved: true` and a free-text `approv
 
 **Required before release:** obtain provider-issued written approval for the exact account type and collection purpose; have a second authorized reviewer verify the document and account ownership; store a non-public evidence reference plus reviewer identity and verification timestamp in a controlled evidence process. Keep provider enablement blocked until this review is complete. The checkbox and free-text reference alone are not proof.
 
-### P1 — Single-Admin activation has no maker-checker separation
+### P1 — Maker-checker workflow implemented; provider evidence remains independently unverified
 
-The same active Admin can enter the receiving number, attest provider approval, and enable collection in one action. This is too much authority for a money-receiving configuration change.
+The draft now stages an encrypted configuration request and requires a distinct active Admin to approve the exact provider, account type, recipient, encrypted-account fingerprint, and evidence reference. The requester cannot approve their own request. The approval RPC locks the provider row before the request row, rechecks the exact fingerprint, and records append-only audit events. Replacement requests invalidate pending requests and disable the provider.
 
-**Required before release:** separate draft configuration from activation. Require a distinct second active Admin (or separately approved owner process) to approve the exact provider, account type, recipient name, account fingerprint, and evidence reference. The second reviewer must not be the configuring actor. Record both actors and immutable audit events. Changes to any approved field must invalidate the prior activation approval and disable the method until re-approved.
+**Remaining release blocker:** the second Admin's checkbox and evidence reference are still an internal attestation. The system does not independently verify the document with bKash/Nagad or cryptographically validate an issuer-signed approval. Keep activation unavailable in production until provider-issued written permission is independently verified through a controlled owner process.
 
-### P2 — Disable preserves encrypted account data and approval metadata
+### P2 — Disable and clear have deliberately different retention behavior
 
-The disable action flips only `enabled=false`; it intentionally retains ciphertext and approval metadata. This can support re-enabling without re-entry, but it also means disable is not a data-erasure operation.
+The disable action flips only `enabled=false`; it retains the active encrypted number and approval metadata. Disable is not data erasure.
 
-**Required before release:** explicitly document this retention behavior in Admin UI and operational policy. Add a separate audited “clear receiving account” operation that removes ciphertext and invalidates approval metadata; require confirmation and ensure it cannot delete payment/audit history. Never describe Disable as deleting the number.
+The separate audited Clear Receiving Account operation now removes the encrypted number from provider settings and all historical configuration-request rows, including superseded and approved rows. It preserves request fingerprints, reviewer/requester metadata, append-only audit events, and payment history. Replacing a configuration also clears prior request ciphertext and resets the current provider settings while the replacement waits for independent approval. The UI explains that backups may retain prior encrypted database snapshots under the backup retention policy.
+
+**Operational boundary:** clearing live rows does not prove that all backups, exports, or external evidence stores have been purged. Backup expiry and restore access must follow a separately approved retention policy.
 
 ### P2 — Rotation design must precede first real account entry
 
