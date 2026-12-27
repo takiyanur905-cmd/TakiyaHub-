@@ -21,7 +21,7 @@ Reviewed the draft Edge Function provider configuration and methods paths, the A
 
 ### P1 — Provider approval is an Admin attestation, not independently proven
 
-The configure endpoint accepts `provider_approved: true` and a free-text `approval_reference`, then sets `approved_at` to the current server time. The database stores the reference and timestamp, but does not verify the reference with the provider or retain a tamper-evident evidence artifact. A privileged Admin can therefore enable a method by asserting approval without the system independently proving that the provider authorized the exact account and business collection use.
+The configuration request endpoint accepts an Admin attestation plus free-text approval and evidence references, but it does not verify either reference with the provider or retain a provider-issued, tamper-evident evidence artifact. The request is staged and does not enable the provider. A privileged Admin could still misrepresent the evidence during the internal review, which is why activation remains unavailable.
 
 **Required before release:** obtain provider-issued written approval for the exact account type and collection purpose; have a second authorized reviewer verify the document and account ownership; store a non-public evidence reference plus reviewer identity and verification timestamp in a controlled evidence process. Keep provider enablement blocked until this review is complete. The checkbox and free-text reference alone are not proof.
 
@@ -43,9 +43,7 @@ The separate audited Clear Receiving Account operation now removes the encrypted
 
 ### P2 — Rotation design must precede first real account entry
 
-Current `v1:` ciphertext has no key ID and the function reads one environment secret. Replacing the secret would make existing encrypted account numbers unreadable.
-
-**Required before release:** implement and test the versioned keyring lifecycle documented in `MANUAL_PAYMENT_ENCRYPTION_KEY_LIFECYCLE.md` before any real number is configured. No key generation or provisioning is part of this review.
+The draft now uses versioned `v2:<key-id>:...` AES-GCM ciphertext and a `MANUAL_PAYMENT_KEYRING_JSON` keyring. It intentionally has no v1 compatibility reader. No key has been generated or provisioned, and no real receiving number is known to have been stored. Before rollout, verify that no v1 ciphertext exists in any environment or backup that must remain readable, then complete the isolated restore and rotation tests documented in `MANUAL_PAYMENT_ENCRYPTION_KEY_LIFECYCLE.md`.
 
 ## Safe behavior and non-goals
 
