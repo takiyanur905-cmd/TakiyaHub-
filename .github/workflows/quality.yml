@@ -22,6 +22,10 @@ jobs:
         run: deno check supabase/functions/validate-product-file/index.ts
       - name: Test product-file validation HTTP security gates
         run: deno test --allow-env supabase/functions/validate-product-file/index.test.ts
+      - name: Type-check buyer digital download Edge Function
+        run: deno check supabase/functions/download-digital-product/index.ts
+      - name: Test buyer digital download authorization gates
+        run: deno test --allow-env supabase/functions/download-digital-product/index.test.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
