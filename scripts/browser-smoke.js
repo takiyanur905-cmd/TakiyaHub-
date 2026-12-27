@@ -63,6 +63,7 @@ async function main() {
       if (await page.locator('#paymentReturnNotice').isVisible()) failures.push(viewport.name + ' payment-return notice should remain hidden on the login-only entry screen');
       if ((await page.evaluate(() => window.location.search)).includes('payment=return')) failures.push(viewport.name + ' payment-return query was not cleared after showing the safe notice');
       await page.locator('#authPanel').waitFor({state:'visible'});
+      if (await page.locator('header').isVisible()) failures.push(viewport.name + ' site header should stay hidden on the login-only entry screen');
       await page.locator('#market').waitFor({state:'hidden'});
       if (await page.locator('#primaryNav').isVisible()) failures.push(viewport.name + ' navigation was visible before login');
       if (await page.locator('#loginCta').isVisible()) failures.push(viewport.name + ' duplicate login CTA was visible on login screen');
