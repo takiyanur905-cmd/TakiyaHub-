@@ -92,12 +92,15 @@ try {
     method: "POST", token: sellerA.token, body: { prefix: productA, limit: 20, offset: 0 },
   });
   console.log(`DIAGNOSTIC owner object listing after insert: ${ownObjectListing.response.status} ${ownObjectListing.text}`);
+  assert.equal(ownObjectListing.response.status, 200, `Seller cannot list own files: ${ownObjectListing.text}`);
+  assert.ok(Array.isArray(ownObjectListing.data) && ownObjectListing.data.some((item) => item.name === "owned.pdf"), `Seller own file is missing from Storage listing: ${ownObjectListing.text}`);
   const ownProductRead = await request(`/rest/v1/products?id=eq.${productA}&select=id,seller_id,status`, { token: sellerA.token });
   console.log(`DIAGNOSTIC seller product visibility: ${ownProductRead.response.status} ${ownProductRead.text}`);
   const ownProfileRead = await request(`/rest/v1/profiles?id=eq.${sellerA.id}&select=id,role,is_active`, { token: sellerA.token });
   console.log(`DIAGNOSTIC seller profile visibility: ${ownProfileRead.response.status} ${ownProfileRead.text}`);
   const ownObjectRead = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, { token: sellerA.token });
   console.log(`DIAGNOSTIC seller direct object read: ${ownObjectRead.response.status} ${ownObjectRead.text.slice(0,300)}`);
+  assert.equal(ownObjectRead.response.status, 200, `Seller cannot read own private draft file: ${ownObjectRead.text}`);
   const ownObjectListingSlash = await request(`/storage/v1/object/list/${bucket}`, {
     method: "POST", token: sellerA.token, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
   });
@@ -114,8 +117,8 @@ try {
   const policySql = "select coalesce(jsonb_agg(jsonb_build_object('policyname', policyname, 'roles', roles, 'cmd', cmd, 'qual', qual, 'with_check', with_check)), '[]'::jsonb)::text from pg_policies where schemaname = 'storage' and tablename = 'objects';";
   const policyRows = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", policySql], { encoding: "utf8" }).trim();
   console.log("DIAGNOSTIC storage.objects policies: " + policyRows);
-  const roleSql = "begin; set local role authenticated; select set_config('request.jwt.claim.sub', '" + sellerA.id + "', true); select json_build_object('auth_uid', auth.uid(), 'can_select_table', has_table_privilege(current_user, 'storage.objects', 'SELECT'), 'visible_rows', count(*))::text from storage.objects where bucket_id = '" + bucket + "' and name = '" + productA + "/owned.pdf'; rollback;";
-  const roleResult = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", roleSql], { encoding: "utf8" }).trim();
+  const roleSelectSql = "select json_build_object('auth_uid', auth.uid(), 'can_select_table', has_table_privilege(current_user, 'storage.objects', 'SELECT'), 'visible_rows', (select count(*) from storage.objects where bucket_id = '" + bucket + "' and name = '" + productA + "/owned.pdf'))::text;";
+  const roleResult = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "set role authenticated", "-c", "set request.jwt.claim.sub = '" + sellerA.id + "'", "-c", roleSelectSql], { encoding: "utf8" }).trim();
   console.log("DIAGNOSTIC authenticated-role direct RLS evaluation: " + roleResult);
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
