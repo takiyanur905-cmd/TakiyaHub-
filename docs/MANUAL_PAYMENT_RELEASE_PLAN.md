@@ -1,0 +1,126 @@
+# Manual Payment — Draft Architecture and Release Plan
+
+Status: **DRAFT / NOT IMPLEMENTED / NOT LIVE**
+
+Target: Bangladesh-first Marketplace, BDT only. This document is a design record for a future implementation branch. It does not authorize a database migration, deployment, provider onboarding, payment collection, or feature activation.
+
+## Confirmed product decisions
+
+- Checkout methods requested: bKash and Nagad.
+- User requested a personal-number style setup.
+- The system must not assume an ordinary personal wallet is approved for business collection.
+- bKash officially offers a **Personal Retail Account (PRA)** for micro/small and online businesses; bKash describes customer payment collection through PRA and says a trade licence is not required for PRA onboarding. PRA is a distinct business-oriented account, not an ordinary personal account.
+- Nagad's official customer guidance describes Merchant Pay to a merchant account. Ordinary personal Send Money must not be treated as a merchant collection method without written provider confirmation.
+- Therefore both provider methods remain disabled until the owner confirms the correct provider-approved receiving account type and terms. The UI may display only methods whose provider approval has been recorded.
+
+## Existing code findings
+
+- `app.js` has a `placeOrder()` path that refuses to create an order unless `cfg.portposCheckoutEnabled === true`.
+- `checkoutCart()` similarly blocks checkout while PortPos is disabled, then creates an order and invokes the `portpos-payment` Edge Function.
+- Orders use `pending_payment` before trusted payment confirmation.
+- The existing payment architecture uses a server-side payment-posting RPC (`record_verified_order_payment`) and atomic finalization patterns for provider payments. Manual review must reuse the trusted accounting path; it must not write `payment_records`, paid order status, or ledger rows directly from the browser.
+- The current PortPos integration is itself draft-only and is not a reason to enable PortPos or Manual Payment.
+
+## Intended customer flow
+
+1. Customer signs in and creates an order through an idempotent server-side order-creation RPC.
+2. Server returns the immutable order number and exact amount in BDT minor units.
+3. Customer selects an enabled provider method. The UI displays the approved receiving account, provider account type, registered recipient name, amount, and a unique order reference.
+4. Customer submits only:
+   - order ID;
+   - provider code (`bkash` or `nagad`);
+   - transaction ID;
+   - transaction timestamp;
+   - sender number's last four digits (not the full sender number).
+5. The request remains `submitted` / `payment_pending`. A customer-provided transaction ID, screenshot, or browser callback is never proof of payment.
+6. An authorized Admin checks the receiving wallet's official transaction history/statement and confirms exact receiver, amount, transaction ID, and time.
+7. A trusted server-side review path atomically records the verified payment and reviewer audit event. Only a successful transaction changes the order to `paid`.
+8. Rejected, mismatched, duplicate, late, or ambiguous submissions never create a payment record or ledger posting. Ambiguous cases move to `needs_review`.
+
+## Proposed data model (implementation candidate; not yet migrated)
+
+### `manual_payment_submissions`
+
+- `id` UUID primary key.
+- `order_id` FK to `orders`, restrictive delete.
+- `customer_id` FK to `profiles`.
+- `provider` constrained to `bkash` / `nagad`.
+- `transaction_id_normalized` required, bounded length.
+- `sender_last4` nullable, exactly four digits when present.
+- `claimed_amount_minor` positive integer; treated as a customer claim only.
+- `claimed_at` timestamptz.
+- `status`: `submitted`, `approved`, `rejected`, `needs_review`.
+- `reviewed_by`, `reviewed_at`, `review_reason`.
+- created/updated timestamps.
+- Unique constraint on (`provider`, `transaction_id_normalized`) across all submissions, including rejected ones, to prevent transaction-ID reuse against another order.
+- One active submission per order; use a partial unique index over `submitted` / `needs_review`.
+- RLS enabled; revoke direct browser table access. Owner and Admin reads must be through narrowly scoped RPCs or Edge Functions only.
+
+### Receiving account configuration
+
+- Store receiving account metadata in an Admin-only configuration table or server-side environment configuration.
+- Never place account numbers in public `config.js` or source control.
+- Track provider, approved account type, recipient name, active state, and approval evidence/reference.
+- No method can be enabled unless its account type and provider permission have been reviewed.
+
+## Trusted review and accounting boundary
+
+- Customer submission endpoint verifies JWT, active customer profile, order ownership, `pending_payment` state, BDT currency, and immutable order total.
+- Ignore any client-supplied amount when deciding what to post; derive amount from the locked order row.
+- Admin review endpoint verifies the caller using Supabase Auth and confirms active Admin role server-side.
+- Service-role-only database finalizer locks order then submission in a consistent lock order, rechecks eligibility, and calls the existing trusted payment-posting function in the same database transaction.
+- Use provider references `manual_bkash` / `manual_nagad` with the normalized transaction ID. Enforce global provider-reference uniqueness in `payment_records`.
+- A duplicate or concurrent review returns the already-recorded result only when it matches the same submission/order/amount; otherwise it fails closed.
+- The finalizer must not accept a browser boolean such as `verified=true`, screenshot upload, or client-supplied Admin ID as authority.
+- Keep a separate append-only audit event with reviewer, decision, reason, timestamp, and a non-sensitive reference to the verified wallet statement/transaction. Do not store wallet PIN, OTP, password, or full sender account number.
+- Payment approval does not automatically enable digital file delivery; that remains under its independent release gate.
+
+## Required tests
+
+### Disposable PostgreSQL
+- migration applies cleanly on the full current schema;
+- all public tables have RLS;
+- anon/authenticated cannot directly read or write private submission/config tables;
+- customer can submit only for their own active customer's pending BDT order;
+- customer cannot alter order ID, amount, provider, status, reviewer, or approval fields after submission;
+- same provider + transaction ID cannot be submitted twice, even across different customers/orders;
+- same transaction ID on a different provider remains a separate namespace only if provider statement semantics support that;
+- one active submission per order;
+- amount, currency, order status, customer ownership, and account-enabled state are rechecked under row locks;
+- unauthenticated/non-Admin review is denied;
+- Admin cannot approve mismatched amount, wrong recipient, wrong provider, expired/cancelled order, or already-paid order;
+- successful review creates exactly one payment record and one balanced ledger journal and changes the order to paid atomically;
+- injected ledger failure rolls back both payment and submission approval;
+- concurrent duplicate Admin approvals return one payment ID and leave one payment/journal;
+- rejected/needs_review requests create no financial records;
+- transaction IDs and review data are not exposed to unrelated users;
+- refund reservation and digital entitlement gates remain unchanged.
+
+### Edge Function and browser
+- Deno type-check and unit tests for customer submission and Admin review;
+- spoofed JWT, inactive customer, non-Admin, malformed IDs, oversized strings, SQL-like input, and cross-order IDOR attempts;
+- duplicate submission, retry, network timeout, and uncertain-result reconciliation;
+- UI never renders a paid state until the server returns a confirmed result;
+- bKash and Nagad method visibility follows server-side enabled state; default false;
+- desktop/mobile smoke confirms checkout remains blocked when no provider method is approved.
+
+## Release gates
+
+1. Provider permission and account type confirmed for each method separately.
+2. Exact schema/migration and accounting integration reviewed against current canonical Main.
+3. Disposable full-schema PostgreSQL tests pass.
+4. Deno Edge Function tests and browser smoke pass on the exact commit.
+5. Independent security review of RLS, RPC grants, SECURITY DEFINER ownership/search_path, lock order, idempotency, and audit immutability.
+6. Provider account statement reconciliation procedure, refund process, support contact and operating limits documented.
+7. Hosted isolated Auth/API tests on an approved disposable environment, with no production customer funds.
+8. Backup/restore and rollback evidence complete.
+9. Separate owner approval for merge, live migration, deployment, account-number configuration, and activation.
+
+## Non-goals / safety
+
+- No PortPos activation or changes.
+- No production database, Auth, Storage, secrets, DNS, hosting, or feature-flag changes.
+- No personal wallet business collection unless the provider explicitly permits it.
+- No customer-supplied proof or transaction ID can automatically mark an order paid.
+- No refund completion, seller payout settlement, or digital delivery activation.
+- No new paid service or Preview Branch without explicit cost approval.
