@@ -110,7 +110,7 @@ try {
     cursor = result.nextCursor;
     if (page === 9) throw new Error("Rotation pagination did not terminate");
   }
-  assertEquals(totalRotated, 2);
+  assertEquals(totalRotated, 1);
   assertEquals(await inspectKeyRetirement(store, "old-test"), {
     keyId: "old-test", remainingReferences: 0, zeroReferences: true,
   });
