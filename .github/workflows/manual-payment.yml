@@ -1,0 +1,64 @@
+name: Manual Payment Draft Checks
+
+on:
+  pull_request:
+    paths:
+      - "supabase/ops/drafts/*manual_payment.sql"
+      - "supabase/functions/manual-payment/**"
+      - "supabase/tests/manual_payment_*.sql"
+      - ".github/workflows/manual-payment.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/ops/drafts/*manual_payment.sql"
+      - "supabase/functions/manual-payment/**"
+      - "supabase/tests/manual_payment_*.sql"
+      - ".github/workflows/manual-payment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  manual-payment-edge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Manual Payment Edge Function
+        run: deno check supabase/functions/manual-payment/index.ts
+
+  manual-payment-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Build isolated manual payment fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_fixture.sql
+      - name: Apply draft migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261227110000_manual_payment.sql
+      - name: Run Manual Payment RLS, duplicate, ownership, review, idempotency and rollback gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_runtime.sql
