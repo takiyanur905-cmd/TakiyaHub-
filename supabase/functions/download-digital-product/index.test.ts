@@ -10,12 +10,12 @@ const env = (key: string) => ({
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
-function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean } = {}) {
+function scenario(options: { userId?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number } = {}) {
   const calls: string[] = [];
   const events: string[] = [];
   let signedUrlCalls = 0;
   let grantCalls = 0;
-  const file = { bucket_id: "takiya-product-files", object_path: productId + "/manual.pdf", original_name: "manual.pdf", mime_type: "application/pdf", byte_size: 2048 };
+  const file = { bucket_id: "takiya-product-files", object_path: productId + "/manual.pdf", original_name: "manual.pdf", mime_type: options.mimeType ?? "application/pdf", byte_size: options.byteSize ?? 2048 };
   const item = { id: "order-item-1", order_id: "order-1" };
   const object = { id: "storage-object-1", updated_at: "2026-12-26T10:00:00Z", metadata: { size: "2048" } };
   const admin = {
@@ -126,4 +126,13 @@ Deno.test("accepts repeat purchases when every entitlement resolves to the same 
   const response = await s.handler(s.request());
   assertEquals(response.status, 200);
   assertEquals(s.grantCalls, 1);
+});
+
+Deno.test("rejects unsupported MIME types and oversized file metadata", async () => {
+  const unsupported = scenario({ mimeType: "application/zip" });
+  assertEquals((await unsupported.handler(unsupported.request())).status, 409);
+  assertEquals(unsupported.signedUrlCalls, 0);
+  const oversized = scenario({ byteSize: 50 * 1024 * 1024 + 1 });
+  assertEquals((await oversized.handler(oversized.request())).status, 409);
+  assertEquals(oversized.signedUrlCalls, 0);
 });
