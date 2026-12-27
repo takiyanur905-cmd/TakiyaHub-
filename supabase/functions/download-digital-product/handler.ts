@@ -108,8 +108,9 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
         !file.object_path.startsWith(body.product_id + "/") ||
         file.object_path.split("/").length !== 2 ||
         file.object_path.split("/").some((part: string) => !part || part === "." || part === "..") ||
-        typeof file.original_name !== "string" || typeof file.mime_type !== "string" ||
-        !Number.isSafeInteger(file.byte_size) || Number(file.byte_size) < 1) {
+        typeof file.original_name !== "string" || file.original_name.length < 1 || file.original_name.length > 255 ||
+        /[\\\\/\\r\\n\\u0000-\\u001f]/.test(file.original_name) || typeof file.mime_type !== "string" ||
+        !Number.isSafeInteger(Number(file.byte_size)) || Number(file.byte_size) < 1) {
       return json(req, 409, { error: "Entitled file metadata is invalid" }, origin);
     }
 
