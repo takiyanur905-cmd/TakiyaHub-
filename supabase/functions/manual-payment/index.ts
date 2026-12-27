@@ -1,0 +1,153 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+type Provider = "bkash" | "nagad";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": Deno.env.get("FRONTEND_URL") || "",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "no-store",
+  "Vary": "Origin",
+};
+
+function reply(status: number, body: Record<string, unknown>) {
+  return Response.json(body, { status, headers: corsHeaders });
+}
+function isProvider(v: unknown): v is Provider { return v === "bkash" || v === "nagad"; }
+function boundedText(v: unknown, min: number, max: number): v is string {
+  return typeof v === "string" && v.trim().length >= min && v.trim().length <= max;
+}
+function uuid(v: unknown): v is string {
+  return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+}
+async function readBody(req: Request): Promise<Record<string, unknown> | null> {
+  const declared = Number(req.headers.get("content-length") || "0");
+  if (declared > 8192) return null;
+  const reader = req.body?.getReader();
+  if (!reader) return {};
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 8192) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset=0;
+  for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.byteLength; }
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    return parsed && typeof parsed==="object" && !Array.isArray(parsed) ? parsed as Record<string,unknown> : null;
+  } catch { return null; }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok",{headers:corsHeaders});
+  if (req.method !== "POST") return reply(405,{error:"Method not allowed"});
+
+  const frontend = Deno.env.get("FRONTEND_URL")?.replace(/\/+$/,"");
+  const origin = req.headers.get("Origin")?.replace(/\/+$/,"");
+  if (!frontend || origin !== frontend) return reply(403,{error:"Origin not allowed"});
+
+  const url=Deno.env.get("SUPABASE_URL");
+  const anon=Deno.env.get("SUPABASE_ANON_KEY");
+  const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const auth=req.headers.get("Authorization");
+  if (!url || !anon || !service || !auth?.startsWith("Bearer ")) return reply(503,{error:"Payment service unavailable"});
+
+  const caller=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:userData,error:userError}=await caller.auth.getUser();
+  if (userError || !userData.user) return reply(401,{error:"Valid sign-in required"});
+  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const body=await readBody(req);
+  if (!body) return reply(400,{error:"Invalid or oversized request"});
+  const action=body.action;
+
+  const {data:profile,error:profileError}=await admin.from("profiles")
+    .select("id,role,is_active").eq("id",userData.user.id).maybeSingle();
+  if (profileError || !profile || profile.is_active !== true) return reply(403,{error:"Active account required"});
+
+  if (action==="submit") {
+    if (profile.role !== "customer") return reply(403,{error:"Active customer account required"});
+    if (!uuid(body.order_id) || !isProvider(body.provider) ||
+        !boundedText(body.transaction_id,4,100) ||
+        !/^[A-Za-z0-9-]+$/.test((body.transaction_id as string).trim()) ||
+        (body.sender_last4 !== undefined && body.sender_last4 !== null && !/^\d{4}$/.test(String(body.sender_last4))) ||
+        !Number.isSafeInteger(body.claimed_amount_minor) || Number(body.claimed_amount_minor)<=0 ||
+        !boundedText(body.claimed_at,10,40) || !Number.isFinite(Date.parse(body.claimed_at as string))) {
+      return reply(400,{error:"Invalid payment submission fields"});
+    }
+
+    const {data:order,error:orderError}=await admin.from("orders")
+      .select("id,customer_id,status,currency,total_minor")
+      .eq("id",body.order_id).maybeSingle();
+    if (orderError || !order || order.customer_id!==userData.user.id) return reply(404,{error:"Order not found"});
+    if (order.status!=="pending_payment" || order.currency!=="BDT" ||
+        !Number.isSafeInteger(order.total_minor) || order.total_minor<=0) {
+      return reply(409,{error:"Order is not awaiting BDT payment"});
+    }
+    if (Number(body.claimed_amount_minor)!==order.total_minor) return reply(409,{error:"Submitted amount does not match the order total"});
+
+    const {data:setting,error:settingError}=await admin.from("manual_payment_provider_settings")
+      .select("provider,enabled,account_type,recipient_name,approval_reference,approved_at")
+      .eq("provider",body.provider).maybeSingle();
+    if (settingError || !setting || setting.enabled!==true || !setting.approved_at ||
+        !setting.approval_reference || !setting.recipient_name) {
+      return reply(409,{error:"This payment method is not enabled for business collection"});
+    }
+
+    const tx=(body.transaction_id as string).trim().toUpperCase();
+    const {data:submission,error:insertError}=await admin.from("manual_payment_submissions").insert({
+      order_id:order.id,customer_id:userData.user.id,provider:body.provider,
+      transaction_id_normalized:tx,
+      sender_last4:body.sender_last4 ?? null,
+      claimed_amount_minor:order.total_minor,
+      claimed_at:new Date(body.claimed_at as string).toISOString(),
+      status:"submitted"
+    }).select("id,status,created_at").single();
+    if (insertError) {
+      if (insertError.code==="23505") return reply(409,{error:"This transaction ID was already submitted or this order already has an active submission"});
+      return reply(503,{error:"Could not save payment submission"});
+    }
+    const {error:auditError}=await admin.from("manual_payment_audit_events").insert({
+      submission_id:submission.id,actor_id:userData.user.id,event_type:"submitted"
+    });
+    if (auditError) return reply(503,{error:"Submission saved but audit confirmation failed; contact support before retrying"});
+    return reply(201,{submission});
+  }
+
+  if (action==="review_queue") {
+    if (profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    const {data:rows,error}=await admin.from("manual_payment_submissions")
+      .select("id,order_id,customer_id,provider,transaction_id_normalized,sender_last4,claimed_amount_minor,claimed_at,status,created_at")
+      .in("status",["submitted","needs_review"]).order("created_at",{ascending:true}).limit(100);
+    if(error) return reply(503,{error:"Could not load review queue"});
+    return reply(200,{submissions:rows});
+  }
+
+  if (action==="review") {
+    if (profile.role!=="admin") return reply(403,{error:"Admin access required"});
+    if (!uuid(body.submission_id) || !["approve","reject","needs_review"].includes(String(body.decision)) ||
+        !boundedText(body.reason,3,1000)) return reply(400,{error:"Invalid review request"});
+    const decision=String(body.decision);
+    const receiverMatches=body.receiver_matches===true;
+    const verifiedAmount=body.verified_amount_minor===undefined ? null : body.verified_amount_minor;
+    if (decision==="approve" && (!receiverMatches || !Number.isSafeInteger(verifiedAmount) || Number(verifiedAmount)<=0)) {
+      return reply(400,{error:"Approval requires confirmed recipient and exact verified amount"});
+    }
+    const {data:paymentId,error}=await admin.rpc("finalize_manual_payment_review",{
+      p_submission_id:body.submission_id,
+      p_decision:decision,
+      p_review_reason:(body.reason as string).trim(),
+      p_receiver_matches:receiverMatches,
+      p_verified_amount_minor:decision==="approve"?Number(verifiedAmount):null,
+      p_reviewer_id:userData.user.id
+    });
+    if(error) return reply(409,{error:"Review was not finalized; recheck the submission and order"});
+    return reply(200,{success:true,payment_id:paymentId,decision});
+  }
+  return reply(400,{error:"Unsupported action"});
+});
