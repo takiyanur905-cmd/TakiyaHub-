@@ -79,11 +79,7 @@ try {
   const sellerA = await createUser("seller-a");
   const sellerB = await createUser("seller-b");
   const buyer = await createUser("buyer");
-  // Buyer role must not gain seller upload privileges.
-  await admin(`/rest/v1/profiles?id=eq.${buyer.id}`, {
-    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { role: "customer" },
-  });
-  const productA = await createProduct(sellerA, "a");
+  // The Auth trigger creates a normal non-seller customer profile for the buyer.\n  const productA = await createProduct(sellerA, "a");
   const productB = await createProduct(sellerB, "b");
 
   const own = await upload(sellerA, productA, "owned.pdf");
