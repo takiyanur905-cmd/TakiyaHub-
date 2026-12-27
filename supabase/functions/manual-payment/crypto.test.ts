@@ -55,5 +55,6 @@ Deno.test("keyring parser rejects missing, malformed, weak and incomplete key ma
   await assertRejects(()=>encryptAccountNumber("01712345678",keyring("too-many",Object.fromEntries(Array.from({length:17},(_,i)=>["k"+i,key(i)])))));
   await assertRejects(()=>decryptAccountNumber("v1:legacy-format",oldKeyring));
   await assertRejects(()=>decryptAccountNumber("v2:2026-12:invalid-base64!",oldKeyring));
+  await assertRejects(()=>decryptAccountNumber("v2:2026-12:"+"A".repeat(5000),oldKeyring));
   await assertRejects(()=>encryptAccountNumber("",oldKeyring));
 });
