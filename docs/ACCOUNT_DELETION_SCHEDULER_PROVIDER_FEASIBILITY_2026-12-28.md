@@ -70,3 +70,21 @@ At these volumes, the worker's scheduled invocations alone are far below the pub
 - Billing: https://supabase.com/docs/guides/platform/billing-on-supabase
 
 This is a feasibility assessment only. It does not enable automatic account deletion or authorize production processing.
+
+
+## Live-project metadata verification (read-only, 2026-12-28)
+
+The following checks were read-only metadata queries against the currently connected TakiyaHub Supabase project. No data, schema, settings, extensions, secrets, or jobs were changed.
+
+- Supabase organization plan returned `free`.
+- Project inventory returned exactly one project, `TakiyaHub` (`sgtxegownblxckdxlmbs`), status `ACTIVE_HEALTHY`, region `ap-southeast-1`.
+- Branch inventory returned only the default `main` branch; it is not a separate disposable non-production project. No independent staging/non-production project was found in the connected organization.
+- Installed-extension query returned `supabase_vault` only among `pg_cron`, `pg_net`, and `supabase_vault`. Thus `pg_cron` and `pg_net` are not currently installed in this project. No Cron schedule can be presumed active.
+- The database catalog query showed several login-capable platform roles. Because `pg_net` is not installed, no `net.http_request_queue` table or queue grants were present to inspect. This does not prove that all login-capable roles would have access after installation; that must be tested in a disposable project before any credential is placed in the queue.
+- `supabase_vault` is installed, but this alone does not mean a scheduler credential exists. No Vault secret was read, created, or modified.
+
+### Updated decision
+
+Do not install `pg_cron` or `pg_net` on the current project as a test. It is the only connected project and is the live TakiyaHub environment. The safe next prerequisite is a separately provisioned non-production project. Creating a project or development branch can incur cost; no cost quote has been requested and no project/branch has been created. Before requesting any quote or creation, the owner must choose/confirm the organization and review the quoted amount. No upgrade, paid branch, or project creation is authorized by the instruction to continue.
+
+The project list and organization plan were obtained through read-only connected Supabase metadata actions; the database inspection was limited to catalog metadata (installed extensions, login-capable role names, and any pg_net queue grants). No application/customer records were queried.
