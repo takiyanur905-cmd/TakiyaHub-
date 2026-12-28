@@ -68,6 +68,8 @@ Sandbox-test invalid signatures, wrong amounts/currency, duplicates, concurrency
 
 ## 7. Backup and independent review
 
+**Live security snapshot (read-only, 2026-12-28):** Supabase Security Advisor returned 17 authenticated-callable `SECURITY DEFINER` functions and one Auth warning: leaked-password protection is disabled. A direct catalog query confirmed all 17 authenticated-callable functions use an empty `search_path`, are not executable by `anon`, and are not executable by `service_role`. The 17 include three functions not covered by the older 14-function source review: `admin_review_account_lifecycle_request`, `admin_review_order_refund`, and `seller_record_service_event`. No critical-severity Advisor findings were returned in this snapshot. This does not close independent review; inspect the three additional call chains and enable leaked-password protection only after owner review in the Supabase Auth settings. No live setting was changed.
+
 Create a full off-site database backup using an approved method and restore it into an isolated environment. A schema dump or targeted snapshot is not a full backup. Record timestamp, source ref, artifact location, encryption/access controls, restore target, operator, and results. Independently review RLS, Storage policies, triggers, helper functions, SECURITY DEFINER authorization paths, Seller NET/refund/payout accounting, and provider reconciliation.
 
 ## 8. Production Release Gate
