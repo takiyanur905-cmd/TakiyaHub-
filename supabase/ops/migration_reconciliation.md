@@ -83,3 +83,28 @@ Never:
 - Exact version/name comparison found five Live rows whose version/name pair is absent from the candidate allowlist, corresponding to the five mappings above. It also found eight candidate version/name pairs absent from Live: the five renamed/re-versioned repository counterparts plus the three genuinely candidate-only migrations listed above.
 - Therefore the exact delta is **5 existing Live version/name pairs requiring content mapping + 3 new candidate migrations**, not eight new SQL changes.
 - No migration was applied, repaired, renamed, or replayed. No Live schema, table, policy, function, Storage object, or feature flag was changed.
+
+## Backup/restore feasibility check — 2026-12-29
+
+The current Supabase-supported CLI path is documented at:
+- https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore
+- https://supabase.com/docs/guides/self-hosting/restore-from-platform
+
+The documented logical-export sequence uses the Supabase CLI and Docker-backed `pg_dump` filtering:
+
+```sh
+supabase db dump --remote="$CONNECTION_STRING" -f roles.sql --role-only
+supabase db dump --remote="$CONNECTION_STRING" -f schema.sql
+supabase db dump --remote="$CONNECTION_STRING" -f data.sql --use-copy --data-only \
+  -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
+```
+
+A supported restore requires a separate isolated Supabase/Postgres target, `psql`, compatible Postgres/extensions, carefully reconciled default privileges, and additional handling for policies/triggers on platform-managed `auth` and `storage` schemas. The platform-to-self-hosted guide explicitly notes that Storage objects, Edge Functions, Vault secrets, and some Auth/Storage custom policies/triggers are not automatically restored by the basic database dump. Therefore a successful SQL restore alone is not yet proof that this marketplace's complete runtime baseline has been cloned.
+
+**Sensitive backup handling:** the documented data dump can contain Auth password hashes, MFA secrets, and active refresh tokens. Treat all dump files as credentials: keep them out of GitHub, chat, issue comments, and ordinary logs; restrict filesystem permissions; encrypt at rest; and securely remove temporary copies after the approved test. Do not export production data into an environment without a verified private storage and cleanup plan.
+
+**Execution preflight result:** this assistant's current execution container has Node.js and Python, but no Docker/Podman, Supabase CLI, or `psql` executable available. No backup was requested or downloaded, no connection string/password was accessed, and no restore was attempted. Consequently, a faithful restored-clone replay cannot be performed in this runtime today. Do not substitute the existing PostgreSQL 16 CI fixtures or the successful `supabase db reset` workflow for a restored copy of the Live Postgres 17 baseline.
+
+**Safe next route:** provision no paid resource and create no hosted branch. First establish an approved, private local environment with Docker, Supabase CLI (record exact version), `psql`, enough encrypted disk space, and a verified cleanup method. Then obtain a fresh backup through the documented supported path, restore it to an isolated local Supabase stack matching Postgres 17 and required extensions, separately reconcile custom Auth/Storage policies/triggers and required metadata, verify the exact 41-row ledger, and only then make a second disposable copy for candidate migration replay. If any of these requirements cannot be met, stop and obtain an independent database operator's supported restore procedure rather than improvising.
+
+This feasibility check is documentation-only. It did not access or modify Live database contents, take a backup, create a clone, apply migrations, or change feature flags.
