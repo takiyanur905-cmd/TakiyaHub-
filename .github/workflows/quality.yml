@@ -220,6 +220,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203109_account_lifecycle_controls.sql
+      - name: Apply Admin self-deactivation guard migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_prevent_admin_self_deactivation.sql
       - name: Apply client table privilege hardening to disposable schema
         env:
           PGPASSWORD: postgres
