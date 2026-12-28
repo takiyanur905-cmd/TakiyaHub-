@@ -285,3 +285,14 @@ The relevant candidate test and workflow sources were inspected after the migrat
 ### Release decision
 The source review found meaningful coverage for payment atomicity and duplicate races, Storage authorization, download fail-closed behavior, and scanner worker classification. It also identified the missing dedicated malware-migration database runtime test and the absence of hosted provider/Storage/Auth/scanner acceptance. Candidate remains Draft; no merge, deploy, payment activation, upload activation, refund completion, payout settlement, or buyer file transfer.
 
+
+
+## Exact latest-head CI confirmation — 2026-12-29 (candidate only; HEAD `6c1d373a00f0b0bc1de5199c2c6a842e5373a159`)
+
+All four workflows for the exact candidate HEAD completed successfully:
+- TakiyaHub quality checks run `52357377985`: all 11 jobs passed, including full-schema PostgreSQL Release Gate (with the dedicated malware scan evidence exact-object/ACL/invalidation runtime test), disposable Supabase Storage HTTP API integration, disposable Supabase Auth confirmation/recovery/session lifecycle integration, desktop/mobile browser smoke, seller NET, payout maker-checker, refund/delivery gates, migration gate, and static checks.
+- PortPos Payment Backend Checks run `52357377964`: passed.
+- Combined delivery and refund draft runtime gate run `52357377942`: passed.
+- Malware Scanner Worker Draft Checks run `52357377994`: passed.
+
+These are exact-head CI results against disposable/test infrastructure. They do not establish hosted Auth/email or hosted Storage acceptance, deployed-domain browser acceptance, scanner hosting/egress/monitoring, backup/restore, supported Live migration-history reconciliation, or independent security/accounting review. PR #157 remains Draft and unmerged. No Live database, Storage policy, Edge Function, Auth setting, payment, refund completion, payout settlement, or digital-file transfer was changed or activated. Overall status remains **WEBSITE DEPLOYED — TRANSACTION RELEASE BLOCKED**.
