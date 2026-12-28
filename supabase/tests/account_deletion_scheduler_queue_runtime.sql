@@ -2,7 +2,9 @@
 begin;
 
 insert into auth.users(id,raw_user_meta_data)
-values ('89900000-0000-0000-0000-000000000001','{"display_name":"Scheduled Deletion Queue Test"}')
+select ('89900000-0000-0000-0000-' || lpad(n::text,12,'0'))::uuid,
+       '{"display_name":"Scheduled Deletion Queue Test"}'::jsonb
+  from generate_series(1,6) n
 on conflict(id) do nothing;
 
 select set_config('request.jwt.claim.role','service_role',true);
@@ -11,11 +13,11 @@ insert into public.account_lifecycle_requests(
   id,user_id,request_type,status,reason,scheduled_for
 ) values
  ('89910000-0000-0000-0000-000000000001','89900000-0000-0000-0000-000000000001','deletion','approved','due request one',now()-interval '1 hour'),
- ('89910000-0000-0000-0000-000000000002','89900000-0000-0000-0000-000000000001','deletion','approved','due request two',now()-interval '2 hours'),
- ('89910000-0000-0000-0000-000000000003','89900000-0000-0000-0000-000000000001','deletion','approved','future request',now()+interval '1 day'),
- ('89910000-0000-0000-0000-000000000004','89900000-0000-0000-0000-000000000001','deletion','requested','not approved',now()-interval '1 day'),
- ('89910000-0000-0000-0000-000000000005','89900000-0000-0000-0000-000000000001','deletion','processing','active lease',now()-interval '1 day'),
- ('89910000-0000-0000-0000-000000000006','89900000-0000-0000-0000-000000000001','deletion','processing','expired lease retry',now()-interval '1 day');
+ ('89910000-0000-0000-0000-000000000002','89900000-0000-0000-0000-000000000002','deletion','approved','due request two',now()-interval '2 hours'),
+ ('89910000-0000-0000-0000-000000000003','89900000-0000-0000-0000-000000000003','deletion','approved','future request',now()+interval '1 day'),
+ ('89910000-0000-0000-0000-000000000004','89900000-0000-0000-0000-000000000004','deletion','requested','not approved',now()-interval '1 day'),
+ ('89910000-0000-0000-0000-000000000005','89900000-0000-0000-0000-000000000005','deletion','processing','active lease',now()-interval '1 day'),
+ ('89910000-0000-0000-0000-000000000006','89900000-0000-0000-0000-000000000006','deletion','processing','expired lease retry',now()-interval '1 day');
 
 insert into public.account_deletion_worker_claims(request_id,claim_token,claimed_until)
 values
