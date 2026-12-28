@@ -18,6 +18,10 @@ jobs:
           deno-version: v2.x
       - name: Type-check account deletion Edge Function
         run: deno check supabase/functions/process-account-deletion/index.ts
+      - name: Type-check scheduled account deletion Edge Function
+        run: deno check supabase/functions/scheduled-account-deletion/handler.ts
+      - name: Test scheduled account deletion authentication and request gates
+        run: deno test --allow-env supabase/functions/scheduled-account-deletion/handler.test.ts
       - name: Type-check trusted product-file validation Edge Function
         run: deno check supabase/functions/validate-product-file/index.ts
       - name: Test product-file validation HTTP security gates
