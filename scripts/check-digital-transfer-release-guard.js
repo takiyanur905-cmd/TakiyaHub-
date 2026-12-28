@@ -58,8 +58,9 @@ if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('i
   failures.push('seller form must provide a draft-only digital product upload field');
 }
 if (!(html + app).includes('ডিজিটাল পণ্য প্রথমে Draft হবে') ||
-    !(html + app).includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) {
-  failures.push('UI must explain draft validation and disabled buyer downloads');
+    !(html + app).includes('ক্রেতার নিরাপদ ডাউনলোড ফিচার চালু আছে') ||
+    !(html + app).includes('বিক্রেতার ফাইল আপলোড এখনো বন্ধ')) {
+  failures.push('UI must accurately explain draft validation, enabled buyer downloads, and disabled seller uploads');
 }
 if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
 
