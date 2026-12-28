@@ -5,7 +5,7 @@ const root = process.cwd();
 const required = [
   'public.html','about.html','contact.html','privacy.html','terms.html',
   'affiliate-disclosure.html','guides/index.html','guides/digital-safety.html',
-  'guides/choose-ebook.html','guides/sell-digital-work.html'
+  'guides/choose-ebook.html','guides/sell-digital-work.html','guides/affiliate-basics.html'
 ];
 const fail = message => { console.error('FAIL:', message); process.exitCode = 1; };
 for (const file of required) {
@@ -54,7 +54,7 @@ const deployRoot=path.join(root,'cloudflare-public-site');
 const deployPages=[
   'index.html','about.html','contact.html','privacy.html','terms.html',
   'affiliate-disclosure.html','guides/index.html','guides/digital-safety.html',
-  'guides/choose-ebook.html','guides/sell-digital-work.html','404.html'
+  'guides/choose-ebook.html','guides/sell-digital-work.html','guides/affiliate-basics.html','404.html'
 ];
 for (const file of deployPages) {
   const full=path.join(deployRoot,file);
