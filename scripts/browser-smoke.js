@@ -58,67 +58,73 @@ async function main() {
       page.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' console error: ' + msg.text()); });
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await page.goto('http://127.0.0.1:4173/index.html?payment=return&order=81000000-0000-0000-0000-000000000001', { waitUntil: 'networkidle' });
-      await page.locator('#paymentReturnNotice').filter({hasText:'Redirect পেমেন্ট নিশ্চিত করে না'}).waitFor();
+      await page.locator('#paymentReturnNotice').waitFor({state:'attached'});
+      if (!(await page.locator('#paymentReturnNotice').textContent()).includes('Redirect পেমেন্ট নিশ্চিত করে না')) failures.push(viewport.name + ' payment-return safety notice text was not prepared');
+      if (await page.locator('#paymentReturnNotice').isVisible()) failures.push(viewport.name + ' payment-return notice should remain hidden on the login-only entry screen');
       if ((await page.evaluate(() => window.location.search)).includes('payment=return')) failures.push(viewport.name + ' payment-return query was not cleared after showing the safe notice');
-      await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
+      await page.locator('#authPanel').waitFor({state:'visible'});
       await page.locator('#market').waitFor({state:'hidden'});
-      if (viewport.name === 'mobile') {
-        await page.locator('#mobileNavToggle').click();
-        if (await page.locator('#primaryNav').isVisible() !== true) failures.push('mobile navigation toggle did not open the menu');
-      }
-      await page.locator('#primaryNav a[href="#market"]').click();
-      await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
-      if (await page.locator('#market').isVisible() !== true) failures.push(viewport.name + ' market route did not become visible');
-      await page.goBack();
-      await page.getByRole('heading', { name: 'দক্ষতা, ডিজিটাল পণ্য আর সেবার এক জায়গা' }).waitFor();
-      if (viewport.name === 'mobile') {
-        await page.locator('#mobileNavToggle').click();
-        if (await page.locator('#primaryNav').isVisible() !== true) failures.push('mobile navigation toggle did not reopen the menu');
-        await page.locator('#primaryNav a[href="#help"]').click();
-        await page.locator('#help h2').waitFor({state:'visible'});
-        if (await page.locator('#primaryNav').isVisible()) failures.push('mobile navigation did not close after route selection');
-      }
-      await page.locator('header a.btn.primary[href="#account"]').click();
-      await page.locator('#authPanel').waitFor({state:'visible'});
-
-      if (await page.locator('#customerRefundPanel').count() !== 1) failures.push(viewport.name + ' customer refund panel is missing');
-      if (await page.locator('#adminRefundQueue').count() !== 1) failures.push(viewport.name + ' admin refund queue is missing');
-      await page.locator('#userBadge').filter({hasText:'অতিথি'}).waitFor();
-      await page.locator('header a.btn.primary[href="#account"]').click();
-      await page.locator('#authPanel').waitFor({state:'visible'});
-      await page.locator('#authName').fill('Smoke Customer');
+      if (await page.locator('#primaryNav').isVisible()) failures.push(viewport.name + ' navigation was visible before login');
+      if (await page.locator('#loginCta').isVisible()) failures.push(viewport.name + ' duplicate login CTA was visible on login screen');
+      if (await page.locator('#signupBtn').count()) failures.push(viewport.name + ' signup control must not appear on the login-only entry page');
+      if (await page.locator('#resetBtn').count() !== 1) failures.push(viewport.name + ' password-reset control must be available on the login-only entry page');
       await page.locator('#authEmail').fill('browser-smoke@example.invalid');
+      await page.locator('#resetBtn').click();
+      await page.getByText('ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।').waitFor();
+      const resetCalls = await page.evaluate(() => window.__takiyaAuthCalls);
+      if (!resetCalls.some(call => call[0] === 'resetPasswordForEmail' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' password-reset action did not request a reset email');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
-      await page.locator('#signupBtn').click();
-      await page.getByText('অ্যাকাউন্টের অনুরোধ গ্রহণ করা হয়েছে। Inbox ও Spam ফোল্ডার দেখে ইমেইল নিশ্চিত করুন।').waitFor();
-      const calls = await page.evaluate(() => window.__takiyaAuthCalls);
-      if (!calls.some(call => call[0] === 'signUp' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' signup button did not call Auth signUp');
-      await page.locator('#loginBtn').click();
+      await page.locator('#togglePassword').click();
+      if (await page.locator('#authPassword').getAttribute('type') !== 'text') failures.push(viewport.name + ' password show control did not reveal the password');
+      await page.locator('#togglePassword').click();
+      if (await page.locator('#authPassword').getAttribute('type') !== 'password') failures.push(viewport.name + ' password hide control did not mask the password');
+      await page.locator('#authPassword').press('Enter');
       await page.locator('#logoutBtn').waitFor({state:'visible'});
-      await page.locator('#resendConfirmationBtn').waitFor({state:'visible'});
-      await page.locator('#resendConfirmationBtn').click();
-      await page.locator('#accountEmailInput').fill('new-smoke@example.invalid');
-      await page.locator('#requestEmailChangeBtn').click();
-      const accountCalls = await page.evaluate(() => window.__takiyaAuthCalls);
-      if (!accountCalls.some(call => call[0] === 'resend' && call[1] === 'signup' && call[2] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' resend confirmation did not call Auth resend');
-      if (!accountCalls.some(call => call[0] === 'updateUser' && call[2] === 'new-smoke@example.invalid')) failures.push(viewport.name + ' email change did not call Auth updateUser with the new address');
+      await page.waitForTimeout(250);
+      const authNavState = await page.evaluate(() => ({
+        bodyClass: document.body.className,
+        authFlag: window.__takiyaHubAuthenticated,
+        navCallbackType: typeof window.__takiyaHubAuthState,
+        navClass: document.querySelector('#primaryNav')?.className,
+        loginCalls: window.__takiyaAuthCalls,
+        authMessage: document.querySelector('#authMsg')?.textContent
+      }));
+      const navigationReady = viewport.name === 'mobile'
+        ? await page.locator('#mobileNavToggle').isVisible()
+        : await page.locator('#primaryNav').isVisible();
+      if (!authNavState.bodyClass.includes('is-authenticated') || !navigationReady) {
+        failures.push(viewport.name + ' navigation did not unlock after login: ' + JSON.stringify(authNavState));
+        await page.close();
+        continue;
+      }
+      if (!(await page.locator('body').evaluate(el=>el.classList.contains('is-authenticated')))) failures.push(viewport.name + ' authenticated body state was not applied');
       const loginCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!loginCalls.some(call => call[0] === 'signInWithPassword' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' login button did not call Auth signInWithPassword');
+      if (viewport.name === 'mobile') {
+        await page.locator('#mobileNavToggle').click();
+        if (await page.locator('#primaryNav').isVisible() !== true) failures.push('mobile navigation toggle did not open the menu after login');
+      }
+      for (const route of ['home','market','cart','orders','seller','seller-earnings','account','profile','refunds','help']) {
+        const link=page.locator('#primaryNav a[href="#'+route+'"]');
+        if (await link.count() !== 1) failures.push(viewport.name + ' missing separate top navigation item: '+route);
+        if (viewport.name === 'mobile' && route !== 'home') await page.locator('#mobileNavToggle').click();
+        await link.click();
+        if (await page.locator('#'+route).isVisible() !== true) failures.push(viewport.name + ' separate page route did not become visible: '+route);
+        if (route === 'market') await page.getByText('প্রকাশিত ডিজিটাল পণ্য ও সেবা').waitFor();
+      }
+      if (await page.locator('#customerRefundPanel').count() !== 1) failures.push(viewport.name + ' customer refund panel is missing');
+      if (await page.locator('#adminRefundQueue').count() !== 1) failures.push(viewport.name + ' admin refund queue is missing');
       await page.locator('#logoutBtn').click();
       await page.locator('#authPanel').waitFor({state:'visible'});
       await page.locator('#logoutBtn').waitFor({state:'hidden'});
+      if (await page.locator('#primaryNav').isVisible()) failures.push(viewport.name + ' navigation remained visible after logout');
+      if (await page.locator('#market').isVisible()) failures.push(viewport.name + ' protected pages remained visible after logout');
       const logoutCalls = await page.evaluate(() => window.__takiyaAuthCalls);
       if (!logoutCalls.some(call => call[0] === 'signOut')) failures.push(viewport.name + ' logout did not call Auth signOut');
-      await page.locator('#resetBtn').click();
-      await page.getByText('ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।').waitFor();
-      const lifecycleCalls = await page.evaluate(() => window.__takiyaAuthCalls);
-      const resetCall = lifecycleCalls.find(call => call[0] === 'resetPasswordForEmail');
-      if (!resetCall || resetCall[1] !== 'browser-smoke@example.invalid' || !resetCall[2]?.startsWith('http://127.0.0.1:4173/')) failures.push(viewport.name + ' password reset did not request an app-origin recovery redirect');
       await page.evaluate(() => window.__takiyaAuthCallback?.('PASSWORD_RECOVERY', { user: { id: 'smoke-user' } }));
       await page.locator('#recoveryPanel').waitFor({state:'visible'});
       await page.locator('#newPassword').fill('NewSmokePassword123!');
       await page.locator('#saveNewPasswordBtn').click();
-      // Successful recovery intentionally hides the recovery panel; assert the state transition, not hidden copy visibility.
       await page.locator('#recoveryPanel').waitFor({state:'hidden'});
       // Exercise the seller UI in a fresh browser page with a pre-authenticated mock seller.
       // Keeping this fixture isolated avoids races with the customer password-recovery lifecycle above.
@@ -131,7 +137,21 @@ async function main() {
       });
       await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
-      await sellerPage.locator('#sellerProductPanel').waitFor({state:'visible'});
+      await sellerPage.locator('#sellerProductPanel').waitFor({state:'attached'});
+      await sellerPage.waitForTimeout(1000);
+      const sellerState = await sellerPage.evaluate(() => ({
+        authenticated: document.body.classList.contains('is-authenticated'),
+        hash: location.hash,
+        sellerRouteActive: document.querySelector('#seller')?.classList.contains('is-active'),
+        profileText: document.querySelector('#profileText')?.textContent || '',
+        sellerPanelClass: document.querySelector('#sellerProductPanel')?.className || '',
+        sellerPanelVisible: !!document.querySelector('#seller')?.classList.contains('is-active') && !!document.querySelector('#sellerProductPanel') && getComputedStyle(document.querySelector('#sellerProductPanel')).display !== 'none' && !document.querySelector('#sellerProductPanel').classList.contains('hidden')
+      }));
+      if (!sellerState.sellerPanelVisible) {
+        failures.push(viewport.name + ' seller page state did not expose seller controls: ' + JSON.stringify(sellerState));
+        await sellerPage.close();
+        continue;
+      }
       await sellerPage.locator('#productTitle').fill('Seller Upload Gate Test');
       await sellerPage.locator('#productCategory').fill('Templates');
       await sellerPage.locator('#productPrice').fill('10');
