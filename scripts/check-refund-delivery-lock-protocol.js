@@ -26,6 +26,7 @@ ordered(grant, [
   /from public\.order_items[\s\S]*?where id=p_order_item_id[\s\S]*?for update/i,
   /from public\.payment_records[\s\S]*?v_order\.currency/i,
   /from public\.refund_request_items rri[\s\S]*?rr\.status in \('requested','approved','completed'\)/i,
+  /not exists \(\s*select 1 from public\.refund_request_items legacy_allocation/i,
   /insert into public\.digital_access_grants/i
 ], 'Production digital access grant');
 const refundSource = fs.readFileSync('supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql','utf8');
