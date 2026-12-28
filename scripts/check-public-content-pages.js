@@ -49,4 +49,38 @@ const robots=fs.existsSync(path.join(root,'robots.txt'))?fs.readFileSync(path.jo
 if (!robots.includes('Sitemap: https://takiyanur905-cmd.github.io/TakiyaHub-/sitemap.xml')) fail('robots.txt sitemap declaration missing');
 const login=fs.readFileSync(path.join(root,'index.html'),'utf8');
 if (!login.includes('body:not(.is-authenticated)>header{display:none!important}') || !login.includes('id="authPanel"')) fail('Existing login-only signed-out experience changed unexpectedly');
-console.log('PASS: public Bengali pages, SEO metadata, internal links, sitemap, robots, and login-only Marketplace boundary.');
+
+const deployRoot=path.join(root,'cloudflare-public-site');
+const deployPages=[
+  'index.html','about.html','contact.html','privacy.html','terms.html',
+  'affiliate-disclosure.html','guides/index.html','guides/digital-safety.html',
+  'guides/choose-ebook.html','guides/sell-digital-work.html','404.html'
+];
+for (const file of deployPages) {
+  const full=path.join(deployRoot,file);
+  if (!fs.existsSync(full)) { fail('Missing separate public-site page: '+file); continue; }
+  const html=fs.readFileSync(full,'utf8');
+  if (!/<html lang="bn">/i.test(html)) fail('cloudflare-public-site/'+file+': missing Bengali html lang');
+  if (!/<title>[^<]{5,}<\/title>/i.test(html)) fail('cloudflare-public-site/'+file+': missing title');
+  if (/<script\b/i.test(html)) fail('cloudflare-public-site/'+file+': unexpected script on static public site');
+  if (/rel="canonical"/i.test(html)) fail('cloudflare-public-site/'+file+': canonical must wait for confirmed deployment hostname');
+  for (const match of html.matchAll(/href="([^"]+)"/g)) {
+    const target=match[1];
+    if (/^(?:https?:|mailto:|tel:|#)/i.test(target)) continue;
+    const clean=target.split('#')[0].split('?')[0];
+    if (!clean) continue;
+    const resolved=path.resolve(path.dirname(full),clean);
+    if (!resolved.startsWith(deployRoot+path.sep) && resolved!==deployRoot) fail('cloudflare-public-site/'+file+': unsafe local path '+target);
+    else if (!fs.existsSync(resolved)) fail('cloudflare-public-site/'+file+': broken local reference '+target);
+  }
+}
+const deployHome=fs.existsSync(path.join(deployRoot,'index.html'))?fs.readFileSync(path.join(deployRoot,'index.html'),'utf8'):'';
+for (const phrase of ['পেমেন্ট গেটওয়ে','ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড','বর্তমানে সক্রিয় নয়']) {
+  if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing disabled-feature disclosure: '+phrase);
+}
+if (!deployHome.includes('মার্কেটপ্লেস লগইন')) fail('cloudflare-public-site/index.html: Marketplace login destination missing');
+if (!fs.existsSync(path.join(deployRoot,'_headers'))) fail('Separate public site missing Cloudflare _headers file');
+if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public site missing root robots.txt');
+if (!fs.existsSync(path.join(deployRoot,'DEPLOYMENT-README.md'))) fail('Separate public site deployment instructions missing');
+
+console.log('PASS: original public pages, SEO metadata, sitemap, login-only boundary, separate static public-site package, local links, and disabled-feature disclosures.');
