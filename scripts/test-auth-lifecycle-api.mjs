@@ -68,8 +68,12 @@ function extractToken(message, expectedType) {
       if (url.searchParams.get("type") !== expectedType) continue;
       const token = url.searchParams.get("token");
       const tokenHash = url.searchParams.get("token_hash");
-      if (token) return { token };
+      // Supabase's default ConfirmationURL uses ?token=<stored token hash>.
+      // A token_hash link uses the same stored hash under its explicit name.
+      // Both must be sent as token_hash to POST /verify; the email+token
+      // form is reserved for a user-entered OTP, not the email action URL.
       if (tokenHash) return { token_hash: tokenHash };
+      if (token) return { token_hash: token };
     } catch {}
   }
   throw new Error(`Could not extract ${expectedType} verification token from email: ${content.slice(0, 1200)}`);
@@ -78,7 +82,7 @@ async function verifyEmail(message, type) {
   const verification = extractToken(message, type);
   const result = await api("/auth/v1/verify", {
     method: "POST",
-    body: { type, ...verification, email },
+    body: { type, ...verification },
   });
   assert.equal(result.response.status, 200, `${type} email verification failed: ${result.text}`);
   assert.ok(result.data?.access_token && result.data?.refresh_token, `${type} verification did not return a session`);
