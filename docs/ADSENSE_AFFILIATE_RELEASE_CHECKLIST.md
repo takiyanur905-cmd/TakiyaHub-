@@ -9,6 +9,11 @@ This is a preparation checklist, not a claim of approval or live monetization.
 - Page titles, descriptions, canonical URLs, responsive shared CSS, robots.txt, and sitemap.xml.
 - Accurate statements that the payment gateway, buyer digital download/delivery, and new seller digital-file upload are not currently enabled.
 - No ad script, publisher ID, ad slot, affiliate tracking pixel, affiliate link, or paid service.
+- Added a separate static-site package under `cloudflare-public-site/`: public hub as `index.html`, About, Contact, Privacy, Terms, Affiliate Disclosure, three Bengali guides, a 404 page, root robots.txt, and Cloudflare `_headers`.
+- Added `cloudflare-public-site/DEPLOYMENT-README.md` with no-build Cloudflare Pages settings. The folder excludes the Marketplace app, Supabase client, authentication, checkout, secrets, ad code, publisher IDs, ads.txt, affiliate links, analytics, and tracking.
+- Footer links return to the existing Marketplace login URL; public-site home/navigation stays within the separate static site. The login-only Marketplace source files are untouched.
+- The package intentionally has no canonical URLs or sitemap until a final public hostname is confirmed; deployment instructions require adding both after hostname selection.
+- Extended `scripts/check-public-content-pages.js` to verify the separate package pages, Bengali metadata, no unexpected scripts/canonical placeholders, internal links, Marketplace link, inactive-feature notices, Cloudflare headers, robots.txt and deployment notes.
 
 ## Required before AdSense application
 - Decide whether the root website should remain login-only. Public pages are directly crawlable, but the root URL still presents a login screen; this may materially reduce AdSense review readiness. Do not change that experience without a separate decision.
