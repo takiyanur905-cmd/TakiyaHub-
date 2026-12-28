@@ -52,3 +52,10 @@ The following official Google Help pages were reviewed while refining this check
 - [AdSense program policies](https://support.google.com/adsense/answer/48182): ads must not be placed on non-content pages or implemented in ways that mislead users or interfere with navigation.
 
 Operational consequence: do not place ads on the signed-out login screen or private account screens. Keep ads, if approved later, only on suitable public content pages and only after privacy disclosures, consent requirements, account approval, and the user's separate deployment approval are satisfied. This is a preparation note, not legal advice or an approval guarantee.
+
+## Public-site and legal readiness audit
+- Detailed source-level findings and owner decisions are recorded in [PUBLIC_SITE_LEGAL_READINESS_AUDIT_2026-12-28.md](PUBLIC_SITE_LEGAL_READINESS_AUDIT_2026-12-28.md).
+- Audit conclusion: public content structure is present, but Privacy Policy and Terms remain drafts. Do not finalize by guessing data-retention periods, deletion procedures, legal operator identity, public address, governing law, or complaint route.
+- Verify the actual deployed data processors, cookies/identifiers, logs, cross-border processing and retention against production configuration before updating the Privacy Policy.
+- Verify the legal operator and applicable Bangladesh consumer/privacy obligations with a qualified local legal professional before final publication.
+- Repository checks are source-level checks only; they do not establish live-site rendering, indexing, performance, or browser-console health.
