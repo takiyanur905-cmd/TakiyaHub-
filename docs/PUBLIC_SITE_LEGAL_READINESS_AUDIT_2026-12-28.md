@@ -121,6 +121,7 @@ This section records what was found in the application source, not what is assum
 **Important:** this evidence review does not make the Privacy Policy final. Do not copy technical implementation details into a public policy until the owner confirms the deployed configuration and legal review confirms the disclosures.
 
 ## Separate static-hosting package (source-only follow-up)
+- The public guide library now includes an original Bengali article explaining affiliate commission attribution, last-click rules, reader-facing disclosures, privacy/tracking considerations, and the uncertainty of affiliate income. The article is informational only; no affiliate links or tracking were activated.
 - A separate static public-content copy now exists under `cloudflare-public-site/` for a possible root-level Cloudflare Pages deployment. It contains only public information pages, guides, static CSS, 404 handling, root robots.txt and security response headers.
 - The package does not include the Marketplace app, Supabase client, authentication, checkout, account screens, secrets, ad code, publisher IDs, affiliate links, analytics or tracking.
 - Its footer links to the existing Marketplace login URL; its internal home navigation stays inside the static public site. The Marketplace's login-only root and application source remain unchanged.
