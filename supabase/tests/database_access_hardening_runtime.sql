@@ -177,12 +177,10 @@ begin
   perform pg_catalog.set_config('request.jwt.claim.sub',v_admin::text,true);
   perform public.admin_review_account_lifecycle_request(v_b_request,'approve','Approved in disposable security test');
 
-  -- Admin status changes continue through the existing audited INSERT + trigger path.
-  insert into public.account_lifecycle_requests(
-    user_id,request_type,status,reason,target_active,reviewed_by,reviewed_at
-  ) values (
-    v_target,'admin_status_change','requested','Temporary security-test suspension',
-    false,v_admin,now()
+  -- Admin status changes must use the audited SECURITY DEFINER RPC;
+  -- direct authenticated INSERT is separately denied by the RPC-only policy test.
+  perform public.admin_set_account_status(
+    v_target,false,'Temporary security-test suspension'
   );
 
   perform pg_catalog.set_config('request.jwt.claim.sub',v_target::text,true);
