@@ -121,8 +121,6 @@ declare
   ];
   trusted_service_signatures regprocedure[] := array[
     to_regprocedure('public.record_digital_access_grant(uuid,text,text)'),
-    to_regprocedure('public.record_product_file_content_validation(uuid,text,text,bigint,text,uuid,timestamptz)'),
-    to_regprocedure('public.record_product_file_malware_scan(uuid,text,text,text,text,text,text,bigint,uuid,timestamptz,timestamptz)'),
     to_regprocedure('public.record_verified_order_payment(uuid,text,text,bigint,bigint,text)')
   ];
   bad record;
