@@ -12,9 +12,9 @@ This is a preparation checklist, not a claim of approval or live monetization.
 
 ## Required before AdSense application
 - Decide whether the root website should remain login-only. Public pages are directly crawlable, but the root URL still presents a login screen; this may materially reduce AdSense review readiness. Do not change that experience without a separate decision.
-- Resolve the GitHub Pages project-path issue: the current public URL includes the repository path `/TakiyaHub-/`. Google says the site URL entered for AdSense must be a standard domain without a path. Before applying, choose a custom domain or a root-level hosting arrangement; do not assume the current project URL is directly eligible.
+- Resolve the GitHub Pages project-path issue: the current public URL includes the repository path `/TakiyaHub-/`. Google's standard AdSense signup requires a standard domain URL without a path, query, fragment, or port. Before applying, choose a custom domain or another eligible root-level hosting arrangement; do not assume the current project URL is directly eligible.
 - The current repository-level robots.txt is prepared for a root-domain deployment. On a GitHub Pages project path, it is served below `/TakiyaHub-/` rather than at the host's origin root, so do not assume it is the domain-level robots.txt. Submit the sitemap through Search Console after selecting the final domain/hosting arrangement.
-- Confirm the legal operator's public name and official contact email/address.
+- Confirm the legal operator's public name and official contact email/address. The selected public brand display is **TakiyaHub Digital Solutions**; it is not represented as a registered company. Do not publish a physical address until it is checked against the current Trade License and explicitly approved for public display.
 - Review Privacy Policy and Terms; fill actual retention, deletion, complaint, and jurisdiction details.
 - Ensure public content is original, useful, accurate, and maintained; add more substantive articles based on genuine user needs.
 - Test every public URL on mobile and desktop; check broken links and console errors.
@@ -23,17 +23,19 @@ This is a preparation checklist, not a claim of approval or live monetization.
 - Complete required consent/privacy disclosures before personalized ads or tracking are enabled.
 
 ## Affiliate research snapshot
-- A separate research note is in `docs/AFFILIATE_PROGRAM_RESEARCH_2026-12-28.md`.
-- Star Tech and FabriSquad currently publish Bangladesh-specific affiliate details; Daraz advertises up to 18%, but its current payout details still need confirmation.
+- Current official program research is documented in `docs/AFFILIATE_PROGRAM_RESEARCH_2026-12-28.md`.
+- Star Tech: 7-day last-click attribution, ৳1,000 withdrawal minimum, cash withdrawal by hotline under current published terms, and possible closure after 3 months without sales.
+- FabriSquad: advertised 5%–10%, 365-day rolling referral validity, bank/bKash payout usually within 7 working days after request/review; commissions exclude returned, partially delivered, or exchanged orders.
+- Daraz: advertised up to 18%, 7-day last-click attribution, ৳2,500 payout threshold, and payment within 15 days after monthly invoice issuance subject to exclusions and deductions.
 - These are candidates only. No application or agreement acceptance has taken place.
 
 ## Affiliate readiness
-- Research only programs accepting Bangladesh-based publishers; verify payout method, threshold, and terms.
+- Research only programs accepting Bangladesh-based publishers; verify current payout method, threshold, and terms before application.
 - The user must approve each program and submit their own application. Do not accept terms or submit applications on their behalf.
 - Add only approved affiliate links, label them near recommendations, and link the disclosure page.
 - Do not add tracking cookies or analytics until data flows are documented and approved.
 
 ## Separate release gates
-- AdSense: legal/policy review, public-content review, site ownership, account eligibility, consent requirements, exact publisher snippet, ads.txt verification where applicable, and user approval.
+- AdSense: legal/policy review, public-content review, site ownership, standard-domain URL, account eligibility, consent requirements, exact publisher snippet, ads.txt verification where applicable, and user approval.
 - Affiliate: program eligibility and payout verification, user-accepted terms, approved links, disclosure placement, privacy review, and destination testing.
 - Passing CI does not mean Google or an affiliate network has approved the site.
