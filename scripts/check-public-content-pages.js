@@ -28,11 +28,11 @@ for (const file of required) {
   }
 }
 const publicHub=fs.readFileSync(path.join(root,'public.html'),'utf8');
-for (const phrase of ['পেমেন্ট গেটওয়ে','ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড','বর্তমানে সক্রিয় নয়']) {
+for (const phrase of ['নতুন checkout/order তৈরি','পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','লাইভ অবস্থা যাচাই করা হয়নি']) {
   if (!publicHub.includes(phrase)) fail('public.html: missing explicit inactive-feature disclosure: '+phrase);
 }
 const terms=fs.readFileSync(path.join(root,'terms.html'),'utf8');
-for (const phrase of ['ক্রেতার ডিজিটাল ফাইল ডাউনলোড/ডেলিভারি বর্তমানে চালু নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ']) {
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ','লাইভে চালু আছে কি না এবং কোনো অর্ডার যোগ্য কি না যাচাই করা হয়নি']) {
   if (!terms.includes(phrase)) fail('terms.html: missing disabled digital-delivery restriction: '+phrase);
 }
 const sitemapPath = path.join(root,'sitemap.xml');
@@ -65,7 +65,7 @@ for (const file of deployPages) {
   if (/<script\b/i.test(html)) fail('cloudflare-public-site/'+file+': unexpected script on static public site');
   if (!html.includes('class="skip-link"') || !html.includes('href="#main-content"')) fail('cloudflare-public-site/'+file+': missing skip-to-content link');
   if (!/<main\b[^>]*id="main-content"/.test(html)) fail('cloudflare-public-site/'+file+': main content landmark missing stable target');
-  if (file !== '404.html' && !html.includes('পেমেন্ট গেটওয়ে, ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি ও বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বর্তমানে সক্রিয় নয়।')) fail('cloudflare-public-site/'+file+': missing complete inactive-feature footer notice');
+  if (file !== '404.html' && !html.includes('নতুন checkout/order ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়; বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ। আগে থেকে পরিশোধিত যোগ্য অর্ডারের ডাউনলোডের লাইভ অবস্থা যাচাই করা হয়নি।')) fail('cloudflare-public-site/'+file+': missing complete inactive-feature footer notice');
   if (/rel="canonical"/i.test(html)) fail('cloudflare-public-site/'+file+': canonical must wait for confirmed deployment hostname');
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
     const target=match[1];
@@ -78,7 +78,7 @@ for (const file of deployPages) {
   }
 }
 const deployHome=fs.existsSync(path.join(deployRoot,'index.html'))?fs.readFileSync(path.join(deployRoot,'index.html'),'utf8'):'';
-for (const phrase of ['পেমেন্ট গেটওয়ে','ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড','বর্তমানে সক্রিয় নয়']) {
+for (const phrase of ['নতুন checkout/order ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','ডাউনলোডের লাইভ অবস্থা যাচাই করা হয়নি']) {
   if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing disabled-feature disclosure: '+phrase);
 }
 if (!deployHome.includes('মার্কেটপ্লেস লগইন')) fail('cloudflare-public-site/index.html: Marketplace login destination missing');
