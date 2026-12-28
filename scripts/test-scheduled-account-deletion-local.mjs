@@ -68,4 +68,4 @@ if (
   throw new Error(`Expected a successful empty-queue result; received ${JSON.stringify(payload)}`);
 }
 
-process.stdout.write("Local scheduled account-deletion Edge Function integration checks passed\\n");
+console.log("Local scheduled account-deletion Edge Function integration checks passed");
