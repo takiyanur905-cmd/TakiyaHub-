@@ -63,13 +63,6 @@ ordered(request, [
   /insert into public\.refund_requests/i
 ], 'Refund request');
 
-if (failures.length) {
-  console.error(failures.join('\n'));
-  process.exit(1);
-}
-console.log('Refund/digital-delivery lock protocol static checks passed.');
-console.log('Note: this guards source ordering; it is not a two-session concurrency proof.');
-
 const productionGrant = fs.readFileSync(
   'supabase/migrations/20261228140000_item_scoped_digital_access_grant.sql',
   'utf8'
@@ -86,3 +79,11 @@ ordered(productionBody, [
   /from public\.refund_request_items rri[\s\S]*?rr\.status in \('requested','approved','completed'\)/i,
   /insert into public\.digital_access_grants/i
 ], 'Production digital access grant');
+
+
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exit(1);
+}
+console.log('Refund/digital-delivery lock protocol static checks passed.');
+console.log('Note: this guards source ordering; it is not a two-session concurrency proof.');
