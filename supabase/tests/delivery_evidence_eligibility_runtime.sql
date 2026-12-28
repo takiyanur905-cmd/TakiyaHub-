@@ -90,7 +90,8 @@ update public.products set delivery_type='service'
 do $$
 begin
  if (select oi.delivery_type_snapshot from public.order_items oi
-      where oi.order_id=(select order_id from delivery_test_orders where kind='digital'))<>'digital_file' then
+      where oi.order_id=(select order_id from delivery_test_orders where kind='digital')
+        and oi.product_id='72000000-0000-0000-0000-000000000021')<>'digital_file' then
    raise exception 'Product edit rewrote historical order-item delivery snapshot';
  end if;
  begin
@@ -141,25 +142,21 @@ select public.record_digital_access_grant(
 );
 reset role;
 
-do $$
+do $grant_assert$
 begin
  if (select count(*) from public.digital_access_grants
-      where order_item_id=(select oi.id from public.order_items oi
-       where oi.id=(select item_id from delivery_test_items where kind='digital'))<>1 then
-   raise exception 'Trusted backend access grant was not recorded';
+      where order_item_id=(select item_id from delivery_test_items where kind='digital'))<>1 then
+   raise exception 'Trusted backend access grant was not recorded for the purchased digital item';
  end if;
  if (select customer_id from public.digital_access_grants
-      where order_item_id=(select oi.id from public.order_items oi
-       where oi.id=(select item_id from delivery_test_items where kind='digital')))
+      where order_item_id=(select item_id from delivery_test_items where kind='digital'))
       <>'21000000-0000-0000-0000-000000000001' then
    raise exception 'Digital access grant customer attribution is incorrect';
  end if;
-end $$;
+end $grant_assert$;
 
--- Confirm the successful trusted access grant did not alter payment eligibility.
--- Run this fixture assertion as the migration/test owner: service_role intentionally
--- has no direct table SELECT grant on payment_records.
-do $assert$
+-- A successful access grant must not alter the captured payment state.
+do $payment_assert$
 begin
  if not exists (
    select 1 from public.payment_records pr
@@ -168,9 +165,9 @@ begin
  ) then
    raise exception 'Digital fixture payment lost refundable status after successful access grant';
  end if;
-end $assert$;
+end $payment_assert$;
 
--- A pending refund reserves the order: a later signed-URL grant must fail closed.
+-- Reserve only the first digital item; the sibling remains a separate entitlement.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
@@ -184,21 +181,22 @@ select public.request_order_refund_items(
 );
 reset role;
 
-do $$
+do $refund_class_assert$
 begin
  if (select review_class from public.refund_requests
       where order_id=(select order_id from delivery_test_orders where kind='digital'))<>'exception_review' then
    raise exception 'Downloaded digital item was not classified for special complaint review';
  end if;
-end $$;
+end $refund_class_assert$;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
+-- An unrelated non-refunded digital item in the same order remains eligible.
 select public.record_digital_access_grant(
  (select item_id from delivery_test_items where kind='digital_sibling'),
  'backend-request-sibling-after-refund-0003','file-version-sha256-sibling-0003'
 );
-do $
+do $same_item_denied$
 begin
  begin
    perform public.record_digital_access_grant(
@@ -207,9 +205,9 @@ begin
    raise exception 'Digital access grant succeeded during refund reservation';
  exception when others then
    if sqlerrm='Digital access grant succeeded during refund reservation' then raise; end if;
-   if sqlerrm not like '%refund is reserved or under review%' then raise; end if;
+   if sqlerrm not like '%this item refund is reserved or under review%' then raise; end if;
  end;
-end $$;
+end $same_item_denied$;
 reset role;
 
 do $sibling_grant_assert$
@@ -219,17 +217,12 @@ begin
        where kind='digital_sibling'))<>1 then
    raise exception 'A refund on one item blocked the non-refunded sibling digital item';
  end if;
-end $sibling_grant_assert$;
-
-
-do $$
-begin
  if (select count(*) from public.digital_access_grants
-      where order_item_id=(select oi.id from public.order_items oi
-       where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))<>1 then
-   raise exception 'A second digital access grant was recorded during refund reservation';
+      where order_item_id=(select item_id from delivery_test_items
+       where kind='digital'))<>1 then
+   raise exception 'A second grant was recorded for the refunded digital item';
  end if;
-end $$;
+end $sibling_grant_assert$;
 
 -- Service fulfilment: only assigned active seller may start, then complete once.
 set role authenticated;
