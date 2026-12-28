@@ -128,6 +128,25 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
       return json(req, 404, { error: "Private product file is unavailable" }, origin);
     }
 
+    // Malware scan evidence is a separate, trusted gate from byte/MIME validation.
+    // It must match this exact immutable Storage object version. Missing, stale,
+    // infected, errored, or malformed evidence fails closed before any grant/URL.
+    const { data: scan, error: scanError } = await admin.from("product_file_malware_scans")
+      .select("scan_status,sha256_hex,byte_size,storage_object_id,storage_object_updated_at,scanner_engine,scanner_version,signature_db_version,scanned_at")
+      .eq("product_id", body.product_id).eq("object_path", file.object_path)
+      .eq("storage_object_id", object.id).eq("storage_object_updated_at", object.updated_at)
+      .maybeSingle();
+    if (scanError || !scan || scan.scan_status !== "clean" ||
+        typeof scan.sha256_hex !== "string" || !/^[0-9a-f]{64}$/.test(scan.sha256_hex) ||
+        Number(scan.byte_size) !== Number(file.byte_size) ||
+        scan.storage_object_id !== object.id || scan.storage_object_updated_at !== object.updated_at ||
+        typeof scan.scanner_engine !== "string" || !scan.scanner_engine.trim() ||
+        typeof scan.scanner_version !== "string" || !scan.scanner_version.trim() ||
+        typeof scan.signature_db_version !== "string" || !scan.signature_db_version.trim() ||
+        typeof scan.scanned_at !== "string" || !Number.isFinite(Date.parse(scan.scanned_at))) {
+      return json(req, 423, { error: "File is not cleared by the malware scanner" }, origin);
+    }
+
     // Find a paid order item belonging to this authenticated customer. The
     // trusted RPC below re-locks the order/item and rechecks payment/refund state.
     const { data: items, error: itemsError } = await admin.from("order_items")
