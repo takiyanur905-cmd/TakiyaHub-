@@ -530,8 +530,22 @@ begin
    where n.nspname='public'
      and p.prosecdef
      and has_function_privilege('authenticated',p.oid,'EXECUTE');
-  if v_count <> 15 then
-    raise exception 'Expected exactly 15 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  if v_count <> 16 then
+    raise exception 'Expected exactly 16 reviewed authenticated SECURITY DEFINER RPCs; found %',v_count;
+  end if;
+
+  if not has_function_privilege('authenticated',
+       'public.admin_set_account_status(uuid,boolean,text)','EXECUTE')
+     or has_function_privilege('anon',
+       'public.admin_set_account_status(uuid,boolean,text)','EXECUTE')
+     or not exists (
+       select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+       where n.nspname='public' and p.proname='admin_set_account_status'
+         and p.prosecdef
+         and pg_get_functiondef(p.oid) like '%p_user_id = auth.uid() and p_active = false%'
+         and pg_get_functiondef(p.oid) like '%another Admin must perform this action%'
+     ) then
+    raise exception 'Admin account-status RPC must enforce self-deactivation denial and authenticated-only execution';
   end if;
 
   if not has_function_privilege('authenticated',
