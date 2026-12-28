@@ -5,7 +5,7 @@ This is a preparation checklist, not a claim of approval or live monetization.
 ## Added in this draft
 - Standalone public Bengali pages that do not alter the signed-out login-only Marketplace screen.
 - About, Contact, Privacy, Terms, and Affiliate Disclosure pages.
-- Three original Bengali educational guides and a guide index.
+- Four original Bengali educational guides (including affiliate transparency) and a guide index.
 - Page titles, descriptions, canonical URLs, responsive shared CSS, robots.txt, and sitemap.xml.
 - Accurate statements that the payment gateway, buyer digital download/delivery, and new seller digital-file upload are not currently enabled.
 - No ad script, publisher ID, ad slot, affiliate tracking pixel, affiliate link, or paid service.
