@@ -3,14 +3,14 @@ begin;
 
 insert into auth.users(id,raw_user_meta_data) values
  ('81000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Customer"}'),
- ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Admin"}')
+ ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Admin"}'),
+ ('82100000-0000-0000-0000-000000000001','{"display_name":"Second Lifecycle Admin"}')
 on conflict(id) do nothing;
 select set_config('request.jwt.claim.role','service_role',true);
 update public.profiles set role='admin',is_active=true
- where id='82000000-0000-0000-0000-000000000001';
--- Keep this synthetic account as the only active Admin for the last-Admin guard test.
-update public.profiles set is_active=false,updated_at=now()
- where role='admin' and id<>'82000000-0000-0000-0000-000000000001' and is_active=true;
+ where id in ('82000000-0000-0000-0000-000000000001','82100000-0000-0000-0000-000000000001');
+-- Keep a second active Admin so the self-deactivation guard is tested independently
+-- of the last-active-Admin safeguard.
 
 -- Customers cannot change their own account status; only an Admin can reactivate.
 update public.profiles set is_active=false
@@ -62,8 +62,8 @@ do $$ begin
   end;
 end $$;
 do $$ begin
-  if (select count(*) from public.profiles where role='admin' and is_active=true) <> 1 then
-    raise exception 'Self-deactivation guard did not preserve the sole active Admin';
+  if (select count(*) from public.profiles where role='admin' and is_active=true) <> 2 then
+    raise exception 'Self-deactivation guard did not preserve both active Admin accounts';
   end if;
 end $$;
 do $$ begin
