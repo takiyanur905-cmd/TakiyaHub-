@@ -166,3 +166,12 @@ The existing `full-schema-postgres-release-gate` now runs as a two-version GitHu
 **Scope boundary:** this is a synthetic PostgreSQL 17 compatibility run using the repository's existing Supabase catalog stubs. It is not a restored Live clone and does not prove all three candidate-only migrations. The full-schema job currently does not include a dedicated PortPos atomic-finalizer fixture/runtime test, and it does not apply the submitted-listing Storage-lock migration (the existing Storage runtime fixture intentionally tests the earlier policy behavior). Those two paths remain explicitly unverified on PostgreSQL 17 until their correct isolated fixtures are added. Do not describe the matrix as complete validation of all candidate-only migrations.
 
 The workflow change is commit `e1ff7d4e5e1c8d81c1ae0a673b253f4b1035bc92`. A passing result must be read from the Actions run attached to that exact head commit; no PostgreSQL 17 result is claimed by this documentation entry. The restored Live Postgres 17 clone procedure above remains mandatory before any production migration decision.
+
+
+## PostgreSQL 17 PortPos atomic-IPN matrix — 2026-12-29
+
+The dedicated `portpos-payment-attempts-postgres` job now runs its existing isolated fixture, actual Seller NET accounting migration, atomic PortPos finalizer migration, idempotency/mismatch/rollback/ACL assertions, and concurrent duplicate-IPN ledger race on both PostgreSQL 16 and 17. This closes the earlier gap where the dedicated PortPos release gate ran only on PostgreSQL 16. The separate full-schema 16/17 matrix remains unchanged.
+
+This is still a synthetic disposable PostgreSQL fixture, not a restored Live Supabase clone. It validates the PortPos finalizer path on PostgreSQL 17 but does not validate hosted provider callbacks, real payment settlement, or production configuration. The submitted-listing Storage-lock migration remains outside the full-schema runtime sequence and still needs its own fixture/runtime coverage.
+
+Workflow change commit: `ea55aa0de13fb2b3edf63dabbfcfadbf75b0230e`. The run for this exact commit must complete before any PostgreSQL 17 PortPos pass is claimed.
