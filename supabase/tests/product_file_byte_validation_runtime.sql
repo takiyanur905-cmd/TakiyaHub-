@@ -107,7 +107,7 @@ begin
    '72000000-0000-0000-0000-000000000043',
    '72000000-0000-0000-0000-000000000043/content.pdf',
    'application/pdf',1024,repeat('a',64),
-   '51000000-0000-0000-0000-000000000044'::uuid, now()
+   '51000000-0000-0000-0000-000000000044'::uuid, null
   );
   raise exception 'Content validation accepted a missing JWT role claim';
  exception when others then
