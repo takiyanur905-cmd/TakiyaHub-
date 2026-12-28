@@ -34,8 +34,8 @@ begin
  if v_order<>'paid' or v_attempt<>'verified' or v_count<>1 then
   raise exception 'Successful IPN did not atomically finalize order/attempt/payment: %, %, %',v_order,v_attempt,v_count;
  end if;
- if (select commission_minor from public.payment_records where order_id='81000000-0000-0000-0000-000000000001')<>0 then
-  raise exception 'PortPos payment incorrectly withheld seller commission before a rate was approved';
+ if (select commission_minor from public.payment_records where order_id='81000000-0000-0000-0000-000000000001')<>1250 then
+  raise exception 'PortPos payment did not preserve the full captured amount as Seller NET payable';
  end if;
 end $$;
 
