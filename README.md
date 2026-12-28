@@ -56,7 +56,7 @@ The website is deployed and the canonical Marketplace schema is present, but do 
 - Payment confirmation, refund completion, seller payout transfer, and digital-file transfer remain fail-closed.
 - Live hosted Auth/email/JWT and full desktop/mobile end-to-end journeys still require controlled synthetic-account tests.
 - Full off-site backup/restore evidence and independent external security/accounting review remain outstanding.
-- Supabase Security Advisor reports 14 authenticated-callable SECURITY DEFINER functions. These are intentional application RPC entry points, reviewed function-by-function. Production migrations `20261223004834` and `20261223005002` removed unnecessary `service_role` EXECUTE from those 14 and hardened future public-function defaults to owner-only, while preserving authenticated access and the trusted payment RPC; the Security Advisor warning remains expected.
+- Supabase Security Advisor read-only snapshot (2026-12-28): 17 authenticated-callable SECURITY DEFINER functions and leaked-password protection disabled; no critical-severity findings were returned. Catalog inspection confirmed all 17 authenticated entry points have an empty `search_path`, no `anon` EXECUTE, and no `service_role` EXECUTE. This is not independent security signoff; three functions added beyond the earlier 14-function review still need explicit source/call-chain review. Do not blanket-revoke authenticated EXECUTE.
 
 ## Operational safety
 
