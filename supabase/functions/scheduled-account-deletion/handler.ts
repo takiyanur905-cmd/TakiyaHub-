@@ -15,6 +15,32 @@ function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
+export function createDeadlineFetch(
+  deadline: number,
+  fetchImpl: typeof fetch = fetch,
+  perRequestLimitMs = 15_000,
+): typeof fetch {
+  return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new DOMException("Worker deadline exceeded", "TimeoutError");
+    const controller = new AbortController();
+    const upstream = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    if (upstream?.aborted) controller.abort(upstream.reason);
+    const onAbort = () => controller.abort(upstream?.reason);
+    upstream?.addEventListener("abort", onAbort, { once: true });
+    const timeout = setTimeout(
+      () => controller.abort(new DOMException("Worker request timed out", "TimeoutError")),
+      Math.max(1, Math.min(perRequestLimitMs, remaining)),
+    );
+    try {
+      return await fetchImpl(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+      upstream?.removeEventListener("abort", onAbort);
+    }
+  };
+}
+
 async function fetchAll<T>(query: any): Promise<T[]> {
   const rows: T[] = [];
   for (let start = 0; ; start += 1000) {
@@ -155,11 +181,11 @@ export function createHandler(
       return Response.json({ error: "Scheduled worker backend is not configured" }, { status: 503 });
     }
 
+    const deadline = Date.now() + 45_000;
     const admin = clientFactory(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: createDeadlineFetch(deadline) },
     });
-    const started = Date.now();
-    const deadline = started + 45_000;
     const batch = await admin.rpc("list_due_account_deletion_requests", { p_limit: 5 });
     if (batch.error || !Array.isArray(batch.data)) {
       return Response.json({ error: "Could not read due deletion queue" }, { status: 503 });
