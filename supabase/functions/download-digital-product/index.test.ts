@@ -3,10 +3,10 @@ import { createHandler } from "./handler.ts";
 function assertEquals(actual: unknown, expected: unknown) {
   if (actual !== expected) throw new Error(`Expected ${String(expected)}, received ${String(actual)}`);
 }
-const origin = "https://marketplace.example";
+const origin = "https://takiyanur905-cmd.github.io";
 const productId = "11111111-1111-4111-8111-111111111111";
 const env = (key: string) => ({
-  FRONTEND_URL: origin, SUPABASE_URL: "https://project.example",
+  SUPABASE_URL: "https://project.example",
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
