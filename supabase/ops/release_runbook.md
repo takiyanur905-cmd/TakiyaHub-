@@ -275,7 +275,7 @@ The relevant candidate test and workflow sources were inspected after the migrat
 - `supabase/functions/download-digital-product/index.test.ts` checks missing/infected/error/stale/mismatched scan evidence is rejected before access-grant creation or signed URL generation, and that a clean current scan records a grant before issuing a 60-second URL.
 - `workers/malware-scanner/worker.test.mjs` checks bounded downloads, exact byte-size handling, daemon truncation/error behavior, benign and EICAR verdicts, signature freshness, and stable scanner identity across the scan.
 - Dedicated disposable PostgreSQL runtime coverage has now been added at `supabase/tests/product_file_malware_scan_runtime.sql` and wired into the full-schema Quality workflow immediately after the scanner RPC ACL check. It asserts anon/authenticated RPC denial, service_role direct INSERT/UPDATE/DELETE denial, rejection of a non-service JWT role claim, exact Storage object id/update timestamp binding, SHA-256 and byte-size match to trusted byte-validation evidence, rejection when that evidence is missing, acceptance of a valid clean scan, and evidence invalidation on Storage UPDATE and DELETE. The fixture runs inside a transaction and rolls back; it is not a Live test.
-- This is a newly authored test, not yet a passing CI result. The next evidence required is a successful PR workflow run on the commit containing this test. A CI ClamAV EICAR pass is not proof that a private hosted scanner is deployed or monitored.
+- The dedicated database runtime test passed in the exact-head CI confirmation below. This is disposable PostgreSQL evidence, not a Live database test. A CI ClamAV EICAR pass is not proof that a private hosted scanner is deployed or monitored.
 
 ### What the migration gate actually proves
 - `scripts/check-migration-inventory.js` checks the migration directory against a reviewed filename allowlist, rejects extra/missing/duplicate entries, and checks basic dollar-quote delimiter balance. It does not reconcile the Live migration ledger, prove semantic SQL equivalence, or apply migrations safely.
@@ -296,3 +296,13 @@ All four workflows for the exact candidate HEAD completed successfully:
 - Malware Scanner Worker Draft Checks run `52357377994`: passed.
 
 These are exact-head CI results against disposable/test infrastructure. They do not establish hosted Auth/email or hosted Storage acceptance, deployed-domain browser acceptance, scanner hosting/egress/monitoring, backup/restore, supported Live migration-history reconciliation, or independent security/accounting review. PR #157 remains Draft and unmerged. No Live database, Storage policy, Edge Function, Auth setting, payment, refund completion, payout settlement, or digital-file transfer was changed or activated. Overall status remains **WEBSITE DEPLOYED — TRANSACTION RELEASE BLOCKED**.
+
+
+## Private malware-scanner host readiness — 2026-12-29
+
+- Added `workers/malware-scanner/OPERATIONS.md` to document a no-deploy private-host plan, secret handling, network boundaries, monitoring, acceptance sequence, and stop conditions.
+- Source review of `workers/malware-scanner/compose.yaml`: no host ports are published; ClamAV image is digest-pinned; worker runs with non-root Dockerfile user, read-only root filesystem, dropped capabilities, no-new-privileges, and bounded tmpfs. Only the worker receives the `.env` file; ClamAV does not receive the Supabase service-role key.
+- Important remaining hardening: both services currently attach to a normal `scanner-egress` network. Compose does not restrict outbound destinations. Host/cloud firewall or controlled egress proxy rules are required before deployment; do not assume the Compose network is an allowlist.
+- Compose currently has no complete CPU/memory/process/disk ceilings, worker health endpoint, or worker health check. A running container is not evidence that scans are progressing. External process/daemon monitoring, queue-age alerts, bounded log retention, and alert-delivery tests remain required.
+- Worker code explicitly assumes one replica and has no atomic database lease/claim mechanism. Do not horizontally scale it.
+- No scanner host, secret, paid service, or monitoring account was provisioned. No live Supabase, Storage, database, Edge Function, upload, or download setting changed. Seller upload and buyer download remain disabled.
