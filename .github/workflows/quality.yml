@@ -369,6 +369,10 @@ jobs:
           # Apply the exact assembled candidate as one atomic SQL transaction.
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
+      - name: Apply item-scoped digital access grant migration to full disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_item_scoped_digital_access_grant.sql
       - name: Apply Production refund and delivery foreign-key index migration
         env:
           PGPASSWORD: postgres
