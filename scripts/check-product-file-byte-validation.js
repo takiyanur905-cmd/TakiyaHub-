@@ -35,8 +35,8 @@ if (edge.includes('"Access-Control-Allow-Origin": "*"') || edge.includes('header
 if (!app.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})")) {
   throw new Error('Digital upload must invoke trusted byte validation before it can be accepted');
 }
-if (!app.includes('const DIGITAL_FILE_UPLOAD_ENABLED = cfg.digitalFileUploadEnabled === true;') || !app.includes('const DIGITAL_FILE_TRANSFER_ENABLED = false;')) {
-  throw new Error('Seller uploads must require an explicit boolean deployment opt-in and buyer downloads must remain disabled');
+if (!app.includes('const DIGITAL_FILE_UPLOAD_ENABLED = cfg.digitalFileUploadEnabled === true;') || !app.includes('const DIGITAL_FILE_TRANSFER_ENABLED = true;')) {
+  throw new Error('Seller uploads must remain opt-in while approved buyer downloads are enabled');
 }
 const uploadDisabledByDefault = ({}).digitalFileUploadEnabled === true;
 const uploadEnabledExplicitly = ({ digitalFileUploadEnabled: true }).digitalFileUploadEnabled === true;
