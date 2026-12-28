@@ -44,7 +44,7 @@ if (!upload.includes('if(!DIGITAL_FILE_UPLOAD_ENABLED)') ||
   failures.push('seller upload handler must check its dedicated upload flag before Storage access');
 }
 if (!upload.includes("db.functions.invoke('validate-product-file',{body:{product_id:productId}})") ||
-    upload.indexOf("db.functions.invoke('validate-product-file'") > upload.indexOf("update({status:'pending_review',rejection_note:null})")) {
+    upload.indexOf("db.functions.invoke('validate-product-file'") > upload.indexOf("update({status:'pending_review'})")) {
   failures.push('seller upload must pass trusted byte validation before review submission');
 }
 const downloadRequest = download.indexOf("db.functions.invoke('download-digital-product'");
