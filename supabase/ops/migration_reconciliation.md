@@ -157,3 +157,12 @@ The Live project metadata reports PostgreSQL `17.12.0.010`. PostgreSQL major-ver
 5. Record separate results for PostgreSQL 16 CI, PostgreSQL 17 synthetic compatibility, and the restored Live clone. Do not combine them into one “passed” claim.
 
 No workflow was modified and no new PostgreSQL 17 test was run in this documentation review. Existing CI green results remain tied to their recorded code SHA and PostgreSQL 16 environment. This gap does not authorize a Live migration, feature-flag change, or PR merge.
+
+
+## PostgreSQL 17 synthetic CI matrix — 2026-12-29
+
+The existing `full-schema-postgres-release-gate` now runs as a two-version GitHub Actions matrix: PostgreSQL 16 and PostgreSQL 17. The PostgreSQL 16 leg is preserved; the PostgreSQL 17 leg runs the same disposable full-schema bootstrap, migration sequence, and SQL runtime assertions, including the candidate malware-evidence migration and its exact-object/invalidation test. This is a CI-only change on the release candidate branch; it does not touch Live Supabase.
+
+**Scope boundary:** this is a synthetic PostgreSQL 17 compatibility run using the repository's existing Supabase catalog stubs. It is not a restored Live clone and does not prove all three candidate-only migrations. The full-schema job currently does not include a dedicated PortPos atomic-finalizer fixture/runtime test, and it does not apply the submitted-listing Storage-lock migration (the existing Storage runtime fixture intentionally tests the earlier policy behavior). Those two paths remain explicitly unverified on PostgreSQL 17 until their correct isolated fixtures are added. Do not describe the matrix as complete validation of all candidate-only migrations.
+
+The workflow change is commit `e1ff7d4e5e1c8d81c1ae0a673b253f4b1035bc92`. A passing result must be read from the Actions run attached to that exact head commit; no PostgreSQL 17 result is claimed by this documentation entry. The restored Live Postgres 17 clone procedure above remains mandatory before any production migration decision.
