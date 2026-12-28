@@ -87,7 +87,7 @@ async function loadAccountActivity(){
  let itemRows=[];
  const orderIds=(orders.data||[]).map(x=>x.id);
  if(orderIds.length){
-  const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot,unit_price_minor,quantity,line_total_minor').in('order_id',orderIds).order('created_at',{ascending:true});
+  const q=await db.from('order_items').select('order_id,product_id,product_title_snapshot,delivery_type_snapshot,unit_price_minor,quantity,line_total_minor').in('order_id',orderIds).order('created_at',{ascending:true});
   if(!q.error)itemRows=q.data||[];
   else say('catalogMsg','অর্ডার এসেছে, তবে পণ্যের বিস্তারিত পড়া যায়নি: '+q.error.message);
  }
@@ -96,7 +96,7 @@ async function loadAccountActivity(){
  $('myOrders').innerHTML=orders.error?'<p>অর্ডার পড়া যায়নি: '+esc(orders.error.message)+'</p>':(orders.data?.length?orders.data.map(x=>{
   const items=itemsByOrder.get(x.id)||[];
   return '<article class="tile"><b>'+esc(x.order_number)+'</b><p>অবস্থা: '+esc(x.status)+' · মোট '+money(x.total_minor)+' · '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p>'+
-   (items.length?'<div class="stack">'+items.map(i=>'<div class="cart-line"><div><b>'+esc(i.product_title_snapshot)+'</b><div class="small">'+i.quantity+' টি × '+money(i.unit_price_minor)+'</div></div><b>'+money(i.line_total_minor)+'</b></div>').join('')+'</div>':'<p class="small muted">অর্ডারের পণ্যের বিস্তারিত পাওয়া যায়নি।</p>')+
+   (items.length?'<div class="stack">'+items.map(i=>'<div class="cart-line"><div><b>'+esc(i.product_title_snapshot)+'</b><div class="small">'+i.quantity+' টি × '+money(i.unit_price_minor)+'</div></div><div><b>'+money(i.line_total_minor)+'</b>'+(i.delivery_type_snapshot==='digital_file'&&['paid','processing','completed'].includes(x.status)?(DIGITAL_FILE_TRANSFER_ENABLED?'<button class="btn" data-download-product="'+esc(i.product_id)+'">নিরাপদে ডাউনলোড</button>':'<button class="btn" type="button" disabled aria-disabled="true">ডাউনলোড সাময়িকভাবে বন্ধ</button>'):'')+'</div></div>').join('')+'</div>':'<p class="small muted">অর্ডারের পণ্যের বিস্তারিত পাওয়া যায়নি।</p>')+
    (x.status==='pending_payment'?'<button class="btn" data-cancel-order="'+x.id+'">অপরিশোধিত অর্ডার বাতিল</button>':'<p class="small muted">পেমেন্ট/ডেলিভারি অবস্থা অর্ডারের স্ট্যাটাস অনুযায়ী পরিচালিত হবে।</p>')+'</article>';
  }).join(''):'এখনো কোনো অর্ডার নেই।');
  await loadCustomerRefunds(orders.data||[]);
