@@ -1,6 +1,7 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUCKET = "takiya-product-files";
 const URL_TTL_SECONDS = 60;
+const MAX_SCAN_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf", "image/jpeg", "image/png", "image/webp",
@@ -143,7 +144,9 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
         typeof scan.scanner_engine !== "string" || !scan.scanner_engine.trim() ||
         typeof scan.scanner_version !== "string" || !scan.scanner_version.trim() ||
         typeof scan.signature_db_version !== "string" || !scan.signature_db_version.trim() ||
-        typeof scan.scanned_at !== "string" || !Number.isFinite(Date.parse(scan.scanned_at))) {
+        typeof scan.scanned_at !== "string" || !Number.isFinite(Date.parse(scan.scanned_at)) ||
+        Date.parse(scan.scanned_at) > Date.now() + 5 * 60 * 1000 ||
+        Date.now() - Date.parse(scan.scanned_at) > MAX_SCAN_AGE_MS) {
       return json(req, 423, { error: "File is not cleared by the malware scanner" }, origin);
     }
 
