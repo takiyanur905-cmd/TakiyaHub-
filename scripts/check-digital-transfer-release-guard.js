@@ -59,7 +59,7 @@ if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('i
 }
 if (!(html + app).includes('ডিজিটাল পণ্য প্রথমে Draft হবে') ||
     !(html + app).includes('ক্রেতার নিরাপদ ডাউনলোডও এখনো বন্ধ') ||
-    !(html + app).includes('বিক্রেতার ফাইল আপলোড এখনো বন্ধ')) {
+    !(html + app).includes('বিক্রেতার ফাইল আপলোডও এখনো বন্ধ')) {
   failures.push('UI must accurately explain draft validation and that buyer downloads and seller uploads remain disabled');
 }
 if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
