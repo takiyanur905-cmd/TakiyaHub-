@@ -67,8 +67,12 @@ async function main() {
       if (await page.locator('#primaryNav').isVisible()) failures.push(viewport.name + ' navigation was visible before login');
       if (await page.locator('#loginCta').isVisible()) failures.push(viewport.name + ' duplicate login CTA was visible on login screen');
       if (await page.locator('#signupBtn').count()) failures.push(viewport.name + ' signup control must not appear on the login-only entry page');
-      if (await page.locator('#resetBtn').count()) failures.push(viewport.name + ' password-reset control must not appear on the login-only entry page');
+      if (await page.locator('#resetBtn').count() !== 1) failures.push(viewport.name + ' password-reset control must be available on the login-only entry page');
       await page.locator('#authEmail').fill('browser-smoke@example.invalid');
+      await page.locator('#resetBtn').click();
+      await page.getByText('ইমেইল ঠিক থাকলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।').waitFor();
+      const resetCalls = await page.evaluate(() => window.__takiyaAuthCalls);
+      if (!resetCalls.some(call => call[0] === 'resetPasswordForEmail' && call[1] === 'browser-smoke@example.invalid')) failures.push(viewport.name + ' password-reset action did not request a reset email');
       await page.locator('#authPassword').fill('SmokeTestPassword123!');
       await page.locator('#togglePassword').click();
       if (await page.locator('#authPassword').getAttribute('type') !== 'text') failures.push(viewport.name + ' password show control did not reveal the password');
