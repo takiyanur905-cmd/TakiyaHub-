@@ -30,6 +30,8 @@ create table public.ledger_accounts(
  account_type text not null, currency char(3) not null default 'BDT',
  is_active boolean not null default true, seller_id uuid references public.profiles(id)
 );
+create unique index ledger_accounts_one_seller_payable_idx
+ on public.ledger_accounts(seller_id) where seller_id is not null;
 create table public.ledger_transactions(
  id uuid primary key default gen_random_uuid(), reference_type text not null,
  reference_id uuid, memo text not null, created_by uuid,
