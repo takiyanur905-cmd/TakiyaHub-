@@ -83,5 +83,8 @@ if (!deployHome.includes('মার্কেটপ্লেস লগইন')) f
 if (!fs.existsSync(path.join(deployRoot,'_headers'))) fail('Separate public site missing Cloudflare _headers file');
 if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public site missing root robots.txt');
 if (!fs.existsSync(path.join(deployRoot,'DEPLOYMENT-README.md'))) fail('Separate public site deployment instructions missing');
+const deployCss=fs.existsSync(path.join(deployRoot,'public.css'))?fs.readFileSync(path.join(deployRoot,'public.css'),'utf8'):'';
+if (!deployCss.includes(':focus-visible')) fail('Separate public site CSS missing visible keyboard focus styles');
+if (!deployCss.includes('prefers-reduced-motion')) fail('Separate public site CSS missing reduced-motion support');
 
 console.log('PASS: original public pages, SEO metadata, sitemap, login-only boundary, separate static public-site package, local links, and disabled-feature disclosures.');
