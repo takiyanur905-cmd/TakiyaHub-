@@ -1,0 +1,155 @@
+# Public Website, Privacy and Legal Readiness Audit
+**Audit date:** 28 December 2026  
+**Audited revision:** `74b26cfb5280efe1120b544dac04e0c9d64131f5`  
+**Scope:** Read-only review of the public information pages and discovery of publication blockers. This is not legal advice, a security certification, or a live-site test.
+
+## Executive result
+The draft has a coherent public information structure and clearly distinguishes the current Marketplace limitations. It is **not ready for AdSense application or final legal publication**. The remaining blockers are concrete: final legal operator identity, privacy/data lifecycle facts, governing-law and complaint details, final domain/hosting, and review of the actual deployed public pages.
+
+## What was inspected
+- `public.html`, `about.html`, `contact.html`
+- `privacy.html`, `terms.html`, `affiliate-disclosure.html`
+- `guides/index.html`
+- `robots.txt`, `sitemap.xml`
+- `scripts/check-public-content-pages.js`
+- The AdSense/Affiliate release checklist and Bangladesh affiliate research note.
+
+## Findings — already in good shape
+1. **Public content is separate from login:** the information hub and guides are separate static pages; the existing signed-out login-only Marketplace boundary is explicitly preserved by the validation script.
+2. **Clear current limitations:** public copy says the payment gateway, buyer digital download/delivery, and new seller digital-file upload are not active. The Terms and public hub warn that cart/order screens do not mean payment or delivery is complete. The public-page validator now guards these disclosures against accidental removal.
+3. **Contact details:** the owner-approved business email and phone are present as clickable email/telephone links. No street/postal address is published.
+4. **Brand representation:** “TakiyaHub Digital Solutions” is described as a selected brand/operator name, not as a registered company.
+5. **Commercial transparency:** the affiliate disclosure says there are currently no active affiliate links and promises clear disclosure if links are added.
+6. **Basic crawl metadata:** public pages have Bengali language metadata, titles, descriptions, canonical URLs and index/follow directives. The sitemap lists the ten intended public pages.
+
+## Blockers and risks requiring resolution
+
+### A. Privacy Policy — not final
+The current draft identifies account/profile, seller application, marketplace and technical/log information, and names Supabase as an infrastructure provider. However, it does not yet provide verified answers for:
+- Actual categories of logs, IP/device identifiers, cookies, session storage and third-party CDN requests.
+- Exact purposes and lawful/contractual basis for each data category.
+- Which providers receive which data, their relevant roles, and cross-border processing locations.
+- Actual retention periods for account data, seller identity documents, support records, security logs, backups and financial records.
+- How a person submits an access/correction/deletion request, how identity is checked, response expectations, and which records cannot be deleted and why.
+- Whether any analytics, crash reporting, CAPTCHA, email delivery or other processors are enabled in the deployed app.
+- A complete advertising/cookie disclosure before AdSense or other ad technology is enabled. The current draft only says these may be added in future; that is not sufficient once such technology is actually deployed.
+
+**Required action:** verify these facts against the production configuration and actual data flows. Do not invent retention periods or claim a provider is used unless verified.
+
+### B. Terms — not final
+The current Terms appropriately state that payment is not active and seller upload is disabled. Still unresolved:
+- The legal contracting party/operator's full legal identity and service address.
+- Governing law, competent courts/forum and complaint/escalation process.
+- Consumer rights, cancellation/refund and service remedies that apply when relevant functions are activated.
+- Seller and buyer responsibilities, prohibited content, intellectual-property complaints and takedown process.
+- Effective date, versioning and how material changes are communicated.
+
+**Required action:** have the final operator details and Bangladesh-specific obligations reviewed by a qualified local legal professional before treating these terms as binding.
+
+### C. Public identity and address
+The public brand label and email/phone have owner approval. The brand label is not proof of legal registration. A physical address remains intentionally unpublished pending verification against the current Trade License and separate approval. Do not substitute an assumed address.
+
+### D. AdSense / technical publication
+- The current canonical URLs and sitemap use the GitHub Pages project path `/TakiyaHub-/`. This accurately describes the current project URL but does not resolve Google's standard AdSense signup URL requirement.
+- The repository `robots.txt` is under the project path on GitHub Pages, not the host's origin-root `/robots.txt`. Revisit after choosing the final domain/hosting.
+- A custom domain or eligible root-level hosting arrangement is still required before standard AdSense signup. No purchase or migration is authorized by this audit.
+- The root page remains login-only. Public pages exist separately, but whole-site review may still be affected. Do not change the login experience without a separate decision.
+- Static source checks do not prove that deployed pages render, are indexed, load quickly, or have no browser-console errors. A deployed mobile/desktop smoke test is still required after an authorized deployment.
+
+### E. Affiliate readiness
+- Star Tech, FabriSquad and Daraz remain research candidates only.
+- No eligibility has been confirmed for the owner's actual traffic source/account, and no program has been applied to or accepted.
+- Before joining, verify current publisher eligibility, permitted traffic/content channels, payout method, minimum threshold, tax/document requirements, attribution and prohibited promotion methods.
+- Add no affiliate links or tracking until the owner selects a program, personally accepts its terms, and approves the content/link change.
+
+## Owner decision register
+These are genuine owner/legal decisions, not facts the development team should guess.
+
+| Decision | Current state | Needed before |
+|---|---|---|
+| Full legal operator name and legal form | Brand name approved; legal identity unverified | Final Terms/Privacy and publisher accounts |
+| Registered/trade-license address for public notices | Not published; needs document match and explicit approval | Final legal pages and some program applications |
+| Data retention schedule by category | Not confirmed | Final Privacy Policy |
+| Deletion and access request procedure | Draft mentions account feature; operational route/response process unverified | Final Privacy Policy |
+| Actual third-party data processors and cross-border data flow | Supabase identified; full deployed processor inventory unverified | Final Privacy Policy and ad/analytics activation |
+| Governing law, dispute forum and complaint process | Not confirmed | Final Terms |
+| Root page login-only or public landing page | Login-only retained by prior instruction | AdSense site review readiness |
+| Custom domain / root-level hosting | Not selected; no purchase authorized | AdSense application |
+| Affiliate program selection | Star Tech / FabriSquad / Daraz are research candidates | Affiliate links and application |
+| Google publisher account and publisher ID | Not supplied/verified | AdSense code and ads.txt |
+
+## Release recommendation
+- **Public-content draft:** continue editorial and technical QA.
+- **Privacy/Terms:** keep marked as drafts until the owner supplies verified legal/operational facts and obtains appropriate local review.
+- **AdSense:** blocked pending eligible domain/hosting, whole-site decision, privacy/consent readiness, ownership verification and publisher account.
+- **Affiliate:** blocked pending program choice, current eligibility/payout verification, owner acceptance of terms and approved links/disclosures.
+- **Deployment:** not authorized by this audit. PR remains Draft and unmerged.
+
+## Audit limitation
+This review inspects repository source at the audited revision. It does not independently verify the deployed website, Supabase production settings, provider contracts, actual log retention, Trade License details, legal registration, or any third-party account eligibility.
+
+
+## Source-level data-flow evidence review (28 December 2026)
+
+This section records what was found in the application source, not what is assumed to be enabled in every deployed environment.
+
+| Data / processing | Source evidence | Privacy-policy implication |
+|---|---|---|
+| Authentication | Browser app calls Supabase Auth for signup, password login, password recovery, email confirmation resend, email change and password update. | Explain account identifiers, authentication/session processing, recovery and confirmation messages. Confirm Auth email provider, logs and data location in the live project. |
+| Profile | Authenticated app reads profile display name, phone, role and active status. | Disclose user-supplied profile data and account administration use. |
+| Seller verification | Seller application captures legal name, shop name, description, contact phone, identifier type/number and supporting documents. Documents are stored in private Supabase Storage bucket `seller-application-documents`; the Admin UI creates short-lived signed links (300 seconds) to inspect them. | This is sensitive identity/business documentation. Specify access roles, exact purpose, processor/location, security, retention and complaint route. Do not imply that documents are immediately erased on account deletion. |
+| Marketplace activity | App reads/writes product listings, seller application status, orders, order items, payment records, payout requests/events, refunds and help/support-related data where enabled. | Publish a verified inventory of the data actually collected and which features are currently live. Distinguish draft/disabled features from active processing. |
+| Browser session data | Source explicitly uses `sessionStorage` for cart contents and a pending checkout reference. No direct `document.cookie`, Google Analytics/gtag or Meta Pixel usage was found in the inspected `index.html` and `app.js`. | Describe session storage and its purpose. Absence of these strings is not proof that no server/CDN cookies, browser identifiers, Supabase Auth persistence, or infrastructure logs exist. Verify with a clean-browser network/storage inspection. |
+| Third-party frontend library | `index.html` loads Supabase JS from jsDelivr CDN; app connects to the configured Supabase project using a browser publishable key. | CDN and Supabase are external providers that may receive connection metadata such as IP address, user agent and request information. Confirm current provider terms, locations, sub-processors and logs. |
+| Account deletion | A trusted worker requires an active Admin, checks open order/refund/payout/payable blockers, anonymizes profile and seller/listing fields, removes eligible private product files, and soft-deletes the Supabase Auth user. Seller verification documents are explicitly retained privately for legal review in the current SQL comments and are not removed by the worker. | The current policy must not promise complete immediate erasure. Disclose the anonymization/deletion sequence, identity-document retention exception, legal basis, retention period and request/appeal contact after those facts are confirmed. |
+| Financial and order records | Account deletion is blocked by open customer/seller orders, open payout requests, nonzero seller payable balance and open refund requests. | Some records may remain for obligations, reconciliation or legal requirements. Define exact record categories and retention periods with accounting/legal review. |
+
+### Specific source findings
+- `config.js` exposes only the Supabase publishable key; no service-role key is present in browser configuration.
+- `app.js` initializes Supabase JS without an explicit custom Auth storage adapter. The exact persisted browser keys and lifecycle should be confirmed against the deployed SDK version and browser behavior before describing them as cookies or local storage.
+- Seller identity files use a private Storage bucket; Admin-generated signed URLs are requested with a 300-second expiry.
+- The deletion worker checks unresolved financial/order obligations before processing. It redacts seller application identity fields and anonymizes the profile, but the SQL explicitly says verification documents are retained privately for legal review. No retention duration for those documents is defined in the inspected migration.
+- The current code source review did not find direct analytics or ad tags in the inspected root HTML and main app JS. This is not a complete network-level audit of hosted resources, edge logs, CDN requests, or future third-party integrations.
+
+### Owner / operator verification still required
+1. Confirm the exact deployed Supabase Auth settings, email provider, log retention, database backups and Storage object lifecycle.
+2. Confirm whether seller identity documents must be retained after account closure, the legal basis and exact retention period, and who may access them.
+3. Confirm how users can submit privacy requests if they cannot log in, and how identity is verified before responding.
+4. Confirm all active processors and their processing locations, including Supabase, jsDelivr and any mail delivery service.
+5. Run a browser network/storage inspection against the actual deployed site before making definitive statements about cookies, local storage, IP/device identifiers, analytics or third-party scripts.
+
+**Important:** this evidence review does not make the Privacy Policy final. Do not copy technical implementation details into a public policy until the owner confirms the deployed configuration and legal review confirms the disclosures.
+
+## Separate static-hosting package (source-only follow-up)
+- The public guide library now includes an original Bengali article explaining affiliate commission attribution, last-click rules, reader-facing disclosures, privacy/tracking considerations, and the uncertainty of affiliate income. The article is informational only; no affiliate links or tracking were activated.
+- A separate static public-content copy now exists under `cloudflare-public-site/` for a possible root-level Cloudflare Pages deployment. It contains only public information pages, guides, static CSS, 404 handling, root robots.txt and security response headers.
+- The package does not include the Marketplace app, Supabase client, authentication, checkout, account screens, secrets, ad code, publisher IDs, affiliate links, analytics or tracking.
+- Its footer links to the existing Marketplace login URL; its internal home navigation stays inside the static public site. The Marketplace's login-only root and application source remain unchanged.
+- Canonical URLs and sitemap are intentionally omitted from this package until a final hostname is selected. The deployment README lists the remaining steps.
+- This is source preparation only. It has not been deployed or tested against a live Cloudflare account, DNS, browser, crawler or AdSense review. The package does not resolve the open legal/privacy facts or guarantee AdSense acceptance.
+
+
+## Marketplace feature-state reconciliation (28 December 2026)
+
+A follow-up source inspection compared the public site's inactive-feature notices with the Marketplace frontend configuration and the buyer download Edge Function. This is source evidence only; no live endpoint, production order, or current customer entitlement was queried.
+
+| Capability | Source-level state on the audited branch | Evidence / boundary |
+|---|---|---|
+| New seller digital-file upload | **Disabled by default** | `config.js` sets `digitalFileUploadEnabled: false`; the frontend requires an explicit boolean opt-in before Storage upload and trusted byte validation. |
+| New customer checkout / order creation | **Disabled** | `config.js` sets `portposCheckoutEnabled: false`; both direct order and cart checkout paths check this flag before calling `create_order`. |
+| Buyer download for an already entitled digital order item | **Frontend and Edge Function source are enabled** | `app.js` sets `DIGITAL_FILE_TRANSFER_ENABLED = true`. The download Edge Function authenticates the caller, resolves entitlement with the caller JWT, checks that an eligible paid order belongs to that customer, records an access grant before signing, and returns a private URL with a 60-second expiry. |
+| Refund request/completion | **Disabled in the browser app** | `REFUND_REQUESTS_ENABLED = false` and `REFUND_COMPLETION_ENABLED = false`. This does not by itself prove the live refund schema/provider state. |
+
+### Documentation discrepancy and required handling
+
+The public-page footers, Terms draft, and AdSense checklist currently describe buyer digital download/delivery as inactive. That wording is broader than the Marketplace source: new checkout and seller uploads are disabled, but the source includes an enabled, entitlement-checked download path for an already-paid order item.
+
+Do not silently change the public wording to claim live delivery is operational. Before final legal publication, verify whether the download Edge Function is deployed on the active project, whether any existing eligible paid digital order items/files exist, and whether the current refund-aware entitlement RPC and Storage policy are the deployed versions. Then have the owner/legal reviewer approve precise wording that distinguishes (a) no new checkout or new seller-file uploads from (b) any existing paid buyer's access to an already entitled file.
+
+Until that verification is complete:
+- Do not claim that new digital products can be purchased or delivered.
+- Do not claim that every buyer download is disabled.
+- Keep the public Terms and Privacy Policy marked as drafts.
+- Do not enable seller upload, checkout, refunds, or change the buyer download flag as part of this documentation audit.
+
+The separate Quality Checks include source-contract tests for the enabled buyer download path and fail-closed tests for seller upload and PortPos checkout. Passing those tests proves the checked source contract in CI, not the deployment or existence of live buyer entitlements.
