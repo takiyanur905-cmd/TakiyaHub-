@@ -1,6 +1,6 @@
 # Public Website, Privacy and Legal Readiness Audit
 **Audit date:** 28 December 2026  
-**Audited revision:** `6fcb59fe0a60024bb924a3a0fa52b2abe53bcf92`  
+**Audited revision:** `74b26cfb5280efe1120b544dac04e0c9d64131f5`  
 **Scope:** Read-only review of the public information pages and discovery of publication blockers. This is not legal advice, a security certification, or a live-site test.
 
 ## Executive result
@@ -16,7 +16,7 @@ The draft has a coherent public information structure and clearly distinguishes 
 
 ## Findings — already in good shape
 1. **Public content is separate from login:** the information hub and guides are separate static pages; the existing signed-out login-only Marketplace boundary is explicitly preserved by the validation script.
-2. **Clear current limitations:** public copy says payment gateway/payment confirmation and seller digital-file upload are not active. The Terms and public hub warn that cart/order screens do not mean payment or delivery is complete.
+2. **Clear current limitations:** public copy says the payment gateway, buyer digital download/delivery, and new seller digital-file upload are not active. The Terms and public hub warn that cart/order screens do not mean payment or delivery is complete. The public-page validator now guards these disclosures against accidental removal.
 3. **Contact details:** the owner-approved business email and phone are present as clickable email/telephone links. No street/postal address is published.
 4. **Brand representation:** “TakiyaHub Digital Solutions” is described as a selected brand/operator name, not as a registered company.
 5. **Commercial transparency:** the affiliate disclosure says there are currently no active affiliate links and promises clear disclosure if links are added.
