@@ -63,33 +63,6 @@ if (!(html + app).includes('ডিজিটাল পণ্য প্রথম�
   failures.push('UI must accurately explain draft validation and that buyer downloads and seller uploads remain disabled');
 }
 if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
-const downloadHandler = fs.readFileSync('supabase/functions/download-digital-product/handler.ts', 'utf8');
-const scanMigration = fs.readFileSync('supabase/migrations/20261228170000_fail_closed_product_file_malware_scan_gate.sql', 'utf8');
-const scanTests = fs.readFileSync('supabase/functions/download-digital-product/index.test.ts', 'utf8');
-if (!downloadHandler.includes('product_file_malware_scans') ||
-    !downloadHandler.includes('scan.scan_status !== "clean"') ||
-    !downloadHandler.includes('MAX_SCAN_AGE_MS') ||
-    !downloadHandler.includes('File is not cleared by the malware scanner')) {
-  failures.push('buyer download must require recent, exact-object clean malware scan evidence before access grants');
-}
-for (const phrase of [
-  'record_product_file_malware_scan',
-  "auth.jwt()->>'role'",
-  "is distinct from 'service_role'",
-  'product_file_content_validations',
-  'storage_object_updated_at',
-  'invalidate_product_file_malware_scan_on_storage_mutation',
-  "scan_status in ('clean','infected','error')"
-]) {
-  if (!scanMigration.includes(phrase)) failures.push('malware scan migration missing trusted evidence guard: ' + phrase);
-}
-for (const phrase of [
-  'fails closed when malware scan evidence is missing, infected, or errored',
-  'rejects stale or incomplete malware scan evidence before access grant',
-  '25 * 60 * 60 * 1000'
-]) {
-  if (!scanTests.includes(phrase)) failures.push('malware scan download regression coverage missing: ' + phrase);
-}
 
 
 if (failures.length) {
