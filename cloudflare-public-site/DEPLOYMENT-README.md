@@ -9,6 +9,13 @@ This directory is a separate static public-content site. It does not contain the
 - Build output directory: `.`
 - No environment variables or secrets are required.
 
+## Deployment method decision
+Cloudflare Pages Direct Upload supports uploading a ZIP archive or a single folder through the dashboard. It does not require connecting GitHub to Cloudflare.
+- Direct Upload is suitable when the owner wants to upload a prepared folder/ZIP manually.
+- Important: Cloudflare says a Direct Upload project cannot later be switched to Git integration. If automatic Git-based deployments are wanted later, a separate new Git-integrated Pages project must be created.
+- Dashboard drag-and-drop supports up to 1,000 files and 25 MiB per file; this static package is far below the file-count limit based on the current source audit.
+- Do not create the Pages project or deploy until the owner explicitly approves the publication and the hostname choice.
+
 ## Before deployment
 1. Confirm the final public hostname and owner/operator details.
 2. Review Privacy Policy and Terms; they remain drafts until data processors, retention, complaint process, jurisdiction, and legal operator are confirmed.
@@ -19,6 +26,6 @@ This directory is a separate static public-content site. It does not contain the
 
 ## Important
 - The Marketplace remains a separate project and keeps its existing login-only signed-out entry screen.
-- This public-content site is not a functioning marketplace: payment gateway, buyer digital download/delivery, and new seller digital-file upload remain inactive.
+- This public-content site is not a functioning marketplace. New checkout and new seller digital-file upload are inactive. The buyer download code path is enabled in source for existing eligible paid orders, but the deployed state and actual entitlements have not been verified; do not publish a broader claim that all buyer downloads are disabled.
 - A `.pages.dev` hostname is only a candidate to test with AdSense. Acceptance and AdSense approval are not guaranteed.
 - This folder contains no AdSense code, publisher IDs, ads.txt, affiliate links, analytics, or tracking scripts.
