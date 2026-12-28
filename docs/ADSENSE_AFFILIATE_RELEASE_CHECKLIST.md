@@ -39,3 +39,16 @@ This is a preparation checklist, not a claim of approval or live monetization.
 - AdSense: legal/policy review, public-content review, site ownership, standard-domain URL, account eligibility, consent requirements, exact publisher snippet, ads.txt verification where applicable, and user approval.
 - Affiliate: program eligibility and payout verification, user-accepted terms, approved links, disclosure placement, privacy review, and destination testing.
 - Passing CI does not mean Google or an affiliate network has approved the site.
+
+## Official Google requirements checked on 28 December 2026
+The following official Google Help pages were reviewed while refining this checklist:
+
+- [AdSense eligibility requirements](https://support.google.com/adsense/answer/9724): applicants need their own original, high-quality content that complies with policy; applicants must be at least 18, or a parent/guardian must apply using their own account.
+- [Entering the site URL](https://support.google.com/adsense/answer/2784438): a standard signup URL must not contain a path, query, fragment, or port. Google also limits non-partner subdomains, so the current GitHub Pages project URL is not a suitable standard signup URL as-is.
+- [Preparing pages for AdSense](https://support.google.com/adsense/answer/7299563): Google emphasizes unique and useful content, clear navigation, and a good user experience. A login-only root page is not a substitute for accessible content pages.
+- [Site ownership](https://support.google.com/adsense/answer/91205): the publisher must control the site's HTML so the verification/AdSense code can be placed in the page.
+- [Publisher privacy disclosures](https://support.google.com/adsense/answer/10502938): the privacy policy must explain relevant data collection, sharing and use, including cookies, web beacons, IP addresses or other identifiers and third-party ad-serving technologies.
+- [Site review and activation](https://support.google.com/adsense/answer/7584263): Google reviews the whole site; approval is not guaranteed, and ads cannot be shown until the site is approved.
+- [AdSense program policies](https://support.google.com/adsense/answer/48182): ads must not be placed on non-content pages or implemented in ways that mislead users or interfere with navigation.
+
+Operational consequence: do not place ads on the signed-out login screen or private account screens. Keep ads, if approved later, only on suitable public content pages and only after privacy disclosures, consent requirements, account approval, and the user's separate deployment approval are satisfied. This is a preparation note, not legal advice or an approval guarantee.
