@@ -639,6 +639,45 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
           SUPABASE_DB_URL="$DB_URL" \
             node scripts/test-product-storage-api.mjs
+      - name: Exercise scheduled account-deletion Edge Function against disposable local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          scheduler_secret="$(openssl rand -hex 32)"
+          umask 077
+          cat > "$RUNNER_TEMP/scheduled-account-deletion.env" <<EOF
+          SUPABASE_URL=http://kong:8000
+          SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
+          ACCOUNT_DELETION_SCHEDULER_SECRET=$scheduler_secret
+          EOF
+          supabase functions serve --env-file "$RUNNER_TEMP/scheduled-account-deletion.env" --no-verify-jwt > "$RUNNER_TEMP/scheduled-account-deletion-functions.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/scheduled-account-deletion-functions.pid"
+          ready=false
+          for attempt in $(seq 1 45); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --header "apikey: $ANON_KEY" \
+              http://127.0.0.1:54321/functions/v1/scheduled-account-deletion || true)"
+            if [ "$status" = "405" ]; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/scheduled-account-deletion-functions.pid")" 2>/dev/null; then
+              cat "$RUNNER_TEMP/scheduled-account-deletion-functions.log"
+              echo "Local scheduled Edge Function server exited before becoming ready." >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "true" ]; then
+            cat "$RUNNER_TEMP/scheduled-account-deletion-functions.log"
+            echo "Local scheduled Edge Function did not become ready." >&2
+            exit 1
+          fi
+          SUPABASE_LOCAL_API_URL="http://127.0.0.1:54321" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          ACCOUNT_DELETION_SCHEDULER_SECRET="$scheduler_secret" \
+            node scripts/test-scheduled-account-deletion-local.mjs
       - name: Stop disposable local Supabase stack
         if: always()
         run: supabase stop --no-backup
