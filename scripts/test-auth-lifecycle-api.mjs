@@ -71,7 +71,7 @@ function extractToken(message, expectedType) {
       }
     } catch {}
   }
-  throw new Error(\`Could not extract \${expectedType} verification token from email: \${content.slice(0, 1200)}\`);
+  throw new Error(`Could not extract ${expectedType} verification token from email: ${content.slice(0, 1200)}`);
 }
 async function verifyEmail(message, type) {
   const token = extractToken(message, type);
