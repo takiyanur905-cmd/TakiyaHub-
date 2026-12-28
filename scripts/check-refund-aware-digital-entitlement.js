@@ -20,7 +20,8 @@ const failures = required.filter((item) => !sql.toLowerCase().includes(item.toLo
 // Require the disposable PostgreSQL runtime suite to prove item-level revocation
 // and sibling-product retention through the actual Storage RLS policy.
 const runtimeRequired = [
-  'A pending refund reserves the order',
+  'Reserve only the first digital item',
+  'A refund on one item blocked the non-refunded sibling digital item',
   'record_digital_access_grant',
   "values('two_digital',public.create_order(",
   "set status='completed',",
