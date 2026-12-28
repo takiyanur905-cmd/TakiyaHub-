@@ -186,4 +186,3 @@ export function createHandler(
   };
 }
 
-Deno.serve(createHandler());
