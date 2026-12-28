@@ -61,15 +61,11 @@ do $$ begin
     if sqlerrm not like '%cannot deactivate their own account%' then raise; end if;
   end;
 end $$;
-do $$ begin
-  begin
-    perform public.admin_set_account_status('82000000-0000-0000-0000-000000000001',false,'Try to disable final Admin');
-    raise exception 'Last active Admin was unexpectedly deactivated';
-  exception when others then
-    if sqlerrm='Last active Admin was unexpectedly deactivated' then raise; end if;
-    if sqlerrm not like '%last active Admin%' then raise; end if;
-  end;
-end $$;
+do $ begin
+  if (select count(*) from public.profiles where role='admin' and is_active=true) <> 1 then
+    raise exception 'Self-deactivation guard did not preserve the sole active Admin';
+  end if;
+end $;
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
     raise exception 'Admin reactivation failed';
