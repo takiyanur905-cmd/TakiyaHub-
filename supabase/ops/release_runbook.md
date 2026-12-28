@@ -2,12 +2,12 @@
 
 Fail-closed operational checklist. A green CI run and a deployed static website do not by themselves authorize real transactions.
 
-> **Live release checkpoint (2026-12-23):** Canonical project `sgtxegownblxckdxlmbs` is ACTIVE_HEALTHY on Postgres 17. Marketplace migrations 001–019 are applied. The public site is deployed at https://takiyanur905-cmd.github.io/TakiyaHub-/. PR #68 is merged and exact-commit CI passed. See `docs/LIVE_RELEASE_CHECKPOINT_2026-12-23.md`.
+> **Live read-only checkpoint (2026-12-28):** Canonical project `sgtxegownblxckdxlmbs` is ACTIVE_HEALTHY on Postgres 17. Supabase records 41 applied migration versions. The repository-to-live migration filename/version map is not fully reconciled; do not run `supabase db push`, repair history, rename files, or apply production DDL until that separate gate is reviewed. The public site deployment from `main` succeeded at commit `5dcffe02f6ec4f32805fdef742b1516dc3f1280d`. The historical 2026-12-23 checkpoint remains in `docs/LIVE_RELEASE_CHECKPOINT_2026-12-23.md` and must not be treated as current migration-count evidence.
 
 ## 0. Safety boundaries
 
 - Canonical project: `sgtxegownblxckdxlmbs`, region `ap-southeast-1`.
-- Live migration history contains 19 Marketplace migrations. The final three filenames in `supabase/migrations/` must retain the exact recorded versions: `20261222203109`, `20261222203112`, and `20261222203114`.
+- Live Supabase migration history contains 41 records as of 2026-12-28. Five live version/name pairs differ from current repository filenames, and `20261225170000_atomic_portpos_ipn_finalization.sql` is present in the repository without a matching applied version in the live history. The candidate adds three further migrations not yet recorded as applied. This is a migration identity/content reconciliation blocker: do not rename, repair, replay, or push migrations until each live version is mapped to its exact SQL content and a forward-only plan is independently reviewed.
 - Historical project `botosranvfrifjfudbtc` and legacy project `gfayftyjrbpxnajxtcve` are not deployment targets for TakiyaHub.
 - Never reset, drop, rename, or recreate the canonical primary database.
 - No service-role key, database password, SMTP password, payment secret, or webhook secret may enter browser code, GitHub, chat, or public logs.
@@ -21,7 +21,7 @@ Fail-closed operational checklist. A green CI run and a deployed static website 
 - Exact-main CI run #2363 passed 7/7 jobs: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51162439328
 - GitHub Pages deploy run #7 succeeded: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51162439432
 - Public URL: https://takiyanur905-cmd.github.io/TakiyaHub-/
-- Live Supabase migration history: 19 migrations. Post-apply grant/RLS checks passed.
+- Live Supabase migration history: 41 migration records captured read-only on 2026-12-28. Exact repository filename/version/content mapping remains an open release gate.
 - Live data preflight at release time: 0 Auth users, 0 orders, 0 products, 0 uploaded Storage objects; 6 pre-created ledger accounts.
 - The full CI includes disposable PostgreSQL schema/release gates, RLS/RPC adversarial tests, payout/Seller NET tests, and desktop/mobile browser smoke. These are not substitutes for hosted Auth/email/JWT, real Storage API, full deployed-browser acceptance, provider transactions, backup restore, or independent external review.
 
@@ -72,8 +72,10 @@ Create a full off-site database backup using an approved method and restore it i
 
 ## 8. Production Release Gate
 
-- [x] Canonical project identity and migration history reconciled.
-- [x] Marketplace migrations 001–019 applied.
+- [x] Canonical project identity and current Live migration inventory captured read-only.
+- [ ] Live migration versions mapped to repository SQL contents and forward-only migration plan independently reviewed.
+- [x] 41 Live migration-history records inventoried read-only.
+- [ ] Repository migration filenames/version identities reconciled with Live history.
 - [x] Exact-commit CI release gates passed.
 - [x] Static website deployment succeeded.
 - [x] Live least-privilege grant/RLS checks passed.
