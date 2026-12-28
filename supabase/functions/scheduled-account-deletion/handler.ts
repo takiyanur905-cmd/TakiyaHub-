@@ -214,6 +214,48 @@ async function processOne(admin: any, requestId: string): Promise<"completed" | 
   }
 }
 
+async function hasNonEmptyRequestBody(req: Request): Promise<boolean> {
+  const contentLength = req.headers.get("Content-Length");
+  if (contentLength !== null) {
+    if (!/^\\d+$/.test(contentLength)) return true;
+    if (Number(contentLength) > 0) return true;
+    if (Number(contentLength) === 0) return false;
+  }
+  if (req.body === null) return false;
+
+  const reader = req.body.getReader();
+  const deadline = Date.now() + 1_000;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    while (true) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        await reader.cancel().catch(() => {});
+        return true;
+      }
+      const result = await Promise.race([
+        reader.read(),
+        new Promise<{ done: false; value: Uint8Array }>((resolve) => {
+          timeout = setTimeout(() => resolve({ done: false, value: new Uint8Array([0]) }), remaining);
+        }),
+      ]);
+      if (timeout !== undefined) clearTimeout(timeout);
+      timeout = undefined;
+      if (result.done) return false;
+      if (result.value.byteLength > 0) {
+        await reader.cancel().catch(() => {});
+        return true;
+      }
+    }
+  } catch {
+    await reader.cancel().catch(() => {});
+    return true;
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+    reader.releaseLock();
+  }
+}
+
 export function createHandler(
   clientFactory: ClientFactory = createClient as ClientFactory,
   env: Env = (key) => Deno.env.get(key),
@@ -223,9 +265,6 @@ export function createHandler(
       return Response.json({ error: "Browser-origin requests are not accepted" }, { status: 403 });
     }
     if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-    if (req.body !== null || (req.headers.has("Content-Length") && Number(req.headers.get("Content-Length")) > 0)) {
-      return Response.json({ error: "Request body must be empty" }, { status: 400 });
-    }
     const secret = env("ACCOUNT_DELETION_SCHEDULER_SECRET");
     if (!secret || !/^[0-9a-f]{64}$/i.test(secret)) {
       return Response.json({ error: "Scheduled worker is not configured" }, { status: 503 });
@@ -233,6 +272,9 @@ export function createHandler(
     const supplied = req.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? "";
     if (!constantTimeEqual(supplied, secret)) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (await hasNonEmptyRequestBody(req)) {
+      return Response.json({ error: "Request body must be empty" }, { status: 400 });
     }
     if (!env("SUPABASE_URL") || !env("SUPABASE_SERVICE_ROLE_KEY")) {
       return Response.json({ error: "Scheduled worker backend is not configured" }, { status: 503 });
