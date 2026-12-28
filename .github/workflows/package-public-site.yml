@@ -22,6 +22,12 @@ jobs:
     steps:
       - name: Check out exact branch commit
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate public pages, SEO, links, login boundary and disclosures
+        run: node scripts/check-public-content-pages.js
       - name: Verify package contents
         shell: bash
         run: |
