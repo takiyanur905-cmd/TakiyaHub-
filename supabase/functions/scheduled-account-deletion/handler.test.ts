@@ -1,4 +1,33 @@
-import { createHandler } from "./handler.ts";
+import { createDeadlineFetch, createHandler } from "./handler.ts";
+
+
+Deno.test("does not start a backend request after the worker deadline", async () => {
+  let called = false;
+  const boundedFetch = createDeadlineFetch(Date.now() - 1, async () => {
+    called = true;
+    return new Response("unexpected");
+  });
+  let rejected = false;
+  try { await boundedFetch("https://backend.example"); } catch { rejected = true; }
+  if (!rejected || called) throw new Error("Expired worker deadline must reject before starting fetch");
+});
+
+Deno.test("aborts an in-flight backend request at its per-request deadline", async () => {
+  let observedAbort = false;
+  const boundedFetch = createDeadlineFetch(Date.now() + 1_000, (_input, init) =>
+    new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      if (!signal) throw new Error("Expected an abort signal");
+      signal.addEventListener("abort", () => {
+        observedAbort = true;
+        reject(signal.reason);
+      }, { once: true });
+    }),
+  5);
+  let rejected = false;
+  try { await boundedFetch("https://backend.example"); } catch { rejected = true; }
+  if (!rejected || !observedAbort) throw new Error("In-flight backend request was not aborted");
+});
 
 const secret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const env = (key: string) => ({
