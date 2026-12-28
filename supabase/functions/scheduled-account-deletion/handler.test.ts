@@ -1,6 +1,6 @@
 import { createHandler } from "./handler.ts";
 
-const secret = "test-only-secret-with-at-least-32-characters";
+const secret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const env = (key: string) => ({
   ACCOUNT_DELETION_SCHEDULER_SECRET: secret,
   SUPABASE_URL: "https://project.example",
