@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 const base = process.env.SUPABASE_URL;
 const anon = process.env.SUPABASE_ANON_KEY;
 const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const inboxBase = process.env.INBUCKET_URL || "http://127.0.0.1:54324";
+const mailpitBase = process.env.MAILPIT_URL || process.env.INBUCKET_URL || "http://127.0.0.1:54324";
 if (!base || !anon || !service) throw new Error("Disposable local Supabase URL and keys are required.");
 
 const suffix = randomUUID();
@@ -38,21 +38,22 @@ const mailbox = email.split("@")[0];
 async function waitForMessage(label) {
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
-    const listResponse = await fetch(`${inboxBase}/api/v1/mailbox/${encodeURIComponent(mailbox)}`);
-    assert.ok(listResponse.ok, `Inbucket mailbox API unavailable: HTTP ${listResponse.status}`);
+    const query = new URLSearchParams({ query: `to:"${email}"`, limit: "50" });
+    const listResponse = await fetch(`${mailpitBase}/api/v1/search?${query}`);
+    assert.ok(listResponse.ok, `Mailpit search API unavailable: HTTP ${listResponse.status}`);
     const list = await listResponse.json();
     const messages = Array.isArray(list) ? list : (list.messages || []);
     const found = messages.find((message) =>
-      String(message.subject || "").toLowerCase().includes(label.toLowerCase())
+      String(message.Subject || "").toLowerCase().includes(label.toLowerCase())
     );
     if (found) {
-      const detailResponse = await fetch(`${inboxBase}/api/v1/mailbox/${encodeURIComponent(mailbox)}/${encodeURIComponent(found.id)}`);
+      const detailResponse = await fetch(`${mailpitBase}/api/v1/message/${encodeURIComponent(found.ID)}`);
       assert.ok(detailResponse.ok, `Could not read ${label} email: HTTP ${detailResponse.status}`);
       return await detailResponse.json();
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`Timed out waiting for ${label} email in disposable Inbucket mailbox`);
+  throw new Error(`Timed out waiting for ${label} email in disposable Mailpit mailbox`);
 }
 function emailContent(message) {
   return [message.text, message.html, message.body, message.preview]
