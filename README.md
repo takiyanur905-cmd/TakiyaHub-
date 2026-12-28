@@ -7,8 +7,12 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Public website: https://takiyanur905-cmd.github.io/TakiyaHub-/
 - Hosting: GitHub Pages, deployed from `main`.
 - Canonical Supabase project: `sgtxegownblxckdxlmbs` (Postgres 17, ap-southeast-1).
-- Live database migration history: 21 Marketplace migrations applied and verified.
-- Latest release commit: `cafb96e64e3b7a62792f0df535fa94c15807a8f7`.
+- Live database migration history: 41 records were verified read-only in canonical Supabase on 2026-12-28. Repository filename/version reconciliation is still open; this count is not authorization to replay or push migrations.
+- Latest verified GitHub Pages deployment commit on `main`: `5dcffe02f6ec4f32805fdef742b1516dc3f1280d` (deployment workflow succeeded on 2026-12-28).
+
+## Live migration-history reconciliation (read-only, 2026-12-28)
+
+Supabase currently records 41 migration versions for canonical project `sgtxegownblxckdxlmbs`. The repository's `main` branch contains 42 SQL migration files and the current release candidate contains 45. Five live version/name pairs do not exactly match current repository filenames; additionally, `20261225170000_atomic_portpos_ipn_finalization.sql` is present in the repository but has no matching applied version in the live history. The candidate adds three further migrations that are not recorded as applied. These differences require a reviewed version/name and SQL-content equivalence map before any future migration push. Do not rename, repair, replay, or apply migrations to Live as part of this reconciliation.
 
 ## Repository implementation
 
