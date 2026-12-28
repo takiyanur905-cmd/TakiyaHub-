@@ -253,3 +253,34 @@ A fresh catalog comparison was performed against canonical Live project `sgtxego
 
 The dependency order remains: (1) PortPos atomic finalizer, (2) submitted-listing Storage lock, (3) malware evidence gate. This is a source/catalog review only, not independent signoff. A full restorable backup, supported migration-history reconciliation demonstrated on a restored clone, staging execution, hosted acceptance, scanner operations, independent security/accounting review, and separate explicit owner approval are still mandatory. No production rollback or reverse SQL should be improvised; prefer a tested forward correction with restore readiness.
 
+## Release Gate coverage matrix and remaining evidence gaps — 2026-12-29 (source review)
+
+The relevant candidate test and workflow sources were inspected after the migration dependency review. This is a source-level coverage map; no test was run against Live and no production data was changed.
+
+### PortPos atomic IPN
+- `supabase/tests/portpos_atomic_ipn_fixture.sql` builds a disposable schema around the actual Seller NET accounting RPC contract and creates success, duplicate, mismatch, forced-ledger-failure, and concurrency fixtures.
+- `supabase/tests/portpos_atomic_ipn_runtime.sql` checks authenticated-role denial, service-role success, paid order + verified attempt + one payment + one balanced ledger journal, duplicate idempotency, invoice mismatch rejection, and complete rollback on a simulated ledger failure.
+- `scripts/test-portpos-atomic-ipn-concurrency.sh` launches two concurrent duplicate callbacks and checks exactly one payment/journal and one identical payment ID.
+- `supabase/functions/portpos-payment/index.ts` does not trust the inbound IPN payload alone: it calls PortPos' server-side invoice IPN verification endpoint and checks invoice id, merchant reference, ACCEPTED status, BDT currency, and exact amount before invoking the service-role-only finalizer.
+- Remaining gap: the provider verification flow has unit/helper and disposable database coverage, but there is no evidence of a real PortPos sandbox account callback or a hosted Edge Function acceptance test. Keep checkout disabled.
+
+### Submitted-listing Storage policy lock
+- `supabase/tests/product_storage_access_runtime.sql` covers database RLS ownership, cross-seller isolation, missing/mismatched object metadata, buyer entitlement scoping, and published-object delete denial.
+- `scripts/test-product-storage-api.mjs` exercises the actual disposable Supabase Storage HTTP API: seller-owned draft upload, submitted-listing late upload denial, submitted object deletion denial, cross-seller/buyer/anonymous denial, private object read isolation, MIME rejection, replacement, and draft delete.
+- The migration's exact two legacy policy names are dropped/recreated with draft/rejected-only predicates. Since permissive policies OR together, verifying the complete effective policy set remains mandatory.
+- Remaining gap: these are disposable local Supabase tests. They do not prove the hosted Live Storage API has the candidate policy set; Live currently retains the broad legacy policies.
+
+### Malware scan evidence and buyer download
+- `scripts/check-digital-transfer-release-guard.js` statically asserts the download handler requires recent exact-object clean scan evidence, seller upload and buyer transfer remain opt-in/off, and PortPos checkout remains disabled.
+- `supabase/functions/download-digital-product/index.test.ts` checks missing/infected/error/stale/mismatched scan evidence is rejected before access-grant creation or signed URL generation, and that a clean current scan records a grant before issuing a 60-second URL.
+- `workers/malware-scanner/worker.test.mjs` checks bounded downloads, exact byte-size handling, daemon truncation/error behavior, benign and EICAR verdicts, signature freshness, and stable scanner identity across the scan.
+- Remaining gap: the repository has strong handler/worker tests but no dedicated disposable PostgreSQL runtime test that applies the new malware migration and asserts recorder ACLs, exact-object evidence matching, and trigger invalidation end-to-end. Add this before staging acceptance. A CI ClamAV EICAR pass is not proof that a private hosted scanner is deployed or monitored.
+
+### What the migration gate actually proves
+- `scripts/check-migration-inventory.js` checks the migration directory against a reviewed filename allowlist, rejects extra/missing/duplicate entries, and checks basic dollar-quote delimiter balance. It does not reconcile the Live migration ledger, prove semantic SQL equivalence, or apply migrations safely.
+- The Quality workflow's `supabase db reset` and local Storage API integration apply the repository migration set to disposable Supabase infrastructure. That is useful clone/replay evidence, not proof that the Live project with 41 recorded migrations can safely accept the candidate's three additional migrations.
+- The five Live version/name mappings documented above remain a separate reconciliation issue. Do not run `db push`, repair migration history, or manually replay SQL until a supported procedure is demonstrated against a verified restored clone.
+
+### Release decision
+The source review found meaningful coverage for payment atomicity and duplicate races, Storage authorization, download fail-closed behavior, and scanner worker classification. It also identified the missing dedicated malware-migration database runtime test and the absence of hosted provider/Storage/Auth/scanner acceptance. Candidate remains Draft; no merge, deploy, payment activation, upload activation, refund completion, payout settlement, or buyer file transfer.
+
