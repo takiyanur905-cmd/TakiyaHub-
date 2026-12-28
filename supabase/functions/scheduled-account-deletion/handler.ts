@@ -182,7 +182,10 @@ export function createHandler(
       else if (outcome === "failed") failed += 1;
       else skipped += 1;
     }
-    return Response.json({ success: failed === 0, completed, failed, skipped, batchSize: batch.data.length });
+    return Response.json(
+      { success: failed === 0, completed, failed, skipped, batchSize: batch.data.length },
+      { status: failed > 0 ? 503 : 200 },
+    );
   };
 }
 
