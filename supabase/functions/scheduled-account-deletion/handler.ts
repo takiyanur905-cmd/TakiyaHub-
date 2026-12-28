@@ -26,17 +26,74 @@ export function createDeadlineFetch(
     const controller = new AbortController();
     const upstream = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     if (upstream?.aborted) controller.abort(upstream.reason);
-    const onAbort = () => controller.abort(upstream?.reason);
+    const onAbort = () => {
+      controller.abort(upstream?.reason);
+      void reader?.cancel(upstream?.reason).catch(() => {});
+    };
     upstream?.addEventListener("abort", onAbort, { once: true });
-    const timeout = setTimeout(
-      () => controller.abort(new DOMException("Worker request timed out", "TimeoutError")),
-      Math.max(1, Math.min(perRequestLimitMs, remaining)),
-    );
-    try {
-      return await fetchImpl(input, { ...init, signal: controller.signal });
-    } finally {
+
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let timedOut = false;
+    const timeoutReason = new DOMException("Worker request timed out", "TimeoutError");
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
       clearTimeout(timeout);
       upstream?.removeEventListener("abort", onAbort);
+    };
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort(timeoutReason);
+      void reader?.cancel(timeoutReason).catch(() => {});
+    }, Math.max(1, Math.min(perRequestLimitMs, remaining)));
+
+    try {
+      const response = await fetchImpl(input, { ...init, signal: controller.signal });
+      if (!response.body) {
+        cleanup();
+        return response;
+      }
+
+      reader = response.body.getReader();
+      if (timedOut || upstream?.aborted) {
+        const reason = timedOut ? timeoutReason : upstream?.reason;
+        await reader.cancel(reason).catch(() => {});
+      }
+
+      // Keep the timeout active until the caller has consumed the response body.
+      // Fetch resolving response headers is not the end of the network request.
+      const body = new ReadableStream<Uint8Array>({
+        async pull(streamController) {
+          try {
+            const part = await reader!.read();
+            if (timedOut) throw timeoutReason;
+            if (upstream?.aborted) throw upstream.reason ?? new DOMException("Request aborted", "AbortError");
+            if (part.done) {
+              cleanup();
+              streamController.close();
+            } else {
+              streamController.enqueue(part.value);
+            }
+          } catch (error) {
+            cleanup();
+            streamController.error(error);
+          }
+        },
+        async cancel(reason) {
+          controller.abort(reason);
+          await reader?.cancel(reason).catch(() => {});
+          cleanup();
+        },
+      });
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    } catch (error) {
+      cleanup();
+      throw error;
     }
   };
 }
