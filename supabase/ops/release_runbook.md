@@ -1,7 +1,7 @@
 # TakiyaHub staging and production release runbook
 
 
-> **Current candidate status (2026-12-29):** This runbook is append-only and contains historical checkpoints; older exact-HEAD CI sections below are not current evidence. For the current candidate HEAD `29b2e3adcbcae9a294c11bbd0dc661549d480e59`, use the live status and release blockers in [PR #157](https://github.com/takiyanur905-cmd/TakiyaHub-/pull/157). The PR remains Draft and unmerged; CI success does not authorize production changes.
+> **Current candidate status (2026-12-29):** This runbook is append-only and contains historical checkpoints; older exact-HEAD CI sections below are not current evidence. For the current candidate HEAD `b072f2a4377aad47967592874f736a3732d48243`, use the live status and release blockers in [PR #157](https://github.com/takiyanur905-cmd/TakiyaHub-/pull/157). The PR remains Draft and unmerged; CI success does not authorize production changes.
 
 Fail-closed operational checklist. A green CI run and a deployed static website do not by themselves authorize real transactions.
 
