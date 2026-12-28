@@ -678,6 +678,12 @@ jobs:
           SUPABASE_ANON_KEY="$ANON_KEY" \
           ACCOUNT_DELETION_SCHEDULER_SECRET="$scheduler_secret" \
             node scripts/test-scheduled-account-deletion-local.mjs
+      - name: Stop local scheduled account-deletion Edge Function server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/scheduled-account-deletion-functions.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/scheduled-account-deletion-functions.pid")" 2>/dev/null || true
+          fi
       - name: Stop disposable local Supabase stack
         if: always()
         run: supabase stop --no-backup
