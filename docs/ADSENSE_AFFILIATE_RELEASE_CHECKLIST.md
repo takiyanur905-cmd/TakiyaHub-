@@ -33,21 +33,21 @@ This is a preparation checklist, not a claim of approval or live monetization.
 - Current official program research is documented in `docs/AFFILIATE_PROGRAM_RESEARCH_2026-12-28.md`.
 - Star Tech: 7-day last-click attribution, ৳1,000 withdrawal minimum, cash withdrawal by hotline under current published terms, and possible closure after 3 months without sales.
 - FabriSquad: advertised 5%–10%, 365-day rolling referral validity, bank/bKash payout usually within 7 working days after request/review; commissions exclude returned, partially delivered, or exchanged orders.
-- Daraz: advertised up to 18%, 7-day last-click attribution, ৳2,500 payout threshold, and payment within 15 days after monthly invoice issuance subject to exclusions and deductions.
+- Daraz: the current official Bangladesh FAQ advertises up to 12% (not 18%); the agreement specifies 7-day last-click cookie attribution, ৳2,500 invoice threshold, and payment within 15 days after invoice issuance, subject to exclusions and deductions. Actual commission rates are specified in writing and may change.
 - These are candidates only. No application or agreement acceptance has taken place.
 
 ## Affiliate readiness
 - Research only programs accepting Bangladesh-based publishers; verify current payout method, threshold, and terms before application.
 - The user must approve each program and submit their own application. Do not accept terms or submit applications on their behalf.
 - Add only approved affiliate links, label them near recommendations, and link the disclosure page.
-- Do not add tracking cookies or analytics until data flows are documented and approved.
+- Do not add tracking cookies or analytics until data flows are documented and approved. Daraz's agreement describes a 7-day cookie and device-ID tracking, and prohibits cookie stuffing, auto-redirects, and unsolicited cookie placement; reflect the actual third-party tracking and consent requirements in the Privacy Policy before activating any Daraz link.
 
 ## Separate release gates
 - AdSense: legal/policy review, public-content review, site ownership, standard-domain URL, account eligibility, consent requirements, exact publisher snippet, ads.txt verification where applicable, and user approval.
 - Affiliate: program eligibility and payout verification, user-accepted terms, approved links, disclosure placement, privacy review, and destination testing.
 - Passing CI does not mean Google or an affiliate network has approved the site.
 
-## Official Google requirements checked on 28 December 2026
+## Official Google requirements checked on 29 December 2026
 The following official Google Help pages were reviewed while refining this checklist:
 
 - [AdSense eligibility requirements](https://support.google.com/adsense/answer/9724): applicants need their own original, high-quality content that complies with policy; applicants must be at least 18, or a parent/guardian must apply using their own account.
