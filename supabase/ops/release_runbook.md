@@ -179,6 +179,54 @@ The Live Storage catalog also shows `takiyah_private_seller_upload` and `takiyah
 
 Create a full off-site database backup using an approved method and restore it into an isolated environment. A schema dump or targeted snapshot is not a full backup. Record timestamp, source ref, artifact location, encryption/access controls, restore target, operator, and results. Independently review RLS, Storage policies, triggers, helper functions, SECURITY DEFINER authorization paths, Seller NET/refund/payout accounting, and provider reconciliation.
 
+## 7A. Forward-only migration rollout plan (prepared 2026-12-28; not production authorization)
+
+This is a controlled sequence, not permission to deploy. No Live DDL, migration-history write, Edge Function deployment, Auth setting change, or provider activation is authorized by this document.
+
+### A. Read-only dependency preflight
+
+The canonical project was checked read-only on 2026-12-28:
+
+- 41 migration-history rows exist.
+- Live `20261225141206_portpos_payment_attempts` is the content-equivalent predecessor for repository migration `20261225160001_portpos_payment_attempts.sql`; the Live `portpos_payment_attempts` table and `record_verified_order_payment(uuid,text,text,bigint,bigint,text)` RPC exist.
+- Live `product_files`, `product_file_content_validations`, and `record_product_file_content_validation(...)` exist.
+- Live `product_file_malware_scans` and `record_product_file_malware_scan(...)` do not exist yet.
+- Read-only row counts were 0 for `portpos_payment_attempts`, `payment_records`, `orders`, `products`, `product_files`, and `product_file_content_validations`. Recheck immediately before any future approved rollout; these counts are a dated snapshot, not a guarantee.
+- The three candidate migration versions are absent from Live history:
+  `20261225170000_atomic_portpos_ipn_finalization.sql`,
+  `20261228150000_lock_submitted_digital_storage.sql`, and
+  `20261228170000_fail_closed_product_file_malware_scan_gate.sql`.
+
+### B. Required migration order and dependencies
+
+On a clean, isolated staging project only, after a verified restorable backup and independent SQL review, apply the reviewed Marketplace migrations in chronological filename order. For the three currently unapplied candidate migrations, the dependency order is:
+
+1. **`20261225170000_atomic_portpos_ipn_finalization.sql`** — depends on the already-present PortPos attempt table and verified-payment accounting RPC. It adds the service-role-only atomic finalization wrapper. It does not enable checkout or connect a provider.
+2. **`20261228150000_lock_submitted_digital_storage.sql`** — narrows seller INSERT/DELETE policies to owned digital listings in `draft` or `rejected`; verify both policy definitions after application because permissive Storage policies are OR-combined.
+3. **`20261228170000_fail_closed_product_file_malware_scan_gate.sql`** — depends on the existing product-file and trusted byte-validation records. It creates scan-evidence storage, a service-role-only evidence RPC, and invalidation trigger. It does not run a scanner or make downloads safe by itself.
+
+After each migration, stop on any error and verify the expected object definitions, function ACLs, RLS state, Storage policy predicates, trigger presence, and migration record before proceeding. Run the matching CI/database/Storage API tests against disposable staging data. Do not treat SQL success alone as acceptance.
+
+### C. Production migration-history blocker — do not bypass
+
+Five Live version/name pairs have been mapped to equivalent repository SQL, but the repository filenames and Live version identifiers still differ. Therefore:
+
+- Do **not** run `supabase db push`, `supabase migration repair`, manual INSERT/UPDATE/DELETE against `supabase_migrations.schema_migrations`, ad-hoc SQL replay, file renaming, or version skipping as a workaround.
+- Before production DDL, an independent Supabase migration reviewer must document and validate the exact supported migration-history reconciliation method on a restored clone of the canonical database. The clone must demonstrate that already-applied equivalent SQL will not be replayed and that only the three intended unapplied migrations are applied once, in order.
+- If that cannot be proven with a supported, repeatable tool workflow, stop and keep production unchanged. Do not improvise a history repair.
+
+### D. Production go/no-go sequence (each step requires separate owner approval)
+
+1. Obtain a full off-site backup and successfully restore it into an isolated environment. Record backup/restore evidence and access controls.
+2. Re-run the read-only migration inventory, schema/object dependency checks, Storage policy inspection, and row-count preflight against the canonical project.
+3. Obtain independent review of the migration-history reconciliation procedure and all three SQL files.
+4. Obtain explicit owner approval for the exact migration plan, project ref, operator, time window, and rollback/forward-fix procedure. A database rollback is not assumed; prefer tested forward fixes and restore readiness.
+5. Execute only the validated supported migration workflow, one migration at a time, with post-step catalog checks and stop-on-first-error behavior.
+6. Deploy the candidate `download-digital-product` handler only after the malware scanner host, authenticated worker, restricted network egress, secret handling, monitoring, real-file ClamAV acceptance, and exact-object evidence tests are operational. Keep `DIGITAL_FILE_TRANSFER_ENABLED=false` until the separate digital-delivery gate is approved.
+7. Keep payment checkout, refunds, and payout transfers disabled until provider contracts, sandbox reconciliation, and independent security/accounting review are complete.
+
+This plan remains **pending independent review and explicit production authorization**. It does not change the current release status: WEBSITE DEPLOYED — TRANSACTION RELEASE BLOCKED.
+
 ## 8. Production Release Gate
 
 - [x] Canonical project identity and current Live migration inventory captured read-only.
