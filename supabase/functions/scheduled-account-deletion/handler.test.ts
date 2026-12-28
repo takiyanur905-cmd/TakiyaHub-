@@ -29,6 +29,27 @@ Deno.test("aborts an in-flight backend request at its per-request deadline", asy
   if (!rejected || !observedAbort) throw new Error("In-flight backend request was not aborted");
 });
 
+Deno.test("keeps the request timeout active while the response body is being read", async () => {
+  let cancelled = false;
+  const boundedFetch = createDeadlineFetch(
+    Date.now() + 1_000,
+    async () => new Response(new ReadableStream<Uint8Array>({
+      cancel() { cancelled = true; },
+    })),
+    10,
+  );
+  const response = await boundedFetch("https://backend.example");
+  let rejected = false;
+  try {
+    await response.text();
+  } catch {
+    rejected = true;
+  }
+  if (!rejected || !cancelled) {
+    throw new Error("A stalled response body must be cancelled and reject at the request deadline");
+  }
+});
+
 const secret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const env = (key: string) => ({
   ACCOUNT_DELETION_SCHEDULER_SECRET: secret,
