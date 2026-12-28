@@ -56,7 +56,7 @@ async function waitForMessage(label) {
   throw new Error(`Timed out waiting for ${label} email in disposable Mailpit mailbox`);
 }
 function emailContent(message) {
-  return [message.text, message.html, message.body, message.preview]
+  return [message.Text, message.HTML, message.text, message.html, message.body, message.preview]
     .filter(Boolean).join("\n").replaceAll("&amp;", "&");
 }
 function extractToken(message, expectedType) {
