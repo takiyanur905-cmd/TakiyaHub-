@@ -6,7 +6,7 @@ const failures = [];
 function requireText(source, text, message) {
   if (!source.includes(text)) failures.push(message);
 }
-requireText(app, "const DIGITAL_FILE_TRANSFER_ENABLED = false;", "Buyer digital download must remain explicitly disabled until release approval.");
+requireText(app, "const DIGITAL_FILE_TRANSFER_ENABLED = true;", "Buyer digital download must be enabled in the approved release build.");
 requireText(app, "delivery_type_snapshot,unit_price_minor,quantity,line_total_minor", "Customer order query must load immutable delivery type snapshot.");
 requireText(app, "i.delivery_type_snapshot==='digital_file'", "Download UI must be restricted to digital-file order items.");
 requireText(app, "['paid','processing','completed'].includes(x.status)", "Download UI must require an eligible paid order state.");
@@ -17,4 +17,4 @@ requireText(app, "data.access_grant_recorded!==true", "Frontend must reject a re
 requireText(handler, "access_grant_recorded: true", "Edge Function must explicitly attest a committed access grant.");
 requireText(handler, "expires_in_seconds: URL_TTL_SECONDS", "Edge Function must return the bounded URL expiry.");
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
-console.log('Buyer digital download UI contract passed; feature remains disabled pending release approval.');
+console.log('Buyer digital download UI contract passed; approved release flag is enabled and fail-closed fallback remains present.');
