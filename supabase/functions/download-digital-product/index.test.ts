@@ -10,7 +10,7 @@ const env = (key: string) => ({
   SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
 } as Record<string, string>)[key];
 
-function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number; objectPath?: string; originalName?: string; scanMissing?: boolean; scanStatus?: string; scanObjectId?: string; scanUpdatedAt?: string; scanByteSize?: number; scanEngine?: string; scanVersion?: string; signatureVersion?: string; scanHash?: string } = {}) {
+function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number; objectPath?: string; originalName?: string; scanMissing?: boolean; scanStatus?: string; scanObjectId?: string; scanUpdatedAt?: string; scanByteSize?: number; scanEngine?: string; scanVersion?: string; signatureVersion?: string; scanHash?: string; scannedAt?: string } = {}) {
   const calls: string[] = [];
   const events: string[] = [];
   let signedUrlCalls = 0;
@@ -38,7 +38,7 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
               scanner_engine: options.scanEngine ?? "ClamAV",
               scanner_version: options.scanVersion ?? "1.4.0",
               signature_db_version: options.signatureVersion ?? "daily-20261228",
-              scanned_at: "2026-12-28T10:00:00Z",
+              scanned_at: options.scannedAt ?? new Date(Date.now() - 60_000).toISOString(),
             }, error: null })
           : ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: options.orderStatus ?? "paid" }, error: null }) };
       return query;
@@ -158,6 +158,8 @@ Deno.test("rejects stale or incomplete malware scan evidence before access grant
     { scanVersion: "" },
     { signatureVersion: "" },
     { scanHash: "invalid" },
+    { scannedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() },
+    { scannedAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() },
   ]) {
     const s = scenario(options);
     const response = await s.handler(s.request());
