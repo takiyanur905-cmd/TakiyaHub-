@@ -142,3 +142,18 @@ The malware migration specifically depends on the established trusted content-va
 ### Review outcome and limitations
 
 No source-level dependency cycle or prerequisite absence was identified in the reviewed code paths. The dependency order above is suitable as a proposed clone test order, not production authorization. The PortPos path still lacks a real provider sandbox callback; the Storage policy path still lacks hosted API acceptance; the scanner still has no deployed private host, secrets, egress controls, or monitoring. No restored clone, backup, replay, dry-run, or Live DDL was performed in this step. The execution environment still lacks Docker/Podman, Supabase CLI, and psql. PR remains Draft/unmerged, and transaction/digital transfer flags remain off.
+
+
+## CI PostgreSQL major-version compatibility gap — 2026-12-29
+
+A read-only review of `.github/workflows/quality.yml` confirms that the repository's PostgreSQL-backed jobs currently use the `postgres:16` service image, including the full-schema release gate. That gate applies the candidate malware-evidence migration and runs `supabase/tests/product_file_malware_scan_runtime.sql`; the dedicated PortPos and Storage database/API tests also run in disposable CI infrastructure. The previously recorded green CI therefore demonstrates the tested behavior on the configured CI baseline, PostgreSQL 16—not on the canonical Live major version.
+
+The Live project metadata reports PostgreSQL `17.12.0.010`. PostgreSQL major-version compatibility must be closed before a production migration decision:
+
+1. Preserve the existing PostgreSQL 16 checks; do not replace them with a single version.
+2. Add a separate PostgreSQL 17 disposable compatibility run for the three candidate-only migrations and their focused SQL runtime suites, using a supported Postgres 17 image and the same reviewed fixtures.
+3. Verify the actual extension/function/role stubs used by the fixtures are compatible; a plain PostgreSQL 17 container is not a substitute for the restored Supabase baseline.
+4. After a verified private Live backup is restored to an isolated Supabase/Postgres 17 environment, repeat the exact migration replay and catalog/policy/grant comparisons described above.
+5. Record separate results for PostgreSQL 16 CI, PostgreSQL 17 synthetic compatibility, and the restored Live clone. Do not combine them into one “passed” claim.
+
+No workflow was modified and no new PostgreSQL 17 test was run in this documentation review. Existing CI green results remain tied to their recorded code SHA and PostgreSQL 16 environment. This gap does not authorize a Live migration, feature-flag change, or PR merge.
