@@ -34,7 +34,7 @@ jobs:
       - name: Verify ZIP archive
         run: |
           unzip -t takiya-public-site.zip
-          test "$(unzip -Z1 takiya-public-site.zip | wc -l)" -eq 16
+          test "$(unzip -Z1 takiya-public-site.zip | grep -v '/$' | wc -l)" -eq 16
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
