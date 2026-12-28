@@ -6,7 +6,7 @@ if (!baseUrl || !anonKey || !schedulerSecret) {
   throw new Error("Local Supabase integration-test environment is incomplete");
 }
 
-const endpoint = `${baseUrl.replace(/\\/$/, "")}/functions/v1/scheduled-account-deletion`;
+const endpoint = `${(baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl)}/functions/v1/scheduled-account-deletion`;
 const request = (method, options = {}) => {
   const headers = { apikey: anonKey };
   if (options.authorization) headers.Authorization = options.authorization;
