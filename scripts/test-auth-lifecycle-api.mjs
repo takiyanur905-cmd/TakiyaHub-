@@ -56,11 +56,11 @@ async function waitForMessage(label) {
 }
 function emailContent(message) {
   return [message.text, message.html, message.body, message.preview]
-    .filter(Boolean).join("\\n").replaceAll("&amp;", "&");
+    .filter(Boolean).join("\n").replaceAll("&amp;", "&");
 }
 function extractToken(message, expectedType) {
   const content = emailContent(message);
-  const links = content.match(/https?:\\/\\/[^\\s\"'<>]+/g) || [];
+  const links = content.match(/https?:\/\/[^\s"'<>]+/g) || [];
   for (const raw of links) {
     try {
       const url = new URL(raw.replace(/[),.;]+$/, ""));
@@ -70,10 +70,7 @@ function extractToken(message, expectedType) {
       }
     } catch {}
   }
-  const tokenMatch = content.match(new RegExp(`[?&](?:token|token_hash)=([A-Za-z0-9._~-]+)[^A-Za-z0-9._~-]?[\\s\\S]*?[?&]type=${expectedType}|[?&]type=${expectedType}[^\\s\\S]*?[?&](?:token|token_hash)=([A-Za-z0-9._~-]+)`));
-  const token = tokenMatch?.[1] || tokenMatch?.[2];
-  if (token) return token;
-  throw new Error(`Could not extract ${expectedType} verification token from email: ${content.slice(0, 1200)}`);
+  throw new Error(\`Could not extract \${expectedType} verification token from email: \${content.slice(0, 1200)}\`);
 }
 async function verifyEmail(message, type) {
   const token = extractToken(message, type);
