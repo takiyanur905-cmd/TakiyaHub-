@@ -52,7 +52,16 @@ select public.admin_review_account_lifecycle_request(
 );
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',false,'Temporary Admin suspension');
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',true,'Suspension review completed');
-do $$ begin
+do $ begin
+  begin
+    perform public.admin_set_account_status('82000000-0000-0000-0000-000000000001',false,'Try to disable own Admin account');
+    raise exception 'Admin unexpectedly deactivated their own account';
+  exception when others then
+    if sqlerrm='Admin unexpectedly deactivated their own account' then raise; end if;
+    if sqlerrm not like '%cannot deactivate their own account%' then raise; end if;
+  end;
+end $;
+do $ begin
   begin
     perform public.admin_set_account_status('82000000-0000-0000-0000-000000000001',false,'Try to disable final Admin');
     raise exception 'Last active Admin was unexpectedly deactivated';
