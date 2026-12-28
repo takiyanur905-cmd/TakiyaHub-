@@ -47,6 +47,7 @@ jobs:
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
           node --check scripts/check-buyer-download-ui.js
+          node --check scripts/check-public-content-pages.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-refund-item-partial-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
@@ -65,6 +66,7 @@ jobs:
           cp index.html app.js navigation.js config.js _site/
           node scripts/check-pages-artifact.js
           rm -rf _site
+          node scripts/check-public-content-pages.js
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
       - name: Check payout maker-checker draft contract
