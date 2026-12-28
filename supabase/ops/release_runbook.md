@@ -197,3 +197,19 @@ The open Draft PR #157 was rechecked at exact HEAD `d3a069e4e41b90e7393e07306adc
 - Malware Scanner Worker Draft Checks run `52354195646`: passed.
 
 These exact-head results are disposable CI evidence only. They do not close hosted Auth/email, hosted Storage, deployed-domain browser acceptance, scanner hosting/egress/monitoring, backup/restore, migration-history reconciliation, or independent security/accounting review. PR #157 remains Draft and unmerged. No Live database, Storage policy, Edge Function, Auth setting, payment, refund settlement, payout transfer, or digital-file transfer was changed or activated.
+
+
+## Migration inventory and content recheck — 2026-12-29 (read-only)
+
+- Re-read the canonical Live `supabase_migrations.schema_migrations` inventory: 41 applied rows. The candidate branch contains 44 migration SQL files.
+- Five Live version/name pairs use a different version from the current candidate filename:
+  - Live `20261225141201_product_file_content_validation` / candidate `20261225160000_product_file_content_validation.sql`
+  - Live `20261225141206_portpos_payment_attempts` / candidate `20261225160001_portpos_payment_attempts.sql`
+  - Live `20261228075553_tighten_product_file_mime_allowlist` / candidate `20261225170718_tighten_product_file_mime_allowlist.sql`
+  - Live `20261228075554_restore_private_product_file_read_policy` / candidate `20261227120000_restore_private_product_file_read_policy.sql`
+  - Live `20261228075556_item_scoped_digital_access_grant` / candidate `20261228140000_item_scoped_digital_access_grant.sql`
+- Direct comparison of the stored Live SQL statement arrays with candidate SQL files found exact byte-for-byte matches for the last three pairs above.
+- The first two pairs are not byte-for-byte matches. Whitespace/comment normalization still leaves differences: the product-file validation migration contains a PL/pgSQL conditional-form difference and additional candidate SQL text; the PortPos attempts migration differs in formatting/parenthesis whitespace after comments are removed. These two must receive a deliberate statement-by-statement semantic review; do not label them equivalent based only on filename or superficial similarity.
+- The three candidate-only migrations absent from Live remain `20261225170000_atomic_portpos_ipn_finalization.sql`, `20261228150000_lock_submitted_digital_storage.sql`, and `20261228170000_fail_closed_product_file_malware_scan_gate.sql`.
+- PR #157 was re-read after the documentation refresh: it is open, Draft, unmerged, and GitHub currently reports `mergeable=true` (no merge conflict at that check). This is not approval to merge.
+- No Live SQL, migration history, Storage policy, Edge Function, Auth setting, payment, refund, payout, or digital-file transfer was changed. No migration push or history repair was attempted.
