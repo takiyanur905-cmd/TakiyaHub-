@@ -20,6 +20,7 @@ const expected = new Set([
   '20261221230549_product_listing_live_object_guard.sql',
   '20261222203109_account_lifecycle_controls.sql',
   '20261228120000_prevent_admin_self_deactivation.sql',
+  '20261228150000_admin_status_changes_rpc_only.sql',
   '20261222203112_client_table_privilege_hardening.sql',
   '20261222203114_seller_product_client_write_grants.sql',
   '20261223004834_restrict_service_role_rpc_execution.sql',

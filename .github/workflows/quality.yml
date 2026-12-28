@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, batch2/digital-products-marketplace-current-main-2026-12-25]
   pull_request:
-    branches: [main, fix/connect-canonical-takiyahub-supabase]
+    branches: [main, fix/connect-canonical-takiyahub-supabase, security/admin-self-deactivation-guard]
   workflow_dispatch:
 jobs:
   static-checks:
@@ -328,6 +328,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_prevent_admin_self_deactivation.sql
+      - name: Restrict Admin account status changes to the audited RPC
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228150000_admin_status_changes_rpc_only.sql
+      - name: Verify direct Admin status INSERT is denied after RPC-only migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_status_rpc_only_runtime.sql
       - name: Verify Admin account-status RPC ACL and non-Admin denial
         env:
           PGPASSWORD: postgres

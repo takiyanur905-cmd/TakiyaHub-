@@ -66,6 +66,7 @@ do $$ begin
     raise exception 'Self-deactivation guard changed the invoking Admin account status';
   end if;
 end $$;
+
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
     raise exception 'Admin reactivation failed';
