@@ -332,6 +332,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228150000_admin_status_changes_rpc_only.sql
+      - name: Verify direct Admin status INSERT is denied after RPC-only migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/admin_status_rpc_only_runtime.sql
       - name: Verify Admin account-status RPC ACL and non-Admin denial
         env:
           PGPASSWORD: postgres
