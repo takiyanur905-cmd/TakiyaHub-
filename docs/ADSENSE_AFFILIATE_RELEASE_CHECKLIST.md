@@ -7,7 +7,7 @@ This is a preparation checklist, not a claim of approval or live monetization.
 - About, Contact, Privacy, Terms, and Affiliate Disclosure pages.
 - Three original Bengali educational guides and a guide index.
 - Page titles, descriptions, canonical URLs, responsive shared CSS, robots.txt, and sitemap.xml.
-- Accurate statements that PortPos checkout and seller digital-file upload are not currently enabled.
+- Accurate statements that the payment gateway, buyer digital download/delivery, and new seller digital-file upload are not currently enabled.
 - No ad script, publisher ID, ad slot, affiliate tracking pixel, affiliate link, or paid service.
 
 ## Required before AdSense application
