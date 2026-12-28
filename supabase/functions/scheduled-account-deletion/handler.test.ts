@@ -117,13 +117,20 @@ function queryResult(rows: unknown[], error: unknown = null) {
   return query;
 }
 
-function lifecycleClient(options: { storageError?: boolean } = {}) {
+function lifecycleClient(options: { storageError?: boolean; throwFirstClaim?: boolean; duplicateQueue?: boolean } = {}) {
   const calls: string[] = [];
+  let claimCalls = 0;
   const admin = {
     rpc(name: string) {
       calls.push(`rpc:${name}`);
-      if (name === "list_due_account_deletion_requests") return Promise.resolve({ data: [deletionRequestId], error: null });
-      if (name === "claim_account_deletion") return Promise.resolve({ data: deletionUserId, error: null });
+      if (name === "list_due_account_deletion_requests") {
+        return Promise.resolve({ data: options.duplicateQueue ? [deletionRequestId, deletionRequestId] : [deletionRequestId], error: null });
+      }
+      if (name === "claim_account_deletion") {
+        claimCalls += 1;
+        if (options.throwFirstClaim && claimCalls === 1) throw new Error("temporary network failure");
+        return Promise.resolve({ data: deletionUserId, error: null });
+      }
       if (name === "get_account_deletion_product_files") {
         return queryResult([{ bucket_id: "private-products", object_path: "seller/product/file.pdf", product_id: deletionRequestId }]);
       }
@@ -191,6 +198,19 @@ Deno.test("completes the full scheduled deletion lifecycle and removes private f
   }
   if (fixture.calls.includes("rpc:release_account_deletion_claim")) {
     throw new Error("A completed preparation must retain its lease until finalization");
+  }
+});
+
+Deno.test("continues the bounded batch after an unexpected per-item exception", async () => {
+  const fixture = lifecycleClient({ throwFirstClaim: true, duplicateQueue: true });
+  const handler = createHandler(() => fixture.admin, env);
+  const response = await handler(authorizedRequest());
+  const body = await response.json();
+  if (response.status !== 503 || body.success !== false || body.failed !== 1 || body.completed !== 1) {
+    throw new Error(`Expected one failed item and one completed item, got ${response.status} ${JSON.stringify(body)}`);
+  }
+  if (fixture.calls.filter(call => call === "rpc:complete_account_deletion").length !== 1) {
+    throw new Error("The later item should complete despite the earlier thrown exception");
   }
 });
 
