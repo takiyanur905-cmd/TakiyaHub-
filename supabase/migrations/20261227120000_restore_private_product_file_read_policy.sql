@@ -6,12 +6,12 @@
 -- Retire the legacy one-argument buyer predicate from browser roles. The
 -- refund-aware two-argument predicate remains a separate draft and is not
 -- enabled by this migration.
-do $
+do $revoke$
 begin
   if to_regprocedure('public.can_read_digital_product_file(text)') is not null then
     execute 'revoke all on function public.can_read_digital_product_file(text) from public, anon, authenticated, service_role';
   end if;
-end $;
+end $revoke$;
 
 drop policy if exists takiyah_private_read on storage.objects;
 create policy takiyah_private_read on storage.objects
