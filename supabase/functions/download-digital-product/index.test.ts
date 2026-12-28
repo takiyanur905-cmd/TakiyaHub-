@@ -49,11 +49,11 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
   return { handler, request, calls, events, get signedUrlCalls() { return signedUrlCalls; }, get signedUrlTtl() { return signedUrlTtl; }, get grantCalls() { return grantCalls; } };
 }
 
-Deno.test("rejects missing or invalid origin configuration", async () => {
+Deno.test("uses the canonical GitHub Pages origin without requiring a runtime origin secret", async () => {
   const handler = createHandler(() => ({}), () => undefined);
-  const response = await handler(new Request("https://edge.example/download", { method: "POST", headers: { Origin: origin } }));
-  assertEquals(response.status, 503);
-  assertEquals(response.headers.get("Access-Control-Allow-Origin"), null);
+  const response = await handler(new Request("https://edge.example/download", { method: "OPTIONS", headers: { Origin: origin } }));
+  assertEquals(response.status, 204);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), origin);
 });
 
 Deno.test("rejects foreign origins and never reflects them", async () => {
