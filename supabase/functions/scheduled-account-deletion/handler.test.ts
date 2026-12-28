@@ -58,3 +58,42 @@ Deno.test("rejects a body so callers cannot select arbitrary account requests", 
   }));
   if (response.status !== 400) throw new Error(`Expected 400, got ${response.status}`);
 });
+
+function batchClient(data: unknown, error: unknown = null) {
+  return {
+    rpc: async (name: string) => {
+      if (name !== "list_due_account_deletion_requests") throw new Error(`Unexpected RPC: ${name}`);
+      return { data, error };
+    },
+  };
+}
+
+Deno.test("returns a retryable 503 when queue retrieval fails", async () => {
+  const handler = createHandler(() => batchClient(null, new Error("database unavailable")), env);
+  const response = await handler(new Request("https://edge.example/scheduled", {
+    method: "POST", headers: { Authorization: `Bearer ${secret}` },
+  }));
+  if (response.status !== 503) throw new Error(`Expected 503, got ${response.status}`);
+});
+
+Deno.test("returns success for an empty due queue", async () => {
+  const handler = createHandler(() => batchClient([]), env);
+  const response = await handler(new Request("https://edge.example/scheduled", {
+    method: "POST", headers: { Authorization: `Bearer ${secret}` },
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.success !== true || body.batchSize !== 0) {
+    throw new Error(`Unexpected empty-queue response: ${response.status} ${JSON.stringify(body)}`);
+  }
+});
+
+Deno.test("returns retryable 503 for malformed queued request identifiers", async () => {
+  const handler = createHandler(() => batchClient(["not-a-uuid"]), env);
+  const response = await handler(new Request("https://edge.example/scheduled", {
+    method: "POST", headers: { Authorization: `Bearer ${secret}` },
+  }));
+  const body = await response.json();
+  if (response.status !== 503 || body.success !== false || body.failed !== 1) {
+    throw new Error(`Expected retryable failed batch, got ${response.status} ${JSON.stringify(body)}`);
+  }
+});
