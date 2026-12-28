@@ -73,3 +73,13 @@ Never:
 - Five mappings: source comparisons recorded as above; no restored-clone replay evidence yet.
 - Three candidate-only migrations: not applied to Live at last check.
 - No backup restore, clone replay, CLI migration application, Live DDL, or migration-history edit was performed by this documentation update.
+
+
+## Fresh Live ledger recheck — 2026-12-29 (read-only)
+
+- Supabase project status returned `ACTIVE_HEALTHY`, Postgres `17.12.0.010`, region `ap-southeast-1`.
+- The connected read-only migration inventory returned exactly 41 rows.
+- Candidate allowlist parsing returned exactly 44 migration filenames.
+- Exact version/name comparison found five Live rows whose version/name pair is absent from the candidate allowlist, corresponding to the five mappings above. It also found eight candidate version/name pairs absent from Live: the five renamed/re-versioned repository counterparts plus the three genuinely candidate-only migrations listed above.
+- Therefore the exact delta is **5 existing Live version/name pairs requiring content mapping + 3 new candidate migrations**, not eight new SQL changes.
+- No migration was applied, repaired, renamed, or replayed. No Live schema, table, policy, function, Storage object, or feature flag was changed.
