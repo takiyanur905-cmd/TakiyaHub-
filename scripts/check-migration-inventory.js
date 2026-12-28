@@ -45,6 +45,7 @@ const expected = new Set([
   '20261225170718_tighten_product_file_mime_allowlist.sql',
   '20261227120000_restore_private_product_file_read_policy.sql',
   '20261228140000_item_scoped_digital_access_grant.sql',
+  '20261228150000_lock_submitted_digital_storage.sql',
   '20261228170000_fail_closed_product_file_malware_scan_gate.sql'
 ]);
 
