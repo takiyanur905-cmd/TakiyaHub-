@@ -4,13 +4,14 @@ type Env = (key: string) => string | undefined;
 type ClientFactory = (url: string, key: string, options?: Record<string, unknown>) => any;
 
 function constantTimeEqual(left: string, right: string): boolean {
-  const a = new TextEncoder().encode(left);
-  const b = new TextEncoder().encode(right);
-  let difference = a.length ^ b.length;
-  const length = Math.max(a.length, b.length);
-  for (let i = 0; i < length; i++) {
-    difference |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  }
+  const expectedLength = 64;
+  const validHex = (value: string) => /^[0-9a-f]{64}$/i.test(value);
+  const candidate = validHex(left) ? left : "0".repeat(expectedLength);
+  const expected = validHex(right) ? right : "0".repeat(expectedLength);
+  const a = new TextEncoder().encode(candidate);
+  const b = new TextEncoder().encode(expected);
+  let difference = Number(!validHex(left)) | Number(!validHex(right));
+  for (let i = 0; i < expectedLength; i++) difference |= a[i] ^ b[i];
   return difference === 0;
 }
 
@@ -139,11 +140,11 @@ export function createHandler(
       return Response.json({ error: "Browser-origin requests are not accepted" }, { status: 403 });
     }
     if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-    if (req.headers.has("Content-Length") && Number(req.headers.get("Content-Length")) > 0) {
+    if (req.body !== null || (req.headers.has("Content-Length") && Number(req.headers.get("Content-Length")) > 0)) {
       return Response.json({ error: "Request body must be empty" }, { status: 400 });
     }
     const secret = env("ACCOUNT_DELETION_SCHEDULER_SECRET");
-    if (!secret || secret.length < 32) {
+    if (!secret || !/^[0-9a-f]{64}$/i.test(secret)) {
       return Response.json({ error: "Scheduled worker is not configured" }, { status: 503 });
     }
     const supplied = req.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? "";
