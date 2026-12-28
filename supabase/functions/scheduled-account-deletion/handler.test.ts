@@ -97,3 +97,118 @@ Deno.test("returns retryable 503 for malformed queued request identifiers", asyn
     throw new Error(`Expected retryable failed batch, got ${response.status} ${JSON.stringify(body)}`);
   }
 });
+
+
+const deletionRequestId = "11111111-1111-4111-8111-111111111111";
+const deletionUserId = "22222222-2222-4222-8222-222222222222";
+
+function queryResult(rows: unknown[], error: unknown = null) {
+  const query: any = {
+    select: () => query,
+    eq: () => query,
+    in: () => query,
+    order: () => query,
+    limit: () => query,
+    range: async () => ({ data: rows, error }),
+    maybeSingle: async () => ({ data: rows[0] ?? null, error }),
+    then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve({ data: rows, error }).then(resolve, reject),
+  };
+  return query;
+}
+
+function lifecycleClient(options: { storageError?: boolean } = {}) {
+  const calls: string[] = [];
+  const admin = {
+    rpc(name: string) {
+      calls.push(`rpc:${name}`);
+      if (name === "list_due_account_deletion_requests") return Promise.resolve({ data: [deletionRequestId], error: null });
+      if (name === "claim_account_deletion") return Promise.resolve({ data: deletionUserId, error: null });
+      if (name === "get_account_deletion_product_files") {
+        return queryResult([{ bucket_id: "private-products", object_path: "seller/product/file.pdf", product_id: deletionRequestId }]);
+      }
+      if (name === "renew_account_deletion_claim") return Promise.resolve({ data: true, error: null });
+      if (name === "prepare_account_deletion") return Promise.resolve({ data: deletionUserId, error: null });
+      if (name === "complete_account_deletion") return Promise.resolve({ data: true, error: null });
+      if (name === "release_account_deletion_claim") return Promise.resolve({ data: true, error: null });
+      throw new Error(`Unexpected RPC: ${name}`);
+    },
+    from(table: string) {
+      calls.push(`from:${table}`);
+      if (table === "account_lifecycle_requests") {
+        return queryResult([{ id: deletionRequestId, user_id: deletionUserId, request_type: "deletion" }]);
+      }
+      if (table === "account_deletion_blockers") return queryResult([]);
+      if (table === "refund_request_items") return queryResult([]);
+      if (table === "orders" || table === "order_items" || table === "refund_requests") return queryResult([]);
+      throw new Error(`Unexpected table: ${table}`);
+    },
+    storage: {
+      from(bucket: string) {
+        return {
+          remove: async (paths: string[]) => {
+            calls.push(`storage.remove:${bucket}:${paths.join(",")}`);
+            return options.storageError ? { error: new Error("storage unavailable") } : { error: null };
+          },
+        };
+      },
+    },
+    auth: {
+      admin: {
+        getUserById: async () => ({ data: { user: { id: deletionUserId } }, error: null }),
+        deleteUser: async () => {
+          calls.push("auth.deleteUser");
+          return { error: null };
+        },
+      },
+    },
+  };
+  return { admin, calls };
+}
+
+function authorizedRequest() {
+  return new Request("https://edge.example/scheduled", {
+    method: "POST", headers: { Authorization: `Bearer ${secret}` },
+  });
+}
+
+Deno.test("completes the full scheduled deletion lifecycle and removes private files", async () => {
+  const fixture = lifecycleClient();
+  const handler = createHandler(() => fixture.admin, env);
+  const response = await handler(authorizedRequest());
+  const body = await response.json();
+  if (response.status !== 200 || body.success !== true || body.completed !== 1 || body.failed !== 0) {
+    throw new Error(`Expected completed lifecycle, got ${response.status} ${JSON.stringify(body)}`);
+  }
+  for (const expected of [
+    "rpc:claim_account_deletion",
+    "rpc:prepare_account_deletion",
+    "storage.remove:private-products:seller/product/file.pdf",
+    "auth.deleteUser",
+    "rpc:complete_account_deletion",
+  ]) {
+    if (!fixture.calls.includes(expected)) throw new Error(`Missing lifecycle operation: ${expected}`);
+  }
+  if (fixture.calls.includes("rpc:release_account_deletion_claim")) {
+    throw new Error("A completed preparation must retain its lease until finalization");
+  }
+});
+
+Deno.test("returns retryable failure and retains the lease after prepared file cleanup fails", async () => {
+  const fixture = lifecycleClient({ storageError: true });
+  const handler = createHandler(() => fixture.admin, env);
+  const response = await handler(authorizedRequest());
+  const body = await response.json();
+  if (response.status !== 503 || body.success !== false || body.failed !== 1) {
+    throw new Error(`Expected retryable post-prepare failure, got ${response.status} ${JSON.stringify(body)}`);
+  }
+  if (!fixture.calls.includes("rpc:prepare_account_deletion")) {
+    throw new Error("Expected account preparation before simulated Storage failure");
+  }
+  if (fixture.calls.includes("rpc:release_account_deletion_claim")) {
+    throw new Error("Post-prepare failure must retain the lease for safe expiry and retry");
+  }
+  if (fixture.calls.includes("rpc:complete_account_deletion")) {
+    throw new Error("Failed file cleanup must not finalize account deletion");
+  }
+});
