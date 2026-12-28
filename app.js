@@ -173,7 +173,7 @@ async function uploadProductFile(productId,inputId='file-'+productId){
    return;
   }
   if(previous.data?.object_path){const cleanupError=await removeProductFileObject(previous.data.object_path);if(cleanupError){say('productMsg','নতুন ফাইল যাচাই হয়েছে, তবে পুরোনো ফাইল পরিষ্কার হয়নি। পণ্য Draft অবস্থায় থাকবে; Admin সহায়তা প্রয়োজন।');await loadAccountActivity();return;}}
-  const submission=await db.from('products').update({status:'pending_review',rejection_note:null}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
+  const submission=await db.from('products').update({status:'pending_review'}).eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected']).select('id,status').maybeSingle();
   if(submission.error||submission.data?.status!=='pending_review'){
    say('productMsg','ফাইলের সার্ভার যাচাই হয়েছে, কিন্তু পণ্যটি পর্যালোচনায় জমা হয়েছে বলে নিশ্চিত হওয়া যায়নি। '+(submission.error?.message||'পণ্যের অবস্থা ইতিমধ্যে বদলে গেছে বা অনুমতি নেই।')+' পণ্য প্রকাশ বন্ধ থাকবে।');
    await loadAccountActivity();
@@ -206,7 +206,7 @@ async function validateExistingProductFile(productId){
    say('productMsg','ডিজিটাল ফাইলের সার্ভার-সাইড যাচাই হয়নি: '+(validation.error?.message||'ফাইল যাচাই ব্যর্থ')+'। পণ্য Draft-এই থাকবে।');
    return;
   }
-  const submission=await db.from('products').update({status:'pending_review',rejection_note:null})
+  const submission=await db.from('products').update({status:'pending_review'})
    .eq('id',productId).eq('seller_id',user.id).in('status',['draft','rejected'])
    .select('id,status').maybeSingle();
   if(submission.error||submission.data?.status!=='pending_review'){
