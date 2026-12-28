@@ -45,6 +45,7 @@ The PR now includes the first implementation layer, while automatic execution re
 - `list_due_account_deletion_requests(integer)` is a bounded (1–25), service-role-only queue reader. Its disposable PostgreSQL test covers due/future status filtering, active/expired leases, batch limits, and browser-role denial.
 - `scheduled-account-deletion` is a separate Edge Function entry point. It rejects any request carrying an `Origin` header, accepts POST only, requires an empty body, and validates a fixed 64-hex-character machine secret from `ACCOUNT_DELETION_SCHEDULER_SECRET`.
 - The worker reads at most five due IDs per invocation and reuses the existing atomic claim, obligation/refund/file checks, preparation, private Storage cleanup, Auth soft-delete, and finalization RPCs. A failed item does not stop later items in the bounded batch.
+- A batch with any failed item returns HTTP 503 (not a false HTTP success), allowing a configured scheduler with retry support to retry after claim leases expire; empty/successful batches return HTTP 200. Unit tests cover this retry signal.
 - The function is configured with `verify_jwt = false` only because it validates its own machine secret. The secret itself is not committed, configured, or exposed to the browser.
 - Deno type/security tests and the PostgreSQL queue runtime test are included in CI.
 
