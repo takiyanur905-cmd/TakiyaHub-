@@ -34,6 +34,21 @@ begin
 end
 $trusted_rpc_acl$;
 
+-- The scanner worker may read evidence, but must not write around the
+-- SECURITY DEFINER recorder. Direct DML would bypass object/hash validation.
+do $malware_scan_table_acl$
+begin
+  if not has_table_privilege('service_role','public.product_file_malware_scans','SELECT') then
+    raise exception 'service_role must be able to read malware scan evidence';
+  end if;
+  if has_table_privilege('service_role','public.product_file_malware_scans','INSERT')
+     or has_table_privilege('service_role','public.product_file_malware_scans','UPDATE')
+     or has_table_privilege('service_role','public.product_file_malware_scans','DELETE') then
+    raise exception 'service_role can bypass the trusted malware scan recording RPC';
+  end if;
+end
+$malware_scan_table_acl$;
+
 begin;
 set local role service_role;
 select set_config('request.jwt.claim.role','',true);
