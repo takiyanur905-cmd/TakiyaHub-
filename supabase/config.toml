@@ -11,7 +11,7 @@ double_confirm_changes = true
 enable_confirmations = true
 max_frequency = "1s"
 
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
 smtp_port = 54325
