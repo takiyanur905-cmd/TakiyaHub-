@@ -4,8 +4,8 @@ const html = fs.readFileSync('index.html', 'utf8');
 const config = fs.readFileSync('config.js', 'utf8');
 const failures = [];
 
-if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
-  failures.push('buyer digital file transfer must remain explicitly disabled');
+if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*true\s*;/.test(app)) {
+  failures.push('buyer digital file transfer must be enabled for the approved release');
 }
 const cartCheckout = app.slice(app.indexOf('async function checkoutCart('), app.indexOf('function renderCatalog(', app.indexOf('async function checkoutCart(')));
 const directCheckout = app.slice(app.indexOf('async function placeOrder('), app.indexOf('let catalogProducts=', app.indexOf('async function placeOrder(')));
@@ -68,4 +68,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Digital transfer release guard passed: seller upload is opt-in and defaults off; buyer downloads remain disabled.');
+console.log('Digital transfer release guard passed: buyer downloads are approved and enabled; seller upload and PortPos checkout remain fail-closed.');

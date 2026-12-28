@@ -244,17 +244,16 @@ select public.record_verified_order_payment(
 );
 reset role;
 
--- Only the paying customer receives the digital object entitlement.
+-- A paying customer receives entitlement metadata through the scoped RPC,
+-- but must not receive direct Storage object SELECT. The download Edge Function
+-- records the access grant before it creates a short-lived signed URL.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000006',false);
 do $buyer_entitlement$
 begin
- if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>1 then
-  raise exception 'Storage entitlement diagnostic: visible_objects=%, purchased_predicate=%, purchased_rpc_rows=%',
-   (select count(*) from storage.objects where bucket_id='takiya-product-files'),
-   public.can_read_digital_product_file('72000000-0000-0000-0000-000000000041'),
-   (select count(*) from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041'));
+ if (select count(*) from storage.objects where bucket_id='takiya-product-files')<>0 then
+  raise exception 'Paid buyer received direct Storage object SELECT instead of Edge Function-only access';
  end if;
  if not exists(select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000041')) then
   raise exception 'Entitled customer cannot resolve the purchased private product file';
@@ -269,7 +268,7 @@ begin
 end $buyer_entitlement$;
 reset role;
 
--- A different customer has no access to either seller's private object.
+-- A different customer also has no direct Storage access and no entitlement.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000004',false);

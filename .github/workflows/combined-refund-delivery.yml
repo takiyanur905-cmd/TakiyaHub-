@@ -54,6 +54,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_item_allocation_request_rpc_2026-12-21.sql
+      - name: Apply production item-scoped digital access grant migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_item_scoped_digital_access_grant.sql
+      - name: Guard refund and digital access-grant lock protocol
+        run: node scripts/check-refund-delivery-lock-protocol.js
       - name: Apply refund-aware digital entitlement draft to disposable database
         env:
           PGPASSWORD: postgres
@@ -77,6 +83,17 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
+      - name: Seed isolated digital grant/refund concurrency fixtures
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/seed_grant_refund_race_fixture.sql
+      - name: Run two-session digital grant versus refund race tests
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: postgres
+        run: bash supabase/tests/digital_grant_refund_concurrency.sh
       - name: Verify combined refund completion remains hard-disabled and ungranted
         env:
           PGPASSWORD: postgres

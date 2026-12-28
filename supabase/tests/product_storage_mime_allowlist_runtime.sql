@@ -9,7 +9,8 @@ do $$ begin
       and allowed_mime_types is not null
       and 'application/pdf'=any(allowed_mime_types)
       and 'image/png'=any(allowed_mime_types)
-      and 'application/zip'=any(allowed_mime_types)
+      and 'text/csv'=any(allowed_mime_types)
+      and not ('application/zip'=any(allowed_mime_types))
       and not ('application/octet-stream'=any(allowed_mime_types))
       and not ('text/html'=any(allowed_mime_types))
  ) then

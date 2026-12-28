@@ -22,6 +22,10 @@ jobs:
         run: deno check supabase/functions/validate-product-file/index.ts
       - name: Test product-file validation HTTP security gates
         run: deno test --allow-env supabase/functions/validate-product-file/index.test.ts
+      - name: Type-check buyer digital download Edge Function
+        run: deno check supabase/functions/download-digital-product/index.ts
+      - name: Test buyer digital download authorization gates
+        run: deno test --allow-env supabase/functions/download-digital-product/index.test.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
@@ -42,6 +46,7 @@ jobs:
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
+          node --check scripts/check-buyer-download-ui.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-refund-item-partial-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
@@ -82,6 +87,8 @@ jobs:
         run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check refund-aware digital entitlement contract
         run: node scripts/check-refund-aware-digital-entitlement.js
+      - name: Check buyer digital download UI contract
+        run: node scripts/check-buyer-download-ui.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
@@ -365,6 +372,10 @@ jobs:
           # Apply the exact assembled candidate as one atomic SQL transaction.
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/combined_refund_delivery_item_schema_candidate.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/refund_aware_digital_entitlement_2026-12-22.sql
+      - name: Apply item-scoped digital access grant migration to full disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_item_scoped_digital_access_grant.sql
       - name: Apply Production refund and delivery foreign-key index migration
         env:
           PGPASSWORD: postgres
@@ -387,10 +398,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
+      - name: Apply forward-only product-file MIME allowlist tightening migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261225170718_tighten_product_file_mime_allowlist.sql
       - name: Run private product Storage MIME allowlist runtime checks
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_mime_allowlist_runtime.sql
+      - name: Restore seller/admin-only direct Storage read policy on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261227120000_restore_private_product_file_read_policy.sql
       - name: Run product Storage owner and paid-buyer RLS isolation tests
         env:
           PGPASSWORD: postgres
@@ -555,3 +574,54 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/browser-smoke.js
+
+  product-storage-api-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Isolate local Supabase database ports for parallel CI
+        run: |
+          cat >> supabase/config.toml <<'EOF'
+          [db]
+          port = 55432
+          shadow_port = 55430
+          EOF
+      - name: Install PostgreSQL client for Storage catalog diagnostics
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Start disposable local Supabase stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if supabase start; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Supabase startup failed (attempt $attempt/3); retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Supabase stack failed to start after 3 attempts." >&2
+          exit 1
+      - name: Apply repository migrations to disposable local database
+        run: supabase db reset
+      - name: Exercise real Storage HTTP API with isolated test accounts
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          SUPABASE_DB_URL="$DB_URL" \
+            node scripts/test-product-storage-api.mjs
+      - name: Stop disposable local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
