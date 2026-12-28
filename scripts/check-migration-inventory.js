@@ -60,8 +60,10 @@ const expected = new Set([
 ]);
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
-const missing = [...expected].filter(name => !actual.includes(name));
-const extra = actual.filter(name => !expected.has(name));
+const duplicateExpected = expected.filter((name, index) => expected.indexOf(name) !== index);
+const expectedSet = new Set(expected);
+const missing = [...expectedSet].filter(name => !actual.includes(name));
+const extra = actual.filter(name => !expectedSet.has(name));
 
 const malformedSql = actual.filter(name => {
   const sql = fs.readFileSync(migrationDir + '/' + name, 'utf8');
@@ -69,8 +71,9 @@ const malformedSql = actual.filter(name => {
   return quoteCount % 2 !== 0 || /^as \$$/m.test(sql) || /^end \$;$/m.test(sql);
 });
 
-if (missing.length || extra.length || malformedSql.length) {
+if (duplicateExpected.length || missing.length || extra.length || malformedSql.length) {
   console.error('MIGRATION RELEASE GATE: BLOCKED');
+  if (duplicateExpected.length) console.error('Duplicate entries in reviewed migration allowlist:', [...new Set(duplicateExpected)].join(', '));
   if (missing.length) console.error('Missing reviewed migrations:', missing.join(', '));
   if (extra.length) console.error('Unreviewed/legacy SQL migrations:', extra.join(', '));
   if (malformedSql.length) console.error('Malformed or unbalanced SQL function delimiters:', malformedSql.join(', '));
