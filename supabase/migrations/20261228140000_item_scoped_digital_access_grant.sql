@@ -65,6 +65,18 @@ begin
        and rr.order_id=v_order.id
        and rr.customer_id=v_order.customer_id
        and rr.status in ('requested','approved','completed')
+  ) or exists (
+    -- Legacy amount-only requests without immutable item allocations cannot
+    -- safely be attributed to one line, so retain whole-order fail-closed behavior.
+    select 1
+      from public.refund_requests rr
+     where rr.order_id=v_order.id
+       and rr.customer_id=v_order.customer_id
+       and rr.status in ('requested','approved','completed')
+       and not exists (
+         select 1 from public.refund_request_items legacy_allocation
+          where legacy_allocation.refund_request_id=rr.id
+       )
   ) then
     raise exception 'Digital access is blocked while this item refund is reserved or under review';
   end if;
