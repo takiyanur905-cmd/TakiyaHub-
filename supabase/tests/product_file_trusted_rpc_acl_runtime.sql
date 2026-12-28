@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable full-schema test: trusted file evidence RPCs must be callable only
 -- by service_role, with an empty search_path and an explicit service-role JWT.
 do $trusted_rpc_acl$
