@@ -63,6 +63,7 @@ for (const file of deployPages) {
   if (!/<html lang="bn">/i.test(html)) fail('cloudflare-public-site/'+file+': missing Bengali html lang');
   if (!/<title>[^<]{5,}<\/title>/i.test(html)) fail('cloudflare-public-site/'+file+': missing title');
   if (/<script\b/i.test(html)) fail('cloudflare-public-site/'+file+': unexpected script on static public site');
+  if (file !== '404.html' && !html.includes('পেমেন্ট গেটওয়ে, ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি ও বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বর্তমানে সক্রিয় নয়।')) fail('cloudflare-public-site/'+file+': missing complete inactive-feature footer notice');
   if (/rel="canonical"/i.test(html)) fail('cloudflare-public-site/'+file+': canonical must wait for confirmed deployment hostname');
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
     const target=match[1];
