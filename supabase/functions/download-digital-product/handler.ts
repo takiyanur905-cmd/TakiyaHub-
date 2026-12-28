@@ -90,6 +90,12 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
     const { data: authData, error: authError } = await caller.auth.getUser();
     if (authError || !authData?.user) return json(req, 401, { error: "Invalid session" }, origin);
 
+    // Keep transfers disabled by default. A deliberate, exact "true" is required
+    // in the Edge Function environment after the complete Release Gate passes.
+    if (getEnv("DIGITAL_FILE_TRANSFER_ENABLED") !== "true") {
+      return json(req, 423, { error: "Digital file transfers are not enabled" }, origin);
+    }
+
     let body: Record<string, unknown>;
     try { body = await boundedJson(req); }
     catch (error) {
