@@ -37,3 +37,17 @@ Do not promise erasure of every record: seller verification evidence and legally
 ## Scope and safety
 
 This document is a design proposal only. It does not create a scheduler, Edge Function, database migration, Vault secret, cron job, or production configuration. No live Supabase access, deployment, merge, or paid service was used.
+
+## Implementation status in this PR (source only)
+
+The PR now includes the first implementation layer, while automatic execution remains disabled:
+
+- `list_due_account_deletion_requests(integer)` is a bounded (1–25), service-role-only queue reader. Its disposable PostgreSQL test covers due/future status filtering, active/expired leases, batch limits, and browser-role denial.
+- `scheduled-account-deletion` is a separate Edge Function entry point. It rejects any request carrying an `Origin` header, accepts POST only, requires an empty body, and validates a fixed 64-hex-character machine secret from `ACCOUNT_DELETION_SCHEDULER_SECRET`.
+- The worker reads at most five due IDs per invocation and reuses the existing atomic claim, obligation/refund/file checks, preparation, private Storage cleanup, Auth soft-delete, and finalization RPCs. A failed item does not stop later items in the bounded batch.
+- The function is configured with `verify_jwt = false` only because it validates its own machine secret. The secret itself is not committed, configured, or exposed to the browser.
+- Deno type/security tests and the PostgreSQL queue runtime test are included in CI.
+
+**Not enabled:** no scheduler/cron trigger, Vault entry, Edge Function secret, deployment, migration application to the live project, or live Supabase settings were created. The function cannot process requests until an operator separately provisions a high-entropy 32-byte secret (64 hex characters), deploys the function and migration, and configures an approved scheduler to call it. Scheduler availability, plan limits, cadence, timeout, retry policy, and alert destination still require confirmation for the actual project.
+
+This remains an unmerged Draft PR. Until a non-production end-to-end invocation and operational monitoring are verified, the account-deletion process must not be described as automatic.
