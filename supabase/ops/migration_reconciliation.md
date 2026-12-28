@@ -108,3 +108,37 @@ A supported restore requires a separate isolated Supabase/Postgres target, `psql
 **Safe next route:** provision no paid resource and create no hosted branch. First establish an approved, private local environment with Docker, Supabase CLI (record exact version), `psql`, enough encrypted disk space, and a verified cleanup method. Then obtain a fresh backup through the documented supported path, restore it to an isolated local Supabase stack matching Postgres 17 and required extensions, separately reconcile custom Auth/Storage policies/triggers and required metadata, verify the exact 41-row ledger, and only then make a second disposable copy for candidate migration replay. If any of these requirements cannot be met, stop and obtain an independent database operator's supported restore procedure rather than improvising.
 
 This feasibility check is documentation-only. It did not access or modify Live database contents, take a backup, create a clone, apply migrations, or change feature flags.
+## Candidate-only migration dependency and rollback review (2026-12-29)
+
+Reviewed the three unapplied SQL files against their existing Live prerequisites, related Edge Function handlers, and disposable SQL runtime tests. This is an internal source review, not independent sign-off or restored-clone execution.
+
+### Dependency order and prerequisite map
+
+| Order | Candidate migration | Required objects / caller | Expected effect |
+|---|---|---|---|
+| 1 | 20261225170000_atomic_portpos_ipn_finalization.sql | Existing portpos_payment_attempts, payment_records, and record_verified_order_payment(uuid,text,text,bigint,bigint,text); server-side portpos-payment IPN handler | Adds the service-role-only atomic finalizer. No new table or existing-row rewrite. |
+| 2 | 20261228150000_lock_submitted_digital_storage.sql | Existing products, profiles, storage.objects, and current seller policy names | Replaces the two broad seller upload/delete policies; preserves the stricter separate policies. No object or product-row rewrite. |
+| 3 | 20261228170000_fail_closed_product_file_malware_scan_gate.sql | Existing product_files, product_file_content_validations, Storage object metadata, and candidate scanner/download handler | Adds malware evidence table, validated recorder RPC, and Storage mutation invalidation trigger. No backfill or scanner deployment. |
+
+The malware migration specifically depends on the established trusted content-validation evidence (product_file_content_validations including object id and update timestamp). Current Live inventory/source mapping indicates that prerequisite is already present. It must not be replaced by a filename-only assumption during clone verification. The download handler also depends on the existing item-scoped entitlement/access-grant contract; the candidate does not introduce that prerequisite.
+
+### Transaction and failure boundaries
+
+- All three SQL files explicitly use BEGIN / COMMIT. A SQL error before commit should roll back that migration's transactional DDL/DML; actual PostgreSQL-version clone replay must still verify this behavior and lock impact.
+- Migration 1 installs one function and its grants/comment. Its runtime call combines the existing payment/ledger RPC and attempt state update in one database transaction. A failed ledger posting must leave the order, payment, journal, and attempt unchanged. After a successful callback commits, do not drop the finalizer as rollback: payment and balanced ledger remain, while the callback retry/idempotency path would be removed. Use a reviewed forward correction only.
+- Migration 2 is policy-only. A failed transaction should retain the previous policy set; a successful apply intentionally removes the permissive pending-review upload/delete path. Restoring the old broad predicates is not an acceptable rollback because it reopens the submitted-listing vulnerability. Validate effective policies and real Storage API behavior after apply.
+- Migration 3 creates new evidence structures and a trigger. After scan evidence has been recorded, dropping the table/function/trigger would remove the download safety gate or stop invalidation. Do not down-migrate after attestations exist. Before any evidence exists, rollback still requires coordinated download-handler/flag review and an isolated test; it is not an automatic production recovery.
+- The third migration's trigger invalidates evidence on Storage UPDATE or DELETE. Recorder and download checks both bind evidence to the exact Storage object id and updated_at; runtime tests must prove replacement/update invalidation and that no stale signed URL/grant is produced.
+
+### Required clone replay assertions
+
+1. Restore a verified isolated Postgres 17/Supabase baseline; reconcile all 41 migration ledger pairs and relevant Auth/Storage policies/triggers before replay.
+2. Capture the pre-replay schema/policy/function/grant inventory and confirm prerequisite RPC/table definitions.
+3. Replay migration 1 alone; run the PortPos atomic SQL fixture, duplicate callback concurrency test, exact invoice/amount/currency mismatch tests, forced ledger failure rollback test, and verify one balanced Seller NET journal only.
+4. Replay migration 2 alone; inspect all effective INSERT/UPDATE/DELETE policies, then use the real Storage HTTP API to prove draft/rejected seller operations work and pending_review/published/cross-seller/buyer/anonymous operations are denied.
+5. Replay migration 3 alone; run the malware database runtime test, scanner worker tests, and download handler tests. Verify direct DML denial, wrong JWT claim denial, exact-object/hash/size/MIME binding, stale evidence rejection, Storage mutation invalidation, scanner outage fail-closed, and that the handler records access grant before issuing a short-lived URL.
+6. After each migration, capture schema diff, grants, policies, triggers, row counts, and migration ledger. Stop on the first mismatch; never continue to the next migration after a failed assertion.
+
+### Review outcome and limitations
+
+No source-level dependency cycle or prerequisite absence was identified in the reviewed code paths. The dependency order above is suitable as a proposed clone test order, not production authorization. The PortPos path still lacks a real provider sandbox callback; the Storage policy path still lacks hosted API acceptance; the scanner still has no deployed private host, secrets, egress controls, or monitoring. No restored clone, backup, replay, dry-run, or Live DDL was performed in this step. The execution environment still lacks Docker/Podman, Supabase CLI, and psql. PR remains Draft/unmerged, and transaction/digital transfer flags remain off.
