@@ -22,6 +22,10 @@ jobs:
         run: deno check supabase/functions/validate-product-file/index.ts
       - name: Test product-file validation HTTP security gates
         run: deno test --allow-env supabase/functions/validate-product-file/index.test.ts
+      - name: Type-check buyer digital download Edge Function
+        run: deno check supabase/functions/download-digital-product/index.ts
+      - name: Test buyer digital download authorization gates
+        run: deno test --allow-env supabase/functions/download-digital-product/index.test.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
@@ -387,10 +391,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/delivery_evidence_eligibility_runtime.sql
+      - name: Apply forward-only product-file MIME allowlist tightening migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261225170718_tighten_product_file_mime_allowlist.sql
       - name: Run private product Storage MIME allowlist runtime checks
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_storage_mime_allowlist_runtime.sql
+      - name: Restore seller/admin-only direct Storage read policy on disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261227120000_restore_private_product_file_read_policy.sql
       - name: Run product Storage owner and paid-buyer RLS isolation tests
         env:
           PGPASSWORD: postgres
