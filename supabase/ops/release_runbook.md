@@ -314,3 +314,11 @@ These are exact-head CI results against disposable/test infrastructure. They do 
 - It explicitly distinguishes the last read-only Live snapshot (41 rows, 2026-12-28) from the candidate file inventory (44 files at prior inventory). Counts alone do not establish safe reconciliation.
 - No backup was created or restored; no clone was provisioned; no migration CLI apply/dry-run was run; no Live query/write, DDL, migration history repair, or feature activation occurred. The next evidence gate remains a verified restored clone and independent review.
 - Documentation commit: `2c5cdea8740aea563860554acd6ccfe265545236`. No runtime code changed; no new CI result is claimed for this documentation-only update.
+
+
+## Fresh Live migration ledger recheck — 2026-12-29 (read-only)
+- Re-read canonical project `sgtxegownblxckdxlmbs`: status ACTIVE_HEALTHY, Postgres 17.12.0.010, region ap-southeast-1.
+- Live ledger returned exactly 41 version/name rows; candidate migration allowlist contains 44 filenames.
+- Exact version/name comparison confirms five existing Live pairs that use different versions from current repository filenames, plus three genuinely new candidate-only migrations. Eight candidate version/name entries are absent from Live by exact pair comparison, but five are the known filename/version counterparts—not five additional SQL migrations.
+- No migration apply, repair, rename, replay, DDL, or feature activation occurred. This was read-only metadata access only.
+- The restored-clone and independent-review gates remain open; this read-only recheck does not establish SQL equivalence or safe production rollout.
