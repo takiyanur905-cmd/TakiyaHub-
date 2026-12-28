@@ -87,3 +87,35 @@ These are genuine owner/legal decisions, not facts the development team should g
 
 ## Audit limitation
 This review inspects repository source at the audited revision. It does not independently verify the deployed website, Supabase production settings, provider contracts, actual log retention, Trade License details, legal registration, or any third-party account eligibility.
+
+
+## Source-level data-flow evidence review (28 December 2026)
+
+This section records what was found in the application source, not what is assumed to be enabled in every deployed environment.
+
+| Data / processing | Source evidence | Privacy-policy implication |
+|---|---|---|
+| Authentication | Browser app calls Supabase Auth for signup, password login, password recovery, email confirmation resend, email change and password update. | Explain account identifiers, authentication/session processing, recovery and confirmation messages. Confirm Auth email provider, logs and data location in the live project. |
+| Profile | Authenticated app reads profile display name, phone, role and active status. | Disclose user-supplied profile data and account administration use. |
+| Seller verification | Seller application captures legal name, shop name, description, contact phone, identifier type/number and supporting documents. Documents are stored in private Supabase Storage bucket `seller-application-documents`; the Admin UI creates short-lived signed links (300 seconds) to inspect them. | This is sensitive identity/business documentation. Specify access roles, exact purpose, processor/location, security, retention and complaint route. Do not imply that documents are immediately erased on account deletion. |
+| Marketplace activity | App reads/writes product listings, seller application status, orders, order items, payment records, payout requests/events, refunds and help/support-related data where enabled. | Publish a verified inventory of the data actually collected and which features are currently live. Distinguish draft/disabled features from active processing. |
+| Browser session data | Source explicitly uses `sessionStorage` for cart contents and a pending checkout reference. No direct `document.cookie`, Google Analytics/gtag or Meta Pixel usage was found in the inspected `index.html` and `app.js`. | Describe session storage and its purpose. Absence of these strings is not proof that no server/CDN cookies, browser identifiers, Supabase Auth persistence, or infrastructure logs exist. Verify with a clean-browser network/storage inspection. |
+| Third-party frontend library | `index.html` loads Supabase JS from jsDelivr CDN; app connects to the configured Supabase project using a browser publishable key. | CDN and Supabase are external providers that may receive connection metadata such as IP address, user agent and request information. Confirm current provider terms, locations, sub-processors and logs. |
+| Account deletion | A trusted worker requires an active Admin, checks open order/refund/payout/payable blockers, anonymizes profile and seller/listing fields, removes eligible private product files, and soft-deletes the Supabase Auth user. Seller verification documents are explicitly retained privately for legal review in the current SQL comments and are not removed by the worker. | The current policy must not promise complete immediate erasure. Disclose the anonymization/deletion sequence, identity-document retention exception, legal basis, retention period and request/appeal contact after those facts are confirmed. |
+| Financial and order records | Account deletion is blocked by open customer/seller orders, open payout requests, nonzero seller payable balance and open refund requests. | Some records may remain for obligations, reconciliation or legal requirements. Define exact record categories and retention periods with accounting/legal review. |
+
+### Specific source findings
+- `config.js` exposes only the Supabase publishable key; no service-role key is present in browser configuration.
+- `app.js` initializes Supabase JS without an explicit custom Auth storage adapter. The exact persisted browser keys and lifecycle should be confirmed against the deployed SDK version and browser behavior before describing them as cookies or local storage.
+- Seller identity files use a private Storage bucket; Admin-generated signed URLs are requested with a 300-second expiry.
+- The deletion worker checks unresolved financial/order obligations before processing. It redacts seller application identity fields and anonymizes the profile, but the SQL explicitly says verification documents are retained privately for legal review. No retention duration for those documents is defined in the inspected migration.
+- The current code source review did not find direct analytics or ad tags in the inspected root HTML and main app JS. This is not a complete network-level audit of hosted resources, edge logs, CDN requests, or future third-party integrations.
+
+### Owner / operator verification still required
+1. Confirm the exact deployed Supabase Auth settings, email provider, log retention, database backups and Storage object lifecycle.
+2. Confirm whether seller identity documents must be retained after account closure, the legal basis and exact retention period, and who may access them.
+3. Confirm how users can submit privacy requests if they cannot log in, and how identity is verified before responding.
+4. Confirm all active processors and their processing locations, including Supabase, jsDelivr and any mail delivery service.
+5. Run a browser network/storage inspection against the actual deployed site before making definitive statements about cookies, local storage, IP/device identifiers, analytics or third-party scripts.
+
+**Important:** this evidence review does not make the Privacy Policy final. Do not copy technical implementation details into a public policy until the owner confirms the deployed configuration and legal review confirms the disclosures.
