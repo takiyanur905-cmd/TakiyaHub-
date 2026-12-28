@@ -4,8 +4,8 @@ const html = fs.readFileSync('index.html', 'utf8');
 const config = fs.readFileSync('config.js', 'utf8');
 const failures = [];
 
-if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*true\s*;/.test(app)) {
-  failures.push('buyer digital file transfer must be enabled for the approved release');
+if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
+  failures.push('buyer digital file transfer must remain disabled until hosted release gates pass');
 }
 const cartCheckout = app.slice(app.indexOf('async function checkoutCart('), app.indexOf('function renderCatalog(', app.indexOf('async function checkoutCart(')));
 const directCheckout = app.slice(app.indexOf('async function placeOrder('), app.indexOf('let catalogProducts=', app.indexOf('async function placeOrder(')));
@@ -58,15 +58,43 @@ if (!/option\s+value=["']digital_file["'][^>]*>/.test(html) || !html.includes('i
   failures.push('seller form must provide a draft-only digital product upload field');
 }
 if (!(html + app).includes('ডিজিটাল পণ্য প্রথমে Draft হবে') ||
-    !(html + app).includes('ক্রেতার নিরাপদ ডাউনলোড ফিচার চালু আছে') ||
-    !(html + app).includes('বিক্রেতার ফাইল আপলোড এখনো বন্ধ')) {
-  failures.push('UI must accurately explain draft validation, enabled buyer downloads, and disabled seller uploads');
+    !(html + app).includes('ক্রেতার নিরাপদ ডাউনলোডও এখনো বন্ধ') ||
+    !(html + app).includes('বিক্রেতার ফাইল আপলোডও এখনো বন্ধ')) {
+  failures.push('UI must accurately explain draft validation and that buyer downloads and seller uploads remain disabled');
 }
 if (/createSignedUrl\(/.test(upload)) failures.push('upload handler must not create signed download URLs');
+const downloadHandler = fs.readFileSync('supabase/functions/download-digital-product/handler.ts', 'utf8');
+const scanMigration = fs.readFileSync('supabase/migrations/20261228170000_fail_closed_product_file_malware_scan_gate.sql', 'utf8');
+const scanTests = fs.readFileSync('supabase/functions/download-digital-product/index.test.ts', 'utf8');
+if (!downloadHandler.includes('product_file_malware_scans') ||
+    !downloadHandler.includes('scan.scan_status !== "clean"') ||
+    !downloadHandler.includes('MAX_SCAN_AGE_MS') ||
+    !downloadHandler.includes('File is not cleared by the malware scanner')) {
+  failures.push('buyer download must require recent, exact-object clean malware scan evidence before access grants');
+}
+for (const phrase of [
+  'record_product_file_malware_scan',
+  "auth.jwt()->>'role'",
+  "is distinct from 'service_role'",
+  'product_file_content_validations',
+  'storage_object_updated_at',
+  'invalidate_product_file_malware_scan_on_storage_mutation',
+  "scan_status in ('clean','infected','error')"
+]) {
+  if (!scanMigration.includes(phrase)) failures.push('malware scan migration missing trusted evidence guard: ' + phrase);
+}
+for (const phrase of [
+  'fails closed when malware scan evidence is missing, infected, or errored',
+  'rejects stale or incomplete malware scan evidence before access grant',
+  '25 * 60 * 60 * 1000'
+]) {
+  if (!scanTests.includes(phrase)) failures.push('malware scan download regression coverage missing: ' + phrase);
+}
+
 
 if (failures.length) {
   console.error('Digital transfer release guard failed:');
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('Digital transfer release guard passed: buyer downloads are approved and enabled; seller upload and PortPos checkout remain fail-closed.');
+console.log('Digital transfer release guard passed: buyer downloads, seller upload, and PortPos checkout remain fail-closed.');
