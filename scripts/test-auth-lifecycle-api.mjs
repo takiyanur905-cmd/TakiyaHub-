@@ -61,23 +61,24 @@ function emailContent(message) {
 }
 function extractToken(message, expectedType) {
   const content = emailContent(message);
-  const links = content.match(/https?:\/\/[^\s"'<>]+/g) || [];
+  const links = content.match(/https?:\\/\\/[^\\s"'<>]+/g) || [];
   for (const raw of links) {
     try {
       const url = new URL(raw.replace(/[),.;]+$/, ""));
-      if (url.searchParams.get("type") === expectedType) {
-        const token = url.searchParams.get("token") || url.searchParams.get("token_hash");
-        if (token) return token;
-      }
+      if (url.searchParams.get("type") !== expectedType) continue;
+      const token = url.searchParams.get("token");
+      const tokenHash = url.searchParams.get("token_hash");
+      if (token) return { token };
+      if (tokenHash) return { token_hash: tokenHash };
     } catch {}
   }
   throw new Error(`Could not extract ${expectedType} verification token from email: ${content.slice(0, 1200)}`);
 }
 async function verifyEmail(message, type) {
-  const token = extractToken(message, type);
+  const verification = extractToken(message, type);
   const result = await api("/auth/v1/verify", {
     method: "POST",
-    body: { type, token, email },
+    body: { type, ...verification, email },
   });
   assert.equal(result.response.status, 200, `${type} email verification failed: ${result.text}`);
   assert.ok(result.data?.access_token && result.data?.refresh_token, `${type} verification did not return a session`);
