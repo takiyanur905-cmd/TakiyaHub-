@@ -442,6 +442,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223115543_account_deletion_worker_atomic_lease.sql
+      - name: Apply bounded scheduled account deletion queue reader to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228153000_add_due_account_deletion_queue_reader.sql
+      - name: Verify scheduled account deletion queue authorization and due-date filters
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_scheduler_queue_runtime.sql
       - name: Apply forward account-deletion lease reconciliation draft to disposable schema
         env:
           PGPASSWORD: postgres
