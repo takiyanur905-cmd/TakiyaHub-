@@ -47,7 +47,6 @@ const expected = new Set([
   '20261228140000_item_scoped_digital_access_grant.sql',
   '20261228150000_lock_submitted_digital_storage.sql',
   '20261228170000_fail_closed_product_file_malware_scan_gate.sql',
-  '20261228190000_fail_closed_content_validation_role_claim.sql',
   '20261223131659_refund_delivery_fk_indexes.sql',
   '20261223131937_worker_claims_explicit_deny_policy.sql',
   '20261225160000_product_file_content_validation.sql',
