@@ -435,6 +435,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_trusted_rpc_acl_runtime.sql
+      - name: Run malware scan evidence exact-object and invalidation PostgreSQL runtime gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_malware_scan_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
