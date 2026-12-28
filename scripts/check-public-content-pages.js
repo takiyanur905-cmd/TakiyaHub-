@@ -69,7 +69,7 @@ for (const file of deployPages) {
     if (/^(?:https?:|mailto:|tel:|#)/i.test(target)) continue;
     const clean=target.split('#')[0].split('?')[0];
     if (!clean) continue;
-    const resolved=path.resolve(path.dirname(full),clean);
+    const resolved=clean.startsWith('/')?path.resolve(deployRoot,clean.replace(/^\\/+/,'')):path.resolve(path.dirname(full),clean);
     if (!resolved.startsWith(deployRoot+path.sep) && resolved!==deployRoot) fail('cloudflare-public-site/'+file+': unsafe local path '+target);
     else if (!fs.existsSync(resolved)) fail('cloudflare-public-site/'+file+': broken local reference '+target);
   }
