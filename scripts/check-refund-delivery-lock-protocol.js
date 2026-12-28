@@ -23,7 +23,7 @@ const productionGrant = fs.readFileSync('supabase/migrations/20261228140000_item
 const grant = functionBody(productionGrant,'create or replace function public.record_digital_access_grant(','revoke all on function public.record_digital_access_grant');
 ordered(grant, [
   /from public\.orders[\s\S]*?for update/i,
-  /from public\.order_items[\s\S]*?where id=p_order_item_id[\s\S]*?for update/i,
+  /select \* into v_item[\s\S]*?from public\.order_items[\s\S]*?where id=p_order_item_id[\s\S]*?for update/i,
   /from public\.payment_records[\s\S]*?v_order\.currency/i,
   /from public\.refund_request_items rri[\s\S]*?rr\.status in \('requested','approved','completed'\)/i,
   /not exists \(\s*select 1 from public\.refund_request_items legacy_allocation/i,
