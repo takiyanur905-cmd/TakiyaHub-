@@ -18,8 +18,8 @@ create table public.payment_records(
  id uuid primary key default gen_random_uuid(),
  order_id uuid not null references public.orders(id),
  provider text not null, provider_reference text not null,
- amount_minor bigint not null, currency char(3) not null,
- status text not null,
+ amount_minor bigint not null, commission_minor bigint not null,
+ currency char(3) not null, status text not null,
  unique(provider,provider_reference)
 );
 create table public.portpos_payment_attempts(
@@ -66,8 +66,8 @@ begin
    raise exception 'Trusted payment backend required';
  end if;
  if p_provider_reference='portpos-invoice-atomic-3' then raise exception 'simulated ledger posting failure'; end if;
- insert into public.payment_records(order_id,provider,provider_reference,amount_minor,currency,status)
- values(p_order_id,p_provider,p_provider_reference,p_amount_minor,p_currency,'verified')
+ insert into public.payment_records(order_id,provider,provider_reference,amount_minor,commission_minor,currency,status)
+ values(p_order_id,p_provider,p_provider_reference,p_amount_minor,p_commission_minor,p_currency,'verified')
  on conflict(provider,provider_reference) do nothing;
  select id into v_id from public.payment_records
   where provider=p_provider and provider_reference=p_provider_reference;
