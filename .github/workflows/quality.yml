@@ -46,6 +46,7 @@ jobs:
           node --check scripts/check-staging-refund-draft.js
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
+          node --check scripts/check-buyer-download-ui.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-refund-item-partial-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
@@ -86,6 +87,8 @@ jobs:
         run: node scripts/check-combined-refund-delivery-draft.js
       - name: Check refund-aware digital entitlement contract
         run: node scripts/check-refund-aware-digital-entitlement.js
+      - name: Check buyer digital download UI contract
+        run: node scripts/check-buyer-download-ui.js
       - name: Check Staging refund delta and maker-checker draft
         run: node scripts/check-staging-refund-draft.js
       - name: Check Staging SECURITY DEFINER RPC authorization matrix
