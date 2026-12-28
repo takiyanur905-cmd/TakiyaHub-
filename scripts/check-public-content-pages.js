@@ -27,6 +27,14 @@ for (const file of required) {
     else if (!fs.existsSync(resolved)) fail(file+': broken local reference '+target);
   }
 }
+const publicHub=fs.readFileSync(path.join(root,'public.html'),'utf8');
+for (const phrase of ['পেমেন্ট গেটওয়ে','ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড','বর্তমানে সক্রিয় নয়']) {
+  if (!publicHub.includes(phrase)) fail('public.html: missing explicit inactive-feature disclosure: '+phrase);
+}
+const terms=fs.readFileSync(path.join(root,'terms.html'),'utf8');
+for (const phrase of ['ক্রেতার ডিজিটাল ফাইল ডাউনলোড/ডেলিভারি বর্তমানে চালু নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ']) {
+  if (!terms.includes(phrase)) fail('terms.html: missing disabled digital-delivery restriction: '+phrase);
+}
 const sitemapPath = path.join(root,'sitemap.xml');
 if (!fs.existsSync(sitemapPath)) fail('Missing sitemap.xml');
 else {
