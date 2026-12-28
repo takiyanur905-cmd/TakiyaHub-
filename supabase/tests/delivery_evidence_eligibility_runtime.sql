@@ -164,7 +164,55 @@ begin
  end if;
 end $assert$;
 
--- A pending refund reserves the order: a later signed-URL grant must fail closed.
+-- Exercise the real refund-aware entitlement functions against paid fixtures.
+-- A non-digital historical snapshot must remain ineligible even if the current
+-- catalog row is later changed to digital_file and a matching private file exists.
+insert into public.product_files(product_id,bucket_id,object_path,original_name,mime_type,byte_size,uploaded_by)
+values('72000000-0000-0000-0000-000000000022','takiya-product-files',
+       '72000000-0000-0000-0000-000000000022/service-as-digital.pdf','service-as-digital.pdf',
+       'application/pdf',512,'11000000-0000-0000-0000-000000000001')
+on conflict(product_id) do nothing;
+update public.products set delivery_type='digital_file'
+ where id='72000000-0000-0000-0000-000000000022';
+
+set role authenticated;
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
+do $snapshot_entitlement$
+begin
+ if not public.can_read_digital_product_file(
+   '72000000-0000-0000-0000-000000000021',
+   '72000000-0000-0000-0000-000000000021/evidence.pdf'
+ ) then
+   raise exception 'Verified paid digital snapshot did not authorize its private file';
+ end if;
+ if not exists (
+   select 1 from public.get_entitled_product_file('72000000-0000-0000-0000-000000000021')
+ ) then
+   raise exception 'Entitlement RPC did not return the verified paid digital file';
+ end if;
+
+ if public.can_read_digital_product_file(
+   '72000000-0000-0000-0000-000000000022',
+   '72000000-0000-0000-0000-000000000022/service-as-digital.pdf'
+ ) then
+   raise exception 'Service order snapshot incorrectly authorized a digital file after catalog type changed';
+ end if;
+ begin
+   perform * from public.get_entitled_product_file('72000000-0000-0000-0000-000000000022');
+   raise exception 'Entitlement RPC accepted a non-digital historical order snapshot';
+ exception when others then
+   if sqlerrm='Entitlement RPC accepted a non-digital historical order snapshot' then raise; end if;
+   if sqlerrm not like '%No paid entitlement or file available%' then raise; end if;
+ end;
+end $snapshot_entitlement$;
+reset role;
+
+-- Restore the service catalog configuration after the negative snapshot test.
+update public.products set delivery_type='service'
+ where id='72000000-0000-0000-0000-000000000022';
+
+-- A pending refund reserves the order: a later signed-URL grant must fail closed. a later signed-URL grant must fail closed.
 set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
@@ -580,6 +628,11 @@ select 'two_digital',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='two_digital'),
  'test-provider','DELIVERY-TWO-DIGITAL-0001',10000,10000,'BDT'
 );
+-- Record trusted access for the item that will enter exception review.
+select public.record_digital_access_grant(
+ (select item_id from delivery_test_items where kind='two_digital_first'),
+ 'backend-request-two-digital-first-0001','file-version-two-digital-first-0001'
+);
 reset role;
 
 -- Seed Storage catalog rows as the disposable database owner; the buyer checks
@@ -616,22 +669,52 @@ select public.request_order_refund_items(
 );
 reset role;
 
--- Simulate an externally settled refund in disposable CI only; no provider call.
-update public.refund_requests
- set status='completed',
-     approved_by='22000000-0000-0000-0000-000000000001',
-     reviewed_at=now(),
-     completed_by='22000000-0000-0000-0000-000000000002',
-     completed_at=now(),
-     completion_reason='CI simulated settlement',
-     provider_reference='CI-STORAGE-REFUND-0001',
-     proof_reference='CI-proof-storage-refund-0001'
- where order_id=(select order_id from delivery_test_orders where kind='two_digital')
-   and customer_reason='refund first digital product only';
+-- Complete the refund through the real maker-checker RPCs in disposable CI.
+-- The accessed item requires exception review; a second admin confirms completion.
+do $refund_completion$
+declare
+ v_refund uuid;
+ v_refund_tx uuid;
+begin
+ select rr.id into v_refund
+ from public.refund_requests rr
+ join public.refund_request_items rri on rri.refund_request_id=rr.id
+ where rri.order_item_id=(select item_id from delivery_test_items where kind='two_digital_first')
+   and rr.customer_reason='refund first digital product only';
+ if v_refund is null then
+   raise exception 'Digital item refund request was not created';
+ end if;
+ if (select review_class from public.refund_requests where id=v_refund)<>'exception_review' then
+   raise exception 'Accessed digital item did not require exception review';
+ end if;
+ perform set_config('request.jwt.claim.role','authenticated',true);
+ perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000001',true);
+ perform public.admin_review_order_refund(v_refund,'approved','Approve accessed digital item exception refund');
+ perform set_config('request.jwt.claim.sub','22000000-0000-0000-0000-000000000002',true);
+ perform public.admin_complete_order_refund(
+   v_refund,'CI-DIGITAL-REFUND-PROVIDER-0001','CI-proof-digital-refund-0001',
+   'Provider settlement independently confirmed in disposable CI'
+ );
+ if (select status from public.refund_requests where id=v_refund)<>'completed'
+    or (select status from public.payment_records
+         where id=(select payment_id from delivery_test_payments where kind='two_digital'))<>'partially_refunded'
+    or (select sum(amount_minor) from public.refund_seller_adjustments
+         where refund_request_id=v_refund)<>5000 then
+   raise exception 'Digital item refund completion or Seller NET adjustment is incorrect';
+ end if;
+ select id into v_refund_tx from public.ledger_transactions
+  where reference_type='order_refund' and reference_id=v_refund;
+ if v_refund_tx is null or not public.ledger_transaction_is_balanced(v_refund_tx) then
+   raise exception 'Digital item refund journal is missing or unbalanced';
+ end if;
+end $refund_completion$;
 
 
 -- Assert the refund-to-order-item relation and exact predicate independently
--- before exercising Storage RLS; distinguish predicate bugs from policy bypass.
+-- as the actual buyer, before exercising Storage RLS; distinguish predicate bugs
+-- from policy bypass.
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000099',false);
 do $refund_entitlement_diagnostic$
 declare v_item uuid; v_status text;
 begin

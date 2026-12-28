@@ -23,14 +23,21 @@ const runtimeRequired = [
   'A pending refund reserves the order',
   'record_digital_access_grant',
   "values('two_digital',public.create_order(",
-  "set status='completed',",
-  "completed_by='22000000-0000-0000-0000-000000000002'",
+  "admin_review_order_refund(v_refund,'approved'",
+  'admin_complete_order_refund(',
+  'CI-DIGITAL-REFUND-PROVIDER-0001',
+  "review_class from public.refund_requests where id=v_refund)<>'exception_review'",
+  'ledger_transaction_is_balanced(v_refund_tx)',
   'storage_before_refund',
   'storage_after_refund',
   'Settled-refunded digital item remains readable through Storage RLS',
   'Non-refunded sibling digital item lost Storage access',
   'Refund-aware predicate still grants refunded item',
 ];
+if (/update public\.refund_requests[\s\S]{0,250}set status='completed'/i.test(runtime)) {
+  console.error('Runtime coverage must use the maker-checker completion RPC, not direct refund status mutation.');
+  process.exit(1);
+}
 const runtimeFailures = runtimeRequired.filter((item) => !runtime.includes(item));
 if (runtimeFailures.length) {
   console.error('Settled-refund Storage RLS runtime coverage is incomplete:', runtimeFailures.join('; '));
