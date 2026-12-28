@@ -1,5 +1,5 @@
 # Bangladesh Affiliate Program Research
-**Checked:** 28 December 2026  
+**Checked:** 29 December 2026  
 **Purpose:** Preliminary, read-only research. No account was created, application submitted, or agreement accepted.
 
 ## 1. Star Tech Affiliate Program
@@ -28,16 +28,19 @@
 **Assessment:** Potentially suitable if the audience is interested in fashion/lifestyle products. Rates, attribution, and payout timing are the program's own advertised terms, not an earnings guarantee. Read the full current terms and confirm eligibility before applying.
 
 ## 3. Daraz Bangladesh Affiliate Program
-- Official information and agreement: https://www.daraz.com.bd/daraz-affiliate-program/
-- The official page advertises commission rates up to 18%; this is a maximum marketing claim, not a guaranteed rate for every category or order.
-- Attribution uses the last-click rule and a 7-day cookie window under the published agreement.
+- Official affiliate page and agreement: https://www.daraz.com.bd/wow/i/bd/help-pages/daraz-affiliate-program
+- The currently visible official Bangladesh FAQ advertises commission rates **up to 12%** (not 18%). This is a maximum marketing figure, not a guaranteed rate for every category or order; the agreement says actual rates are specified in writing and may be revised.
+- Attribution uses last-click: the affiliate must be the last click before purchase; the agreement describes a 7-day tracking-cookie window and device-ID tracking.
 - Commission is excluded for returned/refunded, charged-back, cancelled, fraudulent, reseller-intended, or prohibited-activity orders.
-- Commission accrues after the relevant return/refund window expires. The agreement says monthly invoices are issued by the 7th day for the previous month's accrued commission; payment is due within 15 days after invoice issuance.
+- Commission accrues after the relevant return/refund window expires. Monthly invoices for the previous month's accrued commission are issued by the 7th day; payment is due within 15 days after invoice issuance, subject to the agreement.
 - Minimum payout threshold: ৳2,500. Amounts below that threshold carry forward to a later invoice.
 - Payments are in BDT and may be reduced by applicable taxes, bank/processing charges, or other contractually permitted deductions.
-- Clicking “I Accept” forms a binding agreement; the company may amend terms under the agreement.
+- The agreement expressly says clicking “I Accept” forms a binding agreement; the company may amend terms. Do not accept without personally reviewing the current agreement.
+- The agreement also prohibits unsolicited cookie placement, cookie stuffing, auto-redirects, misleading clicks, and unauthorized Daraz brand/domain use.
 
 **Assessment:** Keep as a candidate only. Review the current agreement and confirm current rates, payout/bank details, eligibility, tax handling, and return exclusions before applying or accepting terms.
+
+**Correction note (29 December 2026):** A fresh check of Daraz's official Bangladesh FAQ shows “up to 12%”; an earlier 18% figure is not supported by the current official page and must not be repeated. See the official page and agreement linked above.
 
 ## Recommended next step
 Do not apply to all programs. First choose the content niche that fits the actual audience. For a technology-focused audience, Star Tech may be the first candidate; for fashion/lifestyle, FabriSquad may fit better. Daraz offers broad product coverage but has a published ৳2,500 payout threshold and a binding agreement. The user must personally review and accept the chosen program's terms. Joining may be free, but earning is not guaranteed and depends on qualified sales, content quality, traffic, and program rules.
