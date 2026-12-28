@@ -57,12 +57,17 @@ set role authenticated;
 select set_config('request.jwt.claim.role','authenticated',false);
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-000000000001',false);
 insert into delivery_test_orders(kind,order_id)
-values('digital',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1}]'::jsonb));
+values('digital',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000021","quantity":1},{"product_id":"72000000-0000-0000-0000-000000000023","quantity":1}]'::jsonb));
 insert into delivery_test_orders(kind,order_id)
 values('service',public.create_order('[{"product_id":"72000000-0000-0000-0000-000000000022","quantity":1}]'::jsonb));
 insert into delivery_test_items(kind,item_id)
 select 'digital',oi.id from public.order_items oi
-where oi.order_id=(select order_id from delivery_test_orders where kind='digital');
+where oi.order_id=(select order_id from delivery_test_orders where kind='digital')
+  and oi.product_id='72000000-0000-0000-0000-000000000021';
+insert into delivery_test_items(kind,item_id)
+select 'digital_sibling',oi.id from public.order_items oi
+where oi.order_id=(select order_id from delivery_test_orders where kind='digital')
+  and oi.product_id='72000000-0000-0000-0000-000000000023';
 insert into delivery_test_items(kind,item_id)
 select 'service',oi.id from public.order_items oi
 where oi.order_id=(select order_id from delivery_test_orders where kind='service');
@@ -71,7 +76,8 @@ reset role;
 do $$
 begin
  if (select oi.delivery_type_snapshot from public.order_items oi
-      where oi.order_id=(select order_id from delivery_test_orders where kind='digital'))<>'digital_file'
+      where oi.order_id=(select order_id from delivery_test_orders where kind='digital')
+        and oi.product_id='72000000-0000-0000-0000-000000000021')<>'digital_file'
     or (select oi.delivery_type_snapshot from public.order_items oi
       where oi.order_id=(select order_id from delivery_test_orders where kind='service'))<>'service' then
    raise exception 'Checkout did not snapshot delivery types';
@@ -120,7 +126,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 insert into delivery_test_payments(kind,payment_id)
 select 'digital',public.record_verified_order_payment(
  (select order_id from delivery_test_orders where kind='digital'),
- 'test-provider','DELIVERY-EVIDENCE-DIGITAL-0001',5000,5000,'BDT'
+ 'test-provider','DELIVERY-EVIDENCE-DIGITAL-0001',10000,10000,'BDT'
 );
 insert into delivery_test_payments(kind,payment_id)
 select 'service',public.record_verified_order_payment(
@@ -139,12 +145,12 @@ do $$
 begin
  if (select count(*) from public.digital_access_grants
       where order_item_id=(select oi.id from public.order_items oi
-       where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))<>1 then
+       where oi.id=(select item_id from delivery_test_items where kind='digital'))<>1 then
    raise exception 'Trusted backend access grant was not recorded';
  end if;
  if (select customer_id from public.digital_access_grants
       where order_item_id=(select oi.id from public.order_items oi
-       where oi.order_id=(select order_id from delivery_test_orders where kind='digital')))
+       where oi.id=(select item_id from delivery_test_items where kind='digital')))
       <>'21000000-0000-0000-0000-000000000001' then
    raise exception 'Digital access grant customer attribution is incorrect';
  end if;
@@ -188,7 +194,11 @@ end $$;
 
 set role service_role;
 select set_config('request.jwt.claim.role','service_role',false);
-do $$
+select public.record_digital_access_grant(
+ (select item_id from delivery_test_items where kind='digital_sibling'),
+ 'backend-request-sibling-after-refund-0003','file-version-sha256-sibling-0003'
+);
+do $
 begin
  begin
    perform public.record_digital_access_grant(
@@ -201,6 +211,16 @@ begin
  end;
 end $$;
 reset role;
+
+do $sibling_grant_assert$
+begin
+ if (select count(*) from public.digital_access_grants
+      where order_item_id=(select item_id from delivery_test_items
+       where kind='digital_sibling'))<>1 then
+   raise exception 'A refund on one item blocked the non-refunded sibling digital item';
+ end if;
+end $sibling_grant_assert$;
+
 
 do $$
 begin
