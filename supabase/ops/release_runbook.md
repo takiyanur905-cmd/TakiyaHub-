@@ -221,3 +221,35 @@ These exact-head results are disposable CI evidence only. They do not close host
 - `portpos_payment_attempts`: the Live stored statement and candidate file have identical SQL token sequences; differences are comments/formatting only.
 - `product_file_content_validation`: the only token-level structural difference is the publication guard expressed as a combined `IF status AND delivery_type AND NOT EXISTS` in the Live statement versus an outer `IF status AND delivery_type THEN` with an inner `IF NOT EXISTS THEN` in the candidate. The guarded query and exception are otherwise identical; the forms have the same control-flow outcome for the publication condition. Comments/formatting also differ.
 - Together with the three byte-identical pairs, all five Live version/name mismatches now have a source-level mapping to candidate files. This does not change the three unapplied candidate migrations, does not resolve the independent restored-clone review gate, and does not authorize `db push`, history repair, or production DDL.
+
+## Three unapplied migration dependency and rollback review — 2026-12-29 (read-only)
+
+A fresh catalog comparison was performed against canonical Live project `sgtxegownblxckdxlmbs`. No DDL, migration-history writes, Storage changes, or function deployment were performed.
+
+### 1. Atomic PortPos IPN finalization
+
+- Live prerequisites are present: `portpos_payment_attempts`, `payment_records`, and `record_verified_order_payment(uuid,text,text,bigint,bigint,text)`. The candidate finalizer and its target grant do not yet exist.
+- The live attempt table has a primary key on `id`, unique indexes on `invoice_id` and `provider_reference`, an order/created index, and a partial unique index allowing only one active attempt per order. The candidate's `FOR UPDATE` on the attempt serializes callbacks for the same attempt; the underlying accounting RPC locks the order and performs the payment/ledger posting in the same transaction.
+- The candidate migration is transaction-wrapped and creates/replaces one SECURITY DEFINER RPC with empty search_path, denies PUBLIC/anon/authenticated execution, and grants execution only to service_role. It does not alter existing rows, tables, or ledger definitions.
+- Rollback is not a simple operational toggle: dropping/reverting the RPC after any successful callback would remove the retry/idempotency path while leaving posted payment and ledger records. Do not use a down migration after transactions have occurred; any correction must preserve accounting history and be independently reviewed.
+- Remaining gate: review the actual PortPos backend signature verification, exact invoice/reference binding, retry/replay behavior and sandbox evidence together with this RPC. This SQL migration alone does not establish provider authenticity or activate checkout.
+
+### 2. Submitted-listing Storage policy lock
+
+- Live confirms both legacy policies still exist and allow seller upload/delete for `draft`, `pending_review`, and `rejected`. Separate `takiyah_private_insert` and `takiyah_private_delete` policies already restrict to `draft`/`rejected`.
+- PostgreSQL permissive Storage policies are OR-combined. Therefore the stricter policies do not neutralize the broader legacy policies. The candidate drops and recreates the two legacy policy names with the same draft/rejected-only boundary, eliminating the pending_review path.
+- The migration is transaction-wrapped and changes policy definitions only; it does not delete Storage objects or product metadata. Its main operational risk is access-policy DDL locking/brief transaction contention, not data loss. A rollback restoring the old broad predicates would reopen the exact submitted-listing upload/delete weakness and is not an acceptable default rollback.
+- After approved staging application, verify the effective full policy set—not just the two replaced policy names—and run real Storage HTTP API tests for allowed draft/rejected uploads/deletes and denied pending_review operations. Keep existing stricter policies in place.
+
+### 3. Fail-closed malware scan evidence
+
+- Live prerequisites confirmed: `product_files`, `product_file_content_validations`, and the trusted byte-validation record RPC exist. The malware evidence table, recorder RPC, and invalidation trigger are absent.
+- Candidate creates a one-row-per-product evidence table with FK cascade to `product_files`, enables RLS, revokes direct table DML including from service_role, and exposes only a service-role-claim-checked SECURITY DEFINER recorder RPC. The recorder locks and verifies the exact current Storage object and matches object id/update timestamp, metadata size/MIME, and trusted SHA-256 validation evidence before recording a verdict.
+- Candidate installs an AFTER UPDATE OR DELETE trigger on `storage.objects` to invalidate evidence for the old object. It does not run a scanner. Its security depends on the scanner worker being private, authenticated, least-privileged, and the only holder of the service-role credential; that operational system is not yet deployed.
+- Migration is transaction-wrapped and adds table/function/trigger objects; it does not backfill existing files. The FK cascade intentionally removes evidence when product-file metadata is deleted. Dropping the table/function/trigger as rollback would erase attestations and remove the download safety gate; do not rollback after any evidence is written or before a coordinated fail-closed download-handler decision.
+- Before any activation, independently test recorder authorization, direct DML denial, object replacement/update invalidation, stale/mismatched evidence rejection, worker authenticity, ClamAV signature freshness, scanner outage behavior, and exact deployed download-handler enforcement. Keep seller uploads and buyer downloads disabled until then.
+
+### Rollout conclusion
+
+The dependency order remains: (1) PortPos atomic finalizer, (2) submitted-listing Storage lock, (3) malware evidence gate. This is a source/catalog review only, not independent signoff. A full restorable backup, supported migration-history reconciliation demonstrated on a restored clone, staging execution, hosted acceptance, scanner operations, independent security/accounting review, and separate explicit owner approval are still mandatory. No production rollback or reverse SQL should be improvised; prefer a tested forward correction with restore readiness.
+
