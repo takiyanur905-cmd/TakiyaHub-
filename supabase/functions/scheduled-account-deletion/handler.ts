@@ -177,7 +177,14 @@ export function createHandler(
         failed += 1;
         continue;
       }
-      const outcome = await processOne(admin, id);
+      let outcome: "completed" | "skipped" | "failed";
+      try {
+        outcome = await processOne(admin, id);
+      } catch {
+        // A thrown network/client error for one item must not abort the rest of
+        // this bounded batch. Its lease, if acquired, expires for safe retry.
+        outcome = "failed";
+      }
       if (outcome === "completed") completed += 1;
       else if (outcome === "failed") failed += 1;
       else skipped += 1;
