@@ -13,6 +13,7 @@ This is a preparation checklist, not a claim of approval or live monetization.
 ## Required before AdSense application
 - Decide whether the root website should remain login-only. Public pages are directly crawlable, but the root URL still presents a login screen; this may materially reduce AdSense review readiness. Do not change that experience without a separate decision.
 - Resolve the GitHub Pages project-path issue: the current public URL includes the repository path `/TakiyaHub-/`. Google says the site URL entered for AdSense must be a standard domain without a path. Before applying, choose a custom domain or a root-level hosting arrangement; do not assume the current project URL is directly eligible.
+- The current repository-level robots.txt is prepared for a root-domain deployment. On a GitHub Pages project path, it is served below `/TakiyaHub-/` rather than at the host's origin root, so do not assume it is the domain-level robots.txt. Submit the sitemap through Search Console after selecting the final domain/hosting arrangement.
 - Confirm the legal operator's public name and official contact email/address.
 - Review Privacy Policy and Terms; fill actual retention, deletion, complaint, and jurisdiction details.
 - Ensure public content is original, useful, accurate, and maintained; add more substantive articles based on genuine user needs.
