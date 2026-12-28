@@ -119,3 +119,10 @@ This section records what was found in the application source, not what is assum
 5. Run a browser network/storage inspection against the actual deployed site before making definitive statements about cookies, local storage, IP/device identifiers, analytics or third-party scripts.
 
 **Important:** this evidence review does not make the Privacy Policy final. Do not copy technical implementation details into a public policy until the owner confirms the deployed configuration and legal review confirms the disclosures.
+
+## Separate static-hosting package (source-only follow-up)
+- A separate static public-content copy now exists under `cloudflare-public-site/` for a possible root-level Cloudflare Pages deployment. It contains only public information pages, guides, static CSS, 404 handling, root robots.txt and security response headers.
+- The package does not include the Marketplace app, Supabase client, authentication, checkout, account screens, secrets, ad code, publisher IDs, affiliate links, analytics or tracking.
+- Its footer links to the existing Marketplace login URL; its internal home navigation stays inside the static public site. The Marketplace's login-only root and application source remain unchanged.
+- Canonical URLs and sitemap are intentionally omitted from this package until a final hostname is selected. The deployment README lists the remaining steps.
+- This is source preparation only. It has not been deployed or tested against a live Cloudflare account, DNS, browser, crawler or AdSense review. The package does not resolve the open legal/privacy facts or guarantee AdSense acceptance.
