@@ -7,86 +7,6 @@ Fail-closed operational checklist. A green CI run and a deployed static website 
 ## 0. Safety boundaries
 
 - Canonical project: `sgtxegownblxckdxlmbs`, region `ap-southeast-1`.
-- Live Supabase migration history contains 41 records as of 2026-12-28. Five live version/name pairs differ from current repository filenames. Three candidate migrations are not yet recorded as applied: `20261225170000_atomic_portpos_ipn_finalization.sql`, `20261228150000_lock_submitted_digital_storage.sql`, and `20261228170000_fail_closed_product_file_malware_scan_gate.sql`. They have been internally source-reviewed, but the forward-only rollout plan still requires independent review. Do not rename, repair, replay, or push migrations.
-- Historical project `botosranvfrifjfudbtc` and legacy project `gfayftyjrbpxnajxtcve` are not deployment targets for TakiyaHub.
-- Never reset, drop, rename, or recreate the canonical primary database.
-- No service-role key, database password, SMTP password, payment secret, or webhook secret may enter browser code, GitHub, chat, or public logs.
-- Payment provider connection, real-fund acceptance, refund completion, payout transfer, and digital-file transfer remain disabled until their specific release gates pass.
-- Stop on the first SQL/test error. Never skip migrations or manually edit Supabase migration history.
-
-## 1. Completed release evidence
-
-- PR #68 merged to `main`: https://github.com/takiyanur905-cmd/TakiyaHub-/pull/68
-- Merge commit: `cafb96e64e3b7a62792f0df535fa94c15807a8f7`.
-- Exact-main CI run #2363 passed 7/7 jobs: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51162439328
-- GitHub Pages deploy run #7 succeeded: https://github.com/takiyanur905-cmd/TakiyaHub-/actions/runs/51162439432
-- Public URL: https://takiyanur905-cmd.github.io/TakiyaHub-/
-- Live Supabase migration history: 41 migration records captured read-only on 2026-12-28. Exact repository filename/version/content mapping remains an open release gate.
-- Live data preflight at release time: 0 Auth users, 0 orders, 0 products, 0 uploaded Storage objects; 6 pre-created ledger accounts.
-- The full CI includes disposable PostgreSQL schema/release gates, RLS/RPC adversarial tests, payout/Seller NET tests, and desktop/mobile browser smoke. These are not substitutes for hosted Auth/email/JWT, real Storage API, full deployed-browser acceptance, provider transactions, backup restore, or independent external review.
-
-## 2. Remaining staging/hosted acceptance
-
-1. If a separate staging project is created, obtain explicit approval and advance cost disclosure first.
-2. Verify project ref, region, plan, ownership, and non-production purpose.
-3. Take a recoverable staging backup and verify restore before applying migrations.
-4. Apply only the reviewed Marketplace migrations in filename order; exclude `supabase/legacy_migrations/`.
-5. Verify migration history, schema, constraints, indexes, functions, grants, RLS policies, and private Storage buckets.
-6. Use synthetic customer, seller, and admin accounts to test real hosted Auth, email confirmation, login/logout, recovery, role isolation, catalog, order, seller application, moderation, and Admin flows.
-7. Test the exact public URL in clean desktop/mobile browsers, including direct page refresh, session expiry, responsive layout, console/network errors, and the expected Supabase project configuration.
-
-## 3. Auth and first administrator
-
-1. Do not create Auth users or send emails without the authorized synthetic-account workflow.
-2. Confirm exact Auth UUID/email from the Auth record.
-3. Review `supabase/ops/bootstrap_first_admin.template.sql`; substitute placeholders only in a trusted SQL session and execute once using the approved database-owner role.
-4. Verify the intended Admin account is active and no unintended Admin exists.
-5. Record evidence without passwords, tokens, secrets, or personal data.
-
-## 4. Accounting and operational acceptance
-
-Use separate authorized synthetic customer, seller, and admin accounts. Test:
-
-- Customer profile lifecycle, catalog, database-priced order creation, unpaid cancellation, and entitlement authorization.
-- Seller application/approval, product metadata, own order-item visibility, payable summary, payout bounds, one-open-request rule, and pending cancellation.
-- Admin moderation, order status/audit, payout approval/rejection, and settlement recording only after independent external-transfer verification.
-- Cross-account denial for customer/admin data and seller-to-seller orders/files/payout requests.
-- Balanced journals; 0% initial commission; Seller NET as seller payable; proportional multi-seller allocation with deterministic Largest Remainder; proportional cumulative refund reversal; negative Seller Payable recovery from future NET before payout.
-- Duplicate/replayed/concurrent actions do not duplicate ledger entries or over-reserve balances.
-
-## 5. Private Storage
-
-In a non-production environment, use synthetic files to verify private buckets, authorized upload/download, cross-seller denial, server-side content-signature validation, MIME/size limits, missing-object rejection, signed URL expiry/revocation, and entitlement revocation. MIME metadata and RLS do not validate file bytes. Keep digital transfer disabled until runtime tests pass.
-
-## 6. Payments, refunds, and payouts
-
-No provider is selected or connected. Do not register, pay, or connect one without written owner approval after advance cost and contract review.
-
-Before accepting funds, obtain written confirmation of Bangladesh marketplace eligibility, digital-goods acceptance, BDT methods/fees, settlement timing, sub-merchant/split settlement, refunds, disputes, and payout terms. Implement server-side checkout and raw-body webhook signature verification; validate merchant, order, amount, BDT currency, event freshness, provider reference, and idempotency. Browser redirects are never proof of payment.
-
-Sandbox-test invalid signatures, wrong amounts/currency, duplicates, concurrency, replay/out-of-order events, failed checkout, full/partial refunds, disputes, balanced reversals, and reconciliation. Preserve approved Seller NET reversal and future-earnings debt recovery rules. Payout requests and externally verified settlement accounting do not initiate transfers. Obtain independent security/accounting review before real funds.
-
-## 7. Backup and independent review
-
-**Live security snapshot (read-only, 2026-12-28):** Supabase Security Advisor returned 17 authenticated-callable `SECURITY DEFINER` functions and one Auth warning: leaked-password protection is disabled. A direct catalog query confirmed all 17 authenticated-callable functions use an empty `search_path`, are not executable by `anon`, and are not executable by `service_role`. The 17 include three functions not covered by the older 14-function source review: `admin_review_account_lifecycle_request`, `admin_review_order_refund`, and `seller_record_service_event`. No critical-severity Advisor findings were returned in this snapshot. This does not close independent review; inspect the three additional call chains and enable leaked-password protection only after owner review in the Supabase Auth settings. No live setting was changed.
-
-**Focused source/call-chain review (2026-12-28; internal review, not independent signoff):**
-
-- `admin_review_account_lifecycle_request(uuid,text,text)`: source in `20261223045817_admin_workflow_rpc_only_guards.sql`; checks `public.is_admin()`, constrains decisions/reason length, locks the pending request with `FOR UPDATE`, prevents reactivation after permanent deletion, and writes reviewer attribution. The helper `is_admin()` is itself SECURITY DEFINER with empty search_path and evaluates only the current `auth.uid()` against an active Admin profile.
-- `admin_review_order_refund(uuid,text,text)`: source in `20261223130714_item_level_refund_delivery.sql`; requires an active Admin, validates decision/reason, locks payment -> order -> order items -> refund, checks payment/order/customer and item allocation consistency, enforces the digital-file filing deadline, blocks standard approval when delivery/access evidence exists, and records a review event. It does not perform provider refund or money movement.
-- `seller_record_service_event(uuid,text,text,text)`: source in `20261223130714_item_level_refund_delivery.sql`; requires an authenticated actor, locks the order and item, restricts event creation to the assigned active seller or Admin, blocks while a refund is reserved/under review, and relies on unique partial indexes to prevent duplicate started/completed events.
-- Live catalog ACL snapshot for these three functions: `anon EXECUTE=false`, `authenticated EXECUTE=true`, `service_role EXECUTE=false`; all three have empty `search_path`. No obvious direct authorization bypass was identified in this focused pass. Remaining limitations: this was an internal source/catalog review, not an adversarial independent audit; test cross-role behavior and concurrency on disposable data and obtain independent signoff before release.
-
-**Migration identity and SQL-content reconciliation (read-only, 2026-12-28):** the Live `supabase_migrations.schema_migrations` table exposes the stored `statements` array, so the five version/name pairs that differ from repository filenames were compared directly against the candidate files:
-- Live `20261225141201_product_file_content_validation` -> candidate `20261225160000_product_file_content_validation.sql`: equivalent after whitespace/comment normalization and normalization of one equivalent PL/pgSQL form (combined `IF ... AND NOT EXISTS` versus nested `IF`, plus `$` versus `$fn# TakiyaHub staging and production release runbook
-
-Fail-closed operational checklist. A green CI run and a deployed static website do not by themselves authorize real transactions.
-
-> **Live read-only checkpoint (2026-12-28):** Canonical project `sgtxegownblxckdxlmbs` is ACTIVE_HEALTHY on Postgres 17. Supabase records 41 applied migration versions. The repository-to-live migration filename/version map is not fully reconciled; do not run `supabase db push`, repair history, rename files, or apply production DDL until that separate gate is reviewed. The public site deployment from `main` succeeded at commit `5dcffe02f6ec4f32805fdef742b1516dc3f1280d`. The historical 2026-12-23 checkpoint remains in `docs/LIVE_RELEASE_CHECKPOINT_2026-12-23.md` and must not be treated as current migration-count evidence.
-
-## 0. Safety boundaries
-
-- Canonical project: `sgtxegownblxckdxlmbs`, region `ap-southeast-1`.
 - Live Supabase migration history contains 41 records as of 2026-12-28. Five live version/name pairs differ from current repository filenames, and `20261225170000_atomic_portpos_ipn_finalization.sql` is present in the repository without a matching applied version in the live history. The candidate adds three further migrations not yet recorded as applied. This is a migration identity/content reconciliation blocker: do not rename, repair, replay, or push migrations until each live version is mapped to its exact SQL content and a forward-only plan is independently reviewed.
 - Historical project `botosranvfrifjfudbtc` and legacy project `gfayftyjrbpxnajxtcve` are not deployment targets for TakiyaHub.
 - Never reset, drop, rename, or recreate the canonical primary database.
@@ -157,7 +77,7 @@ Sandbox-test invalid signatures, wrong amounts/currency, duplicates, concurrency
 - `seller_record_service_event(uuid,text,text,text)`: source in `20261223130714_item_level_refund_delivery.sql`; requires an authenticated actor, locks the order and item, restricts event creation to the assigned active seller or Admin, blocks while a refund is reserved/under review, and relies on unique partial indexes to prevent duplicate started/completed events.
 - Live catalog ACL snapshot for these three functions: `anon EXECUTE=false`, `authenticated EXECUTE=true`, `service_role EXECUTE=false`; all three have empty `search_path`. No obvious direct authorization bypass was identified in this focused pass. Remaining limitations: this was an internal source/catalog review, not an adversarial independent audit; test cross-role behavior and concurrency on disposable data and obtain independent signoff before release.
 
- delimiter).
+  (equivalent after whitespace/comment normalization, the equivalent nested-versus-combined `IF` guard, and equivalent PL/pgSQL dollar-quote delimiters).
 - Live `20261225141206_portpos_payment_attempts` -> candidate `20261225160001_portpos_payment_attempts.sql`: equivalent after comment/whitespace normalization.
 - Live `20261228075553_tighten_product_file_mime_allowlist` -> candidate `20261225170718_tighten_product_file_mime_allowlist.sql`: exact stored-statement string match.
 - Live `20261228075554_restore_private_product_file_read_policy` -> candidate `20261227120000_restore_private_product_file_read_policy.sql`: exact stored-statement string match.
@@ -265,3 +185,15 @@ The open Draft PR #157 head `20a7981607a891d31f5ca53a0df500176e7b06a0` has the f
 - Malware Scanner Worker run `52350558881`: passed, including worker/ClamAV draft checks.
 
 These are candidate-branch CI results against disposable/test infrastructure. They do **not** complete the hosted acceptance items in Section 8: hosted Auth/email, hosted Storage and byte-signature validation, production migration reconciliation, deployed-domain desktop/mobile acceptance, backup/restore, scanner hosting/egress/monitoring, or independent security/accounting review. The PR remains open and Draft. No production migration, Auth setting, Storage policy, Edge Function, payment, refund settlement, payout transfer, or digital-file transfer was activated. Keep the overall status **WEBSITE DEPLOYED — TRANSACTION RELEASE BLOCKED**.
+
+
+## 11. Exact latest-head candidate CI recheck — 2026-12-29 (candidate only)
+
+The open Draft PR #157 was rechecked at exact HEAD `d3a069e4e41b90e7393e07306adc0b0c55ae7199`. All four workflows completed successfully:
+
+- TakiyaHub quality checks run `52354195725`: all 11 jobs passed.
+- PortPos Payment Backend Checks run `52354195659`: passed.
+- Combined delivery and refund draft runtime gate run `52354195656`: passed.
+- Malware Scanner Worker Draft Checks run `52354195646`: passed.
+
+These exact-head results are disposable CI evidence only. They do not close hosted Auth/email, hosted Storage, deployed-domain browser acceptance, scanner hosting/egress/monitoring, backup/restore, migration-history reconciliation, or independent security/accounting review. PR #157 remains Draft and unmerged. No Live database, Storage policy, Edge Function, Auth setting, payment, refund settlement, payout transfer, or digital-file transfer was changed or activated.
