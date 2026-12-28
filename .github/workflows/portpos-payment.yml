@@ -9,6 +9,7 @@ on:
       - "supabase/tests/portpos_atomic_ipn_*.sql"
       - "supabase/migrations/*atomic_portpos_ipn*"
       - "supabase/migrations/*seller_net_payable*"
+      - "scripts/test-portpos-atomic-ipn-concurrency.sh"
       - "supabase/config.toml"
       - ".github/workflows/portpos-payment.yml"
   push:
@@ -20,6 +21,7 @@ on:
       - "supabase/tests/portpos_atomic_ipn_*.sql"
       - "supabase/migrations/*atomic_portpos_ipn*"
       - "supabase/migrations/*seller_net_payable*"
+      - "scripts/test-portpos-atomic-ipn-concurrency.sh"
       - "supabase/config.toml"
       - ".github/workflows/portpos-payment.yml"
 
