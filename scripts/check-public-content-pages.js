@@ -81,6 +81,13 @@ const deployHome=fs.existsSync(path.join(deployRoot,'index.html'))?fs.readFileSy
 for (const phrase of ['নতুন checkout/order ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','ডাউনলোডের লাইভ অবস্থা যাচাই করা হয়নি']) {
   if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing disabled-feature disclosure: '+phrase);
 }
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','লাইভে সেটি চালু আছে কি না ও কোনো অর্ডার যোগ্য কি না যাচাই করা হয়নি']) {
+  if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing source-accurate buyer-download status: '+phrase);
+}
+const deployTerms=fs.existsSync(path.join(deployRoot,'terms.html'))?fs.readFileSync(path.join(deployRoot,'terms.html'),'utf8'):'';
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','লাইভে চালু আছে কি না এবং কোনো অর্ডার যোগ্য কি না যাচাই করা হয়নি']) {
+  if (!deployTerms.includes(phrase)) fail('cloudflare-public-site/terms.html: missing source-accurate delivery caveat: '+phrase);
+}
 if (!deployHome.includes('মার্কেটপ্লেস লগইন')) fail('cloudflare-public-site/index.html: Marketplace login destination missing');
 if (!fs.existsSync(path.join(deployRoot,'_headers'))) fail('Separate public site missing Cloudflare _headers file');
 if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public site missing root robots.txt');
