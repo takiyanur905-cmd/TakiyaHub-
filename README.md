@@ -7,13 +7,19 @@ TakiyaHub is a Bengali-first marketplace for lawful digital products and service
 - Public website: https://takiyanur905-cmd.github.io/TakiyaHub-/
 - Hosting: GitHub Pages, deployed from `main`.
 - Canonical Supabase project: `sgtxegownblxckdxlmbs` (Postgres 17, ap-southeast-1).
-- Live database migration history: 41 records were verified read-only in canonical Supabase on 2026-12-28. Repository filename/version reconciliation is still open; this count is not authorization to replay or push migrations.
+- Live database migration history: 41 records were verified read-only in canonical Supabase on 2026-12-28. Five version/name mismatches were mapped against the stored Live `statements` arrays; see the read-only reconciliation below. Four candidate migrations remain unapplied; this is not authorization to replay or push migrations.
 - Latest verified GitHub Pages deployment commit on `main`: `5dcffe02f6ec4f32805fdef742b1516dc3f1280d` (deployment workflow succeeded on 2026-12-28).
 
 ## Live migration-history reconciliation (read-only, 2026-12-28)
 
-Supabase currently records 41 migration versions for canonical project `sgtxegownblxckdxlmbs`. The repository's `main` branch contains 42 SQL migration files and the current release candidate contains 45. Five live version/name pairs do not exactly match current repository filenames; additionally, `20261225170000_atomic_portpos_ipn_finalization.sql` is present in the repository but has no matching applied version in the live history. The candidate adds three further migrations that are not recorded as applied. These differences require a reviewed version/name and SQL-content equivalence map before any future migration push. Do not rename, repair, replay, or apply migrations to Live as part of this reconciliation.
+Supabase records 41 migration versions for canonical project `sgtxegownblxckdxlmbs`. The repository `main` branch contains 42 SQL migration files and the release candidate contains 45. Five Live version/name pairs differ from current repository filenames. The Live `supabase_migrations.schema_migrations.statements` values were read and compared to the candidate files:
+- `20261225141201_product_file_content_validation` -> `20261225160000_product_file_content_validation.sql`: equivalent after whitespace/comment normalization and normalization of an equivalent nested-versus-combined PL/pgSQL `IF` form and dollar-quote delimiter.
+- `20261225141206_portpos_payment_attempts` -> `20261225160001_portpos_payment_attempts.sql`: equivalent after comment/whitespace normalization.
+- `20261228075553_tighten_product_file_mime_allowlist` -> `20261225170718_tighten_product_file_mime_allowlist.sql`: exact stored-statement string match.
+- `20261228075554_restore_private_product_file_read_policy` -> `20261227120000_restore_private_product_file_read_policy.sql`: exact stored-statement string match.
+- `20261228075556_item_scoped_digital_access_grant` -> `20261228140000_item_scoped_digital_access_grant.sql`: exact stored-statement string match.
 
+Four candidate migrations are not recorded as applied on Live: `20261225170000_atomic_portpos_ipn_finalization.sql`, `20261228150000_lock_submitted_digital_storage.sql`, `20261228170000_fail_closed_product_file_malware_scan_gate.sql`, and `20261228190000_fail_closed_content_validation_role_claim.sql`. The five content mappings are verified, but the forward-only rollout plan for those four unapplied migrations still needs independent review. No filenames or Live migration records were changed, and no migration was replayed or pushed.
 ## Repository implementation
 
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration: `config.js`.
