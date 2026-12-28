@@ -127,3 +127,29 @@ This section records what was found in the application source, not what is assum
 - Its footer links to the existing Marketplace login URL; its internal home navigation stays inside the static public site. The Marketplace's login-only root and application source remain unchanged.
 - Canonical URLs and sitemap are intentionally omitted from this package until a final hostname is selected. The deployment README lists the remaining steps.
 - This is source preparation only. It has not been deployed or tested against a live Cloudflare account, DNS, browser, crawler or AdSense review. The package does not resolve the open legal/privacy facts or guarantee AdSense acceptance.
+
+
+## Marketplace feature-state reconciliation (28 December 2026)
+
+A follow-up source inspection compared the public site's inactive-feature notices with the Marketplace frontend configuration and the buyer download Edge Function. This is source evidence only; no live endpoint, production order, or current customer entitlement was queried.
+
+| Capability | Source-level state on the audited branch | Evidence / boundary |
+|---|---|---|
+| New seller digital-file upload | **Disabled by default** | `config.js` sets `digitalFileUploadEnabled: false`; the frontend requires an explicit boolean opt-in before Storage upload and trusted byte validation. |
+| New customer checkout / order creation | **Disabled** | `config.js` sets `portposCheckoutEnabled: false`; both direct order and cart checkout paths check this flag before calling `create_order`. |
+| Buyer download for an already entitled digital order item | **Frontend and Edge Function source are enabled** | `app.js` sets `DIGITAL_FILE_TRANSFER_ENABLED = true`. The download Edge Function authenticates the caller, resolves entitlement with the caller JWT, checks that an eligible paid order belongs to that customer, records an access grant before signing, and returns a private URL with a 60-second expiry. |
+| Refund request/completion | **Disabled in the browser app** | `REFUND_REQUESTS_ENABLED = false` and `REFUND_COMPLETION_ENABLED = false`. This does not by itself prove the live refund schema/provider state. |
+
+### Documentation discrepancy and required handling
+
+The public-page footers, Terms draft, and AdSense checklist currently describe buyer digital download/delivery as inactive. That wording is broader than the Marketplace source: new checkout and seller uploads are disabled, but the source includes an enabled, entitlement-checked download path for an already-paid order item.
+
+Do not silently change the public wording to claim live delivery is operational. Before final legal publication, verify whether the download Edge Function is deployed on the active project, whether any existing eligible paid digital order items/files exist, and whether the current refund-aware entitlement RPC and Storage policy are the deployed versions. Then have the owner/legal reviewer approve precise wording that distinguishes (a) no new checkout or new seller-file uploads from (b) any existing paid buyer's access to an already entitled file.
+
+Until that verification is complete:
+- Do not claim that new digital products can be purchased or delivered.
+- Do not claim that every buyer download is disabled.
+- Keep the public Terms and Privacy Policy marked as drafts.
+- Do not enable seller upload, checkout, refunds, or change the buyer download flag as part of this documentation audit.
+
+The separate Quality Checks include source-contract tests for the enabled buyer download path and fail-closed tests for seller upload and PortPos checkout. Passing those tests proves the checked source contract in CI, not the deployment or existence of live buyer entitlements.
