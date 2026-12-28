@@ -598,7 +598,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - name: Isolate local Supabase database ports for parallel CI
         run: |
           cat >> supabase/config.toml <<'EOF'
@@ -640,4 +640,10 @@ jobs:
             node scripts/test-product-storage-api.mjs
       - name: Stop disposable local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        shell: bash
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          else
+            echo "Supabase CLI was not installed; no local stack could have been started."
+          fi
