@@ -202,6 +202,20 @@ async function main() {
       const reviewAt = successCalls.findIndex(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review');
       if ([uploadAt,metadataAt,validationAt,reviewAt].some(index => index < 0) || !(uploadAt < metadataAt && metadataAt < validationAt && validationAt < reviewAt)) failures.push(viewport.name + ' enabled seller upload did not follow Storage → metadata → byte validation → pending review order');
 
+      // Buyer transfer stays disabled even when seller draft upload is explicitly enabled.
+      await sellerEnabledPage.evaluate(() => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.downloadProduct = 'release-gate-download-disabled';
+        document.body.append(button);
+        button.click();
+        button.remove();
+      });
+      const transferMessage = await sellerEnabledPage.locator('#catalogMsg').textContent();
+      const transferCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      if (!transferMessage.includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) failures.push(viewport.name + ' disabled digital transfer did not show its fail-closed message');
+      if (transferCalls.some(call => call[0] === 'function' && call[1] === 'download-digital-product')) failures.push(viewport.name + ' disabled digital transfer invoked the download Edge Function');
+
       // Metadata-write failure must remove the just-uploaded object and must not call the validator.
       await sellerEnabledPage.evaluate(() => { window.__takiyaMetadataFail = true; window.__takiyaValidationFail = false; window.__takiyaStorageRemoveFail = true; });
       await sellerEnabledPage.locator('#productTitle').fill('Metadata Failure Upload Test');
