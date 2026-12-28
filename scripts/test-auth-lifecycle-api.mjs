@@ -61,7 +61,7 @@ function emailContent(message) {
 }
 function extractToken(message, expectedType) {
   const content = emailContent(message);
-  const links = content.match(/https?:\\/\\/[^\\s"'<>]+/g) || [];
+  const links = content.match(/https?:\/\/[^\s"'<>]+/g) || [];
   for (const raw of links) {
     try {
       const url = new URL(raw.replace(/[),.;]+$/, ""));
