@@ -682,8 +682,15 @@ jobs:
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/scheduled-account-deletion-functions.pid" ]; then
-            kill "$(cat "$RUNNER_TEMP/scheduled-account-deletion-functions.pid")" 2>/dev/null || true
+            server_pid="$(cat "$RUNNER_TEMP/scheduled-account-deletion-functions.pid")"
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
           fi
       - name: Stop disposable local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          if ! supabase stop --no-backup; then
+            echo "Supabase stop reported a container shutdown error; retrying once."
+            sleep 2
+            supabase stop --no-backup
+          fi
