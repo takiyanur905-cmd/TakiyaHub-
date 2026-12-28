@@ -59,3 +59,6 @@ Operational consequence: do not place ads on the signed-out login screen or priv
 - Verify the actual deployed data processors, cookies/identifiers, logs, cross-border processing and retention against production configuration before updating the Privacy Policy.
 - Verify the legal operator and applicable Bangladesh consumer/privacy obligations with a qualified local legal professional before final publication.
 - Repository checks are source-level checks only; they do not establish live-site rendering, indexing, performance, or browser-console health.
+
+- The audit now includes a source-evidenced data-flow matrix for Supabase Auth, profile data, seller identity documents, marketplace/financial records, browser sessionStorage, jsDelivr and the account-deletion worker. It confirms that seller verification documents are currently described in SQL as retained privately for legal review after account anonymization; the retention period is not defined in the inspected source.
+- Do not describe account deletion as immediate complete erasure. Verify the document-retention basis and period, live Auth/provider settings, backup/log lifecycle and deployed browser storage/network behavior before finalizing disclosures.
