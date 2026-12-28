@@ -253,3 +253,15 @@ Until every applicable item has evidence, status is **WEBSITE DEPLOYED — TRANS
 ## 9. Historical inventory
 
 The 2026-12-21 inventory in `supabase/ops/migration_inventory_blocker.md` describes project `botosranvfrifjfudbtc` only. It is not evidence about the current canonical project. The legacy ref `gfayftyjrbpxnajxtcve` is not a compatible staging shortcut. Never replay migrations 001–016 on either historical project.
+
+
+## 10. Marketplace candidate CI evidence — 2026-12-28 (candidate only)
+
+The open Draft PR #157 head `20a7981607a891d31f5ca53a0df500176e7b06a0` has the following exact-head CI evidence:
+
+- Quality Checks run `52350558770`: all 11 jobs passed, including full-schema PostgreSQL, disposable Supabase Auth lifecycle HTTP API integration, disposable Supabase Storage HTTP API integration for submitted-listing upload/delete restrictions, Seller NET payable, payout maker-checker, refund, digital-delivery draft gates, migration gate, static checks, and desktop/mobile browser smoke.
+- PortPos Payment Backend run `52350558998`: passed.
+- Combined delivery/refund draft runtime run `52350558685`: passed.
+- Malware Scanner Worker run `52350558881`: passed, including worker/ClamAV draft checks.
+
+These are candidate-branch CI results against disposable/test infrastructure. They do **not** complete the hosted acceptance items in Section 8: hosted Auth/email, hosted Storage and byte-signature validation, production migration reconciliation, deployed-domain desktop/mobile acceptance, backup/restore, scanner hosting/egress/monitoring, or independent security/accounting review. The PR remains open and Draft. No production migration, Auth setting, Storage policy, Edge Function, payment, refund settlement, payout transfer, or digital-file transfer was activated. Keep the overall status **WEBSITE DEPLOYED — TRANSACTION RELEASE BLOCKED**.
