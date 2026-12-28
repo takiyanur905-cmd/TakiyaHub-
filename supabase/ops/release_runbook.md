@@ -306,3 +306,11 @@ These are exact-head CI results against disposable/test infrastructure. They do 
 - Compose currently has no complete CPU/memory/process/disk ceilings, worker health endpoint, or worker health check. A running container is not evidence that scans are progressing. External process/daemon monitoring, queue-age alerts, bounded log retention, and alert-delivery tests remain required.
 - Worker code explicitly assumes one replica and has no atomic database lease/claim mechanism. Do not horizontally scale it.
 - No scanner host, secret, paid service, or monitoring account was provisioned. No live Supabase, Storage, database, Edge Function, upload, or download setting changed. Seller upload and buyer download remain disabled.
+
+
+## Restored-clone migration reconciliation packet (docs-only update)
+- Added `supabase/ops/migration_reconciliation.md` with the five known Live version/name mappings, the three candidate-only migrations, a read-only migration-history query, a stepwise restored-clone replay procedure, stop conditions, and explicit prohibitions against Live migration push/history repair.
+- The packet preserves the existing source-level comparison results: three mappings byte-identical, PortPos attempts token-equivalent after comment/whitespace normalization, and product-file validation with a nested publication guard requiring database-level/independent equivalence confirmation.
+- It explicitly distinguishes the last read-only Live snapshot (41 rows, 2026-12-28) from the candidate file inventory (44 files at prior inventory). Counts alone do not establish safe reconciliation.
+- No backup was created or restored; no clone was provisioned; no migration CLI apply/dry-run was run; no Live query/write, DDL, migration history repair, or feature activation occurred. The next evidence gate remains a verified restored clone and independent review.
+- Documentation commit: `2c5cdea8740aea563860554acd6ccfe265545236`. No runtime code changed; no new CI result is claimed for this documentation-only update.
