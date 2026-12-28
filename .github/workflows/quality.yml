@@ -584,7 +584,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pin a known release so transient GitHub API rate limits cannot block setup.
+          version: 3.8.0
       - name: Isolate local Supabase database ports for parallel CI
         run: |
           cat >> supabase/config.toml <<'EOF'
