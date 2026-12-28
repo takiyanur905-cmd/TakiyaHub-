@@ -118,6 +118,19 @@ function batchClient(data: unknown, error: unknown = null) {
   };
 }
 
+Deno.test("accepts an empty body stream forwarded by an HTTP gateway", async () => {
+  const handler = createHandler(() => batchClient([]), env);
+  const response = await handler(new Request("https://edge.example/scheduled", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${secret}` },
+    body: "",
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.success !== true || body.batchSize !== 0) {
+    throw new Error(`Expected an empty forwarded body to succeed, got ${response.status} ${JSON.stringify(body)}`);
+  }
+});
+
 Deno.test("returns a retryable 503 when queue retrieval fails", async () => {
   const handler = createHandler(() => batchClient(null, new Error("database unavailable")), env);
   const response = await handler(new Request("https://edge.example/scheduled", {
