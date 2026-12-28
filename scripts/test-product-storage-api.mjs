@@ -88,6 +88,23 @@ try {
 
   const own = await upload(sellerA, productA, "owned.pdf");
   assert.equal(own.response.status, 200, `Seller cannot upload to own draft: ${own.text}`);
+  // A submitted listing must reject both a new object and deletion of its
+  // previously uploaded object. This exercises the actual Storage HTTP API
+  // against the migration's draft/rejected-only INSERT/DELETE policies.
+  await admin(`/rest/v1/products?id=eq.${productA}`, {
+    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "pending_review" },
+  });
+  const lateUpload = await upload(sellerA, productA, "late-after-submit.pdf");
+  assert.ok([400, 403].includes(lateUpload.response.status),
+    `Submitted listing unexpectedly accepted a new Storage object: ${lateUpload.response.status} ${lateUpload.text}`);
+  const submittedDelete = await request(`/storage/v1/object/${bucket}`, {
+    method: "DELETE", token: sellerA.token, body: { prefixes: [`${productA}/owned.pdf`] },
+  });
+  assert.ok([400, 403].includes(submittedDelete.response.status),
+    `Submitted listing unexpectedly allowed Storage deletion: ${submittedDelete.response.status} ${submittedDelete.text}`);
+  await admin(`/rest/v1/products?id=eq.${productA}`, {
+    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "draft" },
+  });
   const ownObjectListing = await request(`/storage/v1/object/list/${bucket}`, {
     method: "POST", token: sellerA.token, body: { prefix: productA, limit: 20, offset: 0 },
   });
