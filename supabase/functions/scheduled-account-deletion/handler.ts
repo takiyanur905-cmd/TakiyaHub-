@@ -217,7 +217,7 @@ async function processOne(admin: any, requestId: string): Promise<"completed" | 
 async function hasNonEmptyRequestBody(req: Request): Promise<boolean> {
   const contentLength = req.headers.get("Content-Length");
   if (contentLength !== null) {
-    if (!/^\\d+$/.test(contentLength)) return true;
+    if (!/^\d+$/.test(contentLength)) return true;
     if (Number(contentLength) > 0) return true;
     if (Number(contentLength) === 0) return false;
   }
