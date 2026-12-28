@@ -165,6 +165,10 @@ Sandbox-test invalid signatures, wrong amounts/currency, duplicates, concurrency
 
 The five SQL-content mappings are therefore verified against Live's stored statements; the repository filenames still intentionally retain their current names and were not renamed. Four candidate SQL files have no corresponding Live migration-history version: `20261225170000_atomic_portpos_ipn_finalization.sql`, `20261228150000_lock_submitted_digital_storage.sql`, `20261228170000_fail_closed_product_file_malware_scan_gate.sql`, and `20261228190000_fail_closed_content_validation_role_claim.sql`. The forward-only rollout plan for unapplied migrations remains open for independent review. No migration history was changed and no migration was replayed or pushed.
 
+**Live digital-delivery safety snapshot (read-only, 2026-12-28):** the canonical project has an `ACTIVE` `download-digital-product` Edge Function (version 1, `verify_jwt=true`, deployed source SHA `0a801d91a51fc37fec00ffba054d5bb3c74efd430fafa333638c1eeb0e0097ff`). Its deployed handler differs from the candidate handler: the deployed source does not query `product_file_malware_scans` or require a clean scan attestation before calling `createSignedUrl`; it also has no `DIGITAL_FILE_TRANSFER_ENABLED` guard. The candidate handler contains the scan-evidence check, but the Live `product_file_malware_scans` table and `record_product_file_malware_scan` RPC are absent because the malware-gate migration is not applied. Therefore the deployed endpoint is not evidence of a malware-gated release and must not be treated as safe for digital delivery. Do not deploy/replace the function or apply migrations without the separate approved Release Gate.
+
+The Live Storage catalog also shows `takiyah_private_seller_upload` and `takiyah_private_seller_delete` policies still allow `pending_review` in addition to `draft` and `rejected`. The `submitted_digital_product_storage_immutable` trigger exists, but it does not replace the narrower INSERT policy needed to prevent new objects being attached to a submitted listing. Candidate migration `20261228150000_lock_submitted_digital_storage.sql` narrows these policies to editable states and remains unapplied. Live `record_product_file_content_validation` still uses the null-safe `coalesce(role,'') <> 'service_role'` check; the candidate's later `IS DISTINCT FROM` form is additional hardening, not evidence that the current NULL claim is accepted. No Live code, policy, function, or table was changed during this audit.
+
 Create a full off-site database backup using an approved method and restore it into an isolated environment. A schema dump or targeted snapshot is not a full backup. Record timestamp, source ref, artifact location, encryption/access controls, restore target, operator, and results. Independently review RLS, Storage policies, triggers, helper functions, SECURITY DEFINER authorization paths, Seller NET/refund/payout accounting, and provider reconciliation.
 
 ## 8. Production Release Gate
@@ -179,6 +183,8 @@ Create a full off-site database backup using an approved method and restore it i
 - [x] Live least-privilege grant/RLS checks passed.
 - [ ] Hosted Auth lifecycle and role isolation tested with controlled accounts.
 - [ ] Private Storage API and byte-signature validation tested end-to-end.
+- [ ] Live `download-digital-product` Edge Function replaced/verified against scan-enforcing source; clean malware evidence is enforced before any signed URL.
+- [ ] Submitted-listing Storage INSERT/DELETE policies narrowed to editable states and verified in the approved migration rollout.
 - [ ] Deployed desktop/mobile end-to-end acceptance completed in clean browsers.
 - [ ] Provider contract/fees approved; sandbox payment/refund/dispute/payout/reconciliation passed.
 - [ ] Seller NET, refund, payout, clearing, and ledger accounting independently reviewed.
