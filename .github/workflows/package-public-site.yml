@@ -1,0 +1,33 @@
+name: Package Cloudflare Public Site
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/public-content-adsense-affiliate-foundation
+    paths:
+      - 'cloudflare-public-site/**'
+      - '.github/workflows/package-public-site.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact branch commit
+        uses: actions/checkout@v4
+      - name: Verify package contents
+        shell: bash
+        run: |
+          test -f cloudflare-public-site/index.html
+          test -f cloudflare-public-site/privacy.html
+          test -f cloudflare-public-site/terms.html
+          test -f cloudflare-public-site/robots.txt
+          test -f cloudflare-public-site/public.css
+          test "$(find cloudflare-public-site -type f | wc -l)" -eq 16
+      - name: Create upload ZIP
+        run: |
+          cd cloudflare-public-site
+          zip -r ../takiya-public-site.zip .
