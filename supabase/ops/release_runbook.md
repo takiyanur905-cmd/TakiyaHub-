@@ -70,6 +70,22 @@ Sandbox-test invalid signatures, wrong amounts/currency, duplicates, concurrency
 
 **Live security snapshot (read-only, 2026-12-28):** Supabase Security Advisor returned 17 authenticated-callable `SECURITY DEFINER` functions and one Auth warning: leaked-password protection is disabled. A direct catalog query confirmed all 17 authenticated-callable functions use an empty `search_path`, are not executable by `anon`, and are not executable by `service_role`. The 17 include three functions not covered by the older 14-function source review: `admin_review_account_lifecycle_request`, `admin_review_order_refund`, and `seller_record_service_event`. No critical-severity Advisor findings were returned in this snapshot. This does not close independent review; inspect the three additional call chains and enable leaked-password protection only after owner review in the Supabase Auth settings. No live setting was changed.
 
+**Focused source/call-chain review (2026-12-28; internal review, not independent signoff):**
+
+- `admin_review_account_lifecycle_request(uuid,text,text)`: source in `20261223045817_admin_workflow_rpc_only_guards.sql`; checks `public.is_admin()`, constrains decisions/reason length, locks the pending request with `FOR UPDATE`, prevents reactivation after permanent deletion, and writes reviewer attribution. The helper `is_admin()` is itself SECURITY DEFINER with empty search_path and evaluates only the current `auth.uid()` against an active Admin profile.
+- `admin_review_order_refund(uuid,text,text)`: source in `20261223130714_item_level_refund_delivery.sql`; requires an active Admin, validates decision/reason, locks payment -> order -> order items -> refund, checks payment/order/customer and item allocation consistency, enforces the digital-file filing deadline, blocks standard approval when delivery/access evidence exists, and records a review event. It does not perform provider refund or money movement.
+- `seller_record_service_event(uuid,text,text,text)`: source in `20261223130714_item_level_refund_delivery.sql`; requires an authenticated actor, locks the order and item, restricts event creation to the assigned active seller or Admin, blocks while a refund is reserved/under review, and relies on unique partial indexes to prevent duplicate started/completed events.
+- Live catalog ACL snapshot for these three functions: `anon EXECUTE=false`, `authenticated EXECUTE=true`, `service_role EXECUTE=false`; all three have empty `search_path`. No obvious direct authorization bypass was identified in this focused pass. Remaining limitations: this was an internal source/catalog review, not an adversarial independent audit; test cross-role behavior and concurrency on disposable data and obtain independent signoff before release.
+
+**Migration identity reconciliation (read-only):** the five Live version/name pairs that differ from repository filenames are:
+- `20261225141201_product_file_content_validation` -> candidate file `20261225160000_product_file_content_validation.sql`
+- `20261225141206_portpos_payment_attempts` -> `20261225160001_portpos_payment_attempts.sql`
+- `20261228075553_tighten_product_file_mime_allowlist` -> `20261225170718_tighten_product_file_mime_allowlist.sql`
+- `20261228075554_restore_private_product_file_read_policy` -> `20261227120000_restore_private_product_file_read_policy.sql`
+- `20261228075556_item_scoped_digital_access_grant` -> `20261228140000_item_scoped_digital_access_grant.sql`
+
+The candidate also contains four versioned SQL files not represented by those Live version/name pairs: `20261225170000_atomic_portpos_ipn_finalization.sql`, `20261228150000_lock_submitted_digital_storage.sql`, `20261228170000_fail_closed_product_file_malware_scan_gate.sql`, and `20261228190000_fail_closed_content_validation_role_claim.sql`. Matching names do not prove matching SQL bytes or migration equivalence. The historical mapping and forward-only repair plan remain unverified; do not alter Supabase migration history or run `db push` as part of this documentation work.
+
 Create a full off-site database backup using an approved method and restore it into an isolated environment. A schema dump or targeted snapshot is not a full backup. Record timestamp, source ref, artifact location, encryption/access controls, restore target, operator, and results. Independently review RLS, Storage policies, triggers, helper functions, SECURITY DEFINER authorization paths, Seller NET/refund/payout accounting, and provider reconciliation.
 
 ## 8. Production Release Gate
