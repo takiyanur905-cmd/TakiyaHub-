@@ -66,7 +66,7 @@ async function fingerprint(file: Record<string, unknown>, object: Record<string,
 
 export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (key: string) => string | undefined) {
   return async (req: Request): Promise<Response> => {
-    const origin = configuredOrigin(getEnv("FRONTEND_URL")?.replace(/\/+$/, ""));
+    // GitHub Pages serves this repository from this stable HTTPS origin.\n    // Keep the CORS allowlist explicit; it is not a secret or runtime setting.\n    const origin = configuredOrigin("https://takiyanur905-cmd.github.io");
     if (!origin) return json(req, 503, { error: "Download service is not configured" }, null);
     if (req.headers.get("Origin") !== origin) return json(req, 403, { error: "Origin not allowed" }, null);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, origin) });
