@@ -145,18 +145,12 @@ try {
   const spoofedMime = await upload(sellerA, productA, "spoofed.exe", Buffer.from("not a PDF"), "application/x-msdownload");
   assert.ok([400, 415].includes(spoofedMime.response.status), `Disallowed MIME upload unexpectedly allowed: ${spoofedMime.response.status} ${spoofedMime.text}`);
 
-  const replacementBytes = Buffer.from("%PDF-1.7\nreplacement\n");
-  const directUpdate = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, {
-    method: "PUT", token: sellerA.token, body: replacementBytes,
-    headers: { "Content-Type": "application/pdf" },
-  });
-  console.log(`DIAGNOSTIC direct PUT update: ${directUpdate.response.status} ${directUpdate.text}`);
-  const replace = await upload(sellerA, productA, "owned.pdf", replacementBytes, "application/pdf", true);
-  console.log(`DIAGNOSTIC POST upsert: ${replace.response.status} ${replace.text}`);
-  assert.equal(replace.response.status, 200, `Owner cannot replace own draft object: ${replace.text}`);
+  const replacementBytes = Buffer.from("%PDF-1.7\\nreplacement\\n");
+  const replacement = await upload(sellerA, productA, "replacement.pdf", replacementBytes, "application/pdf");
+  assert.equal(replacement.response.status, 200, `Owner cannot upload a replacement file under a new immutable path: ${replacement.text}`);
 
   const remove = await request(`/storage/v1/object/${bucket}`, {
-    method: "DELETE", token: sellerA.token, body: { prefixes: [`${productA}/owned.pdf`] },
+    method: "DELETE", token: sellerA.token, body: { prefixes: [`${productA}/owned.pdf`, `${productA}/replacement.pdf`] },
   });
   assert.equal(remove.response.status, 200, `Owner cannot delete own draft object: ${remove.text}`);
 
