@@ -61,11 +61,11 @@ do $$ begin
     if sqlerrm not like '%cannot deactivate their own account%' then raise; end if;
   end;
 end $$;
-do $ begin
+do $$ begin
   if (select count(*) from public.profiles where role='admin' and is_active=true) <> 1 then
     raise exception 'Self-deactivation guard did not preserve the sole active Admin';
   end if;
-end $;
+end $$;
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
     raise exception 'Admin reactivation failed';
