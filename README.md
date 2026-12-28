@@ -20,6 +20,12 @@ Supabase records 41 migration versions for canonical project `sgtxegownblxckdxlm
 - `20261228075556_item_scoped_digital_access_grant` -> `20261228140000_item_scoped_digital_access_grant.sql`: exact stored-statement string match.
 
 Four candidate migrations are not recorded as applied on Live: `20261225170000_atomic_portpos_ipn_finalization.sql`, `20261228150000_lock_submitted_digital_storage.sql`, `20261228170000_fail_closed_product_file_malware_scan_gate.sql`, and `20261228190000_fail_closed_content_validation_role_claim.sql`. The five content mappings are verified, but the forward-only rollout plan for those four unapplied migrations still needs independent review. No filenames or Live migration records were changed, and no migration was replayed or pushed.
+## Live digital-delivery safety snapshot (read-only, 2026-12-28)
+
+The canonical Supabase project has an `ACTIVE` `download-digital-product` Edge Function (version 1, `verify_jwt=true`, deployed source SHA `0a801d91a51fc37fec00ffba054d5bb3c74efd430fafa333638c1eeb0e0097ff`). The deployed handler differs from the candidate handler: it does not check `product_file_malware_scans` for a clean attestation before creating a signed URL, and it has no `DIGITAL_FILE_TRANSFER_ENABLED` guard. The Live malware-scan table/RPC are absent; the candidate malware-gate migration is not applied. The endpoint must not be treated as malware-gated or as approval to deliver digital files.
+
+Live seller upload/delete Storage policies still permit `pending_review`; the submitted-file immutability trigger exists, but does not prevent a new object being uploaded under a submitted product path. Candidate migration `20261228150000_lock_submitted_digital_storage.sql` narrows those policies to editable states and remains unapplied. The current content-validation RPC rejects a missing role claim with its null-safe `coalesce` check; the candidate's later `IS DISTINCT FROM` check is additional hardening. No Live code or database object was changed during this read-only audit. Keep digital transfer and real payments disabled until the complete Release Gate passes.
+
 ## Repository implementation
 
 - Responsive Bengali frontend: `index.html`; Supabase browser integration: `app.js`; public-only configuration: `config.js`.
