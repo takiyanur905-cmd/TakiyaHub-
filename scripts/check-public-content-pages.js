@@ -63,6 +63,8 @@ for (const file of deployPages) {
   if (!/<html lang="bn">/i.test(html)) fail('cloudflare-public-site/'+file+': missing Bengali html lang');
   if (!/<title>[^<]{5,}<\/title>/i.test(html)) fail('cloudflare-public-site/'+file+': missing title');
   if (/<script\b/i.test(html)) fail('cloudflare-public-site/'+file+': unexpected script on static public site');
+  if (!html.includes('class="skip-link"') || !html.includes('href="#main-content"')) fail('cloudflare-public-site/'+file+': missing skip-to-content link');
+  if (!/<main\b[^>]*id="main-content"/.test(html)) fail('cloudflare-public-site/'+file+': main content landmark missing stable target');
   if (file !== '404.html' && !html.includes('পেমেন্ট গেটওয়ে, ক্রেতার ডিজিটাল ডাউনলোড/ডেলিভারি ও বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বর্তমানে সক্রিয় নয়।')) fail('cloudflare-public-site/'+file+': missing complete inactive-feature footer notice');
   if (/rel="canonical"/i.test(html)) fail('cloudflare-public-site/'+file+': canonical must wait for confirmed deployment hostname');
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
@@ -85,6 +87,7 @@ if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public si
 if (!fs.existsSync(path.join(deployRoot,'DEPLOYMENT-README.md'))) fail('Separate public site deployment instructions missing');
 const deployCss=fs.existsSync(path.join(deployRoot,'public.css'))?fs.readFileSync(path.join(deployRoot,'public.css'),'utf8'):'';
 if (!deployCss.includes(':focus-visible')) fail('Separate public site CSS missing visible keyboard focus styles');
+if (!deployCss.includes('.skip-link:focus')) fail('Separate public site CSS missing visible skip-link focus state');
 if (!deployCss.includes('prefers-reduced-motion')) fail('Separate public site CSS missing reduced-motion support');
 
 console.log('PASS: original public pages, SEO metadata, sitemap, login-only boundary, separate static public-site package, local links, and disabled-feature disclosures.');
