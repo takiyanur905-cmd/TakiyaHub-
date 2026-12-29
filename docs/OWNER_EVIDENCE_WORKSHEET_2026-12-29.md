@@ -226,3 +226,8 @@ The owner states that the Trade License QR-code check and online verification bo
 - [x] Owner approved **TakiyaHub Digital Marketplace** as the brand-level writer/publisher attribution for the four standalone public guides.
 - [x] The attribution has been added to all four Cloudflare public guide pages in PR #159.
 - [ ] A human editorial review of all four guides is still required; record the actual reviewer and date only after that review occurs. Do not imply individual authorship, professional credentials or expert endorsement.
+
+
+## Counsel referral email dispatch — 29 December 2026
+
+The owner explicitly authorized sending the prepared referral email. It was sent from the connected Gmail account to Chandpur District Bar Association at `chandpurdistrictbarassociation@gmail.com` with the subject “TakiyaHub Digital Marketplace-এর ব্যবসায়িক ও আইনগত নথি পর্যালোচনার জন্য আইনজীবী প্রয়োজন”. Gmail returned a sent-message ID and thread link. No Trade License image, number, QR payload, NID or other private identity document was attached. Delivery to/response from the recipient has not yet been confirmed; no individual lawyer has been identified or engaged, and no legal review or opinion exists. B03 remains open pending response and counsel engagement.
