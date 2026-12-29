@@ -11,7 +11,7 @@ Use one of these statuses for each item: `NOT CHECKED`, `CHECKED — EVIDENCE SA
 ## 1. Legal operator and public contact
 
 - [x] Owner reports reading the current Trade License and checking its QR code and online verification; both showed the details as correct. This is owner-verified evidence, not an independent check by the maintainer.
-- [x] Owner confirms the trade name **“সরকার এন্টার প্রাইজ”** and sole-proprietorship form; keep it separate from the display brand “TakiyaHub Digital Solutions”. Qualified Bangladesh counsel must still approve exact contracting-party wording and any required public disclosures.
+- [x] Owner confirms the trade name **“সরকার এন্টার প্রাইজ”**, sole-proprietorship form and current validity; owner reports QR-code and online verification both showed the details as correct. Status: **OWNER VERIFIED — QR / ONLINE CHECK** (owner-reported, not independently verified by the maintainer). Keep the legal trade name separate from the current public brand **“TakiyaHub Digital Marketplace”**. Qualified Bangladesh counsel must still approve exact contracting-party wording and any required public disclosures.
 - [ ] Confirm whether a public postal address is legally required and whether the exact address is approved for publication.
 - [x] Owner confirmed on 29 December 2026 that the existing public support/privacy email and phone are under the operator's control, monitored, and approved for public use. Actual signed-out delivery/response test remains outstanding.
 - [ ] Obtain qualified Bangladesh legal review for the contracting party, governing law, forum, consumer obligations, seller terms, and complaints route.
@@ -115,7 +115,7 @@ Add one row per completed item. Do not include secrets or personal data.
 
 | Item | Status | Checked by | Date | Evidence type / private location | Open question |
 |---|---|---|---|---|---|
-| Legal operator | NOT CHECKED | | | | |
+| Legal operator | OWNER VERIFIED — QR / ONLINE CHECK; COUNSEL PENDING | Owner | 29 Dec 2026 | Owner-reported QR/online Trade License verification, current validity and sole-proprietorship form; no private license data retained | Qualified Bangladesh counsel to confirm contracting-party wording, brand/legal-name distinction and required disclosures |
 | Public contact | OWNER CONFIRMED — TEST PENDING | Owner | 29 Dec 2026 | Owner confirmation of control, monitoring and public-use approval; signed-out delivery test not yet performed | Verify successful delivery, response/triage ownership and legal-notice suitability |
 | Supabase products/region | NOT CHECKED | | | | |
 | Email provider | NOT CHECKED | | | | |
@@ -137,7 +137,7 @@ This worksheet does not authorize deployment, account connection, DNS changes, p
 
 ## Owner-provided name update — 29 December 2026
 
-The owner reports the current Trade License business name as **“সরকার এন্টার প্রাইজ”**. Keep this legal/trade name separate from the **TakiyaHub** public brand. This is a recorded owner statement, not independent document verification. The worksheet's Legal operator item remains **NOT CHECKED** until the current license/official record and legal form are checked privately; no license image, number, personal ID, or address is required in this repository. Do not publish this name in public pages until the owner separately approves the exact disclosure and qualified Bangladesh legal review confirms the contracting-party wording.
+The owner confirms the current Trade License business name as **“সরকার এন্টার প্রাইজ”**, sole-proprietorship form and validity, and reports that QR-code and online verification both showed the details as correct. Status is **OWNER VERIFIED — QR / ONLINE CHECK**; this is owner-reported, not independently verified by the maintainer. Keep this legal/trade name distinct from the current public brand **“TakiyaHub Digital Marketplace”**. No license image, number, QR payload, personal ID or private address is stored in this repository. Qualified Bangladesh counsel must still review the contracting-party wording and required disclosures; this worksheet does not itself authorize publication of the legal name.
 
 
 ## 10. Follow-up source-audit decisions — 29 December 2026
@@ -178,12 +178,12 @@ Keep Privacy Policy and Terms in draft state until all material provider, identi
 
 ## Owner validity confirmation — 29 December 2026
 
-The owner confirms that the current Trade License for **“সরকার এন্টার প্রাইজ”** is still valid. This is an owner-reported confirmation only; the license/official record has not been independently inspected in this workflow. Keep the private record check marked **NOT CHECKED** until the owner verifies the current document and legal form privately. No license image, number, NID, personal ID, or address is requested or stored here. This confirmation does not by itself authorize publishing the legal operator name; exact public wording remains subject to the owner's separate approval and qualified Bangladesh legal review.
+The owner confirms that the current Trade License for **“সরকার এন্টার প্রাইজ”** is valid, identifies a sole proprietorship, and that QR-code and online verification both showed the details as correct. This is owner-reported verification, not an independent check by the maintainer. The printed validity line in the supplied image appeared to state **30 June 2027**; the QR/online verification result is separately owner-reported. No license image, number, NID, personal ID, QR payload or private address is stored here. Qualified Bangladesh counsel must still confirm exact contracting-party wording and required public disclosures before publication.
 
 
 ## Owner-supplied license image review — 29 December 2026
 
-The owner supplied an image of the Trade License for “সরকার এন্টার প্রাইজ”. The printed validity line appears to state **up to 30 June 2027**. This is a visual reading of the supplied image, not independent verification of the QR code, issuing authority record, authenticity, current status, or exact legal form. The image itself and its personal identifiers are not stored in this repository. Keep the legal-operator evidence item open pending private verification and qualified Bangladesh legal review.
+The owner supplied a Trade License image; its printed validity line appeared to state **up to 30 June 2027**. The owner separately reports that QR-code and online verification both showed the details as correct and confirms sole-proprietorship form and current validity. The image reading is not an independent authenticity or registry check. The legal-operator owner-evidence step is complete; qualified Bangladesh counsel review remains open. The image and personal identifiers are not stored in this repository.
 
 
 ### Supabase SDK CDN pin follow-up — 29 December 2026
@@ -198,7 +198,7 @@ The owner explicitly approved the existing Contact-page email and phone for publ
 
 ## Owner legal-form confirmation — 29 December 2026
 
-The owner answered **yes** when asked whether the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. Record this as an owner-reported reading of the license only. The underlying license and issuing-authority record have not been independently verified in this workflow, and the exact contracting-party wording has not been reviewed by qualified Bangladesh counsel. Keep the Legal operator item **NOT CHECKED** until the owner privately matches the current record and counsel reviews the proposed public wording. No license image, number, NID, personal ID, or address is stored here. This confirmation does not authorize publication of legal-operator wording.
+The owner confirms that the Trade License identifies the business as a **sole proprietorship (Proprietorship / একক মালিকানা)**. Together with the owner's QR/online verification report, this completes the owner-evidence portion of the legal-operator check. The maintainer has not independently verified the issuing-authority record. Qualified Bangladesh counsel must still review the contracting-party wording, public-brand/legal-name distinction and required disclosures. No license image, number, NID, personal ID, QR payload or private address is stored here.
 
 
 ## B04 owner responsibility decision — 29 December 2026
