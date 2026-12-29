@@ -79,3 +79,8 @@ The CI result does not close owner/provider/counsel blockers, does not prove pro
 ## CI follow-up — 29 December 2026
 
 Run #3867 showed that the Storage integration job failed before the CLI was installed because `version: latest` resolution hit the GitHub Releases API rate limit; the later `supabase stop` command then failed secondarily because the binary was absent. The workflow now pins Supabase CLI `2.122.1` on the supported v2 line for this repository's `config.toml` local stack and guards cleanup when the CLI is unavailable. This is a CI dependency-resolution recovery, not a change to production Supabase. A fresh exact-commit run must pass before treating Storage integration as verified. Other jobs in run #3867 were not all complete at the time of this update.
+
+
+## B15 dependency status correction — 29 December 2026
+
+Any earlier row or note describing the pinned Supabase JS CDN runtime compatibility test as pending is superseded: **B15 is closed for source-level CDN runtime compatibility**. The test used the actual pinned CDN bundle in Playwright Chromium with dummy project values and did not contact a real Supabase project. See [`B15_RUNTIME_CHECK_CLOSURE_2026-12-29.md`](B15_RUNTIME_CHECK_CLOSURE_2026-12-29.md) for exact-head CI evidence and limitations. Production Supabase auth/data/Storage evidence remains separate and outstanding where listed in the other blockers. This correction does not authorize merge, deployment, or Production changes.
