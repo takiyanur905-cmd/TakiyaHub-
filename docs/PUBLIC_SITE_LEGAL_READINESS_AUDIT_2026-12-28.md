@@ -1,6 +1,7 @@
 # Public Website, Privacy and Legal Readiness Audit
 **Audit date:** 28 December 2026  
-**Audited revision:** `74b26cfb5280efe1120b544dac04e0c9d64131f5`  
+**Audited baseline:** `74b26cfb5280efe1120b544dac04e0c9d64131f5`  
+**Follow-up source review:** `6b28be13e13cc0f79ec4799128232ba0f6d253e6` (29 December 2026)  
 **Scope:** Read-only review of the public information pages and discovery of publication blockers. This is not legal advice, a security certification, or a live-site test.
 
 ## Executive result
@@ -85,8 +86,11 @@ These are genuine owner/legal decisions, not facts the development team should g
 - **Affiliate:** blocked pending program choice, current eligibility/payout verification, owner acceptance of terms and approved links/disclosures.
 - **Deployment:** not authorized by this audit. PR remains Draft and unmerged.
 
+## Follow-up correction (29 December 2026)
+The Cloudflare Pages-ready copies of `about.html` and `contact.html` previously contained an unverified statement naming a Trade License business. That statement was removed from both pages; they now use the same cautious brand-only wording as the Privacy and Terms drafts. The correction was read back from GitHub and validated by the four pull-request workflows on commit `6b28be13e13cc0f79ec4799128232ba0f6d253e6`.
+
 ## Audit limitation
-This review inspects repository source at the audited revision. It does not independently verify the deployed website, Supabase production settings, provider contracts, actual log retention, Trade License details, legal registration, or any third-party account eligibility.
+This review inspects repository source, including the follow-up revision noted above. It does not independently verify the deployed website, Supabase production settings, provider contracts, actual log retention, Trade License details, legal registration, or any third-party account eligibility.
 
 
 ## Source-level data-flow evidence review (28 December 2026)
