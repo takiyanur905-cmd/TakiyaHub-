@@ -191,3 +191,10 @@ B21 remains **OPEN**. A truthful author/editor attribution has not been supplied
 ### B21 contextual navigation follow-up — 29 December 2026
 
 Added relevant article-body cross-links to the digital-product safety and seller-preparation guides. This is a source-only content/navigation change; no Marketplace features, payment or download flows were enabled. The new local links have not yet been validated by a fresh GitHub Actions run on the resulting HEAD. B21 remains OPEN pending exact-HEAD validator/link checks, truthful owner-approved authorship attribution and human editorial review.
+
+
+### PR #159 branch-divergence / conflict triage — 29 December 2026
+
+A fresh GitHub read at feature-branch HEAD `79fd86b077895e319b786cb700da474f96fe040a` reports PR #159 as open, Draft, unmerged and `mergeable=false` / `mergeable_state=dirty`. The `main` branch is one commit ahead of the merge base (`392fdd71db7c1ae27a4d2c250dca6404e34055c4`), while the feature branch is 201 commits ahead and one behind. The main-only commit adds `docs/PUBLIC_CONTENT_QUALITY_ORIGINALITY_AUDIT_2026-12-29.md` with blob SHA `36200e99110b86fd15f21358d164c0f693436637`; the feature branch has the same path with later follow-up sections and a different blob SHA `aea8757d537849e671103fb795341b81309cf6f4`. This is the concrete same-path divergence requiring careful reconciliation and is consistent with the PR's dirty merge state. Do not overwrite either version, rebase, merge, force-push or otherwise synchronize the branches without the owner's explicit approval. Prepare a content-preserving reconciliation only after approval.
+
+The latest exact feature HEAD has one push-triggered Quality Checks run (run #3863, ID `52461220034`) in `queued` status at the time of inspection; no PR-triggered run was returned. Do not report this as passed. The guide content follow-up remains source-only until the exact-HEAD content validator/link checks finish.
