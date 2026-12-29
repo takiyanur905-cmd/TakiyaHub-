@@ -262,3 +262,8 @@ Official Gazette index confirms Act No. 63 of 2026 was published 10 April 2026 (
 ### B03 contact-form authorization status — 29 December 2026
 
 The owner explicitly authorized submitting the prepared lawyer-referral message through the Association's official contact form. The form was not actually submitted because this work session had no supported browser/form-submission capability. This authorization is not evidence of dispatch. No call or form submission has occurred; the prior email bounced. B03 remains OPEN. Use the official form only when an actual supported submission route is available, then record confirmation evidence; otherwise owner can submit manually at https://www.chandpurbar.org.bd/contact.php.
+
+
+## B15 status correction — 29 December 2026
+
+The earlier B15 wording in this register that described the pinned Supabase JS CDN runtime check as outstanding is superseded. The source-level CDN runtime compatibility check is **closed** for the tested PR source snapshot: the real pinned CDN bundle loaded in Playwright Chromium and the expected client API surface was exercised using dummy project values, without contacting a real Supabase project. The exact-head CI evidence and scope limitation are recorded in [`B15_RUNTIME_CHECK_CLOSURE_2026-12-29.md`](B15_RUNTIME_CHECK_CLOSURE_2026-12-29.md). This does not establish Production Supabase authentication, data access, Storage configuration, or live service readiness. B15 closure does not close any other release blocker and does not authorize merge, deployment, or Production changes.
