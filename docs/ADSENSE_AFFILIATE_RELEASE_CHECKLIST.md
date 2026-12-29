@@ -7,7 +7,7 @@ This is a preparation checklist, not a claim of approval or live monetization.
 - About, Contact, Privacy, Terms, and Affiliate Disclosure pages.
 - Four original Bengali educational guides (including affiliate transparency) and a guide index.
 - Page titles, descriptions, canonical URLs, responsive shared CSS, robots.txt, and sitemap.xml.
-- Accurate statements that new checkout/order creation and the payment gateway are disabled, new seller digital-file upload is disabled, and the live availability of entitlement-checked downloads for previously paid eligible orders has not been verified.
+- Accurate statements that new checkout/order creation and the payment gateway are disabled, new seller digital-file upload is disabled, and buyer download/transfer is fail-closed in the current Marketplace frontend source (`DIGITAL_FILE_TRANSFER_ENABLED = false`). Do not describe existing paid-order downloads as available.
 - No ad script, publisher ID, ad slot, affiliate tracking pixel, affiliate link, or paid service.
 - Added a separate static-site package under `cloudflare-public-site/`: public hub as `index.html`, About, Contact, Privacy, Terms, Affiliate Disclosure, four Bengali guides, a 404 page, root robots.txt, and Cloudflare `_headers`.
 - Added `cloudflare-public-site/DEPLOYMENT-README.md` with no-build Cloudflare Pages settings. The folder excludes the Marketplace app, Supabase client, authentication, checkout, secrets, ad code, publisher IDs, ads.txt, affiliate links, analytics, and tracking.
