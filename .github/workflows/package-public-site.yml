@@ -37,23 +37,23 @@ jobs:
           test -f cloudflare-public-site/robots.txt
           test -f cloudflare-public-site/public.css
           cat > expected-public-site-files.txt <<'EOF'
-404.html
-DEPLOYMENT-README.md
-_headers
-about.html
-affiliate-disclosure.html
-contact.html
-guides/affiliate-basics.html
-guides/choose-ebook.html
-guides/digital-safety.html
-guides/index.html
-guides/sell-digital-work.html
-index.html
-privacy.html
-public.css
-robots.txt
-terms.html
-EOF
+          404.html
+          DEPLOYMENT-README.md
+          _headers
+          about.html
+          affiliate-disclosure.html
+          contact.html
+          guides/affiliate-basics.html
+          guides/choose-ebook.html
+          guides/digital-safety.html
+          guides/index.html
+          guides/sell-digital-work.html
+          index.html
+          privacy.html
+          public.css
+          robots.txt
+          terms.html
+          EOF
           (cd cloudflare-public-site && find . -type f -printf '%P\n' | sort) > actual-public-site-files.txt
           diff -u expected-public-site-files.txt actual-public-site-files.txt
           test "$(wc -l < actual-public-site-files.txt)" -eq 16
