@@ -170,3 +170,43 @@ A comparison of the two public-site copies found an owner-verification issue tha
 **Required owner action:** compare the exact business name and spelling against the current Trade License and confirm which legal person/business operates the service. Then explicitly approve one consistent public statement for both static-site copies. Do not infer the legal entity, silently promote the Cloudflare statement to verified fact, or publish an address from assumptions. Until then, Privacy and Terms remain drafts and this is a release blocker.
 
 This follow-up is a source comparison only. No Trade License document, registry record, deployed page, or external account was accessed to verify the legal identity.
+
+
+## Release-gate revalidation — 29 December 2026
+
+**Exact source snapshot reviewed:** PR #159 HEAD `11504a17604ae277a6c4eb0e7cf918362e51f3b2`.  
+**Scope:** repository source and GitHub Actions metadata only. No live hosting account, deployed website, DNS, Supabase production settings, Trade License, AdSense account, or affiliate account was accessed.
+
+### Static package inventory and deployment contract
+- `cloudflare-public-site/` contains 16 files: 12 HTML pages (public home, About, Contact, Privacy, Terms, Affiliate Disclosure, four guides, guide index and 404), shared CSS, Cloudflare `_headers`, root `robots.txt`, and deployment README.
+- The deployment README specifies a no-build static project with `cloudflare-public-site` as the root and `.` as output directory. No environment variables or secrets are required by this static package.
+- The package excludes Marketplace application/authentication code and has no ad code, publisher ID, ads.txt, affiliate links, analytics or tracking.
+- The static pages intentionally have no canonical URL or sitemap until a final hostname is selected. The root-level GitHub Pages copy still uses the repository-path canonical and sitemap; that is not a substitute for final root-domain configuration.
+- The package includes a 404 page and response headers for content-type sniffing, referrer policy, framing and browser permissions. Its page validator checks internal references, Bengali language/title, skip navigation, main landmark, no page scripts, and the inactive-feature disclosure.
+- The packaging workflow checks the 16-file inventory, creates a ZIP, runs `unzip -t`, checks that the archive contains 16 files, and uploads a GitHub Actions artifact with a 7-day retention period. This is a temporary CI artifact, not a permanent hosting location or deployment.
+
+### Exact-head CI evidence
+On `11504a17604ae277a6c4eb0e7cf918362e51f3b2`, the four pull-request workflow runs returned completed/success:
+1. Public Monetization Content Checks.
+2. Package Cloudflare Public Site.
+3. Combined delivery and refund draft runtime gate.
+4. TakiyaHub quality checks.
+
+These results establish that the configured CI jobs passed for that source revision. They do not establish a deployed website, browser rendering, crawler access, DNS/hostname ownership, legal compliance, AdSense eligibility/approval, affiliate eligibility, or revenue.
+
+### Consolidated release gates
+| Gate | Evidence-based state | Required closure |
+|---|---|---|
+| Source and package CI | Passed on the exact HEAD above | Re-run only after relevant source changes or a required release run |
+| Static package and ZIP | 16-file inventory and ZIP integrity are checked by CI | Owner chooses deployment route and approves publication |
+| Public hostname / canonical / sitemap | Not selected; Cloudflare package deliberately omits canonical and sitemap | Select and verify final hostname, then add exact canonical URLs and sitemap |
+| Legal operator identity | Conflicting wording remains between Cloudflare Privacy and root Privacy/Terms | Owner verifies exact legal operator and spelling against current Trade License; approve one consistent statement |
+| Public address | Not published | Verify against current official document and separately approve publication, if needed |
+| Privacy data lifecycle | Incomplete; seller verification documents have no source-defined retention period | Confirm live processors, data locations, cookies/identifiers, logs/backups, retention and deletion-request procedure |
+| Terms / complaints | Governing law, forum, complaint escalation and final contracting party unresolved | Obtain qualified local legal review and owner approval |
+| Live site/browser/crawler | Not tested; no deployment | After approved deployment, test all public URLs on mobile/desktop, internal/external links, browser console, robots/sitemap and crawler reachability |
+| AdSense | No application, publisher ID, ad code or ads.txt | Resolve eligible hostname, site ownership, legal/privacy/consent requirements and owner approval; approval remains Google's decision |
+| Affiliate | Research only; no program selected or terms accepted | Owner selects and personally accepts current program terms; then approve disclosed links and tracking/privacy changes |
+
+### Release decision
+**Decision remains: NOT READY for public deployment, AdSense application, or affiliate activation.** The source/CI preparation gate is green, but owner/legal, hostname, privacy, and live verification gates remain open. Keep PR #159 Draft and unmerged. Do not deploy, merge, connect external accounts, buy a domain, alter DNS, activate payments/uploads/downloads, or submit monetization applications without explicit owner approval.
