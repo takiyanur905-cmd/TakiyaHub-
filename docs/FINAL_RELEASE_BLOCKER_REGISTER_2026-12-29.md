@@ -16,6 +16,10 @@ This is the consolidated action register for PR #159. It reuses the existing sou
 | B04 | Approve an off-login privacy/complaint workflow: access/correction/deletion/objection, proportionate identity checks, response target and escalation. | Owner | Approved process and tested public route. | Privacy/Contact release |
 | B05 | Approve final public hostname and deployment method. Decide whether to keep the Marketplace login-only root and publish the separate static public site. | Owner | Written hostname/path choice and explicit publication approval. | Hosting, canonical URLs, sitemap, live tests |
 
+### B05 decision update — 29 December 2026
+
+The owner selected **TakiyaHub Digital Marketplace** as the Cloudflare Pages project display name and `takiyahub-digital-marketplace` as the proposed project slug, with `https://takiyahub-digital-marketplace.pages.dev` as the requested default hostname. The intended method is a separate static Cloudflare Pages site using Direct Upload. This records the owner's hosting/name preference only: Cloudflare availability has not been checked or reserved, no account/project has been connected or created, and no deployment/publication approval has been given. B05 therefore remains open until the hostname is confirmed and the owner separately authorizes publication.
+
 ## Priority 1 — provider / production evidence (hard blockers)
 
 | ID | Required action | Responsible party | Evidence needed | Blocks |
