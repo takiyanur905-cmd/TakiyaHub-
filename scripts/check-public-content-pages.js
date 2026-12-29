@@ -8,6 +8,12 @@ const required = [
   'guides/choose-ebook.html','guides/sell-digital-work.html','guides/affiliate-basics.html'
 ];
 const fail = message => { console.error('FAIL:', message); process.exitCode = 1; };
+const hasAnchor = (html, fragment) => {
+  let decoded;
+  try { decoded = decodeURIComponent(fragment); } catch (_) { decoded = fragment; }
+  const escaped = decoded.replace(/[.*+?^\${}()|[\]\\]/g, '\\const readRequired = file => {');
+  return new RegExp('(?:\\bid|\\bname)\\s*=\\s*(["\\'])'+escaped+'\\1').test(html);
+};
 const readRequired = file => {
   const full = path.join(root, file);
   if (!fs.existsSync(full)) { fail('Missing required source file: '+file); return ''; }
@@ -24,12 +30,13 @@ for (const file of required) {
   if (!/<meta name="robots" content="index,follow">/i.test(html)) fail(file+': missing index/follow directive');
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const target = match[1];
-    if (/^(?:https?:|mailto:|tel:|#|data:|javascript:)/i.test(target)) continue;
-    const clean = target.split('#')[0].split('?')[0];
-    if (!clean) continue;
-    const resolved = path.resolve(path.dirname(full), clean);
+    if (/^(?:https?:|mailto:|tel:|data:|javascript:)/i.test(target)) continue;
+    const [rawPath, fragment] = target.split('#');
+    const clean = (rawPath || '').split('?')[0];
+    const resolved = clean ? path.resolve(path.dirname(full), clean) : full;
     if (!resolved.startsWith(root+path.sep) && resolved !== root) fail(file+': unsafe local path '+target);
     else if (!fs.existsSync(resolved)) fail(file+': broken local reference '+target);
+    else if (fragment && !hasAnchor(fs.readFileSync(resolved,'utf8'), fragment)) fail(file+': missing local fragment '+target);
   }
 }
 const publicHub=readRequired('public.html');
@@ -85,12 +92,13 @@ for (const file of deployPages) {
   if (/rel="canonical"/i.test(html)) fail('cloudflare-public-site/'+file+': canonical must wait for confirmed deployment hostname');
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
     const target=match[1];
-    if (/^(?:https?:|mailto:|tel:|#)/i.test(target)) continue;
-    const clean=target.split('#')[0].split('?')[0];
-    if (!clean) continue;
-    const resolved=clean.startsWith('/')?path.resolve(deployRoot,clean.replace(/^\/+/,'')):path.resolve(path.dirname(full),clean);
+    if (/^(?:https?:|mailto:|tel:)/i.test(target)) continue;
+    const [rawPath, fragment] = target.split('#');
+    const clean=(rawPath||'').split('?')[0];
+    const resolved=!clean?full:(clean.startsWith('/')?path.resolve(deployRoot,clean.replace(/^\/+/,'')):path.resolve(path.dirname(full),clean));
     if (!resolved.startsWith(deployRoot+path.sep) && resolved!==deployRoot) fail('cloudflare-public-site/'+file+': unsafe local path '+target);
     else if (!fs.existsSync(resolved)) fail('cloudflare-public-site/'+file+': broken local reference '+target);
+    else if (fragment && !hasAnchor(fs.readFileSync(resolved,'utf8'),fragment)) fail('cloudflare-public-site/'+file+': missing local fragment '+target);
   }
 }
 const deployHome=fs.existsSync(path.join(deployRoot,'index.html'))?fs.readFileSync(path.join(deployRoot,'index.html'),'utf8'):'';
