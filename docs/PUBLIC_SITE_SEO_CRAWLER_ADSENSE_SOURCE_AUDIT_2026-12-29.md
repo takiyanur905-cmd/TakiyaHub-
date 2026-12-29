@@ -39,7 +39,7 @@ The 11 content pages currently have no canonical link, Open Graph/social preview
 
 `scripts/check-public-content-pages.js` validates the repository-root page titles/descriptions/canonical tags/robots directives, root sitemap URL inventory, local references, Marketplace login boundary and inactive feature notices. For the separate Cloudflare package it validates page presence, Bengali language, title, absence of scripts, skip navigation, main landmark, inactive-feature footer, local references, 404 presence, headers, robots file, deployment notes and accessibility CSS hooks.
 
-The validator does not currently require a meta description or robots directive on each Cloudflare page, does not verify unique titles/descriptions, does not validate canonical URLs after a hostname is chosen, does not parse sitemap XML for the Cloudflare package, and does not test deployed HTTP status/content-type/redirect behavior. It also does not establish actual crawler access, page speed, mobile rendering, or indexing.
+During this audit, the validator was strengthened to require a useful meta description on every Cloudflare HTML page and an explicit robots directive: `index,follow` on the 11 content pages and `noindex,follow` on the 404 page. The validator still does not verify unique titles/descriptions, canonical URLs after a hostname is chosen, sitemap XML for the Cloudflare package, or deployed HTTP status/content-type/redirect behavior. It also does not establish actual crawler access, page speed, mobile rendering, or indexing.
 
 ## AdSense technical boundary
 
@@ -51,7 +51,7 @@ The validator does not currently require a meta description or robots directive 
 
 ## Required next actions
 
-1. Add `noindex,follow` and a concise meta description to `cloudflare-public-site/404.html`.
+1. Completed in this source update: added `noindex,follow` and a concise meta description to `cloudflare-public-site/404.html`, and added validator checks for descriptions and robots directives across all 12 Cloudflare HTML documents.
 2. Choose and verify the final public hostname before adding canonical URLs, Open Graph URLs/images, sitemap entries or the robots Sitemap directive.
 3. Extend the validator to require descriptions and explicit robots behavior on all 12 Cloudflare HTML documents, verify unique titles/descriptions, and validate sitemap/canonical consistency once the hostname is known.
 4. After separately approved deployment, test origin-root `/robots.txt`, `/sitemap.xml`, every public URL, expected 404 HTTP status, redirects, canonical tags, mobile/desktop rendering and Search Console crawl reports.
