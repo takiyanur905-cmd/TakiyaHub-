@@ -1,0 +1,78 @@
+# TakiyaHub AdSense / affiliate public-site release blocker register — 29 December 2026
+
+## Purpose and evidence rule
+
+This is the consolidated action register for PR #159. It reuses the existing source audits and owner worksheet rather than repeating the same page or code inspections. It is a decision/action index, not a new production audit, legal opinion, security certification, or claim of approval.
+
+**Current decision: NOT READY TO PUBLISH OR MONETIZE.** The public package is prepared as source, but key owner, provider, legal, hosting and live-test evidence is missing. No revenue is active or established.
+
+## Priority 0 — owner decisions / legal facts (hard blockers)
+
+| ID | Required action | Responsible party | Evidence needed | Blocks |
+|---|---|---|---|---|
+| B01 | Privately inspect current Trade License / applicable registration and confirm exact legal operator; keep display brand separate. | Owner | Exact legal name and registration status verified privately; no ID/license image in GitHub/chat. | Final About, Privacy, Terms, AdSense identity |
+| B02 | Decide which public business/contact details may be disclosed; verify control and monitoring of the listed email and phone. | Owner | Private confirmation that channels are controlled and monitored; approved public wording. | Contact page, privacy requests, complaints |
+| B03 | Obtain qualified Bangladesh legal review of contracting party, applicable law/forum, consumer obligations, seller allocation, complaint route, address/legal-notice requirements, children wording and retention duties. | Owner + qualified counsel | Written review/outcomes, summarized without confidential documents. | Final Privacy/Terms and public release |
+| B04 | Approve an off-login privacy/complaint workflow: access/correction/deletion/objection, proportionate identity checks, response target and escalation. | Owner | Approved process and tested public route. | Privacy/Contact release |
+| B05 | Approve final public hostname and deployment method. Decide whether to keep the Marketplace login-only root and publish the separate static public site. | Owner | Written hostname/path choice and explicit publication approval. | Hosting, canonical URLs, sitemap, live tests |
+
+## Priority 1 — provider / production evidence (hard blockers)
+
+| ID | Required action | Responsible party | Evidence needed | Blocks |
+|---|---|---|---|---|
+| B06 | Confirm actual production Supabase products, project region, Auth settings, Storage policies, Edge Function deployments, backups and applicable subprocessors/locations. | Owner, using provider dashboard/docs | Provider/settings evidence saved privately; only non-sensitive summary recorded. | Complete Privacy disclosures |
+| B07 | Confirm actual Auth email sender/SMTP provider and hosting, DNS, CDN, logging providers used by each deployed site. | Owner | Provider names, purpose, region/role and date verified. Do not infer from attempted SMTP settings. | Privacy processor/contact disclosure |
+| B08 | After an approved staging/public deployment exists, inspect first-visit and signed-in browser storage and network requests, including cookies, localStorage, sessionStorage, IndexedDB, service workers and provider identifiers. | Owner/reviewer | Redacted browser/network evidence; no HAR secrets, cookies, tokens or personal records in repo. | Privacy and consent readiness |
+| B09 | Establish actual retention/deletion periods for seller identity documents, Auth/database/storage records, backups and hosting/CDN logs; reconcile with legal requirements. | Owner + provider + counsel | Approved retention schedule and deletion evidence. The 30-day post-Admin-approval wait is not a general retention period. | Final Privacy policy |
+| B10 | Verify production seller application, Admin authorization, private document bucket policies and signed-link behavior/expiry. | Owner/reviewer | Redacted production test evidence and access-role confirmation. | Public claims about seller verification/security |
+
+## Priority 2 — content / hosting release actions
+
+| ID | Required action | Responsible party | Evidence needed | Blocks |
+|---|---|---|---|---|
+| B11 | Update Privacy/Terms only after B01–B10 facts are known; do not invent processors, identifiers, retention, age threshold, jurisdiction or service promises. | Maintainer + owner/counsel | Approved final text matching actual deployed flows. | Publication |
+| B12 | Confirm final public hostname, then add correct canonical URLs and sitemap; current package intentionally avoids guessed hostnames. | Maintainer after B05 | Hostname-specific source and crawler check. | SEO/crawler readiness |
+| B13 | Deploy the standalone static package only after explicit approval; do not deploy Marketplace app as the public content root. | Owner | Approved Cloudflare Pages project/hostname and successful deployment evidence. | Live public site |
+| B14 | Run one planned live release test after deployment: all public URLs, mobile/desktop rendering, internal/external links, robots/sitemap, signed-out access, login-only Marketplace boundary, console/network errors and crawler access. | Reviewer | Dated test report for the actual deployed hostname. | Release clearance |
+| B15 | Pin the Supabase JS CDN dependency to a reviewed exact version before production publication if it remains in use. | Maintainer | Reviewed version and source change/test. | Supply-chain/change-control sign-off |
+
+## Priority 3 — monetization (only after public-site release)
+
+| ID | Required action | Responsible party | Evidence needed | Blocks |
+|---|---|---|---|---|
+| B16 | Confirm AdSense signup/site-URL eligibility for the selected hostname and complete the application personally. | Owner | Google account/site verification and review outcome. Never promise approval. | AdSense income |
+| B17 | Supply/approve the exact publisher ID and separately approve adding AdSense snippet and ads.txt. | Owner | Exact Google-issued publisher details and explicit implementation approval. | Ad display |
+| B18 | Select an affiliate program, review current traffic/payout/tax terms and personally accept its agreement. | Owner | Current terms accepted by owner; program approval. | Affiliate links |
+| B19 | Add only owner-approved affiliate links with nearby disclosure; update Privacy for actual cookies/device IDs/consent before tracking. | Maintainer + owner | Approved links, disclosure and privacy/consent review. | Affiliate tracking/commission |
+| B20 | Test destinations, disclosures, attribution rules and payout eligibility after approval. | Owner/reviewer | Dated link and program compliance check. | Affiliate release |
+
+## Already completed — do not repeat absent a material change
+
+The following evidence exists and should be reused:
+- `docs/PRIVACY_DATA_FLOW_SOURCE_AUDIT_2026-12-29.md`: source data-flow inventory; distinguishes seller identity uploads from disabled product uploads, sessionStorage from cookies, dormant PortPos/download source from enabled flows, and 30-day cooling-off from retention.
+- `docs/OWNER_EVIDENCE_WORKSHEET_2026-12-29.md`: private owner/provider/legal evidence checklist and safe evidence-handling rules.
+- `docs/PUBLIC_DEPLOYMENT_PATH_AUDIT_2026-12-29.md`: GitHub Pages app artifact vs separate Cloudflare static package; package workflow is not deployment.
+- `docs/PUBLIC_SOURCE_COPY_PARITY_AUDIT_2026-12-29.md`: the four root/Cloudflare policy/contact pairs and why they must not be blindly overwritten.
+- `docs/PUBLIC_POLICY_CONTENT_ACCURACY_AUDIT_2026-12-29.md`: Privacy, Terms and Affiliate Disclosure accuracy gaps.
+- `docs/CONTACT_ABOUT_RELEASE_AUDIT_2026-12-29.md`: Contact/About claims, signed-out route, contact monitoring and production seller-document access gaps.
+- `docs/ADSENSE_AFFILIATE_RELEASE_CHECKLIST.md`: content, Google eligibility, affiliate program research, and separate monetization gates.
+- Existing guide originality/quality and source link checks are documented in their prior audit report(s); do not rerun them without a source change or a specific defect.
+
+## Current implementation / release facts
+
+- PR #159 is Draft, open and unmerged. This register does not authorize merge or publication.
+- The standalone public package is a separate candidate site; no Cloudflare project, public hostname or deployment is verified.
+- The Marketplace signed-out entry remains login-only. Its GitHub Pages workflow and the static public-content package are separate paths.
+- New checkout/payment and new seller digital-product uploads are disabled in the inspected source; buyer download/transfer is fail-closed. Do not claim those services are available.
+- No AdSense publisher code, ads.txt, affiliate tracking, live affiliate link, analytics pixel or monetization account approval is established in the inspected source.
+- CI status must be checked against the exact current commit before any CI claim. A source audit or successful package validation is not a Google/affiliate approval.
+
+## Next action sequence
+
+1. Owner privately completes B01–B05 and records only non-sensitive outcomes in the worksheet.
+2. Owner/provider evidence closes B06–B10.
+3. Maintainer updates only the policy text affected by verified facts (B11), then finalizes hostname-specific metadata (B12).
+4. After explicit publication approval, deploy the separate static package and run the single live release test (B13–B14).
+5. Resolve CDN pinning if applicable (B15), then proceed to separately approved AdSense and affiliate steps (B16–B20).
+
+Until the applicable Priority 0 and Priority 1 blockers are evidenced, the correct status remains **preparation only — not release-cleared, not monetized, and no revenue claimed**.
