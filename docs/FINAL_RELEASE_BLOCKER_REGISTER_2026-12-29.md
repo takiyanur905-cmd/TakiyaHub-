@@ -132,3 +132,10 @@ A targeted read of the exact workflow files on this PR branch confirms the follo
 - **Outstanding:** live browser/runtime compatibility (B15), browser storage/network inspection (B08), production seller-document authorization (B10), and post-deployment live release test (B14) remain unverified. Disposable CI fixtures, even if run in future, must not be described as production-provider verification.
 
 No workflow was dispatched or rerun in this step. No account access, deployment, merge, production change or monetization activation occurred. Reuse the existing run #115; do not rerun it absent a relevant source change.
+
+
+### Quality CI completion — exact PR HEAD 4bf75f66471fd89b9191aeec4ef79349e19ef6c4 — 29 December 2026
+
+The current PR HEAD was verified as `4bf75f66471fd89b9191aeec4ef79349e19ef6c4`. Both the branch-push Quality Checks run #3818 (run ID `52457884501`) and the pull-request Quality Checks run (run ID `52457890267`) completed with all 10 jobs successful on that exact commit. The completed job set includes static checks, browser smoke, full-schema PostgreSQL release gate, migration/refund/digital-delivery gates, seller NET payable and payout maker-checker tests, Staging payout/refund tests, and real Storage HTTP API integration against a disposable local Supabase stack. The Storage integration job completed successfully in both runs.
+
+This supersedes earlier notes in this register that said no successful quality-workflow run was evidenced for earlier SHAs. The CI evidence is exact-commit and disposable-test-environment evidence; it does not establish production Supabase settings, deployed browser/runtime compatibility, legal approval, live hosting, AdSense/affiliate approval or revenue. B06–B14 and B15's authorized runtime check remain open as applicable. PR #159 remains Draft, open and unmerged; no merge, deployment, production change or monetization activation occurred.
