@@ -182,3 +182,8 @@ The owner confirms that the current Trade License for **“সরকার এ�
 ## Owner-supplied license image review — 29 December 2026
 
 The owner supplied an image of the Trade License for “সরকার এন্টার প্রাইজ”. The printed validity line appears to state **up to 30 June 2027**. This is a visual reading of the supplied image, not independent verification of the QR code, issuing authority record, authenticity, current status, or exact legal form. The image itself and its personal identifiers are not stored in this repository. Keep the legal-operator evidence item open pending private verification and qualified Bangladesh legal review.
+
+
+### Supabase SDK CDN pin follow-up — 29 December 2026
+
+A fresh read of the current branch's root `index.html` confirms the script URL is now pinned to `@supabase/supabase-js@2.121.0`. This supersedes the earlier source finding that it used floating `@2`. The exact version is pinned in source, but the release/security review of that version and actual deployed network/provider verification remain outstanding. The historical checkbox at line 153 records the earlier audit snapshot and should not be read as the current source state.
