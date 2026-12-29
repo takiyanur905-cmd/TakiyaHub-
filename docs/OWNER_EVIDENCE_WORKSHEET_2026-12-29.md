@@ -158,3 +158,8 @@ Keep Privacy Policy and Terms in draft state until all material provider, identi
 ## Owner validity confirmation — 29 December 2026
 
 The owner confirms that the current Trade License for **“সরকার এন্টার প্রাইজ”** is still valid. This is an owner-reported confirmation only; the license/official record has not been independently inspected in this workflow. Keep the private record check marked **NOT CHECKED** until the owner verifies the current document and legal form privately. No license image, number, NID, personal ID, or address is requested or stored here. This confirmation does not by itself authorize publishing the legal operator name; exact public wording remains subject to the owner's separate approval and qualified Bangladesh legal review.
+
+
+## Owner-supplied license image review — 29 December 2026
+
+The owner supplied an image of the Trade License for “সরকার এন্টার প্রাইজ”. The printed validity line appears to state **up to 30 June 2027**. This is a visual reading of the supplied image, not independent verification of the QR code, issuing authority record, authenticity, current status, or exact legal form. The image itself and its personal identifiers are not stored in this repository. Keep the legal-operator evidence item open pending private verification and qualified Bangladesh legal review.
