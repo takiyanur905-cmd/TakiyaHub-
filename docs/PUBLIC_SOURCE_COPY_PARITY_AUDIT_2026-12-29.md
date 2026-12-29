@@ -41,3 +41,32 @@ A read-only comparison was also made for `about.html` and `cloudflare-public-sit
 The same exact-head spot check of Privacy and Terms confirms that their root and standalone main-content wording is not fully identical. In particular, introductory legal-identity wording differs; both copies retain the owner-reported status and counsel-pending limitation, and both Privacy copies reference the Personal Data Protection Act, 2026. Treat these as separate draft copies and obtain owner/counsel direction on which route is authoritative before publication. Do not synchronize by blind overwrite.
 
 This follow-up is source-only; it does not establish which pages are served in Production, verify a live deployment, or grant publication/merge approval.
+
+
+## Full public-package follow-up — exact PR head 14ff94f5ae41646915016593ab765394dc15fca5
+
+A further read-only source pass was completed at the exact PR branch head above.
+
+### Brand and contact consistency
+- The root and Cloudflare copies of About, Contact, Privacy and Terms contain the selected public brand **TakiyaHub Digital Marketplace** and the owner-reported Trade License name **“সরকার এন্টার প্রাইজ”**; the previous wording **“TakiyaHub Digital Solutions”** was not found in those eight inspected files.
+- Both Contact copies and the inspected Privacy/Terms copies show the same support email and phone number.
+- These are source observations only. The Trade License details remain owner-reported, not independently verified by the maintainer; exact contracting-party wording remains subject to Bangladesh counsel review.
+
+### Navigation, crawler and package observations
+- Both root and standalone guide indexes point to four guide pages whose matching files exist in their respective source directories. The standalone package also contains its own 404 page, `_headers`, `robots.txt` and deployment instructions.
+- Root `robots.txt` points to the repository GitHub Pages sitemap. The root sitemap lists the public information pages and four guide pages; the referenced source files were present in the branch.
+- The Cloudflare package intentionally has no canonical URLs or sitemap yet. Its `robots.txt` says to add a Sitemap directive only after the final public hostname and sitemap URL are confirmed. This is consistent with the deployment instructions; do not invent or publish a canonical hostname before Cloudflare confirms it.
+- Root and standalone Privacy/Terms copies remain non-identical in wording and serving context. The standalone copies include explicit disabled checkout/payment/upload/download limitations; root copies do not express every footer limitation in the same way. Do not blindly overwrite one copy with the other.
+- Source-file presence and relative-link spot checks are not a full automated crawl, browser test, HTTP response test, DNS check or production verification.
+
+### Exact-head CI result
+All four PR workflows for exact head `14ff94f5ae41646915016593ab765394dc15fca5` completed successfully:
+- TakiyaHub Quality Checks — run `52480770014`; all 10 jobs succeeded, including `product-storage-api-integration`.
+- Package Cloudflare Public Site — run `52480770022`.
+- Public Monetization Content Checks — run `52480770023`.
+- Combined delivery and refund draft runtime gate — run `52480770028`.
+
+These results establish source/CI/package validation at this exact commit only. They do not establish production deployment, legal approval, Google AdSense or affiliate acceptance, live payment/download readiness, or revenue.
+
+### Release status
+PR #159 remains Open, Draft and unmerged. No Cloudflare project creation, deployment, DNS change, external account connection, Production configuration change, monetization activation, payment enablement or buyer-download activation was performed. Privacy/Terms remain drafts pending provider/data-flow evidence and qualified Bangladesh legal review.
