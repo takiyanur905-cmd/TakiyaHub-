@@ -11,7 +11,7 @@ This is the consolidated action register for PR #159. It reuses the existing sou
 | ID | Required action | Responsible party | Evidence needed | Blocks |
 |---|---|---|---|---|
 | B01 | Privately verify the current Trade License / applicable registration and exact legal form; keep display brand separate. | Owner | Owner reports the legal/trade name as “সরকার এন্টার প্রাইজ” and confirms the current license is valid; supplied image's printed expiry appears to be 30 June 2027. This remains owner-reported / visual-reading evidence only: issuing-authority record, authenticity, current status and exact legal form are not independently verified. Private record check and qualified legal review remain outstanding; no ID/license image in GitHub/chat. | Final About, Privacy, Terms, AdSense identity |
-| B02 | Decide which public business/contact details may be disclosed; verify control and monitoring of the listed email and phone. | Owner | Private confirmation that channels are controlled and monitored; approved public wording. | Contact page, privacy requests, complaints |
+| B02 | Decide which public business/contact details may be disclosed; verify control and monitoring of the listed email and phone. | Owner | Contact-page source currently displays `tuhinsarker683@gmail.com` and `01819971114`; this is not proof of ownership, access, monitoring, response capacity or approval for privacy/legal notices. Owner must privately verify and approve public use. | Contact page, privacy requests, complaints |
 | B03 | Obtain qualified Bangladesh legal review of contracting party, applicable law/forum, consumer obligations, seller allocation, complaint route, address/legal-notice requirements, children wording and retention duties. | Owner + qualified counsel | Written review/outcomes, summarized without confidential documents. | Final Privacy/Terms and public release |
 | B04 | Approve an off-login privacy/complaint workflow: access/correction/deletion/objection, proportionate identity checks, response target and escalation. | Owner | Approved process and tested public route. | Privacy/Contact release |
 | B05 | Approve final public hostname and deployment method. Decide whether to keep the Marketplace login-only root and publish the separate static public site. | Owner | Written hostname/path choice and explicit publication approval. | Hosting, canonical URLs, sitemap, live tests |
@@ -23,6 +23,10 @@ The owner selected **TakiyaHub Digital Marketplace** as the Cloudflare Pages pro
 ### B01 evidence update — 29 December 2026
 
 The owner supplied the trade name **“সরকার এন্টার প্রাইজ”**, confirmed that the current Trade License is valid, and supplied an image whose printed validity line appears to run through **30 June 2027**. Record this only as an owner statement plus a visual reading of the image. The QR code, issuing authority record, authenticity, present status and exact legal form have not been independently verified. Do not publish the legal operator wording until private record verification and qualified Bangladesh legal review are complete. The image and personal identifiers are not retained in the repository.
+
+### B02 source inventory — 29 December 2026
+
+The existing Contact page contains clickable email and telephone links, but the source alone cannot establish that the operator controls those channels, monitors them, can respond within a defined period, or accepts privacy/legal notices there. This is a documented verification gap, not a completed contact audit. Reuse the existing Contact/About audit; do not repeat it unless contact-page source changes.
 
 ## Priority 1 — provider / production evidence (hard blockers)
 
