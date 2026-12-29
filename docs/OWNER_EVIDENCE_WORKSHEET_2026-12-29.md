@@ -197,3 +197,8 @@ The owner explicitly approved the existing Contact-page email and phone for publ
 ## Owner legal-form confirmation — 29 December 2026
 
 The owner answered **yes** when asked whether the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. Record this as an owner-reported reading of the license only. The underlying license and issuing-authority record have not been independently verified in this workflow, and the exact contracting-party wording has not been reviewed by qualified Bangladesh counsel. Keep the Legal operator item **NOT CHECKED** until the owner privately matches the current record and counsel reviews the proposed public wording. No license image, number, NID, personal ID, or address is stored here. This confirmation does not authorize publication of legal-operator wording.
+
+
+## B04 owner responsibility decision — 29 December 2026
+
+The owner confirmed that the owner themself will monitor and handle privacy requests and complaints received through the existing approved public email and phone. This assigns the primary reviewer role by owner decision; it does not prove signed-out message delivery or establish response-time promises, absence coverage, escalation authority, or a legally reviewed procedure. Keep B04 open until the owner tests delivery from a signed-out browser, chooses realistic acknowledgement/resolution targets, defines backup/escalation for absence or complex matters, confirms proportionate identity checks and private case records, and obtains qualified Bangladesh counsel review. Do not publish a response-time promise yet.
