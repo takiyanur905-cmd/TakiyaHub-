@@ -117,3 +117,40 @@ This worksheet does not authorize deployment, account connection, DNS changes, p
 ## Owner-provided name update — 29 December 2026
 
 The owner reports the current Trade License business name as **“সরকার এন্টার প্রাইজ”**. Keep this legal/trade name separate from the **TakiyaHub** public brand. This is a recorded owner statement, not independent document verification. The worksheet's Legal operator item remains **NOT CHECKED** until the current license/official record and legal form are checked privately; no license image, number, personal ID, or address is required in this repository. Do not publish this name in public pages until the owner separately approves the exact disclosure and qualified Bangladesh legal review confirms the contracting-party wording.
+
+
+## 10. Follow-up source-audit decisions — 29 December 2026
+
+The source-only inventory in `docs/PRIVACY_DATA_FLOW_SOURCE_AUDIT_2026-12-29.md` adds the following specific checks. These are not claims that the relevant production services are enabled.
+
+### Confirmed from repository source (not production-account verification)
+
+- [x] Seller identity/business verification document upload is a separate implemented workflow using a private bucket named `seller-application-documents`. Do not confuse it with seller digital-product upload, which is disabled in the current browser configuration.
+- [x] The cart and pending checkout reference are written to browser `sessionStorage`; do not inaccurately describe these specific app values as cookies.
+- [x] The source contains a PortPos payment Edge Function accepting billing name, email, phone and address, but the current browser config sets `portposCheckoutEnabled: false`. Production deployment/use is not established.
+- [x] The source contains a digital-download Edge Function, while the current browser transfer flag is false. Production deployment/use is not established.
+- [x] The account-deletion SQL defines a 30-day cooling-off period after Admin approval. This is not a general data-retention promise.
+- [x] Seller verification documents are described in the deletion SQL as retained privately for legal review. The source does not define a retention end date.
+- [x] Supabase JS is loaded through jsDelivr using `@supabase/supabase-js@2`; the URL does not pin an exact patch/minor release.
+
+### Owner/provider decisions still open
+
+- [ ] Identify the exact Supabase project region and enabled production services; record only non-secret evidence.
+- [ ] Identify the actual Auth email sender and any SMTP/email subprocessors. An attempted setup or source reference is not proof of live use.
+- [ ] Confirm whether PortPos, download and file-validation Edge Functions are deployed and enabled in production. Do not share credentials or secrets.
+- [ ] Approve a defensible retention period and deletion trigger for seller identity documents after qualified legal review; confirm whether storage lifecycle rules actually enforce it.
+- [ ] Obtain actual backup, database, Auth, Edge Function, hosting and CDN log-retention details from provider settings/documentation.
+- [ ] Confirm who can access seller identity documents, whether signed links are used in production, and their actual expiry/role controls.
+- [ ] Approve a signed-out privacy-request route, monitored contact, proportionate identity-check procedure, response target and escalation route.
+- [ ] Verify published support email/phone ownership and monitoring without placing personal verification records in GitHub.
+- [ ] Approve the exact public legal-operator wording and any postal address only after privately matching current registration records and qualified Bangladesh legal review.
+- [ ] Decide whether to pin Supabase JS to an exact reviewed version before the next authorized deployment.
+- [ ] After a deployment target is separately approved, perform redacted browser storage/network checks for signed-out and signed-in flows.
+
+### Safe evidence handling reminder
+
+The owner does not need to upload a Trade License, NID, passport, tax identifier, private seller file, screenshot containing personal data, password, API key, service-role key, token or recovery code to ChatGPT or the repository for this checklist. For each item, record only a status, checker, date, evidence type and a private evidence location.
+
+### Release gate
+
+Keep Privacy Policy and Terms in draft state until all material provider, identifier, retention, deletion, privacy-request, legal-operator and jurisdiction facts have been verified and reviewed. Do not activate advertising, analytics, affiliate tracking, payment processing, digital downloads, DNS or hosting changes, or merge/deploy this PR as a side effect of completing this worksheet.
