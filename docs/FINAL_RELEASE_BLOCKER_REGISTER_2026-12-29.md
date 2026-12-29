@@ -97,3 +97,8 @@ Until the applicable Priority 0 and Priority 1 blockers are evidenced, the corre
 ### B03 counsel-preparation update — 29 December 2026
 
 A consolidated internal Bangladesh counsel review brief has been prepared at `docs/BANGLADESH_COUNSEL_REVIEW_BRIEF_2026-12-29.md`. It gathers the existing policy/data-flow/Contact/About/deployment evidence and lists the legal questions on operator identity, contracting party, consumer and seller obligations, jurisdiction, complaints, privacy rights, children wording and retention. This is preparation only: no lawyer has been engaged or consulted, no legal opinion or approval exists, and B03 remains open. Do not treat the brief as legal advice or publish it as a policy.
+
+
+### B05 Direct Upload preparation update — 29 December 2026
+
+An internal runbook is now recorded at `docs/CLOUDFLARE_DIRECT_UPLOAD_PREPARATION_2026-12-29.md`. It fixes the exact 16-file package boundary, records the prior passing package artifact and its expiry, explains that a Direct Upload project cannot later be converted to Git integration, and sequences the required owner/legal/provider approvals, hostname confirmation, canonical/sitemap update, fresh package, deployment approval and one live release test. This is preparation only. The requested slug/hostname remain unverified and unreserved; no Cloudflare account access, project creation, upload, deployment or DNS change occurred. B05 remains open.
