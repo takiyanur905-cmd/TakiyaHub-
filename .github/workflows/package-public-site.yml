@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'cloudflare-public-site/**'
+      - '.github/workflows/public-content.yml'
+      - 'scripts/check-public-content-pages.js'
       - '.github/workflows/package-public-site.yml'
   push:
     branches:
