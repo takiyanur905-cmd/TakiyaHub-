@@ -43,6 +43,7 @@ on:
       - 'docs/ADSENSE_AFFILIATE_RELEASE_CHECKLIST.md'
       - 'docs/AFFILIATE_PROGRAM_RESEARCH_2026-12-28.md'
       - 'docs/PUBLIC_SITE_LEGAL_READINESS_AUDIT_2026-12-28.md'
+      - '.github/workflows/public-content.yml'
       - 'scripts/check-public-content-pages.js'
 
 permissions:
