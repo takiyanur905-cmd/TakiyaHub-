@@ -62,10 +62,12 @@ After a separately approved staging/deployment target exists, perform a clean-br
 
 ## 5. Privacy requests and complaints
 
-- [ ] Approve a working privacy/support contact monitored by the operator.
-- [ ] Define an off-login route for access, correction, deletion, objection and complaint requests.
-- [ ] Define proportionate identity verification that does not require sending identity documents through public chat or email by default.
-- [ ] Set a realistic response target, escalation path, and complaint recordkeeping process.
+- [x] Owner approved the existing public support/privacy email and phone for off-login privacy requests and complaints; signed-out delivery test remains pending.
+- [x] Owner will personally monitor and handle incoming requests; no alternate/backup person will be appointed or published.
+- [ ] Define the practical off-login route for access, correction, deletion, objection and complaint requests, using the approved channels.
+- [ ] Define proportionate identity verification that does not require sending identity documents through public chat or ordinary email by default.
+- [ ] Document private receipt/case logging and urgent escalation steps that the owner can carry out personally. If the owner is unavailable, response may be delayed; do not imply continuous coverage.
+- [x] Owner selected a 3-business-day target for initial acknowledgement/first response only. This is not a resolution deadline and is not approved as a public promise until counsel review.
 - [ ] Define how the operator explains lawful/operational reasons for refusing or delaying deletion.
 - [ ] Test that the contact route works from a signed-out browser.
 
@@ -77,12 +79,12 @@ The following is an operational proposal for owner and qualified Bangladesh coun
 2. **Request types:** allow the person to identify whether they seek access, correction, deletion, objection, account assistance, or wish to make a complaint. Collect only the minimum details needed to understand and route the request.
 3. **Identity checks:** use proportionate verification tied to the sensitivity of the requested record. Do not ask users to send passwords, OTPs, full payment-card details, or identity documents through ordinary email or public chat. Any stronger verification method requires a secure, owner-approved channel and legal review.
 4. **Triage and recordkeeping:** assign a private reference number; record received date, request type, responsible reviewer, actions, decision and closure date. Keep the record access-limited and apply an approved retention rule.
-5. **Response target:** owner and counsel must choose a realistic acknowledgement and resolution target after confirming who monitors the inbox/phone and who covers absences. No response-time promise is approved yet.
-6. **Escalation:** define who handles identity disputes, legal notices, safety concerns, seller-document requests and requests that may affect another person's rights. Escalation contact and authority must be verified privately.
+5. **Response target:** the owner selected a target of 3 business days for initial acknowledgement/first response only; this is not a resolution deadline and must not be published as a binding promise before counsel review.
+6. **Owner-only coverage and escalation:** the owner personally handles requests; no alternate is appointed. Document a practical urgent-escalation procedure the owner can execute. If the owner is unavailable, response may be delayed; do not imply uninterrupted coverage. Legal notices, identity disputes, seller-document requests and requests affecting another person's rights require careful handling and counsel guidance.
 7. **Closure:** explain the outcome and any lawful/operational limitation in plain language; record completion or reason for delay/refusal. Do not promise immediate deletion where legal holds, outstanding transactions or backup retention may apply.
 8. **Pre-release test:** after the channel is approved, submit a harmless test from a signed-out browser, verify delivery to the monitored operator, confirm acknowledgement/triage ownership, and record redacted evidence privately.
 
-**Owner decision update — 29 December 2026:** the owner has approved the existing public email and phone as monitored contact channels for privacy requests and complaints. Still required before B04 closes: signed-out delivery test, named responsible role, acknowledgement/resolution targets, escalation procedure, proportionate verification and counsel review of statutory rights, complaint handling and retention. No response-time promise is approved yet.
+**Owner decision update — 29 December 2026:** the owner approved the existing public email and phone, confirmed personal monitoring/handling, declined an alternate person, and selected a 3-business-day target for initial acknowledgement/first response only (not resolution). Still required before B04 closes: signed-out delivery test, private case/receipt logging, practical urgent escalation, proportionate verification, retention rules and counsel review. Do not imply backup coverage or uninterrupted response; no binding public response promise is approved yet.
 
 ## 6. Terms and feature-state confirmation
 
