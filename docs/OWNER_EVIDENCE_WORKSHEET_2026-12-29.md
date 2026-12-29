@@ -231,3 +231,8 @@ The owner states that the Trade License QR-code check and online verification bo
 ## Counsel referral email dispatch — 29 December 2026
 
 The owner explicitly authorized sending the prepared referral email. It was sent from the connected Gmail account to Chandpur District Bar Association at `chandpurdistrictbarassociation@gmail.com` with the subject “TakiyaHub Digital Marketplace-এর ব্যবসায়িক ও আইনগত নথি পর্যালোচনার জন্য আইনজীবী প্রয়োজন”. Gmail returned a sent-message ID and thread link. No Trade License image, number, QR payload, NID or other private identity document was attached. Delivery to/response from the recipient has not yet been confirmed; no individual lawyer has been identified or engaged, and no legal review or opinion exists. B03 remains open pending response and counsel engagement.
+
+
+## Counsel referral delivery failure — 29 December 2026
+
+Gmail returned a Delivery Status Notification (Failure) for the referral message to `chandpurdistrictbarassociation@gmail.com`: `550 Address not found`. The message was not delivered, and no response should be expected from that attempt. The Association's official contact page still lists that email and mobile `01819848458` (https://www.chandpurbar.org.bd/contact.php). Confirm the correct channel by the published phone or use the official website contact form; neither action has been taken. No individual lawyer is confirmed or engaged, and no legal opinion exists. B03 remains open.
