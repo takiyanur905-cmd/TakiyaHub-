@@ -53,11 +53,11 @@ else {
 const robots=fs.existsSync(path.join(root,'robots.txt'))?fs.readFileSync(path.join(root,'robots.txt'),'utf8'):'';
 if (!robots.includes('Sitemap: https://takiyanur905-cmd.github.io/TakiyaHub-/sitemap.xml')) fail('robots.txt sitemap declaration missing');
 const appSource=readRequired('app.js');
-const transferFlags=[...appSource.matchAll(/\\bconst\\s+DIGITAL_FILE_TRANSFER_ENABLED\\s*=\\s*(true|false)\\s*;/g)];
+const transferFlags=[...appSource.matchAll(/\bconst\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*(true|false)\s*;/g)];
 if (transferFlags.length!==1 || transferFlags[0][1]!=='false') fail('app.js: buyer download/transfer must have exactly one explicit false flag');
 const configSource=readRequired('config.js');
 for (const key of ['digitalFileUploadEnabled','portposCheckoutEnabled']) {
-  const flags=[...configSource.matchAll(new RegExp('\\\\b'+key+'\\\\s*:\\\\s*(true|false)\\\\b','g'))];
+  const flags=[...configSource.matchAll(new RegExp('\\b'+key+'\\s*:\\s*(true|false)\\b','g'))];
   if (flags.length!==1 || flags[0][1]!=='false') fail('config.js: '+key+' must have exactly one explicit false setting for this release');
 }
 const login=readRequired('index.html');
@@ -108,13 +108,14 @@ if (!deployHome.includes('মার্কেটপ্লেস লগইন')) f
 const deployHeaders=path.join(deployRoot,'_headers');
 if (!fs.existsSync(deployHeaders)) fail('Separate public site missing Cloudflare _headers file');
 else {
-  const headers=fs.readFileSync(deployHeaders,'utf8');
-  for (const [name,value] of [
-    ['X-Content-Type-Options','nosniff'],
-    ['Referrer-Policy','strict-origin-when-cross-origin'],
-    ['X-Frame-Options','DENY'],
-    ['Permissions-Policy','camera=(), microphone=(), geolocation=()']
-  ]) if (!new RegExp('^\\\\s*'+name+'\\\\s*:\\\\s*'+value.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\if (!fs.existsSync(path.join(deployRoot,'_headers'))) fail('Separate public site missing Cloudflare _headers file');')+'\\\\s*
+  const headers=fs.readFileSync(deployHeaders,'utf8').split(/\r?\n/).map(line=>line.trim());
+  for (const expected of [
+    'X-Content-Type-Options: nosniff',
+    'Referrer-Policy: strict-origin-when-cross-origin',
+    'X-Frame-Options: DENY',
+    'Permissions-Policy: camera=(), microphone=(), geolocation=()'
+  ]) if (!headers.includes(expected)) fail('Cloudflare _headers missing expected policy: '+expected);
+}
 if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public site missing root robots.txt');
 if (!fs.existsSync(path.join(deployRoot,'DEPLOYMENT-README.md'))) fail('Separate public site deployment instructions missing');
 const deployCss=fs.existsSync(path.join(deployRoot,'public.css'))?fs.readFileSync(path.join(deployRoot,'public.css'),'utf8'):'';
