@@ -80,7 +80,7 @@ for (const file of deployPages) {
   }
 }
 const deployHome=fs.existsSync(path.join(deployRoot,'index.html'))?fs.readFileSync(path.join(deployRoot,'index.html'),'utf8'):'';
-for (const phrase of ['নতুন checkout/order ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','buyer download/transfer-ও বর্তমান অ্যাপের সোর্সে বন্ধ']) {
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','buyer download/transfer-ও বর্তমান অ্যাপের সোর্সে বন্ধ']) {
   if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing disabled-feature disclosure: '+phrase);
 }
 for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','DIGITAL_FILE_TRANSFER_ENABLED = false','ডাউনলোড চালু আছে বলে ধরে নেওয়া যাবে না']) {
@@ -99,4 +99,4 @@ if (!deployCss.includes(':focus-visible')) fail('Separate public site CSS missin
 if (!deployCss.includes('.skip-link:focus')) fail('Separate public site CSS missing visible skip-link focus state');
 if (!deployCss.includes('prefers-reduced-motion')) fail('Separate public site CSS missing reduced-motion support');
 
-console.log('PASS: original public pages, SEO metadata, sitemap, login-only boundary, separate static public-site package, local links, and disabled-feature disclosures.');
+if (!process.exitCode) console.log('PASS: original public pages, SEO metadata, sitemap, login-only boundary, separate static public-site package, local links, and disabled-feature disclosures.');
