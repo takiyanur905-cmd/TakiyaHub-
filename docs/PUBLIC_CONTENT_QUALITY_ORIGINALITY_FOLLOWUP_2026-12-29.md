@@ -36,3 +36,8 @@ On 29 December 2026, the previously linked NBR income-tax/e-Return FAQ URL rende
 ## Release boundary
 
 This content follow-up does not authorize deployment, AdSense application, affiliate acceptance, or monetization activation. The separate public-site release remains Draft until all owner evidence, legal, privacy, contact, deployment and operational gates are satisfied.
+
+
+## Post-change automated validation — 29 December 2026
+
+The final source package at PR head `6e8ac3f51c9d8e56c00ceb90eb292049c6fc4969` passed the GitHub Actions **Public Monetization Content Checks** workflow (run `52483902113`). Its `public-content` job completed the step “Validate public pages, SEO, local links, login boundary and disclosures” successfully. This closes the pending automated source-level local-link/fragment and public-content validation noted above for that exact source snapshot. The same head also passed **Package Cloudflare Public Site** (run `52483902272`), **Combined delivery and refund draft runtime gate** (run `52483902153`), and all 10 jobs in **TakiyaHub quality checks** (run `52483901999`), including the disposable local Supabase Storage HTTP API integration test and browser smoke. These are CI/source-package results, not a deployed-site test, Production Supabase test, human editorial sign-off, legal/tax review, or AdSense approval.
