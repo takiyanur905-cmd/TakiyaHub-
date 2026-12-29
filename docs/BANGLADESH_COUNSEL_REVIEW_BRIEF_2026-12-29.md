@@ -12,7 +12,7 @@ This brief consolidates the existing policy-accuracy, privacy-data-flow, deploym
 - The owner also confirms the license identifies a sole proprietorship. Treat the QR/online result and legal-form reading as **owner-verified evidence**, not an independent verification performed by this maintainer; no private license image, number or QR payload is stored here.
 - Qualified Bangladesh counsel must still confirm the legally correct contracting-party wording, how the trade name relates to the public brand, and any required address/registration disclosures before publication.
 - Do not put the license image, number, QR, NID, private address or other identity evidence in the repository or public website.
-- **TakiyaHub Digital Solutions** is the selected public brand/display name. It must not be described as a registered company or legal entity unless verified.
+- **TakiyaHub Digital Marketplace** is the selected public brand/display name. It must not be described as a registered company or legal entity unless verified.
 - Counsel should advise the correct contracting-party wording, legal form, proprietor/business name presentation, notice address requirements, and whether any additional registration or disclosure is required before public operation.
 
 ## 2. Terms issues requiring legal advice
@@ -93,3 +93,8 @@ Until the above is resolved, keep Privacy and Terms as drafts. Do not publish th
 The owner reports that the prepared referral email has been sent to Chandpur District Bar Association (`chandpurdistrictbarassociation@gmail.com`) to request an experienced Bangladesh lawyer and fee/timeline information. No individual lawyer has yet been confirmed or engaged; this brief has not been reviewed by counsel and must not be treated as legal advice or approval.
 
 Primary source for counsel to verify: Ministry of Commerce, **Digital Commerce Operation Guidelines 2021**, published in the Bangladesh Government Press Extraordinary Gazette on 4 July 2021: https://www.dpp.gov.bd/bgpress/index.php/document/get_extraordinary/40432. Please verify the current legal status, amendments, related rules and precise applicability to TakiyaHub's digital-products/services marketplace. In particular, advise on transaction-record retention, Bengali-language marketplace terms, seller information/agreements, complaints and redress, refund/payment handling, and any marketplace-specific registration or disclosure obligations. No clause is assumed applicable solely from this internal brief.
+
+
+## Brand-name reconciliation — 29 December 2026
+
+The owner-approved current public brand/display name is **TakiyaHub Digital Marketplace**. The earlier draft wording “TakiyaHub Digital Solutions” is superseded for this release brief. The legal trade name remains **“সরকার এন্টার প্রাইজ”** (sole proprietorship, owner-verified by QR/online check as reported by the owner). Counsel must advise the exact contracting-party disclosure; this document does not itself establish legal approval.
