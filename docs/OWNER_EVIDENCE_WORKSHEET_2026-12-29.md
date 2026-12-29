@@ -192,3 +192,8 @@ A fresh read of the current branch's root `index.html` confirms the script URL i
 ## Owner public-contact approval — 29 December 2026
 
 The owner explicitly approved the existing Contact-page email and phone for public business contact and privacy/complaint requests, and confirmed operator control and monitoring. This records the owner's confirmation only. No message was sent and no signed-out delivery or response test was performed. Keep the operational privacy/complaint workflow and B04 open pending the remaining process and legal checks.
+
+
+## Owner legal-form confirmation — 29 December 2026
+
+The owner answered **yes** when asked whether the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. Record this as an owner-reported reading of the license only. The underlying license and issuing-authority record have not been independently verified in this workflow, and the exact contracting-party wording has not been reviewed by qualified Bangladesh counsel. Keep the Legal operator item **NOT CHECKED** until the owner privately matches the current record and counsel reviews the proposed public wording. No license image, number, NID, personal ID, or address is stored here. This confirmation does not authorize publication of legal-operator wording.
