@@ -221,3 +221,36 @@ These results establish that the configured CI jobs passed for that source revis
 - The Cloudflare package workflow separately validates the 16-file inventory, creates the ZIP, tests archive integrity and uploads a seven-day artifact. It has not yet been re-run for the current legal-copy edits; those edits under `cloudflare-public-site/` should trigger that workflow on the next commit.
 - A source comparison found the Cloudflare Privacy/Terms drafts stated an unverified Trade License business name, while the root copies correctly left the legal operator unresolved. The Cloudflare drafts have now been changed to state that the legal operator remains unverified and that TakiyaHub Digital Solutions is only the selected display brand. This removes the unsupported legal-identity assertion without inventing a replacement.
 - The PR remains Draft, open and unmerged. No deployment, domain/DNS action, AdSense or affiliate activation is authorized. The legal identity, privacy lifecycle, jurisdiction/complaints, hostname and live browser/crawler gates remain open.
+
+
+## Privacy and Terms source-to-copy follow-up — 29 December 2026
+
+**Review target:** PR #159 documentation-only HEAD `fce3a8220b70b6f6b6b5ade29e10385dbb30a915`.  
+**Files compared:** root `privacy.html` and `terms.html`; `cloudflare-public-site/privacy.html` and `cloudflare-public-site/terms.html`; this audit's earlier source-level data-flow evidence.  
+**Method/limit:** read-only repository-source comparison. No production Supabase dashboard, provider contract, deployed browser session, DNS, or live network trace was accessed.
+
+### Confirmed consistency
+- Root and Cloudflare Privacy/Terms copies consistently describe TakiyaHub Digital Solutions as a selected display/brand name, not as a verified registered company or confirmed legal operator.
+- Both Privacy copies identify account/profile, seller-application, marketplace and technical/session information; name Supabase; state that AdSense and affiliate tracking are not currently active; and leave exact retention periods unresolved.
+- Both Terms copies state that payment is inactive, new checkout/order creation and seller file upload are disabled, and buyer download/transfer is fail-closed. They do not promise delivery for earlier paid orders.
+- Both copies provide the same contact email and phone. No postal address is invented or published.
+
+### Remaining policy gaps — do not fill by assumption
+1. **Processor inventory is too general for a final policy.** The public Privacy copy names Supabase and says some libraries may load from third-party CDNs, but does not name the inspected jsDelivr delivery of the Supabase browser library. The source audit also identifies Supabase Auth/Database/Storage. Confirm the deployed provider list, provider roles, subprocessors and processing locations before naming them publicly.
+2. **Email delivery is unresolved.** Authentication flows include confirmation/recovery-related messages in source, but the live Auth email provider and any separate mail processor have not been verified. Do not name a mail vendor or imply a configured SMTP provider without production evidence.
+3. **Technical identifiers are not fully inventoried.** Source references sessionStorage for cart/pending checkout state; absence of direct cookie/analytics tags in inspected files does not prove absence of Supabase SDK persistence, CDN/server logs, IP/user-agent processing, or other infrastructure identifiers. A clean-browser storage/network inspection on the deployed site remains required.
+4. **Retention schedule is incomplete.** The policy itself admits that backups, logs, seller identity documents and deletion time limits are not fully defined. The account-deletion source review records a 30-day post-Admin-approval waiting period and an explicit private-retention exception for seller verification documents, but no duration for that exception. Do not describe the 30-day wait as a universal data-retention period or promise complete immediate erasure.
+5. **Privacy request handling is incomplete.** The policy points users to in-account features but does not yet establish an off-login access/correction/deletion request route, identity-verification method, response target, appeal/escalation route, or a clear explanation of which records may remain and why.
+6. **Terms remain incomplete.** The public Terms still defer the contracting party, governing law, dispute forum and complaint escalation to later legal review. Seller/product clauses describe general expectations; verify which seller/listing features are actually enabled before presenting them as current service capabilities. Payment/refund terms must be added only when those functions are approved for activation.
+7. **Advertising disclosure is conditional, not launch-ready.** The current text correctly says AdSense and affiliate tracking are not active. Before adding either, update the policy for the actual provider, cookies/identifiers, consent or opt-out controls where required, data recipients, and affiliate-link disclosure; then re-run browser/network checks.
+
+### Required evidence and owner decisions
+- Export or inspect the production Supabase Auth, Database, Storage, backup, logging and email settings without sharing secrets; record provider names, regions, retention and deletion behavior.
+- Confirm whether seller identity documents are retained after account closure, the legal/operational reason, authorized access roles and a defined deletion/review date.
+- Define a contact route usable by people who cannot sign in, identity checks, response expectations and escalation for privacy requests.
+- Verify actual cookies, session/local storage, network destinations and third-party scripts in a clean browser against the deployed public and app origins.
+- Confirm the legal contracting party, governing law/forum, complaint route, consumer and seller obligations with qualified Bangladesh legal review.
+- Only after the above evidence is confirmed, revise both root and Cloudflare policy copies together and add regression checks for the agreed disclosures.
+
+### Follow-up disposition
+No public policy wording was changed in this follow-up because the missing facts require owner/provider evidence. Keep Privacy and Terms visibly marked as drafts; keep deployment, AdSense application, affiliate activation and PR merge blocked pending the relevant approvals. This audit is not legal advice or a certification of production behavior.
