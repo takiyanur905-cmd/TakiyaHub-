@@ -69,6 +69,21 @@ After a separately approved staging/deployment target exists, perform a clean-br
 - [ ] Define how the operator explains lawful/operational reasons for refusing or delaying deletion.
 - [ ] Test that the contact route works from a signed-out browser.
 
+## B04 proposed off-login privacy and complaint workflow — draft only, not approved
+
+The following is an operational proposal for owner and qualified Bangladesh counsel review. It does not create a new public promise, does not authorize publication, and must not be marked complete until a real monitored channel and signed-out test are verified.
+
+1. **Entry point:** use a clearly labelled “Privacy request / complaint” route reachable without login from the standalone public Contact page. Do not require account login to submit a privacy request.
+2. **Request types:** allow the person to identify whether they seek access, correction, deletion, objection, account assistance, or wish to make a complaint. Collect only the minimum details needed to understand and route the request.
+3. **Identity checks:** use proportionate verification tied to the sensitivity of the requested record. Do not ask users to send passwords, OTPs, full payment-card details, or identity documents through ordinary email or public chat. Any stronger verification method requires a secure, owner-approved channel and legal review.
+4. **Triage and recordkeeping:** assign a private reference number; record received date, request type, responsible reviewer, actions, decision and closure date. Keep the record access-limited and apply an approved retention rule.
+5. **Response target:** owner and counsel must choose a realistic acknowledgement and resolution target after confirming who monitors the inbox/phone and who covers absences. No response-time promise is approved yet.
+6. **Escalation:** define who handles identity disputes, legal notices, safety concerns, seller-document requests and requests that may affect another person's rights. Escalation contact and authority must be verified privately.
+7. **Closure:** explain the outcome and any lawful/operational limitation in plain language; record completion or reason for delay/refusal. Do not promise immediate deletion where legal holds, outstanding transactions or backup retention may apply.
+8. **Pre-release test:** after the channel is approved, submit a harmless test from a signed-out browser, verify delivery to the monitored operator, confirm acknowledgement/triage ownership, and record redacted evidence privately.
+
+**Owner decisions still required:** approve the actual monitored email/phone or other route; name the responsible role (not a public personal identity unless approved); choose acknowledgement/resolution targets; approve escalation; and confirm counsel's advice on verification, statutory rights, complaint handling and retention. Until then B04 remains open.
+
 ## 6. Terms and feature-state confirmation
 
 Before publishing final Terms, verify each statement against the deployed application and owner-approved business operation:
