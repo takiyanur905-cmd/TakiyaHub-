@@ -51,7 +51,7 @@ The owner worksheet now reflects the owner's decision to personally handle reque
 | B13 | Deploy the standalone static package only after explicit approval; do not deploy Marketplace app as the public content root. | Owner | Approved Cloudflare Pages project/hostname and successful deployment evidence. | Live public site |
 | B14 | Run one planned live release test after deployment: all public URLs, mobile/desktop rendering, internal/external links, robots/sitemap, signed-out access, login-only Marketplace boundary, console/network errors and crawler access. | Reviewer | Dated test report for the actual deployed hostname. | Release clearance |
 | B15 | Pin the Supabase JS CDN dependency to a reviewed exact version before production publication if it remains in use. | Maintainer | Reviewed version and source change/test. | Supply-chain/change-control sign-off |
-| B21 | Strengthen the four public guides before any AdSense application: add relevant primary-source references, original clearly hypothetical worked examples, accurate editorial attribution/review dates, reader-focused guide-index content and contextual cross-links. | Maintainer + owner/editor | Source-linked, reviewed content; author/editor attribution and dates approved and truthful; validator/link checks plus human editorial review. | AdSense application/site quality review |
+| B21 | Strengthen the four public guides before any AdSense application: add relevant primary-source references, original clearly hypothetical worked examples, accurate editorial attribution/review dates, reader-focused guide-index content and contextual cross-links. | Maintainer + owner/editor | Source-linked, reviewed content; owner-approved brand attribution and actual review dates; human editorial review completed and evidenced; validator/link checks plus human editorial review. | AdSense application/site quality review |
 
 ## Priority 3 — monetization (only after public-site release)
 
@@ -236,3 +236,8 @@ This supersedes the earlier pending/unknown CI notes above for this exact HEAD. 
 The owner reports that the prepared referral email was sent to Chandpur District Bar Association (`chandpurdistrictbarassociation@gmail.com`) requesting an experienced Bangladesh lawyer and initial fee/timeline details. Do not resend the same email. Await the association's response; no lawyer has yet been identified or engaged, and no legal advice, review or approval has been received. B03 remains OPEN.
 
 The official Bangladesh Government Press Gazette record for the Ministry of Commerce's Digital Commerce Operation Guidelines 2021 is recorded as a primary reference for counsel: https://www.dpp.gov.bd/bgpress/index.php/document/get_extraordinary/40432. Counsel should verify the current legal status, amendments and application to this digital-products marketplace; this internal note is not a legal interpretation.
+
+
+### B21 owner attribution decision — 29 December 2026
+
+The owner approved **TakiyaHub Digital Marketplace** as the brand-level writer/publisher attribution for the four public guides. The attribution has been added to all four guide pages in the PR branch. This does not identify an individual author/editor, establish credentials, or complete the separate human editorial review. B21 remains OPEN until a human editorial review and post-change content/link validation are completed.
