@@ -67,3 +67,11 @@ The internal comparison found no substantial duplicated guide-body paragraphs be
 ## Disposition
 
 **Content foundation: present but needs substantive editorial strengthening before AdSense submission.** The four guides are distinct and useful as introductory drafts, but they are relatively short, mostly general-purpose, lack source citations and first-hand worked examples, and do not yet establish editorial accountability. The internal duplication check is limited and is not a plagiarism certificate. Do not apply for AdSense or publish claims of approval based on this audit. PR #159 remains Draft and unmerged; no deployment, account application, affiliate acceptance or monetization activation is authorized.
+
+## Follow-up source and editorial review — 29 December 2026
+
+A focused follow-up review was completed after the initial audit. The four guide pages now contain relevant primary-source links and clearly labelled hypothetical examples, and the guide index now gives reader pathways and topic summaries. The following destinations were checked against their official pages on 29 December 2026: Bangladesh Copyright Act, 2023 (including sections 14 and 15); Consumer Rights Protection Act, 2009; NBR e-Return portal; and BGD e-GOV CIRT's December 2026 situational-awareness guidance. The links opened in the source review; this confirms destination availability and page identity at review time, not legal interpretation or the applicability of a law to a particular transaction.
+
+A visible source-review note dated 29 December 2026 was added to each of the four guide pages. This date records the actual source-check pass; it is not a claim that a named subject-matter expert reviewed the guides. No author name, editor credential or individual reviewer identity has been invented. **Editorial authorship/owner-approved attribution remains unresolved** and must be supplied/approved truthfully before publication. A human editorial review and post-change validator/link checks are also still required.
+
+The initial audit findings above remain as the historical baseline; this follow-up records which gaps have since been addressed and which remain open. No external plagiarism service, legal review, AdSense review or live deployed-site check was performed.
