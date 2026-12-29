@@ -11,7 +11,12 @@ const fail = message => { console.error('FAIL:', message); process.exitCode = 1;
 const hasAnchor = (html, fragment) => {
   let decoded;
   try { decoded = decodeURIComponent(fragment); } catch (_) { decoded = fragment; }
-  const escaped = decoded.replace(/[.*+?^\${}()|[\]\\]/g, '\\const readRequired = file => {');
+  for (const match of html.matchAll(/\\b(?:id|name)\\s*=\\s*(["'])(.*?)\\1/g)) {
+    if (match[2] === decoded) return true;
+  }
+  return false;
+};
+const readRequired = file => {');
   return new RegExp('(?:\\bid|\\bname)\\s*=\\s*(["\\'])'+escaped+'\\1').test(html);
 };
 const readRequired = file => {
