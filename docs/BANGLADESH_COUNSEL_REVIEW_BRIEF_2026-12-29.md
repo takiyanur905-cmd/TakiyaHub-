@@ -87,3 +87,9 @@ The 30-day wait described in the current draft is a post-Admin-approval cooling-
 ## Release instruction
 
 Until the above is resolved, keep Privacy and Terms as drafts. Do not publish this brief, upload private legal evidence, create or deploy a Cloudflare project, change DNS, activate ads/affiliate tracking/payments/downloads, accept provider/program terms, merge PR #159, or claim legal/AdSense/affiliate approval.
+
+## Referral outreach and primary legal reference — 29 December 2026
+
+The owner reports that the prepared referral email has been sent to Chandpur District Bar Association (`chandpurdistrictbarassociation@gmail.com`) to request an experienced Bangladesh lawyer and fee/timeline information. No individual lawyer has yet been confirmed or engaged; this brief has not been reviewed by counsel and must not be treated as legal advice or approval.
+
+Primary source for counsel to verify: Ministry of Commerce, **Digital Commerce Operation Guidelines 2021**, published in the Bangladesh Government Press Extraordinary Gazette on 4 July 2021: https://www.dpp.gov.bd/bgpress/index.php/document/get_extraordinary/40432. Please verify the current legal status, amendments, related rules and precise applicability to TakiyaHub's digital-products/services marketplace. In particular, advise on transaction-record retention, Bengali-language marketplace terms, seller information/agreements, complaints and redress, refund/payment handling, and any marketplace-specific registration or disclosure obligations. No clause is assumed applicable solely from this internal brief.
