@@ -47,6 +47,8 @@ else {
 }
 const robots=fs.existsSync(path.join(root,'robots.txt'))?fs.readFileSync(path.join(root,'robots.txt'),'utf8'):'';
 if (!robots.includes('Sitemap: https://takiyanur905-cmd.github.io/TakiyaHub-/sitemap.xml')) fail('robots.txt sitemap declaration missing');
+const appSource=fs.readFileSync(path.join(root,'app.js'),'utf8');
+if (!/const DIGITAL_FILE_TRANSFER_ENABLED = false;/.test(appSource)) fail('app.js: buyer download/transfer must remain fail-closed for this release');
 const login=fs.readFileSync(path.join(root,'index.html'),'utf8');
 if (!login.includes('body:not(.is-authenticated)>header{display:none!important}') || !login.includes('id="authPanel"')) fail('Existing login-only signed-out experience changed unexpectedly');
 
@@ -85,7 +87,7 @@ for (const phrase of ['নতুন checkout/order তৈরি ও পেমে
   if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing source-accurate buyer-download status: '+phrase);
 }
 const deployTerms=fs.existsSync(path.join(deployRoot,'terms.html'))?fs.readFileSync(path.join(deployRoot,'terms.html'),'utf8'):'';
-for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','লাইভে চালু আছে কি না এবং কোনো অর্ডার যোগ্য কি না যাচাই করা হয়নি']) {
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','DIGITAL_FILE_TRANSFER_ENABLED = false','ডাউনলোড চালু আছে বলে ধরে নেওয়া যাবে না']) {
   if (!deployTerms.includes(phrase)) fail('cloudflare-public-site/terms.html: missing source-accurate delivery caveat: '+phrase);
 }
 if (!deployHome.includes('মার্কেটপ্লেস লগইন')) fail('cloudflare-public-site/index.html: Marketplace login destination missing');
