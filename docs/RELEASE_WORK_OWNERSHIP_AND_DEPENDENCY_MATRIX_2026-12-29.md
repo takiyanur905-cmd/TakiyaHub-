@@ -74,3 +74,8 @@ No workflow was dispatched or rerun. No deployment, merge, provider access or pr
 The synchronized release-branch commit `35bb56e28c62e77a62227f07c3eacf59850f9e28` was tested by Quality Checks run #3866 (ID `52462013238`, push event). The run completed successfully: all 10 jobs passed, including the disposable full-schema PostgreSQL release gate, RLS/SECURITY DEFINER authorization matrix, payout/refund concurrency tests, digital-delivery fail-closed checks, desktop/mobile browser smoke and Product Storage API integration against an isolated local Supabase stack. This updates the older CI evidence notes above; those historical run numbers and older commit references remain historical, not current-head status.
 
 The CI result does not close owner/provider/counsel blockers, does not prove production runtime behavior, and does not authorize merge, Cloudflare deployment, DNS changes or monetization. PR #159 remains open, Draft and unmerged. Avoid repeating the passing suite without a relevant code change or a specific defect.
+
+
+## CI follow-up — 29 December 2026
+
+Run #3867 showed that the Storage integration job failed before the CLI was installed because `version: latest` resolution hit the GitHub Releases API rate limit; the later `supabase stop` command then failed secondarily because the binary was absent. The workflow now pins Supabase CLI `2.122.1` on the supported v2 line for this repository's `config.toml` local stack and guards cleanup when the CLI is unavailable. This is a CI dependency-resolution recovery, not a change to production Supabase. A fresh exact-commit run must pass before treating Storage integration as verified. Other jobs in run #3867 were not all complete at the time of this update.
