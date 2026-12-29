@@ -54,3 +54,16 @@ Reuse the existing source audits, Contact/About audit, policy accuracy audit, de
 3. In parallel, the owner-controlled B01–B05 decisions and provider evidence B06–B10 remain the critical path. No policy finalization, publication, merge or monetization should be inferred until the applicable gates are met.
 
 **Status remains: preparation only — not release-cleared, not published, not monetized, and no revenue claimed.**
+
+
+## CI evidence reconciliation — 29 December 2026
+
+The exact workflow definitions and commit-run lookups were checked to avoid treating test definitions as passing evidence.
+
+- Public-content check run #115 (ID `52455119448`) passed on code commit `ba7286a10c803b7f8f2a909076514c16c490b545`. Current PR head `cd47752123f1e2d0e87bb42c90f01963d32325cf` has no separate run returned for either push or pull_request; later commits are documentation-only, so reuse run #115 for unchanged public-content code rather than rerunning it.
+- The public-content workflow runs only `scripts/check-public-content-pages.js`; it does not run the broad quality/database/browser suites.
+- `quality.yml` has a manual `workflow_dispatch` trigger and a pull_request trigger for PRs targeting `main`; its push allowlist excludes this feature branch. No successful quality-workflow run is established by the checked commit-run evidence. Do not infer tests passed from the workflow file.
+- `package-public-site.yml` can be manually dispatched and packages/validates the exact 16-file Cloudflare static site into a temporary ZIP; it does not deploy. No current-HEAD run is evidenced.
+- B08/B10/B14 and the focused B15 runtime check remain environment/owner-gated.
+
+No workflow was dispatched or rerun. No deployment, merge, provider access or production change occurred.
