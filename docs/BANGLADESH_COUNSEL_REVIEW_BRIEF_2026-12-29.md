@@ -8,8 +8,9 @@ This brief consolidates the existing policy-accuracy, privacy-data-flow, deploym
 
 ## 1. Operator identity and contracting party
 
-- The owner reports the trade name **“সরকার এন্টার প্রাইজ”** and says the current Trade License is valid.
-- The supplied image's printed validity line appears to run through **30 June 2027**. This is only an owner statement plus a visual reading; the issuing-authority record, authenticity, current status and exact legal form have not been independently verified.
+- The owner identifies the Trade License business name as **“সরকার এন্টার প্রাইজ”** and reports that the QR-code and online verification both returned matching/correct information. The owner says the current license is valid.
+- The owner also confirms the license identifies a sole proprietorship. Treat the QR/online result and legal-form reading as **owner-verified evidence**, not an independent verification performed by this maintainer; no private license image, number or QR payload is stored here.
+- Qualified Bangladesh counsel must still confirm the legally correct contracting-party wording, how the trade name relates to the public brand, and any required address/registration disclosures before publication.
 - Do not put the license image, number, QR, NID, private address or other identity evidence in the repository or public website.
 - **TakiyaHub Digital Solutions** is the selected public brand/display name. It must not be described as a registered company or legal entity unless verified.
 - Counsel should advise the correct contracting-party wording, legal form, proprietor/business name presentation, notice address requirements, and whether any additional registration or disclosure is required before public operation.
@@ -76,7 +77,7 @@ The 30-day wait described in the current draft is a post-Admin-approval cooling-
 
 ## 8. Decisions and evidence still needed from owner
 
-- Privately verify the legal form and current trade-license/registration record.
+- Owner reports QR-code and online verification of the current Trade License; counsel must review the resulting legal form and contracting-party wording.
 - Approve the exact legal operator/contracting-party wording only after counsel's advice.
 - Verify and approve public contact details and a monitored complaint/privacy route.
 - Obtain provider facts for Supabase products/region, SMTP/email, hosting/CDN/DNS, logs, backups and retention.
