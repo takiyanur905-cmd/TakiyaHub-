@@ -67,3 +67,10 @@ The exact workflow definitions and commit-run lookups were checked to avoid trea
 - B08/B10/B14 and the focused B15 runtime check remain environment/owner-gated.
 
 No workflow was dispatched or rerun. No deployment, merge, provider access or production change occurred.
+
+
+## CI evidence update — 29 December 2026
+
+The synchronized release-branch commit `35bb56e28c62e77a62227f07c3eacf59850f9e28` was tested by Quality Checks run #3866 (ID `52462013238`, push event). The run completed successfully: all 10 jobs passed, including the disposable full-schema PostgreSQL release gate, RLS/SECURITY DEFINER authorization matrix, payout/refund concurrency tests, digital-delivery fail-closed checks, desktop/mobile browser smoke and Product Storage API integration against an isolated local Supabase stack. This updates the older CI evidence notes above; those historical run numbers and older commit references remain historical, not current-head status.
+
+The CI result does not close owner/provider/counsel blockers, does not prove production runtime behavior, and does not authorize merge, Cloudflare deployment, DNS changes or monetization. PR #159 remains open, Draft and unmerged. Avoid repeating the passing suite without a relevant code change or a specific defect.
