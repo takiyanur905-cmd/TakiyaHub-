@@ -261,3 +261,25 @@ No public policy wording was changed in this follow-up because the missing facts
 The owner has stated in this conversation that the current Trade License business name is **“সরকার এন্টার প্রাইজ”**. Record this as an owner-reported exact spelling for the legal-identity workstream, distinct from the public display brand **TakiyaHub** (also previously styled “TakiyaHub Digital Solutions”). The owner has previously described the business form as a sole proprietorship; that classification remains owner-reported and should be confirmed against the current license/official record and qualified Bangladesh legal review before final publication or publisher-account submission.
 
 **Verification boundary:** no Trade License image, registration number, issuing authority, validity date, or underlying government record was inspected in this review. Therefore this update does not independently certify the spelling, current validity, proprietor identity, legal form, or registered address. Do not reintroduce the former unsupported public claim or publish the legal name/address in public Privacy/Terms/About/Contact until the owner separately approves the exact public disclosure and legal review confirms the contracting party. The legal-operator release gate remains open; the owner has supplied the name, but document/official-record verification and legal approval are still outstanding.
+
+
+## Public CSS accessibility and responsive-source review — 29 December 2026
+
+**Review target:** PR #159 branch after the owner-reported Trade License name documentation update. **Scope:** cloudflare-public-site/public.css and existing public-page source checks. This is a source-level review only; no deployed browser, screen reader, real-device viewport, or user testing was performed.
+
+### Checks completed
+- Responsive layout uses a flexible content width (min(900px, 92%)), wrapping header/navigation, adaptive card grid (auto-fit with a 220px minimum), clamped article padding and a mobile breakpoint at 620px.
+- Body text defaults to 16px with 1.75 line-height; heading sizes and hero title use responsive sizing.
+- Keyboard focus has a visible 3px outline with offset; a skip link is positioned into view on focus. Existing page validator checks skip navigation and a main landmark.
+- Reduced-motion preference is respected by suppressing smooth scrolling and minimizing animation/transition durations.
+- Approximate WCAG AA contrast calculations from the authored CSS palette: brand link #4f46e5 on white 6.29:1; muted navigation/footer #5d6880 on white 5.59:1; eyebrow #0f766e against the lighter hero gradient endpoint #e9fbf6 5.11:1; focus teal #0f766e on white 5.47:1; note text #755000 on #fff8e8 6.83:1; muted hero text on gradient endpoints 4.94:1 and 5.22:1. These sampled authored color pairs exceed 4.5:1 for normal text.
+- No CSS defect requiring an immediate source change was identified in this bounded review.
+
+### Limits / remaining verification
+- Contrast calculations cover sampled declared colors, not every rendered state, anti-aliasing, browser theme, image, user override, or dynamically inserted content.
+- Responsive CSS does not prove there is no horizontal overflow on real devices. Test narrow Android viewport, landscape, 200% zoom, keyboard-only navigation, screen-reader landmarks/link names, and form validation after an authorized live/staging target is available.
+- The prefers-reduced-motion rule is present, but actual browser behavior has not been exercised.
+- No axe/Lighthouse/WAVE result or WCAG conformance claim is made.
+
+### Disposition
+Record as a positive source-level accessibility check only. Do not label the site fully accessible or production-ready. Keep deployment and monetization gates unchanged; no live service, user data, or account settings were accessed.
