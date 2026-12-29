@@ -142,9 +142,7 @@ A follow-up source inspection compared the public site's inactive-feature notice
 
 ### Documentation discrepancy and required handling
 
-The public-page footers, Terms draft, and AdSense checklist currently describe buyer digital download/delivery as inactive. That wording is broader than the Marketplace source: new checkout and seller uploads are disabled, but the source includes an enabled, entitlement-checked download path for an already-paid order item.
-
-Do not silently change the public wording to claim live delivery is operational. Before final legal publication, verify whether the download Edge Function is deployed on the active project, whether any existing eligible paid digital order items/files exist, and whether the current refund-aware entitlement RPC and Storage policy are the deployed versions. Then have the owner/legal reviewer approve precise wording that distinguishes (a) no new checkout or new seller-file uploads from (b) any existing paid buyer's access to an already entitled file.
+An earlier intermediate source review described an enabled buyer download path. That statement was superseded by the exact-source follow-up below: `DIGITAL_FILE_TRANSFER_ENABLED = false` and the current frontend path is fail-closed. The public copy therefore correctly avoids promising delivery or existing-order downloads. No production Edge Function or historical entitlement state has been verified.
 
 Until that verification is complete:
 - Do not claim that new digital products can be purchased or delivered.
@@ -210,3 +208,13 @@ These results establish that the configured CI jobs passed for that source revis
 
 ### Release decision
 **Decision remains: NOT READY for public deployment, AdSense application, or affiliate activation.** The source/CI preparation gate is green, but owner/legal, hostname, privacy, and live verification gates remain open. Keep PR #159 Draft and unmerged. Do not deploy, merge, connect external accounts, buy a domain, alter DNS, activate payments/uploads/downloads, or submit monetization applications without explicit owner approval.
+
+
+## Exact-head CI and content recheck — 29 December 2026
+
+- PR #159 exact HEAD checked: `b91aed1ca5711e036a3013e7da1f35e8e8c79459`.
+- The `Public Monetization Content Checks` push workflow completed successfully (run `52442485607`; job `public-content` succeeded). This validates the repository's scripted content/SEO/local-link/login-boundary/inactive-feature checks at that exact commit.
+- The workflow produced no artifacts; this is expected because it is the content-validation workflow, not the static-site packaging workflow.
+- The Cloudflare package workflow separately validates the 16-file inventory, creates the ZIP, tests archive integrity and uploads a seven-day artifact. It has not yet been re-run for the current legal-copy edits; those edits under `cloudflare-public-site/` should trigger that workflow on the next commit.
+- A source comparison found the Cloudflare Privacy/Terms drafts stated an unverified Trade License business name, while the root copies correctly left the legal operator unresolved. The Cloudflare drafts have now been changed to state that the legal operator remains unverified and that TakiyaHub Digital Solutions is only the selected display brand. This removes the unsupported legal-identity assertion without inventing a replacement.
+- The PR remains Draft, open and unmerged. No deployment, domain/DNS action, AdSense or affiliate activation is authorized. The legal identity, privacy lifecycle, jurisdiction/complaints, hostname and live browser/crawler gates remain open.
