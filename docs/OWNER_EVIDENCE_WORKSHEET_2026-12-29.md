@@ -28,7 +28,7 @@ Owner checks in the actual production accounts and provider documentation:
 
 - [ ] Supabase project region and enabled products (Auth, Database, Storage, Edge Functions, logs/backups).
 - [ ] Supabase contractual processor/subprocessor and data-location information applicable to this project.
-- [ ] Browser library delivery provider and exact package/CDN path (source currently references jsDelivr for Supabase JS).
+- [x] Source package/CDN path identified and version pin verified: jsDelivr `@supabase/supabase-js@2.121.0` in root `index.html`. Provider processing/retention terms and review of the selected SDK release remain outstanding.
 - [ ] Auth email delivery provider, SMTP configuration owner, and any email subprocessors. Do not infer a provider from source code or an attempted configuration.
 - [ ] Hosting, DNS, CDN, abuse/security logging and support providers actually used by the deployed public site and Marketplace.
 - [ ] Any analytics, advertising, affiliate, payment, support, or other integrations enabled in production (including confirmation that none are enabled, where verified).
@@ -163,7 +163,7 @@ The source-only inventory in `docs/PRIVACY_DATA_FLOW_SOURCE_AUDIT_2026-12-29.md`
 - [ ] Approve a signed-out privacy-request route, monitored contact, proportionate identity-check procedure, response target and escalation route.
 - [ ] Verify published support email/phone ownership and monitoring without placing personal verification records in GitHub.
 - [ ] Approve the exact public legal-operator wording and any postal address only after privately matching current registration records and qualified Bangladesh legal review.
-- [ ] Decide whether to pin Supabase JS to an exact reviewed version before the next authorized deployment.
+- [x] Pin Supabase JS to an exact version before the next authorized deployment: source currently pins `2.121.0`. [ ] Complete security/release review of that version and verify deployed network behavior before deployment.
 - [ ] After a deployment target is separately approved, perform redacted browser storage/network checks for signed-out and signed-in flows.
 
 ### Safe evidence handling reminder
