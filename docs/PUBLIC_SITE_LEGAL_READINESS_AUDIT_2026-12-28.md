@@ -164,12 +164,11 @@ A follow-up read of the exact PR #159 source revision `67aa3b5d30070a1af0b49bf82
 
 ## Follow-up identity consistency check — 29 December 2026
 
-A comparison of the two public-site copies found an owner-verification issue that must be resolved before publication:
-- `cloudflare-public-site/privacy.html` currently states that the Trade License business name is “সরকার এন্টার প্রাইজ” and that TakiyaHub Digital Solutions is the website brand.
-- The repository-root `privacy.html` and `terms.html` describe TakiyaHub Digital Solutions only as a selected brand name and say the actual legal operator identity still needs verification.
-- The existing owner decision register already treats the full legal operator name/legal form as unverified. The source copy of the Cloudflare statement does not, by itself, prove the Trade License wording or its current validity.
+A comparison of the two public-site copies originally found an owner-verification issue. **This specific copy mismatch was corrected on 29 December 2026**: the unsupported Trade License business-name statement was removed from Cloudflare About and Contact, and the cautious brand-only wording is now consistent across the Cloudflare and repository-root public pages. The corrected files were read back from GitHub and verified.
 
-**Required owner action:** compare the exact business name and spelling against the current Trade License and confirm which legal person/business operates the service. Then explicitly approve one consistent public statement for both static-site copies. Do not infer the legal entity, silently promote the Cloudflare statement to verified fact, or publish an address from assumptions. Until then, Privacy and Terms remain drafts and this is a release blocker.
+The underlying owner-verification issue remains open: the actual legal operator, full legal name and legal form still have not been verified against the current Trade License or an official registry. The correction deliberately does not substitute another guessed business name.
+
+**Required owner action:** verify the exact legal operator and spelling against current official documents and approve one public statement. Do not publish an address from assumptions. Until the legal identity and remaining privacy/terms details are confirmed, Privacy and Terms remain drafts and publication remains blocked.
 
 This follow-up is a source comparison only. No Trade License document, registry record, deployed page, or external account was accessed to verify the legal identity.
 
@@ -202,7 +201,7 @@ These results establish that the configured CI jobs passed for that source revis
 | Source and package CI | Passed on the exact HEAD above | Re-run only after relevant source changes or a required release run |
 | Static package and ZIP | 16-file inventory and ZIP integrity are checked by CI | Owner chooses deployment route and approves publication |
 | Public hostname / canonical / sitemap | Not selected; Cloudflare package deliberately omits canonical and sitemap | Select and verify final hostname, then add exact canonical URLs and sitemap |
-| Legal operator identity | Conflicting wording remains between Cloudflare Privacy and root Privacy/Terms | Owner verifies exact legal operator and spelling against current Trade License; approve one consistent statement |
+| Legal operator identity | Public-copy wording is now consistent and avoids an unverified legal-name claim; actual legal operator remains unverified | Owner verifies exact legal operator and spelling against current Trade License; approve the final public statement |
 | Public address | Not published | Verify against current official document and separately approve publication, if needed |
 | Privacy data lifecycle | Incomplete; seller verification documents have no source-defined retention period | Confirm live processors, data locations, cookies/identifiers, logs/backups, retention and deletion-request procedure |
 | Terms / complaints | Governing law, forum, complaint escalation and final contracting party unresolved | Obtain qualified local legal review and owner approval |
