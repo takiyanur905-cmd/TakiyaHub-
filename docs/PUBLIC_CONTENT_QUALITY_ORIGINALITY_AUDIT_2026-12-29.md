@@ -6,7 +6,7 @@
 - Branch: `feat/adsense-affiliate-public-site-release`
 - Source snapshot: `1850690c7349d40168f5c4cc42ef6479a5440507` (SEO/crawler changes immediately before this audit).
 - Reviewed the 11 indexable Cloudflare public pages, focusing on article body text, heading structure, internal/external links, examples, evidence, and user usefulness.
-- This is a manual source review, not a plagiarism scan, legal review, fact-check against every external authority, or Google AdSense review. No claim of uniqueness or AdSense approval is made.
+- This is a manual source review, not a plagiarism scan, legal review, full fact-check, or Google AdSense review. No claim of uniqueness or AdSense approval is made. A follow-up content batch added official-source links, clearly labelled hypothetical examples and a reader-oriented guide-index introduction; see the completion section below.
 
 ## Article-body size and structure
 
@@ -40,16 +40,35 @@ Counts are approximate because Bengali word segmentation is not reliably represe
 
 ## Quality and trust gaps
 
-1. **Independent sourcing:** The four guide article bodies contain no outbound source links in the inspected package. Add carefully selected primary references for copyright/licensing, consumer protection, cyber/file safety, tax/recordkeeping and affiliate disclosure. Cite the exact authority and explain the relevant point; do not add decorative or irrelevant links.
-2. **Bangladesh-specific accuracy:** The guides mention tax, trade licensing, consumer rights and intellectual property in broad terms, but do not cite the current Bangladesh laws, agencies or official guidance. Keep wording general until qualified local review and primary-source citations are available.
-3. **First-hand usefulness:** Most advice is general. Add original worked examples such as a sample e-book product-specification checklist, a clearly labelled hypothetical affiliate commission calculation, a file-delivery acceptance checklist, and a seller listing example. Clearly label hypothetical examples and do not imply real transactions or platform features.
+1. **Independent sourcing — improved, not closed:** Added links to the official Bangladesh Laws portal for the Copyright Act, 2023 and Consumer Rights Protection Act, 2009; the NBR e-Return/income-tax FAQ; and BGD e-GOV CIRT's December 2026 cyber-awareness guidance. The relevant pages now explain why each source matters. External destination availability and every legal interpretation still require human review.
+2. **Bangladesh-specific accuracy — partially improved:** The seller and e-book guides cite the Copyright Act, 2023; consumer guidance links the Consumer Rights Protection Act, 2009; seller/affiliate guidance links NBR's current e-Return FAQ; and safety guidance links CIRT. The guides explicitly avoid deciding whether a particular transaction is legally covered or assigning a tax category. Qualified Bangladesh legal/tax review remains necessary. The current Cyber Security Act, 2026 should be checked for any future legal discussion; the superseded 2025 Ordinance must not be cited as current law.
+3. **First-hand usefulness — improved:** Added a hypothetical suspicious-download scenario, a side-by-side e-book selection example, a sample digital-template publication checklist, and a clearly labelled hypothetical affiliate commission calculation. These examples do not describe actual TakiyaHub transactions or active features.
 4. **Editorial accountability:** The reviewed guide pages do not provide a consistent named author/editor, reviewer, publication date and last-reviewed date block. Add accurate, owner-approved editorial attribution and review dates; do not invent a subject-matter expert or credentials.
-5. **Guide index depth:** The index is mainly navigation. Add a short explanation of who each guide is for, what readers will learn, and a sensible reading path.
+5. **Guide index depth — improved:** Added a reader pathway for buyers, sellers and affiliate publishers, plus a short description of what each guide covers. This is an editorial improvement, not a standalone article.
 6. **Internal discovery:** Cross-link related guides contextually, not only through shared navigation/footer. Current article-body cross-links are sparse.
 7. **Contact trust:** The Contact page publishes an email and phone channel. Confirm that the owner approves public display and that both are actively monitored before publishing; provide a realistic response-time statement only if the owner can meet it.
 8. **Policy readiness:** Privacy and Terms are operational/legal drafts, not proof of legal compliance. Do not treat their word count or presence as a substitute for verified operator identity, processor/retention evidence, a privacy-request process, governing law and legal review.
 9. **Content freshness:** Add a visible reviewed/updated date only when a person actually rechecks the content. Establish a schedule for changing program rules, payout examples and legal references.
 10. **AdSense suitability:** Page count and word count alone do not establish eligibility. Google evaluates the whole site, content usefulness/originality, navigation, policy compliance, ownership and user experience. The login-only Marketplace remains separate; do not put ads on login/private screens.
+
+
+## Follow-up content batch — 29 December 2026
+
+The four guides were updated in source with contextual primary references and original, clearly labelled hypothetical examples:
+
+- Digital safety guide: BGD e-GOV CIRT's December 2026 public cyber-awareness guidance and the official Consumer Rights Protection Act, 2009; added a suspicious APK/download scenario.
+- E-book guide: official Copyright Act, 2023 (including the general topics in sections 14 and 15); added a comparison example showing why author, edition, sample and licence matter.
+- Seller guide: official Copyright Act, 2023, Consumer Rights Protection Act, 2009 and NBR income-tax/e-Return FAQ; added a digital spreadsheet publication checklist example.
+- Affiliate guide: NBR income-tax/e-Return FAQ; added a clearly hypothetical 5% commission calculation on a ৳2,000 eligible order, with explicit caveats that actual approval, returns, fees and programme rules determine payout.
+- Guide index: added reader-oriented pathways and concise descriptions for all four guides.
+
+Primary-source links used:
+- Bangladesh Laws — Copyright Act, 2023: https://bdlaws.minlaw.gov.bd/act-print-1452.html?lang=bn
+- Bangladesh Laws — Consumer Rights Protection Act, 2009: https://bdlaws.minlaw.gov.bd/act-print-1014.html
+- NBR — Income Tax / e-Return FAQ: https://nbr.gov.bd/faq/income-tax-faq/e-services
+- BGD e-GOV CIRT — Situational Awareness December 2026: https://cirt.gov.bd/alerts/situational-awareness-december-2026
+
+These links were selected as primary official sources. Their live availability was not tested from the deployed public site, and their legal/tax applicability to an individual transaction was not determined. The guides do not give personal legal or tax advice. Editorial attribution and real review dates remain intentionally absent until the owner confirms the responsible author/editor and an actual review date. New external links have not yet been browser-tested.
 
 ## Originality boundary
 
