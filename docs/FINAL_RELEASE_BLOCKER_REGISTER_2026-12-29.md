@@ -112,3 +112,8 @@ A non-duplicative evidence capture plan is recorded at `docs/PRODUCTION_EVIDENCE
 ### Release work ownership matrix — 29 December 2026
 
 The consolidated responsibility/dependency map is recorded in [`docs/RELEASE_WORK_OWNERSHIP_AND_DEPENDENCY_MATRIX_2026-12-29.md`](RELEASE_WORK_OWNERSHIP_AND_DEPENDENCY_MATRIX_2026-12-29.md). It separates maintainer-side work (principally conditional B15 dependency pinning) from owner, provider, counsel, publication-approval and monetization tasks. Reuse the existing audits and evidence plans; do not repeat them without a material change. This matrix does not close any blocker or authorize external access, merge, deployment or monetization.
+
+
+### B15 source pin update — 29 December 2026
+
+The Marketplace `index.html` CDN reference has been changed from the floating `@supabase/supabase-js@2` major tag to the exact `@supabase/supabase-js@2.121.0` release. The npm package page identifies 2.121.0 as the current release, and the upstream Supabase JS changelog records the 2.121.0 release as a version-only alignment bump. The exact source line was read back from the PR branch. This is a source-level dependency pin only: no deployed/runtime compatibility test was possible because no approved staging/public target is available. Keep B15 open until a focused runtime check is performed in an authorized environment; no deployment or production change occurred.
