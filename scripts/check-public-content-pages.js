@@ -11,7 +11,7 @@ const fail = message => { console.error('FAIL:', message); process.exitCode = 1;
 const hasAnchor = (html, fragment) => {
   let decoded;
   try { decoded = decodeURIComponent(fragment); } catch (_) { decoded = fragment; }
-  for (const match of html.matchAll(/\b(?:id|name)\s*=\s*(["'])(.*?)\1/g)) {
+  for (const match of html.matchAll(/\b(?:id|name)\s*=\s*(["'])(.*?)\1/gi)) {
     if (match[2] === decoded) return true;
   }
   return false;
@@ -32,7 +32,8 @@ for (const file of required) {
   if (!/<meta name="robots" content="index,follow">/i.test(html)) fail(file+': missing index/follow directive');
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const target = match[1];
-    if (/^(?:https?:|mailto:|tel:|data:|javascript:)/i.test(target)) continue;
+    if (/^javascript:/i.test(target)) { fail(file+': unsafe javascript link '+target); continue; }
+    if (/^(?:https?:|mailto:|tel:|data:)/i.test(target)) continue;
     const [rawPath, fragment] = target.split('#');
     const clean = (rawPath || '').split('?')[0];
     const resolved = clean ? path.resolve(path.dirname(full), clean) : full;
@@ -94,6 +95,7 @@ for (const file of deployPages) {
   if (/rel="canonical"/i.test(html)) fail('cloudflare-public-site/'+file+': canonical must wait for confirmed deployment hostname');
   for (const match of html.matchAll(/href="([^"]+)"/g)) {
     const target=match[1];
+    if (/^javascript:/i.test(target)) { fail('cloudflare-public-site/'+file+': unsafe javascript link '+target); continue; }
     if (/^(?:https?:|mailto:|tel:)/i.test(target)) continue;
     const [rawPath, fragment] = target.split('#');
     const clean=(rawPath||'').split('?')[0];
