@@ -1,0 +1,56 @@
+# Release Work Ownership and Dependency Matrix — 29 December 2026
+
+## Purpose
+
+This matrix reconciles the existing AdSense/Affiliate Release Checklist and Final Release Blocker Register. It assigns the remaining work to the party who can actually complete it and prevents repeated source audits. It is an internal planning artifact, not a release approval.
+
+**Current gate: NOT READY TO PUBLISH OR MONETIZE.** PR #159 remains a draft candidate. No revenue, live deployment, AdSense approval, or affiliate approval is established.
+
+## Work ownership
+
+| Blockers | Owner | What can happen next | Dependency / closure evidence |
+|---|---|---|---|
+| B01–B02 | Owner (private checks) | Privately verify the current registration/legal form; verify and approve the public contact channels and what details may be published. | Private record check and explicit public-use decision. Do not put identity documents or private identifiers in GitHub. |
+| B03 | Owner + qualified Bangladesh counsel | Give counsel the prepared review brief and obtain written advice on contracting party, consumer/seller obligations, jurisdiction, complaints, privacy rights, children and retention. | Counsel's written outcomes; no legal conclusion may be inferred from the brief. |
+| B04 | Owner + counsel | Review and approve the proposed off-login privacy/complaint workflow; designate a monitored contact and responsible reviewer. | Approved workflow, response/escalation targets and later signed-out delivery test. |
+| B05 | Owner | Confirm whether to publish the separate static public site, confirm hostname availability and explicitly authorize publication. | Owner decision and verified hostname. Proposed Cloudflare slug/hostname is not reserved. |
+| B06–B07, B09 | Owner + relevant providers | Complete the single combined private provider review already specified in the B06–B10 evidence plan. | Actual Supabase, email, hosting, DNS/CDN/logging, backup, subprocessor/location and retention facts. Do not infer production settings from source or attempted SMTP configuration. |
+| B08 | Owner/reviewer | Wait until an approved staging/public target exists; then perform the one planned browser storage/network inspection. | Redacted browser evidence from the actual target. Not actionable against a nonexistent deployment. |
+| B10 | Owner/reviewer | Perform the planned controlled seller-document authorization review using non-real test data. | Production role, private bucket and signed-link evidence. Do not use real seller/customer documents in shared evidence. |
+| B11 | Maintainer, with owner/counsel approval | Update Privacy/Terms only after B01–B10 facts and legal outcomes are available. | Text must match verified production data flows and approved legal wording. No speculative retention, processor, jurisdiction or service promises. |
+| B12 | Maintainer | Add canonical URLs and sitemap only after B05 hostname is verified. | Exact confirmed public hostname; then hostname-specific crawler checks. |
+| B13 | Owner authorizes; maintainer executes | Deploy only the separate static package after explicit publication approval. | Confirmed project/hostname, fresh approved package and explicit deployment authorization. Never deploy the Marketplace app as the public root. |
+| B14 | Reviewer | Run the single planned live release test after B13. | Actual deployed hostname; test report covering public URLs, mobile/desktop, links, robots/sitemap, signed-out access, Marketplace login boundary and console/network errors. |
+| B15 | Maintainer | Inspect the current dependency usage and choose/review an exact Supabase JS CDN version; pin it if the CDN dependency remains in use. | Exact version decision, minimal source change and focused validation. This is the principal code-side item that may be prepared without owner/provider evidence; it does not authorize deployment. |
+| B16 | Owner | Personally complete Google account/site eligibility and application steps only after public release gates are met. | Google account/site verification and Google's actual review outcome. Approval is not guaranteed. |
+| B17 | Owner approves exact values; maintainer implements | Add the exact Google-issued publisher ID/snippet and ads.txt only after separate explicit approval. | Exact publisher details and explicit implementation approval. Never fabricate IDs. |
+| B18 | Owner | Choose a program, review current terms and personally accept them. | Owner's acceptance and program approval. |
+| B19 | Owner approves links; maintainer implements | Add only approved affiliate links, nearby disclosure and required privacy/consent changes. | Accepted program terms, approved URLs, verified tracking/consent disclosures and owner approval. |
+| B20 | Owner/reviewer | Test affiliate destinations, disclosure, attribution and payout eligibility after activation is authorized. | Dated evidence using approved links and program rules. |
+
+## Maintainer-only work versus gated work
+
+### Can be prepared by the maintainer without new external access
+
+1. Inspect and, if still applicable, pin the Supabase JS CDN dependency (B15), keeping the change minimal and source-level.
+2. Prepare hostname-independent documentation and release instructions.
+3. After owner/provider/counsel evidence arrives, make only the corresponding policy and metadata changes (B11–B12).
+4. After explicit authorization, package/deploy and perform the single live test (B13–B14).
+
+### Must not be represented as maintainer-completable
+
+- Legal identity, contact-channel control, legal advice, privacy-request staffing, provider configuration, actual retention, production browser behavior and seller-document permissions (B01–B10).
+- Google account/site approval and publisher identity, affiliate agreement acceptance, publisher IDs and permission to publish (B16–B19).
+- Live attribution/payout verification before an approved program is active (B20).
+
+## Non-duplication rule
+
+Reuse the existing source audits, Contact/About audit, policy accuracy audit, deployment-path audit, source-copy parity audit, counsel brief, Cloudflare Direct Upload runbook and B06–B10 evidence plan. Do not repeat those checks unless the relevant source/configuration changes or a specific defect is identified. The one live release test (B14) is reserved for after deployment; it is not a substitute for the existing source-level checks.
+
+## Next executable sequence
+
+1. No new provider login, account connection or permission grant is needed for this planning step.
+2. The next maintainer-side technical candidate is B15: inspect the current CDN dependency reference and pin a reviewed exact version only if it remains applicable.
+3. In parallel, the owner-controlled B01–B05 decisions and provider evidence B06–B10 remain the critical path. No policy finalization, publication, merge or monetization should be inferred until the applicable gates are met.
+
+**Status remains: preparation only — not release-cleared, not published, not monetized, and no revenue claimed.**
