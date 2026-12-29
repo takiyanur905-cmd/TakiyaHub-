@@ -13,6 +13,8 @@ on:
       - feat/adsense-affiliate-public-site-release
     paths:
       - 'cloudflare-public-site/**'
+      - '.github/workflows/public-content.yml'
+      - 'scripts/check-public-content-pages.js'
       - '.github/workflows/package-public-site.yml'
 
 permissions:
