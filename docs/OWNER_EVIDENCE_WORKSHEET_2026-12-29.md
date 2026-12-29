@@ -154,3 +154,7 @@ The owner does not need to upload a Trade License, NID, passport, tax identifier
 ### Release gate
 
 Keep Privacy Policy and Terms in draft state until all material provider, identifier, retention, deletion, privacy-request, legal-operator and jurisdiction facts have been verified and reviewed. Do not activate advertising, analytics, affiliate tracking, payment processing, digital downloads, DNS or hosting changes, or merge/deploy this PR as a side effect of completing this worksheet.
+
+## Owner validity confirmation — 29 December 2026
+
+The owner confirms that the current Trade License for **“সরকার এন্টার প্রাইজ”** is still valid. This is an owner-reported confirmation only; the license/official record has not been independently inspected in this workflow. Keep the private record check marked **NOT CHECKED** until the owner verifies the current document and legal form privately. No license image, number, NID, personal ID, or address is requested or stored here. This confirmation does not by itself authorize publishing the legal operator name; exact public wording remains subject to the owner's separate approval and qualified Bangladesh legal review.
