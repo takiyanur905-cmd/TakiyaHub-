@@ -148,8 +148,8 @@ Do not silently change the public wording to claim live delivery is operational.
 
 Until that verification is complete:
 - Do not claim that new digital products can be purchased or delivered.
-- Do not claim that every buyer download is disabled.
+- The frontend buyer download/transfer feature is disabled in the audited source (`DIGITAL_FILE_TRANSFER_ENABLED = false`); do not claim existing paid-order downloads are available.
 - Keep the public Terms and Privacy Policy marked as drafts.
 - Do not enable seller upload, checkout, refunds, or change the buyer download flag as part of this documentation audit.
 
-The separate Quality Checks include source-contract tests for the enabled buyer download path and fail-closed tests for seller upload and PortPos checkout. Passing those tests proves the checked source contract in CI, not the deployment or existence of live buyer entitlements.
+The separate Quality Checks should assert the buyer download/transfer flag remains fail-closed, alongside fail-closed tests for seller upload and PortPos checkout. Passing those tests proves the checked source contract in CI, not deployment state or historical customer entitlements.
