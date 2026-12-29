@@ -16,9 +16,6 @@ const hasAnchor = (html, fragment) => {
   }
   return false;
 };
-const readRequired = file => {');
-  return new RegExp('(?:\\bid|\\bname)\\s*=\\s*(["\\'])'+escaped+'\\1').test(html);
-};
 const readRequired = file => {
   const full = path.join(root, file);
   if (!fs.existsSync(full)) { fail('Missing required source file: '+file); return ''; }
