@@ -107,3 +107,8 @@ An internal runbook is now recorded at `docs/CLOUDFLARE_DIRECT_UPLOAD_PREPARATIO
 ### B06–B10 evidence capture preparation — 29 December 2026
 
 A non-duplicative evidence capture plan is recorded at `docs/PRODUCTION_EVIDENCE_CAPTURE_PLAN_B06-B10_2026-12-29.md`. It sequences one combined private provider review for B06/B07/B09, one controlled seller-document access review for B10, and a single browser storage/network matrix for B08 only after an approved staging/public target exists. It defines safe redacted evidence and explicitly prohibits sharing secrets or real seller/customer records. No provider account was accessed and no production configuration was changed. B06–B10 all remain open and unverified.
+
+
+### Release work ownership matrix — 29 December 2026
+
+The consolidated responsibility/dependency map is recorded in [`docs/RELEASE_WORK_OWNERSHIP_AND_DEPENDENCY_MATRIX_2026-12-29.md`](RELEASE_WORK_OWNERSHIP_AND_DEPENDENCY_MATRIX_2026-12-29.md). It separates maintainer-side work (principally conditional B15 dependency pinning) from owner, provider, counsel, publication-approval and monetization tasks. Reuse the existing audits and evidence plans; do not repeat them without a material change. This matrix does not close any blocker or authorize external access, merge, deployment or monetization.
