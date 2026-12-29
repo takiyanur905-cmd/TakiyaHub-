@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'about.html'
+      - 'app.js'
+      - 'config.js'
+      - 'index.html'
       - 'affiliate-disclosure.html'
       - 'contact.html'
       - 'guides/**'
@@ -23,6 +26,9 @@ on:
       - feat/adsense-affiliate-public-site-release
     paths:
       - 'about.html'
+      - 'app.js'
+      - 'config.js'
+      - 'index.html'
       - 'affiliate-disclosure.html'
       - 'contact.html'
       - 'guides/**'
