@@ -1,0 +1,38 @@
+# Public content quality follow-up — 29 December 2026
+
+This note preserves the additional research and content improvements from the release branch while the canonical source audit is kept identical to the copy already present on `main`. It is supplemental evidence, not a claim of legal review, plagiarism clearance, or AdSense approval.
+
+## Follow-up content batch
+
+The four guides were updated in source with contextual primary references and original, clearly labelled hypothetical examples:
+
+- Digital safety guide: BGD e-GOV CIRT's December 2026 public cyber-awareness guidance and the official Consumer Rights Protection Act, 2009; added a suspicious APK/download scenario.
+- E-book guide: official Copyright Act, 2023 (including the general topics in sections 14 and 15); added a comparison example showing why author, edition, sample and licence matter.
+- Seller guide: official Copyright Act, 2023 and Consumer Rights Protection Act, 2009; links to the official NBR e-Return portal for the general filing service; added a digital spreadsheet publication checklist example.
+- Affiliate guide: links to the official NBR e-Return portal for the general filing service; added a clearly hypothetical 5% commission calculation on a ৳2,000 eligible order, with explicit caveats that actual approval, returns, fees and programme rules determine payout.
+- Guide index: added reader-oriented pathways and concise descriptions for all four guides.
+
+## Primary-source links used
+
+- Bangladesh Laws — Copyright Act, 2023: https://bdlaws.minlaw.gov.bd/act-print-1452.html?lang=bn
+- Bangladesh Laws — Consumer Rights Protection Act, 2009: https://bdlaws.minlaw.gov.bd/act-print-1014.html
+- NBR — official e-Return portal: https://etaxnbr.gov.bd/ (opened successfully, but the browser returned no readable page text; this confirms only the portal address, not its current instructions).
+- BGD e-GOV CIRT — Situational Awareness December 2026: https://cirt.gov.bd/alerts/situational-awareness-december-2026
+
+These links were selected as primary official sources. Their live availability was not tested from the deployed public site, and their legal/tax applicability to an individual transaction was not determined. The guides do not give personal legal or tax advice. Editorial attribution and real review dates remain intentionally absent until the owner confirms the responsible author/editor and an actual review date. New external links have not yet been browser-tested.
+
+## External-source follow-up — NBR FAQ link review
+
+On 29 December 2026, the previously linked NBR income-tax/e-Return FAQ URL rendered unrelated third-party promotional/spam links and PHP error notices ahead of the National Board of Revenue header. It was removed from both public guides rather than presented as a clean official reference. The guides now link to the official e-Return portal at https://etaxnbr.gov.bd/ for the general online filing service. The portal opened, but the browser returned no readable page text; its instructions and any individual tax applicability have not been verified. This is a source-hygiene observation, not a conclusion about the cause or security status of the NBR website. The official Bangladesh Laws links were confirmed in search results, while direct page opening was unavailable in the browser tool; their exact live accessibility remains unverified. The CIRT December 2026 guidance page opened and its publication date/content were visible.
+
+## Remaining editorial work
+
+- Confirm owner-approved author/editor attribution and actual review dates; do not invent credentials.
+- Strengthen contextual cross-links among the guides.
+- Browser-test every new external destination from the eventual deployed site.
+- Have a qualified Bangladesh legal/tax reviewer check legal interpretations and policy language.
+- Re-run content validation, local-link checks and a human editorial review before AdSense submission.
+
+## Release boundary
+
+This content follow-up does not authorize deployment, AdSense application, affiliate acceptance, or monetization activation. The separate public-site release remains Draft until all owner evidence, legal, privacy, contact, deployment and operational gates are satisfied.
