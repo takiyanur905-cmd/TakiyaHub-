@@ -217,3 +217,15 @@ This is CI evidence for the tested commit and disposable CI fixtures only. It do
 ## CI follow-up — Supabase Storage integration runner dependency
 
 Quality run #3867 on commit `4d2c08271e986ec3de6919fdd62b2a9e0bcbf00b` exposed an infrastructure/setup failure in `product-storage-api-integration`, not an application assertion: `supabase/setup-cli@v1` attempted to resolve `version: latest` through GitHub Releases and was rate-limited, so the CLI was not installed and cleanup also emitted a secondary `supabase: command not found`. The workflow was updated on the feature branch to pin Supabase CLI `2.122.1` (the supported v2 line for the current `config.toml`-based local stack) and to skip cleanup safely if CLI installation did not occur. A fresh run on the new workflow commit is required; the failed run is not treated as a code regression or as a pass. All other jobs from run #3867 were still in progress when this note was prepared, so their final conclusions must be read from the run rather than inferred.
+
+
+## Latest exact-HEAD CI verification — 29 December 2026
+
+The PR #159 feature-branch HEAD `5a00e49605d073998532f3ede722a3bc192e4991` was rechecked through GitHub Actions. The pull-request event returned four completed successful workflows:
+
+- TakiyaHub quality checks run #3876 (run ID `52462702028`): all 10 jobs succeeded — seller NET payable PostgreSQL test, Product Storage API integration, static checks, refund release gate, browser smoke, staging payout maker-checker draft test, migration release gate, digital-delivery release gate, payout maker-checker PostgreSQL test, and full-schema PostgreSQL release gate.
+- Public Monetization Content Checks run #143 (run ID `52462701986`): public-content job succeeded.
+- Package Cloudflare Public Site run #141 (run ID `52462701985`): package job succeeded.
+- Combined delivery and refund draft runtime gate run #1531 (run ID `52462702149`): combined PostgreSQL test job succeeded.
+
+This supersedes the earlier pending/unknown CI notes above for this exact HEAD. These are repository CI and disposable test-environment results only; they do not prove production-provider behavior, browser runtime on the eventual public host, signed-out contact delivery, legal approval, Cloudflare deployment, AdSense/affiliate approval or revenue. PR #159 remains open, Draft and unmerged. No deployment, DNS, production setting, monetization activation or merge occurred.
