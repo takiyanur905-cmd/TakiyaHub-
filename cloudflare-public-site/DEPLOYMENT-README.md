@@ -26,6 +26,6 @@ Cloudflare Pages Direct Upload supports uploading a ZIP archive or a single fold
 
 ## Important
 - The Marketplace remains a separate project and keeps its existing login-only signed-out entry screen.
-- This public-content site is not a functioning marketplace. New checkout and new seller digital-file upload are inactive. The buyer download code path is enabled in source for existing eligible paid orders, but the deployed state and actual entitlements have not been verified; do not publish a broader claim that all buyer downloads are disabled.
+- This public-content site is not a functioning marketplace. New checkout and new seller digital-file upload are inactive. The buyer download/transfer feature is fail-closed in the current Marketplace frontend source (`DIGITAL_FILE_TRANSFER_ENABLED = false`). Do not claim that existing paid-order downloads are available. The deployed backend/Edge Function state and any historical entitlements have not been independently verified.
 - A `.pages.dev` hostname is only a candidate to test with AdSense. Acceptance and AdSense approval are not guaranteed.
 - This folder contains no AdSense code, publisher IDs, ads.txt, affiliate links, analytics, or tracking scripts.
