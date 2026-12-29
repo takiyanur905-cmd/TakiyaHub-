@@ -8,6 +8,11 @@ const required = [
   'guides/choose-ebook.html','guides/sell-digital-work.html','guides/affiliate-basics.html'
 ];
 const fail = message => { console.error('FAIL:', message); process.exitCode = 1; };
+const readRequired = file => {
+  const full = path.join(root, file);
+  if (!fs.existsSync(full)) { fail('Missing required source file: '+file); return ''; }
+  return fs.readFileSync(full, 'utf8');
+};
 for (const file of required) {
   const full = path.join(root, file);
   if (!fs.existsSync(full)) { fail('Missing public page: '+file); continue; }
@@ -27,11 +32,11 @@ for (const file of required) {
     else if (!fs.existsSync(resolved)) fail(file+': broken local reference '+target);
   }
 }
-const publicHub=fs.readFileSync(path.join(root,'public.html'),'utf8');
+const publicHub=readRequired('public.html');
 for (const phrase of ['নতুন checkout/order তৈরি','পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','লাইভ অবস্থা যাচাই করা হয়নি']) {
   if (!publicHub.includes(phrase)) fail('public.html: missing explicit inactive-feature disclosure: '+phrase);
 }
-const terms=fs.readFileSync(path.join(root,'terms.html'),'utf8');
+const terms=readRequired('terms.html');
 for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ','DIGITAL_FILE_TRANSFER_ENABLED = false','ডাউনলোড চালু আছে বলে ধরে নেওয়া যাবে না']) {
   if (!terms.includes(phrase)) fail('terms.html: missing disabled digital-delivery restriction: '+phrase);
 }
@@ -47,9 +52,15 @@ else {
 }
 const robots=fs.existsSync(path.join(root,'robots.txt'))?fs.readFileSync(path.join(root,'robots.txt'),'utf8'):'';
 if (!robots.includes('Sitemap: https://takiyanur905-cmd.github.io/TakiyaHub-/sitemap.xml')) fail('robots.txt sitemap declaration missing');
-const appSource=fs.readFileSync(path.join(root,'app.js'),'utf8');
-if (!/const DIGITAL_FILE_TRANSFER_ENABLED = false;/.test(appSource)) fail('app.js: buyer download/transfer must remain fail-closed for this release');
-const login=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const appSource=readRequired('app.js');
+const transferFlags=[...appSource.matchAll(/\\bconst\\s+DIGITAL_FILE_TRANSFER_ENABLED\\s*=\\s*(true|false)\\s*;/g)];
+if (transferFlags.length!==1 || transferFlags[0][1]!=='false') fail('app.js: buyer download/transfer must have exactly one explicit false flag');
+const configSource=readRequired('config.js');
+for (const key of ['digitalFileUploadEnabled','portposCheckoutEnabled']) {
+  const flags=[...configSource.matchAll(new RegExp('\\\\b'+key+'\\\\s*:\\\\s*(true|false)\\\\b','g'))];
+  if (flags.length!==1 || flags[0][1]!=='false') fail('config.js: '+key+' must have exactly one explicit false setting for this release');
+}
+const login=readRequired('index.html');
 if (!login.includes('body:not(.is-authenticated)>header{display:none!important}') || !login.includes('id="authPanel"')) fail('Existing login-only signed-out experience changed unexpectedly');
 
 const deployRoot=path.join(root,'cloudflare-public-site');
@@ -94,7 +105,25 @@ for (const phrase of ['নতুন checkout/order তৈরি ও পেমে
   if (!deployTerms.includes(phrase)) fail('cloudflare-public-site/terms.html: missing source-accurate delivery caveat: '+phrase);
 }
 if (!deployHome.includes('মার্কেটপ্লেস লগইন')) fail('cloudflare-public-site/index.html: Marketplace login destination missing');
-if (!fs.existsSync(path.join(deployRoot,'_headers'))) fail('Separate public site missing Cloudflare _headers file');
+const deployHeaders=path.join(deployRoot,'_headers');
+if (!fs.existsSync(deployHeaders)) fail('Separate public site missing Cloudflare _headers file');
+else {
+  const headers=fs.readFileSync(deployHeaders,'utf8');
+  for (const [name,value] of [
+    ['X-Content-Type-Options','nosniff'],
+    ['Referrer-Policy','strict-origin-when-cross-origin'],
+    ['X-Frame-Options','DENY'],
+    ['Permissions-Policy','camera=(), microphone=(), geolocation=()']
+  ]) if (!new RegExp('^\\\\s*'+name+'\\\\s*:\\\\s*'+value.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\if (!fs.existsSync(path.join(deployRoot,'_headers'))) fail('Separate public site missing Cloudflare _headers file');')+'\\\\s*
+if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public site missing root robots.txt');
+if (!fs.existsSync(path.join(deployRoot,'DEPLOYMENT-README.md'))) fail('Separate public site deployment instructions missing');
+const deployCss=fs.existsSync(path.join(deployRoot,'public.css'))?fs.readFileSync(path.join(deployRoot,'public.css'),'utf8'):'';
+if (!deployCss.includes(':focus-visible')) fail('Separate public site CSS missing visible keyboard focus styles');
+if (!deployCss.includes('.skip-link:focus')) fail('Separate public site CSS missing visible skip-link focus state');
+if (!deployCss.includes('prefers-reduced-motion')) fail('Separate public site CSS missing reduced-motion support');
+
+if (!process.exitCode) console.log('PASS: original public pages, SEO metadata, sitemap, login-only boundary, separate static public-site package, local links, and disabled-feature disclosures.');
+,'mi').test(headers)) fail('Cloudflare _headers missing expected '+name+' policy');
 if (!fs.existsSync(path.join(deployRoot,'robots.txt'))) fail('Separate public site missing root robots.txt');
 if (!fs.existsSync(path.join(deployRoot,'DEPLOYMENT-README.md'))) fail('Separate public site deployment instructions missing');
 const deployCss=fs.existsSync(path.join(deployRoot,'public.css'))?fs.readFileSync(path.join(deployRoot,'public.css'),'utf8'):'';
