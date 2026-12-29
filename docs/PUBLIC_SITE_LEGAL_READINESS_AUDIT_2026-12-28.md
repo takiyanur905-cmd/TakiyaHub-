@@ -153,3 +153,8 @@ Until that verification is complete:
 - Do not enable seller upload, checkout, refunds, or change the buyer download flag as part of this documentation audit.
 
 The separate Quality Checks should assert the buyer download/transfer flag remains fail-closed, alongside fail-closed tests for seller upload and PortPos checkout. Passing those tests proves the checked source contract in CI, not deployment state or historical customer entitlements.
+
+
+## Follow-up verification — 29 December 2026
+
+A follow-up read of the exact PR #159 source revision `67aa3b5d30070a1af0b49bf821ad13b340f8f9b3` found that `app.js` sets `DIGITAL_FILE_TRANSFER_ENABLED = false`. This is the controlling frontend feature flag for buyer download/transfer and means the buyer-facing download path is fail-closed in that revision. Earlier statements in this audit that described the frontend download path as enabled were based on a different source state and are superseded by this follow-up. The related Edge Function's existence does not establish that it is deployed or that downloads are available. The public copy, deployment note, checklist, and validator have been aligned with this source fact. This remains a source-level check; no production deployment, customer order, entitlement, or live Edge Function was queried.
