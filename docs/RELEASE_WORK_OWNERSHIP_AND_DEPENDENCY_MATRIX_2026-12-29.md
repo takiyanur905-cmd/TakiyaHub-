@@ -21,7 +21,7 @@ This matrix reconciles the existing AdSense/Affiliate Release Checklist and Fina
 | B12 | Maintainer | Add canonical URLs and sitemap only after B05 hostname is verified. | Exact confirmed public hostname; then hostname-specific crawler checks. |
 | B13 | Owner authorizes; maintainer executes | Deploy only the separate static package after explicit publication approval. | Confirmed project/hostname, fresh approved package and explicit deployment authorization. Never deploy the Marketplace app as the public root. |
 | B14 | Reviewer | Run the single planned live release test after B13. | Actual deployed hostname; test report covering public URLs, mobile/desktop, links, robots/sitemap, signed-out access, Marketplace login boundary and console/network errors. |
-| B15 | Maintainer | Inspect the current dependency usage and choose/review an exact Supabase JS CDN version; pin it if the CDN dependency remains in use. | Exact version decision, minimal source change and focused validation. This is the principal code-side item that may be prepared without owner/provider evidence; it does not authorize deployment. |
+| B15 | Maintainer | **Source pin completed:** Marketplace `index.html` now uses `@supabase/supabase-js@2.121.0` instead of floating major `@2`. A focused deployed/runtime smoke test remains outstanding. | Exact version decision and source read-back are complete; keep B15 open until runtime compatibility is checked in an authorized environment. This does not authorize deployment. |
 | B16 | Owner | Personally complete Google account/site eligibility and application steps only after public release gates are met. | Google account/site verification and Google's actual review outcome. Approval is not guaranteed. |
 | B17 | Owner approves exact values; maintainer implements | Add the exact Google-issued publisher ID/snippet and ads.txt only after separate explicit approval. | Exact publisher details and explicit implementation approval. Never fabricate IDs. |
 | B18 | Owner | Choose a program, review current terms and personally accept them. | Owner's acceptance and program approval. |
@@ -50,7 +50,7 @@ Reuse the existing source audits, Contact/About audit, policy accuracy audit, de
 ## Next executable sequence
 
 1. No new provider login, account connection or permission grant is needed for this planning step.
-2. The next maintainer-side technical candidate is B15: inspect the current CDN dependency reference and pin a reviewed exact version only if it remains applicable.
+2. The B15 source change is now made: the Marketplace CDN URL is pinned to the reviewed exact version `2.121.0`. The remaining B15 item is a focused runtime compatibility check when an authorized test environment is available.
 3. In parallel, the owner-controlled B01–B05 decisions and provider evidence B06–B10 remain the critical path. No policy finalization, publication, merge or monetization should be inferred until the applicable gates are met.
 
 **Status remains: preparation only — not release-cleared, not published, not monetized, and no revenue claimed.**
