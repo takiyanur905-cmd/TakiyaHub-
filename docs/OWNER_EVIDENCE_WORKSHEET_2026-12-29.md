@@ -202,3 +202,8 @@ The owner answered **yes** when asked whether the current Trade License identifi
 ## B04 owner responsibility decision — 29 December 2026
 
 The owner confirmed that the owner themself will monitor and handle privacy requests and complaints received through the existing approved public email and phone. This assigns the primary reviewer role by owner decision; it does not prove signed-out message delivery or establish response-time promises, absence coverage, escalation authority, or a legally reviewed procedure. Keep B04 open until the owner tests delivery from a signed-out browser, chooses realistic acknowledgement/resolution targets, defines backup/escalation for absence or complex matters, confirms proportionate identity checks and private case records, and obtains qualified Bangladesh counsel review. Do not publish a response-time promise yet.
+
+
+## Owner privacy-request handling decision — 29 December 2026
+
+The owner has decided to personally monitor and handle privacy requests and complaints received through the existing approved public email and phone. The owner also selected a target to send an initial acknowledgement/first response within **3 business days** of receipt. This is an owner-selected operational target, not a claim that every request will be fully resolved within 3 business days and not yet a published public promise. Signed-out delivery testing, a reliable received-date/case log, holiday/absence coverage, urgent escalation, proportionate identity verification, retention/recordkeeping and qualified Bangladesh counsel review remain outstanding. Do not mark B04 complete until those controls are verified and the public wording is separately approved.
