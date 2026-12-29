@@ -160,7 +160,7 @@ The owner explicitly approved public use of the existing Contact-page email and 
 
 ### B01 owner legal-form confirmation — 29 December 2026
 
-The owner answered **yes** that the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. This is an owner-reported reading, not independent verification of the license or issuing-authority record. B01 remains open: the current record must be privately matched, the exact legal operator/contracting-party wording must be confirmed, and qualified Bangladesh counsel must review it before publication. No identity document or license image is stored in this repository; this confirmation does not authorize publishing legal-operator wording.
+The owner answered **yes** that the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. This is an owner-reported reading, not independent verification of the license or issuing-authority record. The owner later confirmed on 29 December 2026 that the current Trade License's QR-code and official online checks both showed the details as correct, and confirmed the trade name “সরকার এন্টার প্রাইজ”, sole-proprietorship form and current validity. The owner-verification step is complete; no independent verification by the maintainer is claimed. B01 remains open only for qualified Bangladesh counsel to confirm exact contracting-party/public wording and required disclosures before publication. No private license image, number, QR payload or personal identifier is stored in this repository. No identity document or license image is stored in this repository; this confirmation does not authorize publishing legal-operator wording.
 
 
 ### B04 owner handling decision — 29 December 2026
@@ -241,3 +241,8 @@ The official Bangladesh Government Press Gazette record for the Ministry of Comm
 ### B21 owner attribution decision — 29 December 2026
 
 The owner approved **TakiyaHub Digital Marketplace** as the brand-level writer/publisher attribution for the four public guides. The attribution has been added to all four guide pages in the PR branch. This does not identify an individual author/editor, establish credentials, or complete the separate human editorial review. B21 remains OPEN until a human editorial review and post-change content/link validation are completed.
+
+
+### Latest exact-HEAD CI and PR state — 29 December 2026
+
+The current PR #159 HEAD is `342ddb2a0c2facc161b27ddfc4ab04cc9743ee6f`. All four pull-request workflow runs for this exact SHA completed successfully: TakiyaHub quality checks (`52472291125`, all 10/10 jobs successful), Combined delivery and refund draft runtime gate (`52472291150`), Public Monetization Content Checks (`52472291094`), and Package Cloudflare Public Site (`52472291172`). This supersedes earlier pending/unknown CI notes for older commits; those historical notes remain as a record of prior checks and failures. Current PR state was read back as open, Draft, unmerged and mergeable. CI and package validation do not close provider/legal/hosting/live-release blockers and do not establish revenue. No merge, deployment, DNS change, production configuration change, external email dispatch or monetization activation occurred.
