@@ -219,3 +219,10 @@ The owner has decided to personally monitor and handle privacy requests and comp
 ## Owner QR-code and online Trade License verification — 29 December 2026
 
 The owner states that the Trade License QR-code check and online verification both showed the details as correct. The owner confirms the business name **“সরকার এন্টার প্রাইজ”**, current validity, and sole-proprietorship form. Status: **OWNER VERIFIED — QR / ONLINE CHECK**. This is the owner's report of the verification result, not an independent check by the maintainer. Do not upload or retain the license image, number, QR payload, NID or private address in the repository. The remaining legal gate is qualified Bangladesh counsel's review of the exact contracting-party wording, brand/legal-name distinction, and required public disclosures; no legal opinion or publication approval has been obtained.
+
+
+### Owner-approved guide attribution — 29 December 2026
+
+- [x] Owner approved **TakiyaHub Digital Marketplace** as the brand-level writer/publisher attribution for the four standalone public guides.
+- [x] The attribution has been added to all four Cloudflare public guide pages in PR #159.
+- [ ] A human editorial review of all four guides is still required; record the actual reviewer and date only after that review occurs. Do not imply individual authorship, professional credentials or expert endorsement.
