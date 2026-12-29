@@ -75,3 +75,7 @@ A focused follow-up review was completed after the initial audit. The four guide
 A visible source-review note dated 29 December 2026 was added to each of the four guide pages. This date records the actual source-check pass; it is not a claim that a named subject-matter expert reviewed the guides. No author name, editor credential or individual reviewer identity has been invented. **Editorial authorship/owner-approved attribution remains unresolved** and must be supplied/approved truthfully before publication. A human editorial review and post-change validator/link checks are also still required.
 
 The initial audit findings above remain as the historical baseline; this follow-up records which gaps have since been addressed and which remain open. No external plagiarism service, legal review, AdSense review or live deployed-site check was performed.
+
+### Contextual cross-link follow-up — 29 December 2026
+
+Added article-body related-reading links to the digital-product safety guide and seller-preparation guide, connecting readers to the e-book selection and affiliate transparency guides where relevant. Together with the existing cross-links in the affiliate and e-book guides and the guide-index pathways, this improves discovery without adding new product features or implying active Marketplace checkout/delivery. The new local destinations still require the post-change automated validator/link check.
