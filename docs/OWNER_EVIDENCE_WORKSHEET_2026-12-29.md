@@ -18,6 +18,10 @@ Use one of these statuses for each item: `NOT CHECKED`, `CHECKED — EVIDENCE SA
 
 **Release rule:** Do not publish a guessed legal entity, registration number, or address. Do not treat the brand label as a verified registered company.
 
+### Public contact source inventory — 29 December 2026
+
+The standalone public Contact page currently displays `tuhinsarker683@gmail.com` and `01819971114` as business contact links. This is a source-code inventory only. Ownership/control, current access, monitoring, response capacity, and suitability for privacy requests or legal notices have not been verified. Do not treat the visible links as an approved or tested privacy-request route. The owner must privately verify control and monitoring and separately approve public use; do not add inbox credentials, OTPs, private correspondence, or personal verification records to this repository.
+
 ## 2. Production data processors and locations
 
 Owner checks in the actual production accounts and provider documentation:
