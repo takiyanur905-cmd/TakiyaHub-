@@ -159,3 +159,8 @@ The owner explicitly approved public use of the existing Contact-page email and 
 ### B01 owner legal-form confirmation — 29 December 2026
 
 The owner answered **yes** that the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. This is an owner-reported reading, not independent verification of the license or issuing-authority record. B01 remains open: the current record must be privately matched, the exact legal operator/contracting-party wording must be confirmed, and qualified Bangladesh counsel must review it before publication. No identity document or license image is stored in this repository; this confirmation does not authorize publishing legal-operator wording.
+
+
+### B04 owner handling decision — 29 December 2026
+
+The owner confirmed that the owner themself will monitor and handle privacy requests and complaints received through the existing approved public email and phone. The primary reviewer role is therefore owner-assigned. B04 remains open pending a signed-out delivery test, realistic acknowledgement/resolution targets, absence coverage and escalation, proportionate identity verification and private case-record handling, and qualified Bangladesh counsel review. No response-time promise or public workflow has been approved; no test message was sent.
