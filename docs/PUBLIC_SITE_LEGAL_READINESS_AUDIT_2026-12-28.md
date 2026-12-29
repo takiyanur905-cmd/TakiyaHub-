@@ -254,3 +254,10 @@ These results establish that the configured CI jobs passed for that source revis
 
 ### Follow-up disposition
 No public policy wording was changed in this follow-up because the missing facts require owner/provider evidence. Keep Privacy and Terms visibly marked as drafts; keep deployment, AdSense application, affiliate activation and PR merge blocked pending the relevant approvals. This audit is not legal advice or a certification of production behavior.
+
+
+## Owner-reported Trade License name — 29 December 2026
+
+The owner has stated in this conversation that the current Trade License business name is **“সরকার এন্টার প্রাইজ”**. Record this as an owner-reported exact spelling for the legal-identity workstream, distinct from the public display brand **TakiyaHub** (also previously styled “TakiyaHub Digital Solutions”). The owner has previously described the business form as a sole proprietorship; that classification remains owner-reported and should be confirmed against the current license/official record and qualified Bangladesh legal review before final publication or publisher-account submission.
+
+**Verification boundary:** no Trade License image, registration number, issuing authority, validity date, or underlying government record was inspected in this review. Therefore this update does not independently certify the spelling, current validity, proprietor identity, legal form, or registered address. Do not reintroduce the former unsupported public claim or publish the legal name/address in public Privacy/Terms/About/Contact until the owner separately approves the exact public disclosure and legal review confirms the contracting party. The legal-operator release gate remains open; the owner has supplied the name, but document/official-record verification and legal approval are still outstanding.
