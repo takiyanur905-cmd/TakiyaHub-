@@ -84,3 +84,18 @@ Run #3867 showed that the Storage integration job failed before the CLI was inst
 ## B15 dependency status correction — 29 December 2026
 
 Any earlier row or note describing the pinned Supabase JS CDN runtime compatibility test as pending is superseded: **B15 is closed for source-level CDN runtime compatibility**. The test used the actual pinned CDN bundle in Playwright Chromium with dummy project values and did not contact a real Supabase project. See [`B15_RUNTIME_CHECK_CLOSURE_2026-12-29.md`](B15_RUNTIME_CHECK_CLOSURE_2026-12-29.md) for exact-head CI evidence and limitations. Production Supabase auth/data/Storage evidence remains separate and outstanding where listed in the other blockers. This correction does not authorize merge, deployment, or Production changes.
+
+
+## Superseding current-state reconciliation — 29 December 2026
+
+- B15 is CLOSED for source-level Supabase JS CDN runtime compatibility only. The pinned 2.121.0 bundle loaded in Playwright Chromium using dummy project values; no real Supabase project was contacted. Production Supabase auth/data/Storage readiness remains separate.
+- B03 referral email to chandpurdistrictbarassociation@gmail.com was sent but Gmail returned 550 Address not found; it was not delivered. The owner-authorized Association contact form was not submitted; no phone call, lawyer engagement, consultation or legal opinion exists. This supersedes any earlier wording that says delivery is unconfirmed or a response is pending.
+- B01 owner evidence: owner reports QR/online verification, current validity and sole-proprietorship form for সরকার এন্টার প্রাইজ. This is not independent registry verification; counsel must still approve contracting-party wording.
+- B02 owner decision: existing public email and phone are approved and owner-monitored; signed-out delivery/response testing remains outstanding.
+- B04 remains owner-only coverage by decision, with a 3-business-day initial acknowledgement target only. Signed-out delivery, case logging, urgent escalation, proportionate verification, retention and counsel review remain open.
+- B05 proposed Cloudflare Pages name/slug/hostname is selected, but availability is not checked/reserved and publication is not authorized.
+- B21 source now includes primary-source references, labelled hypothetical examples, owner-approved brand-level attribution and contextual article links. Public Monetization Content Checks passed on exact snapshot 6e8ac3f51c9d8e56c00ceb90eb292049c6fc4969. B21 remains OPEN for human editorial review and post-publication external-destination review.
+- At exact HEAD 41056a92e06b473069effdcaf8fedd7907f1d0c9, Package Cloudflare Public Site, Public Monetization Content Checks and Combined delivery/refund runtime gate succeeded. TakiyaHub Quality Checks was still in progress at last lookup; do not claim its exact-HEAD suite passed until completion. The previous snapshot 6e8ac3f... had all four workflows successful, including all 10 Quality Checks jobs and disposable Storage HTTP API integration.
+- PR #159 remains Draft, Open and Unmerged. No merge, deployment, DNS change, Production configuration change, external account connection, monetization activation, checkout/payment, seller upload or buyer download occurred. No revenue or external AdSense/affiliate approval is established.
+
+This reconciliation supersedes older conflicting status statements above; historical entries are retained as an audit trail. No owner, counsel, provider, hosting or publication gate is closed by this documentation update.
