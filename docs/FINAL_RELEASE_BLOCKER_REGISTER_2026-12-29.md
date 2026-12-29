@@ -102,3 +102,8 @@ A consolidated internal Bangladesh counsel review brief has been prepared at `do
 ### B05 Direct Upload preparation update — 29 December 2026
 
 An internal runbook is now recorded at `docs/CLOUDFLARE_DIRECT_UPLOAD_PREPARATION_2026-12-29.md`. It fixes the exact 16-file package boundary, records the prior passing package artifact and its expiry, explains that a Direct Upload project cannot later be converted to Git integration, and sequences the required owner/legal/provider approvals, hostname confirmation, canonical/sitemap update, fresh package, deployment approval and one live release test. This is preparation only. The requested slug/hostname remain unverified and unreserved; no Cloudflare account access, project creation, upload, deployment or DNS change occurred. B05 remains open.
+
+
+### B06–B10 evidence capture preparation — 29 December 2026
+
+A non-duplicative evidence capture plan is recorded at `docs/PRODUCTION_EVIDENCE_CAPTURE_PLAN_B06-B10_2026-12-29.md`. It sequences one combined private provider review for B06/B07/B09, one controlled seller-document access review for B10, and a single browser storage/network matrix for B08 only after an approved staging/public target exists. It defines safe redacted evidence and explicitly prohibits sharing secrets or real seller/customer records. No provider account was accessed and no production configuration was changed. B06–B10 all remain open and unverified.
