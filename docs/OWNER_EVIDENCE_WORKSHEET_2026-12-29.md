@@ -207,3 +207,8 @@ The owner confirmed that the owner themself will monitor and handle privacy requ
 ## Owner privacy-request handling decision — 29 December 2026
 
 The owner has decided to personally monitor and handle privacy requests and complaints received through the existing approved public email and phone. The owner also selected a target to send an initial acknowledgement/first response within **3 business days** of receipt. This is an owner-selected operational target, not a claim that every request will be fully resolved within 3 business days and not yet a published public promise. Signed-out delivery testing, a reliable received-date/case log, holiday/absence coverage, urgent escalation, proportionate identity verification, retention/recordkeeping and qualified Bangladesh counsel review remain outstanding. Do not mark B04 complete until those controls are verified and the public wording is separately approved.
+
+### Backup coverage decision (29 December 2026)
+- Owner decision: no backup person is required; the owner will personally handle privacy requests and complaints, including during periods of absence. No alternate contact/person should be published or represented as appointed.
+- The owner-selected target remains initial acknowledgement/first response within 3 business days; this is not a full-resolution deadline.
+- Operational limitation: if the owner is unavailable, response may be delayed. Before publication, confirm that the published contact channels can still receive messages and that the public wording does not promise uninterrupted coverage.
