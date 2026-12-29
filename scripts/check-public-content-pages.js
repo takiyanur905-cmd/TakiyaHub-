@@ -64,6 +64,9 @@ for (const file of deployPages) {
   const html=fs.readFileSync(full,'utf8');
   if (!/<html lang="bn">/i.test(html)) fail('cloudflare-public-site/'+file+': missing Bengali html lang');
   if (!/<title>[^<]{5,}<\/title>/i.test(html)) fail('cloudflare-public-site/'+file+': missing title');
+  if (!/<meta name="description" content="[^"]{40,}">/i.test(html)) fail('cloudflare-public-site/'+file+': missing useful meta description');
+  const expectedRobots = file === '404.html' ? 'noindex,follow' : 'index,follow';
+  if (!html.includes('<meta name="robots" content="'+expectedRobots+'">')) fail('cloudflare-public-site/'+file+': expected robots directive '+expectedRobots);
   if (/<script\b/i.test(html)) fail('cloudflare-public-site/'+file+': unexpected script on static public site');
   if (!html.includes('class="skip-link"') || !html.includes('href="#main-content"')) fail('cloudflare-public-site/'+file+': missing skip-to-content link');
   if (!/<main\b[^>]*id="main-content"/.test(html)) fail('cloudflare-public-site/'+file+': main content landmark missing stable target');
