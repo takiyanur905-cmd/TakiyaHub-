@@ -32,3 +32,12 @@ This was a source-level comparison of the four pairs listed above. It did not in
 ## Release status
 
 PR #159 remains Draft, open and unmerged. This audit is a documentation finding only and does not authorize deployment, PR merge, legal publication, AdSense application or affiliate activation.
+
+
+## About-page follow-up — exact PR head 133fe1f829ed27b3edd6b56abb275e7c059492f4
+
+A read-only comparison was also made for `about.html` and `cloudflare-public-site/about.html`, which were outside the original four-pair scope above. Their main article content is text-identical at this revision, including the public brand, owner-reported Trade License name/sole-proprietorship description, counsel-pending caveat, operating-method description and payment/upload limitation statement. The HTML is not byte-identical: the standalone page has its own main-content anchor, navigation/relative paths, Marketplace login destination and more explicit footer feature-state wording (including buyer download/transfer disabled). This is an intentional serving-context difference, not evidence that the pages are interchangeable.
+
+The same exact-head spot check of Privacy and Terms confirms that their root and standalone main-content wording is not fully identical. In particular, introductory legal-identity wording differs; both copies retain the owner-reported status and counsel-pending limitation, and both Privacy copies reference the Personal Data Protection Act, 2026. Treat these as separate draft copies and obtain owner/counsel direction on which route is authoritative before publication. Do not synchronize by blind overwrite.
+
+This follow-up is source-only; it does not establish which pages are served in Production, verify a live deployment, or grant publication/merge approval.
