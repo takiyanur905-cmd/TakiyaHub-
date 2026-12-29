@@ -158,3 +158,15 @@ The separate Quality Checks should assert the buyer download/transfer flag remai
 ## Follow-up verification — 29 December 2026
 
 A follow-up read of the exact PR #159 source revision `67aa3b5d30070a1af0b49bf821ad13b340f8f9b3` found that `app.js` sets `DIGITAL_FILE_TRANSFER_ENABLED = false`. This is the controlling frontend feature flag for buyer download/transfer and means the buyer-facing download path is fail-closed in that revision. Earlier statements in this audit that described the frontend download path as enabled were based on a different source state and are superseded by this follow-up. The related Edge Function's existence does not establish that it is deployed or that downloads are available. The public copy, deployment note, checklist, and validator have been aligned with this source fact. This remains a source-level check; no production deployment, customer order, entitlement, or live Edge Function was queried.
+
+
+## Follow-up identity consistency check — 29 December 2026
+
+A comparison of the two public-site copies found an owner-verification issue that must be resolved before publication:
+- `cloudflare-public-site/privacy.html` currently states that the Trade License business name is “সরকার এন্টার প্রাইজ” and that TakiyaHub Digital Solutions is the website brand.
+- The repository-root `privacy.html` and `terms.html` describe TakiyaHub Digital Solutions only as a selected brand name and say the actual legal operator identity still needs verification.
+- The existing owner decision register already treats the full legal operator name/legal form as unverified. The source copy of the Cloudflare statement does not, by itself, prove the Trade License wording or its current validity.
+
+**Required owner action:** compare the exact business name and spelling against the current Trade License and confirm which legal person/business operates the service. Then explicitly approve one consistent public statement for both static-site copies. Do not infer the legal entity, silently promote the Cloudflare statement to verified fact, or publish an address from assumptions. Until then, Privacy and Terms remain drafts and this is a release blocker.
+
+This follow-up is a source comparison only. No Trade License document, registry record, deployed page, or external account was accessed to verify the legal identity.
