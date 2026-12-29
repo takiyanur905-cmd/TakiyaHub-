@@ -40,8 +40,8 @@ Counts are approximate because Bengali word segmentation is not reliably represe
 
 ## Quality and trust gaps
 
-1. **Independent sourcing — improved, not closed:** Added links to the official Bangladesh Laws portal for the Copyright Act, 2023 and Consumer Rights Protection Act, 2009; the NBR e-Return/income-tax FAQ; and BGD e-GOV CIRT's December 2026 cyber-awareness guidance. The relevant pages now explain why each source matters. External destination availability and every legal interpretation still require human review.
-2. **Bangladesh-specific accuracy — partially improved:** The seller and e-book guides cite the Copyright Act, 2023; consumer guidance links the Consumer Rights Protection Act, 2009; seller/affiliate guidance links NBR's current e-Return FAQ; and safety guidance links CIRT. The guides explicitly avoid deciding whether a particular transaction is legally covered or assigning a tax category. Qualified Bangladesh legal/tax review remains necessary. The current Cyber Security Act, 2026 should be checked for any future legal discussion; the superseded 2025 Ordinance must not be cited as current law.
+1. **Independent sourcing — improved, not closed:** Added links to the official Bangladesh Laws portal for the Copyright Act, 2023 and Consumer Rights Protection Act, 2009; the official NBR e-Return portal (the NBR FAQ URL was removed after a live check showed unrelated spam links and PHP error notices); and BGD e-GOV CIRT's December 2026 cyber-awareness guidance. The relevant pages now explain why each source matters. External destination availability and every legal interpretation still require human review.
+2. **Bangladesh-specific accuracy — partially improved:** The seller and e-book guides cite the Copyright Act, 2023; consumer guidance links the Consumer Rights Protection Act, 2009; seller/affiliate guidance now links the official e-Return portal; the previously linked NBR FAQ page was removed after it rendered unrelated spam links and PHP error notices; and safety guidance links CIRT. The guides explicitly avoid deciding whether a particular transaction is legally covered or assigning a tax category. Qualified Bangladesh legal/tax review remains necessary. The current Cyber Security Act, 2026 should be checked for any future legal discussion; the superseded 2025 Ordinance must not be cited as current law.
 3. **First-hand usefulness — improved:** Added a hypothetical suspicious-download scenario, a side-by-side e-book selection example, a sample digital-template publication checklist, and a clearly labelled hypothetical affiliate commission calculation. These examples do not describe actual TakiyaHub transactions or active features.
 4. **Editorial accountability:** The reviewed guide pages do not provide a consistent named author/editor, reviewer, publication date and last-reviewed date block. Add accurate, owner-approved editorial attribution and review dates; do not invent a subject-matter expert or credentials.
 5. **Guide index depth — improved:** Added a reader pathway for buyers, sellers and affiliate publishers, plus a short description of what each guide covers. This is an editorial improvement, not a standalone article.
@@ -58,14 +58,14 @@ The four guides were updated in source with contextual primary references and or
 
 - Digital safety guide: BGD e-GOV CIRT's December 2026 public cyber-awareness guidance and the official Consumer Rights Protection Act, 2009; added a suspicious APK/download scenario.
 - E-book guide: official Copyright Act, 2023 (including the general topics in sections 14 and 15); added a comparison example showing why author, edition, sample and licence matter.
-- Seller guide: official Copyright Act, 2023, Consumer Rights Protection Act, 2009 and NBR income-tax/e-Return FAQ; added a digital spreadsheet publication checklist example.
-- Affiliate guide: NBR income-tax/e-Return FAQ; added a clearly hypothetical 5% commission calculation on a ৳2,000 eligible order, with explicit caveats that actual approval, returns, fees and programme rules determine payout.
+- Seller guide: official Copyright Act, 2023 and Consumer Rights Protection Act, 2009; links to the official NBR e-Return portal for the general filing service; added a digital spreadsheet publication checklist example.
+- Affiliate guide: links to the official NBR e-Return portal for the general filing service; added a clearly hypothetical 5% commission calculation on a ৳2,000 eligible order, with explicit caveats that actual approval, returns, fees and programme rules determine payout.
 - Guide index: added reader-oriented pathways and concise descriptions for all four guides.
 
 Primary-source links used:
 - Bangladesh Laws — Copyright Act, 2023: https://bdlaws.minlaw.gov.bd/act-print-1452.html?lang=bn
 - Bangladesh Laws — Consumer Rights Protection Act, 2009: https://bdlaws.minlaw.gov.bd/act-print-1014.html
-- NBR — Income Tax / e-Return FAQ: https://nbr.gov.bd/faq/income-tax-faq/e-services
+- NBR — official e-Return portal: https://etaxnbr.gov.bd/ (opened successfully, but the browser returned no readable page text; this confirms only the portal address, not its current instructions).
 - BGD e-GOV CIRT — Situational Awareness December 2026: https://cirt.gov.bd/alerts/situational-awareness-december-2026
 
 These links were selected as primary official sources. Their live availability was not tested from the deployed public site, and their legal/tax applicability to an individual transaction was not determined. The guides do not give personal legal or tax advice. Editorial attribution and real review dates remain intentionally absent until the owner confirms the responsible author/editor and an actual review date. New external links have not yet been browser-tested.
@@ -86,3 +86,8 @@ The internal comparison found no substantial duplicated guide-body paragraphs be
 ## Disposition
 
 **Content foundation: present but needs substantive editorial strengthening before AdSense submission.** The four guides are distinct and useful as introductory drafts, but they are relatively short, mostly general-purpose, lack source citations and first-hand worked examples, and do not yet establish editorial accountability. The internal duplication check is limited and is not a plagiarism certificate. Do not apply for AdSense or publish claims of approval based on this audit. PR #159 remains Draft and unmerged; no deployment, account application, affiliate acceptance or monetization activation is authorized.
+
+
+## External-source follow-up — NBR FAQ link review
+
+On 29 December 2026, the previously linked NBR income-tax/e-Return FAQ URL rendered unrelated third-party promotional/spam links and PHP error notices ahead of the National Board of Revenue header. It was removed from both public guides rather than presented as a clean official reference. The guides now link to the official e-Return portal at https://etaxnbr.gov.bd/ for the general online filing service. The portal opened, but the browser returned no readable page text; its instructions and any individual tax applicability have not been verified. This is a source-hygiene observation, not a conclusion about the cause or security status of the NBR website. The official Bangladesh Laws links were confirmed in search results, while direct page opening was unavailable in the browser tool; their exact live accessibility remains unverified. The CIRT December 2026 guidance page opened and its publication date/content were visible.
