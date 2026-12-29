@@ -74,13 +74,3 @@ EOF
           path: takiya-public-site.zip
           if-no-files-found: error
           retention-days: 7
- | sort > actual-zip-files.txt
-          diff -u expected-public-site-files.txt actual-zip-files.txt
-          test "$(wc -l < actual-zip-files.txt)" -eq 16
-      - name: Upload ZIP artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: takiya-public-site
-          path: takiya-public-site.zip
-          if-no-files-found: error
-          retention-days: 7
