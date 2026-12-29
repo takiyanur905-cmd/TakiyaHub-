@@ -164,3 +164,8 @@ The owner answered **yes** that the current Trade License identifies the busines
 ### B04 owner handling decision — 29 December 2026
 
 The owner confirmed that the owner themself will monitor and handle privacy requests and complaints received through the existing approved public email and phone. The primary reviewer role is therefore owner-assigned. B04 remains open pending a signed-out delivery test, realistic acknowledgement/resolution targets, absence coverage and escalation, proportionate identity verification and private case-record handling, and qualified Bangladesh counsel review. No response-time promise or public workflow has been approved; no test message was sent.
+
+
+### B04 owner handling and initial-response target — 29 December 2026
+
+The owner has assigned themselves to personally monitor and handle privacy requests and complaints arriving through the approved existing public email and phone. The owner selected **3 business days** as the target for an initial acknowledgement/first response after receipt. This is not a commitment to resolve every request within 3 business days and must not be published as a binding promise until the workflow and legal wording are reviewed. B04 remains open pending signed-out delivery test, case/receipt logging, absence and urgent-escalation coverage, proportionate identity checks, record retention and qualified Bangladesh counsel review.
