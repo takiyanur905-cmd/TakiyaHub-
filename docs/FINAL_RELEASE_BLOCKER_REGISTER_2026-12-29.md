@@ -154,3 +154,8 @@ The upstream Supabase JavaScript SDK release page and changelog were checked on 
 ### B02 owner approval recorded — 29 December 2026
 
 The owner explicitly approved public use of the existing Contact-page email and phone, including for privacy requests and complaints, and confirmed that the operator controls and monitors both channels. No test message was sent; B02's owner-decision portion is complete, while operational delivery evidence remains pending. B04 remains open for the workflow, staffing, response/escalation and legal checks.
+
+
+### B01 owner legal-form confirmation — 29 December 2026
+
+The owner answered **yes** that the current Trade License identifies the business type as **sole proprietorship (Proprietorship / একক মালিকানা)**. This is an owner-reported reading, not independent verification of the license or issuing-authority record. B01 remains open: the current record must be privately matched, the exact legal operator/contracting-party wording must be confirmed, and qualified Bangladesh counsel must review it before publication. No identity document or license image is stored in this repository; this confirmation does not authorize publishing legal-operator wording.
