@@ -137,7 +137,7 @@ A follow-up source inspection compared the public site's inactive-feature notice
 |---|---|---|
 | New seller digital-file upload | **Disabled by default** | `config.js` sets `digitalFileUploadEnabled: false`; the frontend requires an explicit boolean opt-in before Storage upload and trusted byte validation. |
 | New customer checkout / order creation | **Disabled** | `config.js` sets `portposCheckoutEnabled: false`; both direct order and cart checkout paths check this flag before calling `create_order`. |
-| Buyer download for an already entitled digital order item | **Frontend and Edge Function source are enabled** | `app.js` sets `DIGITAL_FILE_TRANSFER_ENABLED = true`. The download Edge Function authenticates the caller, resolves entitlement with the caller JWT, checks that an eligible paid order belongs to that customer, records an access grant before signing, and returns a private URL with a 60-second expiry. |
+| Buyer download for an already entitled digital order item | **Frontend feature is fail-closed / disabled in this audited HEAD** | `app.js` sets `DIGITAL_FILE_TRANSFER_ENABLED = false`. The current frontend therefore does not expose the buyer download/transfer path. A related Edge Function may exist in source, but its deployment and live entitlement behavior were not independently verified. |
 | Refund request/completion | **Disabled in the browser app** | `REFUND_REQUESTS_ENABLED = false` and `REFUND_COMPLETION_ENABLED = false`. This does not by itself prove the live refund schema/provider state. |
 
 ### Documentation discrepancy and required handling
