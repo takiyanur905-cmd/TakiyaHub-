@@ -574,6 +574,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/browser-smoke.js
+      - name: Verify real pinned Supabase JS CDN runtime (no project credentials)
+        run: node scripts/check-supabase-js-cdn-runtime.js
 
   product-storage-api-integration:
     runs-on: ubuntu-latest
