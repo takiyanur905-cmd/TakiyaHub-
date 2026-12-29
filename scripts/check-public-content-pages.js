@@ -32,7 +32,7 @@ for (const phrase of ['নতুন checkout/order তৈরি','পেমে�
   if (!publicHub.includes(phrase)) fail('public.html: missing explicit inactive-feature disclosure: '+phrase);
 }
 const terms=fs.readFileSync(path.join(root,'terms.html'),'utf8');
-for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ','লাইভে চালু আছে কি না এবং কোনো অর্ডার যোগ্য কি না যাচাই করা হয়নি']) {
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ','DIGITAL_FILE_TRANSFER_ENABLED = false','ডাউনলোড চালু আছে বলে ধরে নেওয়া যাবে না']) {
   if (!terms.includes(phrase)) fail('terms.html: missing disabled digital-delivery restriction: '+phrase);
 }
 const sitemapPath = path.join(root,'sitemap.xml');
@@ -83,7 +83,7 @@ const deployHome=fs.existsSync(path.join(deployRoot,'index.html'))?fs.readFileSy
 for (const phrase of ['নতুন checkout/order ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','ডাউনলোডের লাইভ অবস্থা যাচাই করা হয়নি']) {
   if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing disabled-feature disclosure: '+phrase);
 }
-for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','লাইভে সেটি চালু আছে কি না ও কোনো অর্ডার যোগ্য কি না যাচাই করা হয়নি']) {
+for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','DIGITAL_FILE_TRANSFER_ENABLED = false','ডাউনলোড চালু আছে বলে ধরে নেওয়া যাবে না']) {
   if (!deployHome.includes(phrase)) fail('cloudflare-public-site/index.html: missing source-accurate buyer-download status: '+phrase);
 }
 const deployTerms=fs.existsSync(path.join(deployRoot,'terms.html'))?fs.readFileSync(path.join(deployRoot,'terms.html'),'utf8'):'';
