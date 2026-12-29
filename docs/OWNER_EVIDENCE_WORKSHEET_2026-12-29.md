@@ -112,3 +112,8 @@ Add one row per completed item. Do not include secrets or personal data.
 The owner and reviewer should not mark this worksheet complete until every applicable item has evidence and the corresponding public documents have been reconciled. Any unresolved legal identity, provider, identifier, retention, privacy-request, or jurisdiction item keeps public policy finalization and monetization activation blocked.
 
 This worksheet does not authorize deployment, account connection, DNS changes, production configuration changes, AdSense/affiliate applications, acceptance of third-party terms, payment activation, or PR merge.
+
+
+## Owner-provided name update — 29 December 2026
+
+The owner reports the current Trade License business name as **“সরকার এন্টার প্রাইজ”**. Keep this legal/trade name separate from the **TakiyaHub** public brand. This is a recorded owner statement, not independent document verification. The worksheet's Legal operator item remains **NOT CHECKED** until the current license/official record and legal form are checked privately; no license image, number, personal ID, or address is required in this repository. Do not publish this name in public pages until the owner separately approves the exact disclosure and qualified Bangladesh legal review confirms the contracting-party wording.
