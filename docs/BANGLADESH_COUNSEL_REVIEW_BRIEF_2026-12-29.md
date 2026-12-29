@@ -1,0 +1,88 @@
+# TakiyaHub — Bangladesh counsel review brief (29 December 2026)
+
+## Purpose and status
+
+This is an internal issue brief to help a qualified Bangladesh lawyer review the proposed public-site Privacy Policy and Terms. It is not legal advice, a legal opinion, a completed consultation, or permission to publish. No lawyer has been engaged or consulted through this work. PR #159 remains Draft, open and unmerged.
+
+This brief consolidates the existing policy-accuracy, privacy-data-flow, deployment-path and Contact/About audits. It does not repeat those audits and does not treat source inspection as proof of production behavior.
+
+## 1. Operator identity and contracting party
+
+- The owner reports the trade name **“সরকার এন্টার প্রাইজ”** and says the current Trade License is valid.
+- The supplied image's printed validity line appears to run through **30 June 2027**. This is only an owner statement plus a visual reading; the issuing-authority record, authenticity, current status and exact legal form have not been independently verified.
+- Do not put the license image, number, QR, NID, private address or other identity evidence in the repository or public website.
+- **TakiyaHub Digital Solutions** is the selected public brand/display name. It must not be described as a registered company or legal entity unless verified.
+- Counsel should advise the correct contracting-party wording, legal form, proprietor/business name presentation, notice address requirements, and whether any additional registration or disclosure is required before public operation.
+
+## 2. Terms issues requiring legal advice
+
+Please review and advise on:
+1. Correct contracting party and how the brand relates to the verified operator.
+2. Applicable Bangladesh laws, governing law, jurisdiction and dispute forum.
+3. Consumer rights, complaint handling, statutory notices and any required public business/address disclosures.
+4. Seller-versus-platform responsibilities, product legality, intellectual property, seller verification and moderation.
+5. Whether any seller-facing terms or buyer-facing marketplace claims create obligations before checkout/payment is enabled.
+6. Age/children wording: do not insert a minimum age or claim age-screening exists unless the owner confirms it and counsel approves.
+7. Refund, cancellation, delivery, payout and dispute wording: do not promise these services or processes unless enabled and operationally verified.
+
+## 3. Privacy and data-protection issues requiring legal advice
+
+Existing source audit identifies these categories/flows, subject to production confirmation:
+- Account registration/login email and password; display-name metadata; password reset/confirmation and profile changes.
+- Profile display name, phone, role and active status.
+- Seller application: legal name, shop name, description, phone, business identifier type/number, primary evidence and optional supporting files. Source indicates a private seller-application document bucket; production access controls remain unverified.
+- Browser sessionStorage: cart IDs/quantities and a pending checkout reference. Do not call this a cookie. Supabase Auth/browser SDK storage and provider identifiers still require live verification.
+- Supabase JS is loaded from jsDelivr in inspected source; actual deployed path and current processor/subprocessor list, regions and contracts need owner/provider confirmation.
+- Hosting, DNS, CDN, SMTP/email, logs, backups, Auth/database/storage retention and data locations are not established by source review.
+
+Counsel should advise on applicable privacy/data-protection obligations, lawful purposes/bases, notices, data-subject rights, identity verification proportionality, cross-border processing, processor contracts, breach handling, retention/deletion and any mandatory language or timelines.
+
+## 4. Current feature boundaries in inspected source
+
+The current inspected browser source indicates:
+- New checkout/order creation and payment gateway are disabled.
+- New seller digital-product file uploads are disabled.
+- Buyer download/transfer is fail-closed (DIGITAL_FILE_TRANSFER_ENABLED = false).
+- Seller application identity/business evidence upload is implemented in source and is distinct from seller product-file upload.
+- PortPos/payment and download-related function source may exist, but deployment/configuration and live processing are unverified.
+- No AdSense publisher code, active affiliate tracking, analytics pixel or live monetization approval is established in the inspected package.
+
+Final legal text must not imply disabled features are available or dormant source code is active processing.
+
+## 5. Privacy request and complaint route
+
+A proposed off-login request/complaint workflow exists in the owner worksheet, but it is not approved or operational. Before publication, owner/counsel must settle:
+- a verified, monitored signed-out contact route;
+- request types and proportionate identity checks;
+- who receives, reviews and escalates cases;
+- legally appropriate acknowledgement/response targets;
+- secure case records and retention;
+- complaint escalation and closure wording.
+
+The existing Contact/About audit records that email/phone links exist in source, but ownership, monitoring, response capacity and acceptance of legal notices are not verified. Do not promise a response time or represent those channels as verified legal-notice endpoints yet.
+
+## 6. Retention and deletion
+
+The 30-day wait described in the current draft is a post-Admin-approval cooling-off period, not a general data-retention period. Seller verification-document retention has no defined source period. Auth, database, storage, backup, Edge Function, hosting and CDN log retention are unknown. Counsel should advise the retention schedule and lawful exceptions after the owner obtains provider evidence.
+
+## 7. Existing evidence to consult (avoid re-auditing)
+
+- docs/PUBLIC_POLICY_CONTENT_ACCURACY_AUDIT_2026-12-29.md
+- docs/PRIVACY_DATA_FLOW_SOURCE_AUDIT_2026-12-29.md
+- docs/CONTACT_ABOUT_RELEASE_AUDIT_2026-12-29.md
+- docs/PUBLIC_DEPLOYMENT_PATH_AUDIT_2026-12-29.md
+- docs/PUBLIC_SOURCE_COPY_PARITY_AUDIT_2026-12-29.md
+- docs/FINAL_RELEASE_BLOCKER_REGISTER_2026-12-29.md
+
+## 8. Decisions and evidence still needed from owner
+
+- Privately verify the legal form and current trade-license/registration record.
+- Approve the exact legal operator/contracting-party wording only after counsel's advice.
+- Verify and approve public contact details and a monitored complaint/privacy route.
+- Obtain provider facts for Supabase products/region, SMTP/email, hosting/CDN/DNS, logs, backups and retention.
+- Confirm actual deployed seller-document access controls and enabled flows.
+- Approve final policy wording after counsel review.
+
+## Release instruction
+
+Until the above is resolved, keep Privacy and Terms as drafts. Do not publish this brief, upload private legal evidence, create or deploy a Cloudflare project, change DNS, activate ads/affiliate tracking/payments/downloads, accept provider/program terms, merge PR #159, or claim legal/AdSense/affiliate approval.
