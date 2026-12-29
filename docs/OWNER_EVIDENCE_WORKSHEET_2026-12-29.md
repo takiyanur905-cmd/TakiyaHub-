@@ -10,8 +10,8 @@ Use one of these statuses for each item: `NOT CHECKED`, `CHECKED — EVIDENCE SA
 
 ## 1. Legal operator and public contact
 
-- [ ] Read the current Trade License or applicable government registration record.
-- [ ] Record the exact legal operator name privately; distinguish it from the display brand “TakiyaHub Digital Solutions”.
+- [x] Owner reports reading the current Trade License and checking its QR code and online verification; both showed the details as correct. This is owner-verified evidence, not an independent check by the maintainer.
+- [x] Owner confirms the trade name **“সরকার এন্টার প্রাইজ”** and sole-proprietorship form; keep it separate from the display brand “TakiyaHub Digital Solutions”. Qualified Bangladesh counsel must still approve exact contracting-party wording and any required public disclosures.
 - [ ] Confirm whether a public postal address is legally required and whether the exact address is approved for publication.
 - [x] Owner confirmed on 29 December 2026 that the existing public support/privacy email and phone are under the operator's control, monitored, and approved for public use. Actual signed-out delivery/response test remains outstanding.
 - [ ] Obtain qualified Bangladesh legal review for the contracting party, governing law, forum, consumer obligations, seller terms, and complaints route.
@@ -214,3 +214,8 @@ The owner has decided to personally monitor and handle privacy requests and comp
 - Owner decision: no backup person is required; the owner will personally handle privacy requests and complaints, including during periods of absence. No alternate contact/person should be published or represented as appointed.
 - The owner-selected target remains initial acknowledgement/first response within 3 business days; this is not a full-resolution deadline.
 - Operational limitation: if the owner is unavailable, response may be delayed. Before publication, confirm that the published contact channels can still receive messages and that the public wording does not promise uninterrupted coverage.
+
+
+## Owner QR-code and online Trade License verification — 29 December 2026
+
+The owner states that the Trade License QR-code check and online verification both showed the details as correct. The owner confirms the business name **“সরকার এন্টার প্রাইজ”**, current validity, and sole-proprietorship form. Status: **OWNER VERIFIED — QR / ONLINE CHECK**. This is the owner's report of the verification result, not an independent check by the maintainer. Do not upload or retain the license image, number, QR payload, NID or private address in the repository. The remaining legal gate is qualified Bangladesh counsel's review of the exact contracting-party wording, brand/legal-name distinction, and required public disclosures; no legal opinion or publication approval has been obtained.
