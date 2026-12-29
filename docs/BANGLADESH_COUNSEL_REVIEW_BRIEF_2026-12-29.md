@@ -98,3 +98,8 @@ Primary source for counsel to verify: Ministry of Commerce, **Digital Commerce O
 ## Brand-name reconciliation — 29 December 2026
 
 The owner-approved current public brand/display name is **TakiyaHub Digital Marketplace**. The earlier draft wording “TakiyaHub Digital Solutions” is superseded for this release brief. The legal trade name remains **“সরকার এন্টার প্রাইজ”** (sole proprietorship, owner-verified by QR/online check as reported by the owner). Counsel must advise the exact contracting-party disclosure; this document does not itself establish legal approval.
+
+
+## Referral delivery correction — 29 December 2026
+
+Gmail returned a Delivery Status Notification (Failure) for the referral email to `chandpurdistrictbarassociation@gmail.com` with `550 Address not found`. The email was not delivered; no response should be expected from that attempt. The Association's official contact page currently lists the same email address and mobile `01819848458`: https://www.chandpurbar.org.bd/contact.php. The next step is to confirm the proper referral channel by the published phone or use the official website contact form. Neither a phone call nor contact-form submission has been made. No lawyer has been engaged and no legal review/opinion exists.
