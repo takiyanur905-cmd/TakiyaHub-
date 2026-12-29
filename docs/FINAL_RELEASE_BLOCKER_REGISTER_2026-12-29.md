@@ -169,3 +169,8 @@ The owner confirmed that the owner themself will monitor and handle privacy requ
 ### B04 owner handling and initial-response target — 29 December 2026
 
 The owner has assigned themselves to personally monitor and handle privacy requests and complaints arriving through the approved existing public email and phone. The owner selected **3 business days** as the target for an initial acknowledgement/first response after receipt. This is not a commitment to resolve every request within 3 business days and must not be published as a binding promise until the workflow and legal wording are reviewed. B04 remains open pending signed-out delivery test, case/receipt logging, absence and urgent-escalation coverage, proportionate identity checks, record retention and qualified Bangladesh counsel review.
+
+### B04 — backup coverage decision (29 December 2026)
+- Owner explicitly declined appointing an alternate; the owner will personally handle privacy requests and complaints.
+- Do not list or imply an alternate contact/person. The 3-business-day target is for initial acknowledgement/first response only, not resolution.
+- B04 remains OPEN: verify signed-out email/phone delivery and monitoring, document receipt/case logging and urgent escalation, and ensure public wording accurately describes owner-only coverage (including possible delay during absence). Obtain qualified Bangladesh counsel review before publication.
