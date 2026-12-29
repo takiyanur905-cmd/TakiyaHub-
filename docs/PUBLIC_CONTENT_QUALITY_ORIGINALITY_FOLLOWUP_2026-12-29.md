@@ -27,9 +27,9 @@ On 29 December 2026, the previously linked NBR income-tax/e-Return FAQ URL rende
 
 ## Remaining editorial work
 
-- Owner approved `TakiyaHub Digital Marketplace` as the brand-level writer/publisher attribution on 29 December 2026; the attribution is now present on all four public guide pages. Do not imply a named individual editor, expert credentials or human review until a real reviewer completes and records that review.
-- Strengthen contextual cross-links among the guides.
-- Browser-test every new external destination from the eventual deployed site.
+- Owner approval and source readback confirm `TakiyaHub Digital Marketplace` is present as the brand-level writer/publisher attribution on all four public guide pages. This is not an individual author identity, named editor, expert credential or evidence of human editorial review.
+- Contextual cross-links among the four guides were added in the source package and are recorded in the initial source audit follow-up. The remaining check is to run the post-change local-link/fragment validator against the final branch head.
+- Browser-test every new external destination from the eventual deployed site; this cannot be completed until a public deployment exists and is approved.
 - Have a qualified Bangladesh legal/tax reviewer check legal interpretations and policy language.
 - Re-run content validation, local-link checks and a human editorial review before AdSense submission.
 
