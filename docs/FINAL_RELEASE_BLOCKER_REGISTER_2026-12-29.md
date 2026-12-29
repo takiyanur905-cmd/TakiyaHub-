@@ -51,6 +51,7 @@ The owner worksheet now reflects the owner's decision to personally handle reque
 | B13 | Deploy the standalone static package only after explicit approval; do not deploy Marketplace app as the public content root. | Owner | Approved Cloudflare Pages project/hostname and successful deployment evidence. | Live public site |
 | B14 | Run one planned live release test after deployment: all public URLs, mobile/desktop rendering, internal/external links, robots/sitemap, signed-out access, login-only Marketplace boundary, console/network errors and crawler access. | Reviewer | Dated test report for the actual deployed hostname. | Release clearance |
 | B15 | Pin the Supabase JS CDN dependency to a reviewed exact version before production publication if it remains in use. | Maintainer | Reviewed version and source change/test. | Supply-chain/change-control sign-off |
+| B21 | Strengthen the four public guides before any AdSense application: add relevant primary-source references, original clearly hypothetical worked examples, accurate editorial attribution/review dates, reader-focused guide-index content and contextual cross-links. | Maintainer + owner/editor | Source-linked, reviewed content; author/editor attribution and dates approved and truthful; validator/link checks plus human editorial review. | AdSense application/site quality review |
 
 ## Priority 3 — monetization (only after public-site release)
 
@@ -72,6 +73,7 @@ The following evidence exists and should be reused:
 - `docs/PUBLIC_POLICY_CONTENT_ACCURACY_AUDIT_2026-12-29.md`: Privacy, Terms and Affiliate Disclosure accuracy gaps.
 - `docs/CONTACT_ABOUT_RELEASE_AUDIT_2026-12-29.md`: Contact/About claims, signed-out route, contact monitoring and production seller-document access gaps.
 - `docs/ADSENSE_AFFILIATE_RELEASE_CHECKLIST.md`: content, Google eligibility, affiliate program research, and separate monetization gates.
+- `docs/PUBLIC_CONTENT_QUALITY_ORIGINALITY_AUDIT_2026-12-29.md`: manual review of 11 indexable pages; finds useful distinct guides but insufficient independent sourcing, worked examples and editorial accountability for AdSense readiness. This is not a plagiarism certificate or Google decision.
 - Existing guide originality/quality and source link checks are documented in their prior audit report(s); do not rerun them without a source change or a specific defect.
 
 ## Current implementation / release facts
@@ -174,3 +176,8 @@ The owner has assigned themselves to personally monitor and handle privacy reque
 - Owner explicitly declined appointing an alternate; the owner will personally handle privacy requests and complaints.
 - Do not list or imply an alternate contact/person. The 3-business-day target is for initial acknowledgement/first response only, not resolution.
 - B04 remains OPEN: verify signed-out email/phone delivery and monitoring, document receipt/case logging and urgent escalation, and ensure public wording accurately describes owner-only coverage (including possible delay during absence). Obtain qualified Bangladesh counsel review before publication.
+
+
+### B21 public content quality audit — 29 December 2026
+
+The manual source audit of the 11 indexable public pages identifies four distinct introductory guides, but they remain general and lack primary-source citations, original worked examples, consistent truthful editorial attribution/review dates and contextual cross-links. The internal comparison found no substantial repeated guide-body paragraphs beyond shared footer text, but no external plagiarism/similarity service was used; do not claim originality certification. B21 is added as a separate content-readiness gate before an AdSense application. Do not invent author credentials or review dates, and do not treat word count as an AdSense threshold. The audit is recorded in `docs/PUBLIC_CONTENT_QUALITY_ORIGINALITY_AUDIT_2026-12-29.md`.
