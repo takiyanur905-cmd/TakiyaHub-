@@ -103,3 +103,8 @@ The owner-approved current public brand/display name is **TakiyaHub Digital Mark
 ## Referral delivery correction — 29 December 2026
 
 Gmail returned a Delivery Status Notification (Failure) for the referral email to `chandpurdistrictbarassociation@gmail.com` with `550 Address not found`. The email was not delivered; no response should be expected from that attempt. The Association's official contact page currently lists the same email address and mobile `01819848458`: https://www.chandpurbar.org.bd/contact.php. The next step is to confirm the proper referral channel by the published phone or use the official website contact form. Neither a phone call nor contact-form submission has been made. No lawyer has been engaged and no legal review/opinion exists.
+
+### Updated primary data-protection law reference — 29 December 2026
+
+The Bangladesh Government Press records publication on 10 April 2026 of the **Personal Data Protection Act, 2026 (Act No. 63 of 2026)**. This Act supersedes the earlier 2025 Ordinance and 2026 amendment ordinance; counsel must review the authoritative Bangla text and confirm commencement details, implementing rules/notices, cross-border processing, data-subject rights, controller/processor duties, breach handling, retention/deletion and any transition provisions as they apply to TakiyaHub. Official Gazette index: https://www.dpp.gov.bd/bgpress/index.php/document/extraordinary_gazettes_monthly/2026-04-02 ; official law database: https://bdlaws.minlaw.gov.bd/act-1692.html . The Act is not interpreted here and no Privacy Policy wording is approved by this note. The 2021 Digital Commerce Operation Guidelines remain a separate primary reference and must be assessed alongside the 2026 Act and other applicable laws.
+
