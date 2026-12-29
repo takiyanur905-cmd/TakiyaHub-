@@ -29,3 +29,12 @@ Cloudflare Pages Direct Upload supports uploading a ZIP archive or a single fold
 - This public-content site is not a functioning marketplace. New checkout and new seller digital-file upload are inactive. The buyer download/transfer feature is fail-closed in the current Marketplace frontend source (`DIGITAL_FILE_TRANSFER_ENABLED = false`). Do not claim that existing paid-order downloads are available. The deployed backend/Edge Function state and any historical entitlements have not been independently verified.
 - A `.pages.dev` hostname is only a candidate to test with AdSense. Acceptance and AdSense approval are not guaranteed.
 - This folder contains no AdSense code, publisher IDs, ads.txt, affiliate links, analytics, or tracking scripts.
+
+## Owner-selected project name and proposed hostname — 29 December 2026
+
+- Display/project name selected by the owner: **TakiyaHub Digital Marketplace**.
+- Proposed Cloudflare Pages project slug: `takiyahub-digital-marketplace`.
+- Proposed default hostname to request: `https://takiyahub-digital-marketplace.pages.dev`.
+- Hosting preference: free Cloudflare Pages static hosting, using the separate package above and the Direct Upload method described here (no GitHub account connection required for the upload).
+- **Availability is not verified and the hostname is not reserved.** Cloudflare confirms the actual `pages.dev` hostname only during project creation. Do not add canonical URLs or a sitemap, advertise the URL as live, or treat this as a deployed site until the project is created and Cloudflare confirms the assigned hostname.
+- The owner's choice of project name/hosting candidate is not authorization to connect an account, create a project, upload files, deploy publicly, change DNS, or publish unfinished legal/policy content. Each external publication step still requires separate explicit approval after the release blockers are addressed.
