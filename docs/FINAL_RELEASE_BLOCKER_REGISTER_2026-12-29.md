@@ -116,6 +116,19 @@ The consolidated responsibility/dependency map is recorded in [`docs/RELEASE_WOR
 
 ### B15 source pin update — 29 December 2026
 
-The Marketplace `index.html` CDN reference has been changed from the floating `@supabase/supabase-js@2` major tag to the exact `@supabase/supabase-js@2.121.0` release. The npm package page identifies 2.121.0 as the current release, and the upstream Supabase JS changelog records the 2.121.0 release as a version-only alignment bump. The exact source line was read back from the PR branch. This is a source-level dependency pin only: no deployed/runtime compatibility test was possible because no approved staging/public target is available. Keep B15 open until a focused runtime check is performed in an authorized environment; no deployment or production change occurred.
+The Marketplace `index.html` CDN reference has been changed from the floating `@supabase/supabase-js@2` major tag to the exact `@supabase/supabase-js@2.121.0` release. The exact source line was read back from the PR branch. This is a source-level dependency pin only: no deployed/runtime compatibility test was possible because no approved staging/public target is available. Keep B15 open until a focused runtime check is performed in an authorized environment; no deployment or production change occurred.
 
 The existing Public Monetization Content Checks workflow also passed as run #115 (run ID `52455119448`) on code commit `ba7286a10c803b7f8f2a909076514c16c490b545`; its `public-content` validation job completed successfully. Subsequent PR-head commits are documentation-only. This CI run validates the repository's public-page, metadata, local-link, login-boundary and disclosure checks; it does not establish Supabase browser/runtime compatibility or live production health. B15 remains open for that focused runtime check.
+
+
+### CI trigger and evidence reconciliation — 29 December 2026
+
+A targeted read of the exact workflow files on this PR branch confirms the following:
+
+- **Verified pass:** Public Monetization Content Checks run #115 (run ID `52455119448`) passed on code commit `ba7286a10c803b7f8f2a909076514c16c490b545`. The run is attached to the `push` event. The current PR head `cd47752123f1e2d0e87bb42c90f01963d32325cf` has no separate push or pull-request run returned by the commit-run lookup. The later PR commits are documented as documentation-only, so the passing public-content source check remains relevant to the unchanged code, but it is not a fresh run on the current HEAD.
+- **Not established by that pass:** the Public Monetization Content Checks workflow runs only `scripts/check-public-content-pages.js`. It does not execute the broad database, SECURITY DEFINER, concurrency, Storage API or browser-smoke suites in `quality.yml`.
+- **Quality workflow trigger limitation:** `.github/workflows/quality.yml` has `workflow_dispatch`, but its automatic push branch allowlist does not include this feature branch. Its pull-request trigger includes PRs targeting `main`, so a matching PR event may run it; however, no successful quality-workflow run is evidenced by the run lookups for the current PR head or the known public-content code commit. Do not mark its jobs passed based only on the workflow definitions or the presence of test scripts.
+- **Packaging workflow:** `.github/workflows/package-public-site.yml` supports manual dispatch and path-filtered PR/push events for `cloudflare-public-site/**`. It validates the 16-file package and creates a temporary ZIP artifact; it does not deploy to Cloudflare. No run on the current PR head was returned by the commit-run lookup.
+- **Outstanding:** live browser/runtime compatibility (B15), browser storage/network inspection (B08), production seller-document authorization (B10), and post-deployment live release test (B14) remain unverified. Disposable CI fixtures, even if run in future, must not be described as production-provider verification.
+
+No workflow was dispatched or rerun in this step. No account access, deployment, merge, production change or monetization activation occurred. Reuse the existing run #115; do not rerun it absent a relevant source change.
