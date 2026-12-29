@@ -11,7 +11,7 @@ const fail = message => { console.error('FAIL:', message); process.exitCode = 1;
 const hasAnchor = (html, fragment) => {
   let decoded;
   try { decoded = decodeURIComponent(fragment); } catch (_) { decoded = fragment; }
-  for (const match of html.matchAll(/\\b(?:id|name)\\s*=\\s*(["'])(.*?)\\1/g)) {
+  for (const match of html.matchAll(/\b(?:id|name)\s*=\s*(["'])(.*?)\1/g)) {
     if (match[2] === decoded) return true;
   }
   return false;
