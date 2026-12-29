@@ -13,14 +13,14 @@ Use one of these statuses for each item: `NOT CHECKED`, `CHECKED — EVIDENCE SA
 - [ ] Read the current Trade License or applicable government registration record.
 - [ ] Record the exact legal operator name privately; distinguish it from the display brand “TakiyaHub Digital Solutions”.
 - [ ] Confirm whether a public postal address is legally required and whether the exact address is approved for publication.
-- [ ] Confirm the official support/privacy email and phone are controlled by the operator.
+- [x] Owner confirmed on 29 December 2026 that the existing public support/privacy email and phone are under the operator's control, monitored, and approved for public use. Actual signed-out delivery/response test remains outstanding.
 - [ ] Obtain qualified Bangladesh legal review for the contracting party, governing law, forum, consumer obligations, seller terms, and complaints route.
 
 **Release rule:** Do not publish a guessed legal entity, registration number, or address. Do not treat the brand label as a verified registered company.
 
 ### Public contact source inventory — 29 December 2026
 
-The standalone public Contact page currently displays `tuhinsarker683@gmail.com` and `01819971114` as business contact links. This is a source-code inventory only. Ownership/control, current access, monitoring, response capacity, and suitability for privacy requests or legal notices have not been verified. Do not treat the visible links as an approved or tested privacy-request route. The owner must privately verify control and monitoring and separately approve public use; do not add inbox credentials, OTPs, private correspondence, or personal verification records to this repository.
+The standalone public Contact page currently displays the business email and telephone links already listed in source. On 29 December 2026, the owner confirmed that both channels are controlled and monitored by the operator and approved their public use, including as contact channels for privacy requests and complaints. This is an owner confirmation, not an independently tested delivery result: a signed-out test, response/triage procedure, responsible reviewer, response target and legal-notice suitability remain to be established. Do not add inbox credentials, OTPs, private correspondence, or personal verification records to this repository.
 
 ## 2. Production data processors and locations
 
@@ -82,7 +82,7 @@ The following is an operational proposal for owner and qualified Bangladesh coun
 7. **Closure:** explain the outcome and any lawful/operational limitation in plain language; record completion or reason for delay/refusal. Do not promise immediate deletion where legal holds, outstanding transactions or backup retention may apply.
 8. **Pre-release test:** after the channel is approved, submit a harmless test from a signed-out browser, verify delivery to the monitored operator, confirm acknowledgement/triage ownership, and record redacted evidence privately.
 
-**Owner decisions still required:** approve the actual monitored email/phone or other route; name the responsible role (not a public personal identity unless approved); choose acknowledgement/resolution targets; approve escalation; and confirm counsel's advice on verification, statutory rights, complaint handling and retention. Until then B04 remains open.
+**Owner decision update — 29 December 2026:** the owner has approved the existing public email and phone as monitored contact channels for privacy requests and complaints. Still required before B04 closes: signed-out delivery test, named responsible role, acknowledgement/resolution targets, escalation procedure, proportionate verification and counsel review of statutory rights, complaint handling and retention. No response-time promise is approved yet.
 
 ## 6. Terms and feature-state confirmation
 
@@ -114,7 +114,7 @@ Add one row per completed item. Do not include secrets or personal data.
 | Item | Status | Checked by | Date | Evidence type / private location | Open question |
 |---|---|---|---|---|---|
 | Legal operator | NOT CHECKED | | | | |
-| Public contact | NOT CHECKED | | | | |
+| Public contact | OWNER CONFIRMED — TEST PENDING | Owner | 29 Dec 2026 | Owner confirmation of control, monitoring and public-use approval; signed-out delivery test not yet performed | Verify successful delivery, response/triage ownership and legal-notice suitability |
 | Supabase products/region | NOT CHECKED | | | | |
 | Email provider | NOT CHECKED | | | | |
 | CDN/hosting processors | NOT CHECKED | | | | |
@@ -187,3 +187,8 @@ The owner supplied an image of the Trade License for “সরকার এন�
 ### Supabase SDK CDN pin follow-up — 29 December 2026
 
 A fresh read of the current branch's root `index.html` confirms the script URL is now pinned to `@supabase/supabase-js@2.121.0`. This supersedes the earlier source finding that it used floating `@2`. The exact version is pinned in source, but the release/security review of that version and actual deployed network/provider verification remain outstanding. The historical checkbox at line 153 records the earlier audit snapshot and should not be read as the current source state.
+
+
+## Owner public-contact approval — 29 December 2026
+
+The owner explicitly approved the existing Contact-page email and phone for public business contact and privacy/complaint requests, and confirmed operator control and monitoring. This records the owner's confirmation only. No message was sent and no signed-out delivery or response test was performed. Keep the operational privacy/complaint workflow and B04 open pending the remaining process and legal checks.
