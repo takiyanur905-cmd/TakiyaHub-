@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://takiyahub-digital-marketplace.pages.dev/sitemap.xml
+# Add a Sitemap directive only after the final public hostname and sitemap URL are confirmed.
