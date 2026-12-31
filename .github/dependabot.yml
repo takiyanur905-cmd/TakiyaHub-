@@ -7,3 +7,11 @@ updates:
     labels:
       - dependencies
       - github-actions
+
+  - package-ecosystem: docker
+    directory: "/workers/malware-scanner"
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - docker
