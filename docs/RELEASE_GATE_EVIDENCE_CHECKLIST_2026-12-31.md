@@ -73,7 +73,7 @@ Scope limits:
 - This is a staging schema/migration rehearsal, not a restored Live clone or proof of the five historical migration content mappings.
 - The staging project has no deployed Edge Functions; no hosted Auth/Storage API acceptance, real file upload/scan/download, email/browser journey, or payment callback was performed.
 - The staging database remains test-only and is not production-authorized.
-- The existing 17 SECURITY DEFINER linter warnings remain for review; the critical-severity issue query returned no findings.
+- The staging project now reports 18 SECURITY DEFINER linter warnings: the prior 17 plus the new authenticated customer submission RPC (which is intentionally SECURITY DEFINER and has an auth.uid()/order-owner check). The critical-severity issue query returned no findings. Independent review of all 18 remains required.
 - No backup/restore, malware scanner hosting, payment activation, Production migration, Edge Function deployment, or Production release was performed.
 
 
