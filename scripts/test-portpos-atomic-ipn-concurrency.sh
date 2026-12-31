@@ -12,10 +12,13 @@ wait "$pid_b"
 id_a="$(tail -n 1 /tmp/portpos-ipn-race-a.txt)"
 id_b="$(tail -n 1 /tmp/portpos-ipn-race-b.txt)"
 if [[ -z "$id_a" || "$id_a" != "$id_b" ]]; then
-  echo "Concurrent duplicate IPNs did not return the same payment ID"
-  cat /tmp/portpos-ipn-race-a.txt /tmp/portpos-ipn-race-b.txt
-  exit 1
+ echo "Concurrent duplicate IPNs did not return the same payment ID"
+ cat /tmp/portpos-ipn-race-a.txt /tmp/portpos-ipn-race-b.txt
+ exit 1
 fi
-state="$(psql "${DB_ARGS[@]}" -Atqc "select (select count(*) from public.payment_records where order_id='81000000-0000-0000-0000-000000000004')||':'||(select status from public.portpos_payment_attempts where id='83000000-0000-0000-0000-000000000004')||':'||(select status from public.orders where id='81000000-0000-0000-0000-000000000004')")"
-if [[ "$state" != "1:verified:paid" ]]; then echo "Concurrent IPN race left inconsistent state: $state"; exit 1; fi
-echo "Concurrent duplicate PortPos IPN race Release Gate passed."
+state="$(psql "${DB_ARGS[@]}" -Atqc "select (select count(*) from public.payment_records where order_id='81000000-0000-0000-0000-000000000004')||':'||(select status from public.portpos_payment_attempts where id='83000000-0000-0000-0000-000000000004')||':'||(select status from public.orders where id='81000000-0000-0000-0000-000000000004')||':'||(select count(*) from public.ledger_transactions where reference_type='order_payment' and reference_id='81000000-0000-0000-0000-000000000004')||':'||(select coalesce(sum(le.credit_minor),0) from public.ledger_entries le join public.ledger_accounts la on la.id=le.account_id where la.seller_id='00000000-0000-0000-0000-000000000001')")"
+if [[ "$state" != "1:verified:paid:1:4800" ]]; then
+ echo "Concurrent duplicate IPN race left inconsistent payment/ledger state: $state"
+ exit 1
+fi
+echo "Concurrent duplicate PortPos IPN + real Seller NET ledger race Release Gate passed."

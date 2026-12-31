@@ -1,6 +1,7 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUCKET = "takiya-product-files";
 const URL_TTL_SECONDS = 60;
+const MAX_SCAN_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf", "image/jpeg", "image/png", "image/webp",
@@ -89,6 +90,12 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
     const { data: authData, error: authError } = await caller.auth.getUser();
     if (authError || !authData?.user) return json(req, 401, { error: "Invalid session" }, origin);
 
+    // Keep transfers disabled by default. A deliberate, exact "true" is required
+    // in the Edge Function environment after the complete Release Gate passes.
+    if (getEnv("DIGITAL_FILE_TRANSFER_ENABLED") !== "true") {
+      return json(req, 423, { error: "Digital file transfers are not enabled" }, origin);
+    }
+
     let body: Record<string, unknown>;
     try { body = await boundedJson(req); }
     catch (error) {
@@ -126,6 +133,27 @@ export function createHandler(clientFactory: (...args: any[]) => any, getEnv: (k
       .select("id,updated_at,metadata").eq("bucket_id", BUCKET).eq("name", file.object_path).maybeSingle();
     if (objectError || !object?.id || !object.updated_at) {
       return json(req, 404, { error: "Private product file is unavailable" }, origin);
+    }
+
+    // Malware scan evidence is a separate, trusted gate from byte/MIME validation.
+    // It must match this exact immutable Storage object version. Missing, stale,
+    // infected, errored, or malformed evidence fails closed before any grant/URL.
+    const { data: scan, error: scanError } = await admin.from("product_file_malware_scans")
+      .select("scan_status,sha256_hex,byte_size,storage_object_id,storage_object_updated_at,scanner_engine,scanner_version,signature_db_version,scanned_at")
+      .eq("product_id", body.product_id).eq("object_path", file.object_path)
+      .eq("storage_object_id", object.id).eq("storage_object_updated_at", object.updated_at)
+      .maybeSingle();
+    if (scanError || !scan || scan.scan_status !== "clean" ||
+        typeof scan.sha256_hex !== "string" || !/^[0-9a-f]{64}$/.test(scan.sha256_hex) ||
+        Number(scan.byte_size) !== Number(file.byte_size) ||
+        scan.storage_object_id !== object.id || scan.storage_object_updated_at !== object.updated_at ||
+        typeof scan.scanner_engine !== "string" || !scan.scanner_engine.trim() ||
+        typeof scan.scanner_version !== "string" || !scan.scanner_version.trim() ||
+        typeof scan.signature_db_version !== "string" || !scan.signature_db_version.trim() ||
+        typeof scan.scanned_at !== "string" || !Number.isFinite(Date.parse(scan.scanned_at)) ||
+        Date.parse(scan.scanned_at) > Date.now() + 5 * 60 * 1000 ||
+        Date.now() - Date.parse(scan.scanned_at) > MAX_SCAN_AGE_MS) {
+      return json(req, 423, { error: "File is not cleared by the malware scanner" }, origin);
     }
 
     // Find a paid order item belonging to this authenticated customer. The

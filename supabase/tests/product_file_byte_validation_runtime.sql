@@ -99,6 +99,22 @@ end $$;
 reset role;
 
 set role service_role;
+select set_config('request.jwt.claim.role','',false);
+do $missing_role$
+begin
+ begin
+  perform public.record_product_file_content_validation(
+   '72000000-0000-0000-0000-000000000043',
+   '72000000-0000-0000-0000-000000000043/content.pdf',
+   'application/pdf',1024,repeat('a',64),
+   '51000000-0000-0000-0000-000000000044'::uuid, null
+  );
+  raise exception 'Content validation accepted a missing JWT role claim';
+ exception when others then
+  if sqlerrm='Content validation accepted a missing JWT role claim' then raise; end if;
+  if sqlerrm not like '%Trusted service role required%' then raise; end if;
+ end;
+end $missing_role$;
 select set_config('request.jwt.claim.role','service_role',false);
 do $$declare
  v_storage_object_id uuid;

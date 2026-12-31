@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 
 const migrationDir = 'supabase/migrations';
-const expected = new Set([
+const expected = [
   '20261221230508_core_marketplace.sql',
   '20261221230510_security_hardening.sql',
   '20261221230512_orders_delivery_ledger.sql',
@@ -36,7 +36,6 @@ const expected = new Set([
   '20261223115543_account_deletion_worker_atomic_lease.sql',
   '20261223130714_item_level_refund_delivery.sql',
   '20261223101736_add_admin_fk_indexes_concurrently.sql',
-  '20261223130714_item_level_refund_delivery.sql',
   '20261223131659_refund_delivery_fk_indexes.sql',
   '20261223131937_worker_claims_explicit_deny_policy.sql',
   '20261225160000_product_file_content_validation.sql',
@@ -44,12 +43,16 @@ const expected = new Set([
   '20261225170000_atomic_portpos_ipn_finalization.sql',
   '20261225170718_tighten_product_file_mime_allowlist.sql',
   '20261227120000_restore_private_product_file_read_policy.sql',
-  '20261228140000_item_scoped_digital_access_grant.sql'
-]);
+  '20261228140000_item_scoped_digital_access_grant.sql',
+  '20261228150000_lock_submitted_digital_storage.sql',
+  '20261228170000_fail_closed_product_file_malware_scan_gate.sql',
+];
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
-const missing = [...expected].filter(name => !actual.includes(name));
-const extra = actual.filter(name => !expected.has(name));
+const duplicateExpected = expected.filter((name, index) => expected.indexOf(name) !== index);
+const expectedSet = new Set(expected);
+const missing = [...expectedSet].filter(name => !actual.includes(name));
+const extra = actual.filter(name => !expectedSet.has(name));
 
 const malformedSql = actual.filter(name => {
   const sql = fs.readFileSync(migrationDir + '/' + name, 'utf8');
@@ -57,8 +60,9 @@ const malformedSql = actual.filter(name => {
   return quoteCount % 2 !== 0 || /^as \$$/m.test(sql) || /^end \$;$/m.test(sql);
 });
 
-if (missing.length || extra.length || malformedSql.length) {
+if (duplicateExpected.length || missing.length || extra.length || malformedSql.length) {
   console.error('MIGRATION RELEASE GATE: BLOCKED');
+  if (duplicateExpected.length) console.error('Duplicate entries in reviewed migration allowlist:', [...new Set(duplicateExpected)].join(', '));
   if (missing.length) console.error('Missing reviewed migrations:', missing.join(', '));
   if (extra.length) console.error('Unreviewed/legacy SQL migrations:', extra.join(', '));
   if (malformedSql.length) console.error('Malformed or unbalanced SQL function delimiters:', malformedSql.join(', '));

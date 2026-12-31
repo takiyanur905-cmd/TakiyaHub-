@@ -37,6 +37,7 @@ jobs:
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
           node --check scripts/check-auth-lifecycle.js
+          node --check scripts/test-auth-lifecycle-api.mjs
           node --check scripts/check-account-lifecycle-controls.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
@@ -179,9 +180,13 @@ jobs:
 
   full-schema-postgres-release-gate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres-version: [16, 17]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres-version }}
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
@@ -422,6 +427,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_byte_validation_runtime.sql
+      - name: Apply fail-closed malware scanner evidence migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170000_fail_closed_product_file_malware_scan_gate.sql
+      - name: Re-run product-file validation after final role-claim hardening
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_byte_validation_runtime.sql
+      - name: Verify trusted scanner RPC ACL boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_trusted_rpc_acl_runtime.sql
+      - name: Run malware scan evidence exact-object and invalidation PostgreSQL runtime gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_malware_scan_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
@@ -575,6 +596,38 @@ jobs:
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/browser-smoke.js
 
+  auth-lifecycle-api-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Start disposable Supabase Auth and Inbucket stack
+        run: supabase start
+      - name: Apply repository migrations to disposable local database
+        run: supabase db reset
+      - name: Exercise real Auth API, confirmation email, recovery, and session lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          INBUCKET_URL="http://127.0.0.1:54324" \
+            node scripts/test-auth-lifecycle-api.mjs
+      - name: Stop disposable Supabase Auth and Inbucket stack
+        if: always()
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          fi
+
   product-storage-api-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -582,7 +635,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - name: Isolate local Supabase database ports for parallel CI
         run: |
           cat >> supabase/config.toml <<'EOF'
@@ -624,4 +677,10 @@ jobs:
             node scripts/test-product-storage-api.mjs
       - name: Stop disposable local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        shell: bash
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          else
+            echo "Supabase CLI was not installed; no local stack could have been started."
+          fi
