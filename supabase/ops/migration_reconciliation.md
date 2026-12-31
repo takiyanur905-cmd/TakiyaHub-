@@ -177,3 +177,16 @@ This is still a synthetic disposable PostgreSQL fixture, not a restored Live Sup
 **Storage-lock coverage clarification (2026-12-29):** the submitted-listing Storage-lock migration is intentionally outside the PostgreSQL full-schema matrix, but it is not without runtime coverage. The separate `product-storage-api-integration` job starts a disposable local Supabase stack, runs `supabase db reset` (which applies the repository migration set, including `20261228150000_lock_submitted_digital_storage.sql`), then executes `scripts/test-product-storage-api.mjs` against the real local Storage HTTP API. That test verifies seller draft upload, denies post-submission upload and deletion while checking the object remains, then checks cross-seller, buyer, anonymous, private-read and MIME boundaries. This is a separate Supabase Storage API integration path, not a PostgreSQL 16/17 matrix leg and not a restored Live clone. Its exact-head CI result must be green before claiming this runtime coverage passed.
 
 Workflow change commit: `ea55aa0de13fb2b3edf63dabbfcfadbf75b0230e`. The exact-head PostgreSQL 16 and 17 PortPos jobs have now both completed successfully in run `52360802129`; hosted provider callbacks, real payment settlement, and production configuration remain unverified.
+
+
+## Fresh Live migration-ledger reconciliation — 2026-12-31
+
+A new read-only check was performed against the canonical Live project `sgtxegownblxckdxlmbs`:
+
+- `list_migrations` returned 41 rows on the repeated verification.
+- A direct read-only SQL aggregate against `supabase_migrations.schema_migrations` returned 41 total rows, 41 distinct (version, name) pairs, and zero rows with a null version or name.
+- The ordered ledger was independently fetched in two bounded SQL pages (first 20 rows, then the remaining 21); the page boundaries cover all 41 rows.
+- One earlier `list_migrations` response in the same audit returned 40 rows. The repeated API response and direct SQL aggregate both returned 41. Treat that single 40-row response as an incomplete read result; do not infer a missing migration, duplicate, or database change from it.
+- No duplicate ledger pair or null key was found. No migration was applied, repaired, renamed, replayed, or edited. No Live schema, Storage policy, feature flag, or data was changed.
+
+**Reconciliation status:** the current Live ledger count is now consistently evidenced as 41. This closes only the row-count discrepancy. It does not replace the full restored-clone verification, exact five filename/content mappings, replay of the three candidate-only migrations on a disposable restored clone, catalog/policy comparison, or independent reviewer signoff. The 2026-12-28/29 mapping and restore requirements above remain in force.
