@@ -5,12 +5,17 @@ function assertEquals(actual: unknown, expected: unknown) {
 }
 const origin = "https://takiyanur905-cmd.github.io";
 const productId = "11111111-1111-4111-8111-111111111111";
-const env = (key: string) => ({
-  SUPABASE_URL: "https://project.example",
-  SUPABASE_ANON_KEY: "anon-test", SUPABASE_SERVICE_ROLE_KEY: "service-test",
-} as Record<string, string>)[key];
+const env = (key: string, transferFlag: string | null | undefined = "true") => {
+  const values: Record<string, string | undefined> = {
+    SUPABASE_URL: "https://project.example",
+    SUPABASE_ANON_KEY: "anon-test",
+    SUPABASE_SERVICE_ROLE_KEY: "service-test",
+    DIGITAL_FILE_TRANSFER_ENABLED: transferFlag === null ? undefined : transferFlag,
+  };
+  return values[key];
+};
 
-function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number; objectPath?: string; originalName?: string } = {}) {
+function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus?: string; entitled?: boolean; objectExists?: boolean; itemOwner?: string; grantFails?: boolean; duplicateEntitlement?: boolean; mimeType?: string; byteSize?: number; objectPath?: string; originalName?: string; scanMissing?: boolean; scanStatus?: string; scanObjectId?: string; scanUpdatedAt?: string; scanByteSize?: number; scanEngine?: string; scanVersion?: string; signatureVersion?: string; scanHash?: string; scannedAt?: string; transferFlag?: string | null } = {}) {
   const calls: string[] = [];
   const events: string[] = [];
   let signedUrlCalls = 0;
@@ -28,7 +33,19 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
     from: (table: string) => {
       const query: any = { select: () => query, eq: () => query,
         limit: async () => ({ data: table === "order_items" ? [item] : [], error: null }),
-        maybeSingle: async () => ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: options.orderStatus ?? "paid" }, error: null }) };
+        maybeSingle: async () => table === "product_file_malware_scans"
+          ? ({ data: options.scanMissing ? null : {
+              scan_status: options.scanStatus ?? "clean",
+              sha256_hex: options.scanHash ?? "a".repeat(64),
+              byte_size: options.scanByteSize ?? 2048,
+              storage_object_id: options.scanObjectId ?? object.id,
+              storage_object_updated_at: options.scanUpdatedAt ?? object.updated_at,
+              scanner_engine: options.scanEngine ?? "ClamAV",
+              scanner_version: options.scanVersion ?? "1.4.0",
+              signature_db_version: options.signatureVersion ?? "daily-20261228",
+              scanned_at: options.scannedAt ?? new Date(Date.now() - 60_000).toISOString(),
+            }, error: null })
+          : ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: options.orderStatus ?? "paid" }, error: null }) };
       return query;
     },
     storage: { from: () => ({ createSignedUrl: async (_path: string, ttl: number) => { events.push("signed_url_created"); signedUrlCalls++; signedUrlTtl = ttl; return { data: { signedUrl: "https://storage.example/signed" }, error: null }; } }) },
@@ -41,7 +58,7 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
     rpc: async () => ({ data: options.entitled === false ? [] : options.duplicateEntitlement ? [file, file] : [file], error: null }),
   };
   const factory = (_url: string, key: string) => key === "service-test" ? admin : caller;
-  const handler = createHandler(factory, env);
+  const handler = createHandler(factory, (key) => env(key, options.transferFlag));
   const request = (body: unknown = { product_id: productId }) => new Request("https://edge.example/download", {
     method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Authorization: "Bearer valid" },
     body: JSON.stringify(body),
@@ -84,6 +101,16 @@ Deno.test("rejects an invalid or expired customer session before entitlement loo
   assertEquals(s.signedUrlCalls, 0);
 });
 
+Deno.test("keeps transfers disabled when the feature flag is missing or not exactly true", async () => {
+  for (const transferFlag of [null, "false", "TRUE", "1"]) {
+    const s = scenario({ transferFlag });
+    const response = await s.handler(s.request());
+    assertEquals(response.status, 423);
+    assertEquals(s.grantCalls, 0);
+    assertEquals(s.signedUrlCalls, 0);
+  }
+});
+
 Deno.test("does not return a URL for unpaid, cancelled, or otherwise ineligible order states", async () => {
   for (const orderStatus of ["pending", "cancelled", "refunded", "failed"]) {
     const s = scenario({ orderStatus });
@@ -121,6 +148,40 @@ Deno.test("does not return a URL if the trusted access grant cannot be recorded"
   assertEquals(s.grantCalls, 1);
   assertEquals(s.signedUrlCalls, 0);
   assertEquals(s.events.join(","), "access_grant_rpc");
+});
+
+Deno.test("fails closed when malware scan evidence is missing, infected, or errored", async () => {
+  for (const options of [
+    { scanMissing: true },
+    { scanStatus: "infected" },
+    { scanStatus: "error" },
+  ]) {
+    const s = scenario(options);
+    const response = await s.handler(s.request());
+    assertEquals(response.status, 423);
+    assertEquals(s.grantCalls, 0);
+    assertEquals(s.signedUrlCalls, 0);
+  }
+});
+
+Deno.test("rejects stale or incomplete malware scan evidence before access grant", async () => {
+  for (const options of [
+    { scanObjectId: "stale-object-id" },
+    { scanUpdatedAt: "2026-12-27T10:00:00Z" },
+    { scanByteSize: 2047 },
+    { scanEngine: "" },
+    { scanVersion: "" },
+    { signatureVersion: "" },
+    { scanHash: "invalid" },
+    { scannedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() },
+    { scannedAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() },
+  ]) {
+    const s = scenario(options);
+    const response = await s.handler(s.request());
+    assertEquals(response.status, 423);
+    assertEquals(s.grantCalls, 0);
+    assertEquals(s.signedUrlCalls, 0);
+  }
 });
 
 Deno.test("records a trusted access grant before returning a short-lived URL", async () => {

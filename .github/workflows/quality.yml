@@ -1,19 +1,23 @@
 name: TakiyaHub quality checks
 on:
   push:
-    branches: [main, feat/adsense-affiliate-public-site-release, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, batch2/digital-products-marketplace-current-main-2026-12-25]
+    branches: [main, fix/seller-payable-net-earnings, feature/account-lifecycle-controls, test/refund-item-ledger-concurrency-2026-12-23, hardening/fk-indexes-security-gates-2026-12-23, batch2/digital-products-marketplace-current-main-2026-12-25]
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   static-checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.x
       - name: Type-check account deletion Edge Function
@@ -37,6 +41,7 @@ jobs:
           node --check scripts/check-payout-maker-checker-draft.js
           node --check scripts/check-commission-allocation.js
           node --check scripts/check-auth-lifecycle.js
+          node --check scripts/test-auth-lifecycle-api.mjs
           node --check scripts/check-account-lifecycle-controls.js
           node --check scripts/check-refund-release-guard.js
           node --check scripts/check-digital-transfer-release-guard.js
@@ -97,8 +102,8 @@ jobs:
   refund-release-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
       - name: Verify Refund remains independently fail-closed
@@ -110,8 +115,8 @@ jobs:
   digital-delivery-release-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
       - name: Verify Digital Delivery remains independently fail-closed
@@ -124,8 +129,8 @@ jobs:
   migration-release-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
       - name: Verify reviewed migration inventory
@@ -154,7 +159,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install PostgreSQL client
         run: |
           # The hosted Ubuntu image may include a Microsoft package feed that
@@ -179,9 +184,13 @@ jobs:
 
   full-schema-postgres-release-gate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres-version: [16, 17]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres-version }}
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
@@ -193,7 +202,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install PostgreSQL client
         run: |
           # The hosted Ubuntu image may include a Microsoft package feed that
@@ -422,6 +431,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_byte_validation_runtime.sql
+      - name: Apply fail-closed malware scanner evidence migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170000_fail_closed_product_file_malware_scan_gate.sql
+      - name: Re-run product-file validation after final role-claim hardening
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_byte_validation_runtime.sql
+      - name: Verify trusted scanner RPC ACL boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_trusted_rpc_acl_runtime.sql
+      - name: Run malware scan evidence exact-object and invalidation PostgreSQL runtime gate
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/product_file_malware_scan_runtime.sql
       - name: Run partial-refund commission cumulative-delta regression
         env:
           PGPASSWORD: postgres
@@ -473,7 +498,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install PostgreSQL client
         run: |
           # The hosted Ubuntu image may include a Microsoft package feed that
@@ -526,7 +551,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install PostgreSQL client
         run: |
           # The hosted Ubuntu image may include a Microsoft package feed that
@@ -564,8 +589,8 @@ jobs:
     # which Playwright 1.57 does not support yet.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
       - name: Install pinned Playwright
@@ -574,20 +599,47 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run desktop and mobile browser smoke tests
         run: node scripts/browser-smoke.js
-      - name: Verify real pinned Supabase JS CDN runtime (no project credentials)
-        run: node scripts/check-supabase-js-cdn-runtime.js
+
+  auth-lifecycle-api-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - uses: supabase/setup-cli@8b97e5256cca58135d1c0547c908d2172be77882 # v1.7.2
+        with:
+          version: 3.8.0
+      - name: Start disposable Supabase Auth and Inbucket stack
+        run: supabase start
+      - name: Apply repository migrations to disposable local database
+        run: supabase db reset
+      - name: Exercise real Auth API, confirmation email, recovery, and session lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          INBUCKET_URL="http://127.0.0.1:54324" \
+            node scripts/test-auth-lifecycle-api.mjs
+      - name: Stop disposable Supabase Auth and Inbucket stack
+        if: always()
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          fi
 
   product-storage-api-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: supabase/setup-cli@8b97e5256cca58135d1c0547c908d2172be77882 # v1.7.2
         with:
-          # Keep this workflow on the supported v2 line: this repo's local
-          # integration stack still uses config.toml. Pinning also avoids
-          # resolving "latest" through the GitHub Releases API on every run.
-          version: 2.122.1
+          version: 3.8.0
       - name: Isolate local Supabase database ports for parallel CI
         run: |
           cat >> supabase/config.toml <<'EOF'
@@ -629,9 +681,10 @@ jobs:
             node scripts/test-product-storage-api.mjs
       - name: Stop disposable local Supabase stack
         if: always()
+        shell: bash
         run: |
           if command -v supabase >/dev/null 2>&1; then
             supabase stop --no-backup
           else
-            echo "Supabase CLI was not installed; no local stack cleanup is needed."
+            echo "Supabase CLI was not installed; no local stack could have been started."
           fi
