@@ -9,7 +9,10 @@ if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
 }
 const cartCheckout = app.slice(app.indexOf('async function checkoutCart('), app.indexOf('function renderCatalog(', app.indexOf('async function checkoutCart(')));
 const directCheckout = app.slice(app.indexOf('async function placeOrder('), app.indexOf('let catalogProducts=', app.indexOf('async function placeOrder(')));
-const manualPaymentFlag = app.includes('const MANUAL_PAYMENT_ENABLED = cfg.manualPaymentEnabled === true;');
+const manualPaymentFlag = app.includes('const MANUAL_PAYMENT_ENABLED = cfg.manualPaymentEnabled === true &&') &&
+  app.includes('cfg.manualPaymentBusinessAccountsVerified === true') &&
+  app.includes("/^01[3-9][0-9]{8}$/.test(cfg.manualPaymentNumbers?.bkash || '')") &&
+  app.includes("/^01[3-9][0-9]{8}$/.test(cfg.manualPaymentNumbers?.nagad || '')");
 const manualCheckoutBranch = cartCheckout.indexOf('if(MANUAL_PAYMENT_ENABLED)');
 const manualCreateOrder = cartCheckout.indexOf("db.rpc('create_order'");
 if (!/portposCheckoutEnabled:\s*false/.test(config) ||
