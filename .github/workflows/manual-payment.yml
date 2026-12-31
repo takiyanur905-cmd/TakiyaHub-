@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "supabase/migrations/*manual_bkash_nagad_payment.sql"
+      - "supabase/migrations/*manual_payment_server_kill_switch.sql"
       - "supabase/functions/manual-payment-review/**"
       - "supabase/tests/manual_payment_runtime.sql"
       - ".github/workflows/manual-payment.yml"
