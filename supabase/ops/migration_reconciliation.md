@@ -4,7 +4,7 @@ Status: read-only evidence and clone-test procedure. This packet is not a migrat
 
 ## Current known inventory
 
-The canonical Live project `sgtxegownblxckdxlmbs` was read-only inventoried on 2026-12-28: 41 rows in `supabase_migrations.schema_migrations`. The candidate branch contains 45 migration SQL files. The difference is not safely explained by count alone: five Live version/name pairs do not match current repository filenames, and three candidate migrations are not applied on Live.
+The canonical Live project `sgtxegownblxckdxlmbs` was read-only inventoried on 2026-12-28: 41 rows in `supabase_migrations.schema_migrations`. The candidate branch contains 46 migration SQL files. The difference is not safely explained by count alone: five Live version/name pairs do not match current repository filenames, and three candidate migrations are not applied on Live.
 
 ### Five Live history entries with different repository filename versions
 
@@ -24,6 +24,7 @@ The source comparisons above were previously recorded from a read-only Live/cata
 2. `20261228150000_lock_submitted_digital_storage.sql`
 3. `20261228170000_fail_closed_product_file_malware_scan_gate.sql`
 4. `20270101090000_manual_bkash_nagad_payment.sql` (new manual-payment candidate; applied to free Staging only on 2026-12-31; not applied to Live)
+5. `20270101090500_manual_payment_server_kill_switch.sql` (server-side feature gate; applied to free Staging only on 2026-12-31; not applied to Live)
 
 These are candidate-only changes. Their absence from the Live history does not by itself prove they are safe to apply.
 
@@ -200,3 +201,6 @@ The candidate branch adds `20270101090000_manual_bkash_nagad_payment.sql` as a f
 The migration was applied only to the existing free Staging project after the three previously listed candidate migrations. The staging migration ledger recorded the new migration, and read-only checks confirmed the table, customer submission RPC ACL, service-only review RPC ACL, table read-only grants, RLS and unique reference index. It has not been applied to Live. The public browser config keeps `manualPaymentEnabled=false`; the review Edge Function is not deployed to Staging or Live.
 
 The new migration is intentionally included in the repository's reviewed candidate-file allowlist so the inventory check distinguishes it from an accidental/unreviewed SQL file. This does not mean it is approved for Live, included in the 41-row historical mapping, or authorized for production application. It still requires PostgreSQL 17 runtime CI, independent review, a verified full backup/restore and a separate owner release decision.
+
+
+The follow-up `20270101090500_manual_payment_server_kill_switch.sql` adds a database-owned singleton settings row defaulting to disabled. Customer submission RPCs now reject all submissions unless the server-side row records an enabled feature, verified business receiving accounts, both receiver numbers, and a reviewed provider-terms timestamp. Client-side config flags alone cannot enable submission. The settings table has no anon/authenticated grants; only service_role can administer it. The PostgreSQL 17 runtime fixture first proves the default-disabled rejection, then turns the settings on with synthetic test numbers solely inside the disposable CI database before testing the approved path. Staging settings remain disabled and no receiver numbers are stored there.
