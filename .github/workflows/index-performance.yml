@@ -1,0 +1,32 @@
+name: TakiyaHub index performance benchmark
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  disposable-postgres-index-benchmark:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Compare representative query plans with and without indexes
+        env:
+          PGPASSWORD: postgres
+        run: bash scripts/test-index-performance-benchmark.sh
