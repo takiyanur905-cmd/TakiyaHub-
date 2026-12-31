@@ -37,6 +37,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - name: Type-check admin manual payment review Edge Function
+        run: deno check supabase/functions/manual-payment-review/index.ts
+      - name: Check browser JavaScript syntax
+        run: node --check app.js
       - name: Run manual payment and Seller NET integration tests
         env:
           PGPASSWORD: postgres
