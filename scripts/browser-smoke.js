@@ -136,7 +136,7 @@ async function main() {
         window.__takiyaSellerMode = true;
         window.__takiyaSession = {user:{id:'smoke-seller',email:'seller-smoke@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
       });
-      await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerPage.route('**/npm/@supabase/supabase-js@*', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerPage.locator('#sellerProductPanel').waitFor({state:'attached'});
       await sellerPage.waitForTimeout(1000);
@@ -183,7 +183,7 @@ async function main() {
         status:200,contentType:'text/javascript',
         body:fs.readFileSync(path.join(root,'config.js'),'utf8').replace('digitalFileUploadEnabled: false','digitalFileUploadEnabled: true')
       }));
-      await sellerEnabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerEnabledPage.route('**/npm/@supabase/supabase-js@*', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerEnabledPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerEnabledPage.locator('#sellerProductPanel').waitFor({state:'visible'});
       await sellerEnabledPage.locator('#productTitle').fill('Enabled Seller Upload Test');
