@@ -60,3 +60,22 @@ Stop if any dump component is missing, object hashes/counts differ, Auth/Storage
 ## Current state
 
 No backup or restore has been executed. No production database, storage, auth setting, edge function, secret, payment setting, migration ledger, or feature flag was changed.
+
+
+## Important CLI scope correction (verified against current official docs)
+
+The Supabase CLI `db dump` is not a complete platform backup. The CLI reference explicitly says it runs `pg_dump` while excluding Supabase-managed schemas including `auth`, `storage`, and extension-created schemas. Its default dump also omits data and custom roles unless the documented `--data-only` and `--role-only` options are used. The official CLI migration guide separately exports roles, schema, and data, and warns that Vault secrets are not included; any Vault export is plaintext and must be protected accordingly.
+
+Therefore, do not assume the standard CLI dump captures Auth users, Storage metadata, or Storage object bytes. Capture and restore these components only through separately verified supported procedures. This is a mandatory scope check before declaring any backup complete.
+
+References:
+- https://supabase.com/docs/reference/cli/supabase-config (CLI `db dump` excludes managed auth/storage/extension schemas and default omits data/custom roles)
+- https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore (roles/schema/data export commands; Vault secrets excluded)
+
+## GitHub-hosted runner decision — not approved for production export yet
+
+GitHub's security documentation states that any repository user with write access can read repository secrets; secret redaction is not guaranteed for transformed values; and a compromised runner can expose secrets. A runner job that executes PR-controlled code or mutable third-party actions while holding production database credentials is not acceptable for this backup.
+
+A future GitHub-hosted runner design would require, at minimum: a manually dispatched workflow from a trusted protected branch; environment-level required reviewer approval for secrets; no checkout or execution of PR/head-branch code; least-privilege, short-lived credentials where supported; all actions pinned to reviewed immutable commit SHAs; no plaintext dump in logs/artifacts; client-side encryption before any output leaves the ephemeral runner, with the decryption key kept off-runner; and a separate verified secure destination with retention/access controls. Even these controls require independent review before use.
+
+Current decision: do not add a credential-bearing backup workflow, do not create GitHub secrets for Production DB access, and do not export Production data to GitHub Actions. No such workflow was created or run.
