@@ -74,3 +74,19 @@ Keep these pages labelled as drafts pending legal and factual verification. Do n
 ## Release decision
 
 No legal sign-off. No publication approval. No production readiness claim. Keep PR #159 Draft and unmerged. This audit is an internal checklist only; it does not amend the public policy text, apply for DBID, appoint a compliance officer, verify the trade licence, or activate commerce.
+
+## Priority follow-up — complaint deadline and owner-only coverage (31 December 2026)
+
+The Digital Commerce Operation Guidelines 2021 state that buyer complaints must be recorded, arrangements made for resolution within 72 hours, and the buyer informed. This is a complaint-resolution requirement, not merely an acknowledgement target. The owner's selected target of an initial acknowledgement/first response within 3 business days is therefore not a substitute and may be later than the guideline's 72-hour window.
+
+Current owner decision: the owner personally handles requests and complaints; no alternate person is appointed. This does not yet establish that every marketplace complaint can be resolved within 72 hours, especially during owner absence or where a matter needs seller/provider/legal input. Do not publish a claim that the 72-hour requirement is satisfied, and do not open buyer transactions while the complaint process cannot reliably meet applicable requirements.
+
+Required safe work before any transaction release:
+1. Keep a private complaint register with a unique case reference, received timestamp, buyer contact, order/item reference where relevant, complaint category, assigned owner, action history, resolution timestamp, buyer-notified timestamp, and evidence pointer. Restrict access; never store passwords, OTPs or unnecessary identity documents.
+2. Distinguish buyer product/service complaints from privacy/data-subject requests and general technical support. Apply the applicable statutory deadline to each category; do not reuse the 3-business-day privacy acknowledgement target as a buyer-complaint resolution deadline.
+3. Add an operational 72-hour clock, urgent flag and escalation checklist. A clock or reminder alone does not resolve a complaint; the owner must have authority and practical ability to provide a remedy.
+4. Before publication, verify the designated Compliance Officer appointment/role, contact route, signed-out receipt, recordkeeping, owner availability and seller/provider escalation. The current owner-only/no-alternate decision must be reassessed if it prevents reliable coverage.
+5. Any public response-time promise, final compliance-officer designation and complaint remedy wording must match the actual process and be reviewed against the current official Gazette and the platform's precise marketplace model.
+
+This follow-up is an internal release blocker and issue-spotting note only. It does not appoint an officer, create a complaint system, change public pages, or certify compliance.
+
