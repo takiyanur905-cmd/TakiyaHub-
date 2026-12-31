@@ -21,7 +21,10 @@ const PAYOUT_SETTLEMENT_ENABLED = false;
 const DIGITAL_FILE_UPLOAD_ENABLED = cfg.digitalFileUploadEnabled === true;
 const DIGITAL_FILE_TRANSFER_ENABLED = false;
 // Keep disabled until Production release approval.
-const MANUAL_PAYMENT_ENABLED = cfg.manualPaymentEnabled === true;
+const MANUAL_PAYMENT_ENABLED = cfg.manualPaymentEnabled === true &&
+  cfg.manualPaymentBusinessAccountsVerified === true &&
+  /^01[3-9][0-9]{8}$/.test(cfg.manualPaymentNumbers?.bkash || '') &&
+  /^01[3-9][0-9]{8}$/.test(cfg.manualPaymentNumbers?.nagad || '');
 const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
