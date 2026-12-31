@@ -43,7 +43,8 @@ async function refresh(){
  if(user){fillCheckoutBilling();const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;fillCheckoutBilling();$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  $('sellerApplicationPanel').classList.toggle('hidden',profile?.role==='seller'||profile?.role==='admin');
  $('sellerProductPanel').classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
- const checkoutReady=MANUAL_PAYMENT_ENABLED||cfg.portposCheckoutEnabled===true;
+ const checkoutReady=MANUAL_PAYMENT_ENABLED;
+ $('checkoutAvailabilityNotice').textContent=MANUAL_PAYMENT_ENABLED?'bKash/Nagad Manual Payment চালু আছে। টাকা পাঠানোর Transaction ID জমা দিন; Admin যাচাই না করা পর্যন্ত অর্ডার Paid হবে না.':'Manual Payment কোড প্রস্তুত; Production Release Gate সম্পন্ন ও অনুমোদিত না হওয়া পর্যন্ত Checkout বন্ধ থাকবে।';
  $('checkoutAvailabilityNotice')?.classList.toggle('hidden',checkoutReady);
  $('checkoutBillingFields')?.classList.toggle('hidden',!checkoutReady);
  const digitalOption=$('deliveryType')?.querySelector('option[value="digital_file"]');
