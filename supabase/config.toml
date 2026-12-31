@@ -25,3 +25,6 @@ verify_jwt = false
 [functions.download-digital-product]
 # The handler verifies the caller JWT itself and records the grant before signing.
 verify_jwt = true
+
+[functions.manual-payment-review]
+verify_jwt = true
