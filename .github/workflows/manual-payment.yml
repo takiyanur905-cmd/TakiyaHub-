@@ -1,0 +1,43 @@
+name: Manual Payment Backend Checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/*manual_bkash_nagad_payment.sql"
+      - "supabase/functions/manual-payment-review/**"
+      - "supabase/tests/manual_payment_runtime.sql"
+      - ".github/workflows/manual-payment.yml"
+      - "app.js"
+      - "index.html"
+      - "config.js"
+
+permissions:
+  contents: read
+
+jobs:
+  manual-payment-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Run manual payment and Seller NET integration tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/manual_payment_runtime.sql
