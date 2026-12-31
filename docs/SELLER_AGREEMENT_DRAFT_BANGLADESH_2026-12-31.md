@@ -97,13 +97,19 @@ The Platform must maintain the complaint facility, designated Compliance Officer
 
 Seller must preserve relevant listing, licence, delivery and support records and respond to urgent complaint escalations within the operational deadline specified by the Platform: [insert tested response target].
 
-## 9. Refunds, cancellations and access revocation
+## 9. Refunds, cancellations and digital access revocation
 
-The buyer-facing refund policy and checkout disclosures must be completed before any sale. They must identify eligibility, process, timeline, payment route, exceptions permitted by law and how a digital entitlement is affected.
+The buyer-facing Bengali refund/cancellation policy and product/checkout disclosures must be completed before any sale. They must identify the seller of record, eligibility, complaint route, decision authority, statutory timelines, same-payment-method requirements, payment-provider processing exclusions (only where the rule permits), and the treatment of digital access. No blanket “digital products are non-refundable” clause may override mandatory consumer or statutory rights.
 
-Where a refund is approved for one item in a multi-item order, the Platform's intended technical design is item-scoped: revoke access only to the refunded item and preserve valid access to other non-refunded items. This is a design intention, not a guarantee of current production behavior. Seller must not manually disable unrelated buyer entitlements.
+The parties must operationally distinguish at least these scenarios and apply the controlling legal rule after counsel verifies its application to digital goods/services:
+1. **Seller fails to supply after advance payment:** apply the Digital Commerce Operation Guidelines 2021 rule requiring full refund through the same payment method within the prescribed maximum period (the guideline states up to 10 days, excluding the payment channel's processing time), with applicable transaction charges borne by the marketplace/seller as the guideline provides; notify the buyer.
+2. **Force majeure / inability to supply after full payment:** notify the buyer within 48 hours and refund the full amount within the following 72 hours; do not force the buyer to accept store credit or another product instead.
+3. **Wrong, corrupt, incomplete, inaccessible or materially misdescribed digital file:** promptly investigate delivery evidence and provide a lawful remedy (correction/replacement/refund as applicable); do not make the buyer waive statutory rights merely because a download link was issued.
+4. **Duplicate/unauthorized payment or payment mismatch:** stop fulfilment where safe, preserve payment evidence and escalate to the authorized provider; do not mark an order paid without verified settlement.
+5. **Buyer-caused failure to receive/use the item:** determine the facts and applicable legal exception; do not automatically deny a claim without evidence and a recorded decision.
+6. **Partial refund in a multi-item order:** allocate the refund to the affected item(s) only where legally and commercially appropriate; revoke only the refunded item's entitlement and preserve valid access to other paid items. This is a technical design target, not a guarantee of current production behavior.
 
-Seller bears refund/adjustment responsibility only to the extent lawfully allocated in the final commercial schedule. No term may remove mandatory buyer rights or delay a refund beyond applicable legal requirements.
+Seller must respond to evidence requests within the operational deadline in the signed schedule and must not obstruct a lawful refund. Seller bears refund/adjustment responsibility only to the extent lawfully allocated in the completed commercial schedule. Any refund charge allocation must be consistent with the Guidelines and provider rules. No clause may remove mandatory buyer rights or delay a refund beyond applicable legal requirements.
 
 ## 10. Intellectual-property complaints and takedown
 
