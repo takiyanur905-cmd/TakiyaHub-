@@ -57,3 +57,21 @@ No Live DDL, migration repair/replay, Storage policy change, Edge Function deplo
 5. Obtain independent database/security/accounting review.
 6. Complete hosted acceptance and payment eligibility/sandbox work before any real marketplace transaction.
 7. Only then prepare a separate, explicit production go/no-go decision.
+
+
+## Hosted staging migration rehearsal — 2026-12-31
+
+A no-production-write rehearsal was completed against the existing free TakiyaHub-Staging project `ckxkdkqwxtkplfiwhmay` (PostgreSQL 17.12, ap-southeast-1). The three candidate-only migrations were applied in dependency order using the exact SQL from candidate HEAD `30694af85abc11263b8c1373cec9e14b386f75fa`:
+
+1. `20261225170000_atomic_portpos_ipn_finalization`
+2. `20261228150000_lock_submitted_digital_storage`
+3. `20261228170000_fail_closed_product_file_malware_scan_gate`
+
+All three migration operations returned success. The staging migration ledger now contains 44 entries. Read-only post-apply checks returned true for: atomic PortPos finalizer existence; malware scan table; trusted malware recorder RPC; Storage mutation invalidation trigger; seller upload policy restricted to draft/rejected; seller delete policy restricted to draft/rejected. Both Storage buckets remain private. No production project was changed.
+
+Scope limits:
+- This is a staging schema/migration rehearsal, not a restored Live clone or proof of the five historical migration content mappings.
+- The staging project has no deployed Edge Functions; no hosted Auth/Storage API acceptance, real file upload/scan/download, email/browser journey, or payment callback was performed.
+- The staging database remains test-only and is not production-authorized.
+- The existing 17 SECURITY DEFINER linter warnings remain for review; the critical-severity issue query returned no findings.
+- No backup/restore, malware scanner hosting, payment activation, Production migration, Edge Function deployment, or Production release was performed.
