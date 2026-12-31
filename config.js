@@ -8,6 +8,5 @@ window.TAKIYAHUB_CONFIG = {
   // Enable only after PortPos merchant approval, credentials, live schema and IPN verification.
   portposCheckoutEnabled: false,
   // Disabled until Production backup, security, scanner and release gates are approved.
-  manualPaymentEnabled: false,
-  manualPaymentNumbers: { bkash: "01819971114", nagad: "01819971114" }
+  manualPaymentEnabled: false
 };
