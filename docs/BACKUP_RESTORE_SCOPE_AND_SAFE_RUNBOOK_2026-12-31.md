@@ -168,3 +168,17 @@ This is a release-blocking deployed-code drift, not a proof that a customer file
 - Restore and test the candidate branch's handler in an isolated environment first, including feature-flag OFF/ON, valid/invalid/stale malware evidence, object-version changes, customer entitlement, refunds, and signed URL expiry.
 - Independently review the exact candidate commit and environment configuration.
 - Only after backup/restore and all release gates pass may a separately approved Production deployment be considered. No Production function deployment or secret/configuration change was performed in this review.
+
+
+## Candidate download-handler test and CI audit — 2026-12-31
+
+Read-only review of `supabase/functions/download-digital-product/index.test.ts` found 18 Deno test cases. The candidate suite covers:
+- Canonical CORS origin and rejection of foreign origins.
+- Method/content-type validation, bearer session requirement, malformed product IDs, and invalid/expired sessions.
+- Feature flag missing, false, uppercase TRUE, or non-`true` values; all must return 423 before access grant or signed URL creation.
+- Unpaid/cancelled/refunded/failed order states, missing entitlement, missing Storage object, and order ownership mismatch.
+- Access-grant RPC failure, and ordering the grant before signed URL generation.
+- Missing, infected, errored, stale, mismatched, malformed, and future-dated malware evidence, including object ID/update timestamp/byte size/hash/scanner metadata.
+- Short-lived 60-second signed URL, no-store response, oversized request body, repeat purchases, path traversal/tampering, unsafe filenames, unsupported MIME, and oversized file metadata.
+
+The quality workflow contains explicit `deno check` and `deno test --allow-env` steps for this function. However, GitHub returned no workflow runs and no combined status checks for current documentation HEAD `766754b3a7eb1385d8b33d29a7495ab25700e00b`. The local execution environment did not have Deno installed. Therefore these are **reviewed test cases, not executed or passing test evidence**. A successful Deno run on the exact current candidate HEAD remains required.
