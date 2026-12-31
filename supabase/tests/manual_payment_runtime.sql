@@ -94,6 +94,7 @@ select set_config('request.jwt.claims','{"role":"service_role"}',false);
 select set_config('test.rejected_submission_id', :'rejected_submission_id',false);
 select public.review_manual_payment(current_setting('test.rejected_submission_id')::uuid,
  '00000000-0000-0000-0000-000000000002',false,'Receiver transaction not found');
+reset role;
 do $rejected$
 begin
  if (select status from public.orders where id='81000000-0000-0000-0000-000000000002')<>'pending_payment'
