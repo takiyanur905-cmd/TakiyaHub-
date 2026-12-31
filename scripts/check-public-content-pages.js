@@ -4,7 +4,7 @@ const path = require('node:path');
 const root = process.cwd();
 const required = [
   'public.html','about.html','contact.html','privacy.html','terms.html',
-  'affiliate-disclosure.html','guides/index.html','guides/digital-safety.html',
+  'affiliate-disclosure.html','shopping-guide.html','guides/index.html','guides/digital-safety.html',
   'guides/choose-ebook.html','guides/sell-digital-work.html','guides/affiliate-basics.html'
 ];
 const fail = message => { console.error('FAIL:', message); process.exitCode = 1; };
@@ -46,6 +46,10 @@ const publicHub=readRequired('public.html');
 for (const phrase of ['নতুন checkout/order তৈরি','পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোড বন্ধ','লাইভ অবস্থা যাচাই করা হয়নি']) {
   if (!publicHub.includes(phrase)) fail('public.html: missing explicit inactive-feature disclosure: '+phrase);
 }
+const shopping=readRequired('shopping-guide.html');
+for (const phrase of ['কোনো সক্রিয় অ্যাফিলিয়েট ট্র্যাকিং লিংক','কমিশন পাওয়া মানেই পণ্যটি স্বাধীনভাবে পরীক্ষা করা হয়েছে','এখানে কোনো কেনাকাটা বা পেমেন্ট করা যায় না']) {
+  if (!shopping.includes(phrase)) fail('shopping-guide.html: missing accurate affiliate/marketplace disclosure: '+phrase);
+}
 const terms=readRequired('terms.html');
 for (const phrase of ['নতুন checkout/order তৈরি ও পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়','বিক্রেতার নতুন ডিজিটাল ফাইল আপলোডও বন্ধ','DIGITAL_FILE_TRANSFER_ENABLED = false','ডাউনলোড চালু আছে বলে ধরে নেওয়া যাবে না']) {
   if (!terms.includes(phrase)) fail('terms.html: missing disabled digital-delivery restriction: '+phrase);
@@ -76,7 +80,7 @@ if (!login.includes('body:not(.is-authenticated)>header{display:none!important}'
 const deployRoot=path.join(root,'cloudflare-public-site');
 const deployPages=[
   'index.html','about.html','contact.html','privacy.html','terms.html',
-  'affiliate-disclosure.html','guides/index.html','guides/digital-safety.html',
+  'affiliate-disclosure.html','shopping-guide.html','guides/index.html','guides/digital-safety.html',
   'guides/choose-ebook.html','guides/sell-digital-work.html','guides/affiliate-basics.html','404.html'
 ];
 for (const file of deployPages) {
