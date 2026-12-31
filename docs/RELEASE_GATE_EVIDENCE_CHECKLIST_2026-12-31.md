@@ -86,7 +86,7 @@ A separate candidate branch `feat/manual-payment-bkash-nagad-first-sale` adds a 
 - A JWT-verified Edge Function authenticates the reviewer and requires an active Admin profile before invoking the service-only review RPC.
 - Admin approval rechecks the pending order and posts the existing zero-commission Seller NET accounting journal in the same database transaction; rejection leaves the order unpaid.
 - Duplicate method/reference and duplicate active order submissions are constrained in the database.
-- Public browser config contains the previously approved public receiving numbers, but `manualPaymentEnabled` remains `false`. No checkout/payment activation is performed.
+- No personal receiving number is published in browser config. `manualPaymentEnabled` and `manualPaymentBusinessAccountsVerified` both remain `false`, and receiver-number fields are blank. Checkout/payment is fail-closed.
 - The new migration was applied to the existing free Staging project. Read-only checks confirmed the table, customer submission RPC, service-only review RPC, table read-only ACL, RLS, and unique reference index. All six checks returned true.
 - A PostgreSQL 17 integration fixture/workflow has been added for customer submission, admin review, rejection, ACL, idempotency and Seller NET journal behavior; CI result is pending.
 
