@@ -18,6 +18,36 @@ as $$ select exists(select 1 from public.profiles where id=auth.uid() and role='
 
 \ir ../migrations/20261221230542_seller_net_payable_accounting.sql
 \ir ../migrations/20270101090000_manual_bkash_nagad_payment.sql
+\ir ../migrations/20270101090500_manual_payment_server_kill_switch.sql
+
+-- Default server-side settings must reject all customer submissions.
+set role authenticated;
+select set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000004"}',false);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
+do $disabled$
+declare v_message text;
+begin
+ begin
+  perform public.submit_manual_payment(
+   '81000000-0000-0000-0000-000000000001','bkash','01819971114','DISABLED-TEST-001',1250
+  );
+  raise exception 'TEST FAILED: manual payment accepted while server-side flag disabled';
+ exception when others then
+  get stacked diagnostics v_message=message_text;
+  if v_message<>'Manual payments are not enabled for an approved business receiving account' then
+   raise exception 'TEST FAILED: unexpected disabled-payment rejection: %',v_message;
+  end if;
+ end;
+end
+$disabled$;
+reset role;
+
+-- Disposable fixture only: simulate provider-approved business accounts.
+update public.manual_payment_settings
+   set enabled=true,business_accounts_verified=true,
+       bkash_receiver='01711111111',nagad_receiver='01722222222',
+       provider_terms_reviewed_at=now(),updated_at=now()
+ where singleton=true;
 
 -- Customer submits a bKash reference for an exact pending BDT order.
 set role authenticated;
