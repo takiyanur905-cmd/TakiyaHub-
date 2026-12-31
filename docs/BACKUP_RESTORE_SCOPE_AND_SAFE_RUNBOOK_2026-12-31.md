@@ -79,3 +79,21 @@ GitHub's security documentation states that any repository user with write acces
 A future GitHub-hosted runner design would require, at minimum: a manually dispatched workflow from a trusted protected branch; environment-level required reviewer approval for secrets; no checkout or execution of PR/head-branch code; least-privilege, short-lived credentials where supported; all actions pinned to reviewed immutable commit SHAs; no plaintext dump in logs/artifacts; client-side encryption before any output leaves the ephemeral runner, with the decryption key kept off-runner; and a separate verified secure destination with retention/access controls. Even these controls require independent review before use.
 
 Current decision: do not add a credential-bearing backup workflow, do not create GitHub secrets for Production DB access, and do not export Production data to GitHub Actions. No such workflow was created or run.
+
+
+## Live read-only inventory snapshot — 2026-12-31
+
+This section records metadata-only observations from the TakiyaHub Live project. No object bytes, Auth records, secret values, or customer document contents were read or exported.
+
+- Project is `ACTIVE_HEALTHY` on PostgreSQL `17.12.0.010`.
+- Installed extensions observed: `pg_stat_statements 1.11`, `pgcrypto 1.3`, `plpgsql 1.0`, `supabase_vault 0.3.2`, and `uuid-ossp 1.1`.
+- `http`, `pg_net`, and `pg_cron` are not installed in `pg_extension`; `cron.job` is absent. No cron job export is currently indicated by this database inventory.
+- `vault.secrets` contains 0 rows. Vault remains part of the recovery scope because the extension is installed; verify again at the actual snapshot time.
+- Private buckets observed: `seller-application-documents` (2 objects) and `takiya-product-files` (0 objects). The two seller-application documents are private user-submitted files; their bytes and metadata must be included in a separately protected Storage backup and hash comparison. Do not read or expose their contents as part of inventory.
+- `auth.users` contains 2 accounts. Do not export user rows to logs, GitHub, or ordinary artifacts.
+- Two active JWT-verified Edge Functions were listed: `download-digital-product` and `process-account-deletion`. Capture exact source, version, configuration names, and required secrets separately; do not copy secret values into this document.
+- Read-only catalog inspection found Auth/Storage policies on `storage.objects` and non-internal triggers on Auth/Storage relations. Preserve the exact policy and trigger definitions for review; classify platform-managed versus project-owned objects before restoring. In particular, `on_auth_user_created_takiyahub` and `submitted_digital_product_storage_immutable` require explicit project-owned trigger review.
+- The current Supabase changelog notes that new `http` extension installations are placed in the `extensions` schema. It is not currently installed here, so this is not a present extension migration blocker; still inspect migration references before any future restore or extension enablement.
+
+This inventory is not a backup, restore test, or proof that every platform setting has been captured. Counts can change; repeat at the consistent snapshot point.
+
