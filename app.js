@@ -20,6 +20,8 @@ const PAYOUT_SETTLEMENT_ENABLED = false;
 // Buyer download/transfer remains fail-closed until entitlement and release gates pass.
 const DIGITAL_FILE_UPLOAD_ENABLED = cfg.digitalFileUploadEnabled === true;
 const DIGITAL_FILE_TRANSFER_ENABLED = false;
+// Keep disabled until Production release approval.
+const MANUAL_PAYMENT_ENABLED = cfg.manualPaymentEnabled === true;
 const slug=s=>{const base=s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'product';return base+'-'+crypto.randomUUID().slice(0,8);};
 const money=n=>new Intl.NumberFormat('bn-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(n/100);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -41,7 +43,7 @@ async function refresh(){
  if(user){fillCheckoutBilling();const r=await db.from('profiles').select('display_name,phone,role,is_active').eq('id',user.id).maybeSingle();if(r.error){say('authMsg','প্রোফাইল পড়া যায়নি: '+r.error.message);}else if(!r.data){say('authMsg','অ্যাকাউন্ট পাওয়া গেছে, কিন্তু প্রোফাইল তৈরি হয়নি। সহায়তা কেন্দ্রে যোগাযোগ করুন।');}else{profile=r.data;fillCheckoutBilling();$('profileText').textContent=(profile?.display_name||user.email)+' · ভূমিকা: '+(profile?.role||'customer')+' · '+(profile?.is_active?'সক্রিয়':'নিষ্ক্রিয়');$('profileDisplayName').value=profile?.display_name||'';$('profilePhone').value=profile?.phone||'';$('accountEmailStatus').textContent=user.email_confirmed_at?'ইমেইল নিশ্চিত করা হয়েছে।':'ইমেইল এখনো নিশ্চিত করা হয়নি।';$('resendConfirmationBtn').classList.toggle('hidden',!!user.email_confirmed_at);$('accountEmailInput').value=user.email||'';$('adminPanel').classList.toggle('hidden',profile?.role!=='admin'||!profile?.is_active);await loadAccountActivity();await loadAccountLifecycle();}}
  $('sellerApplicationPanel').classList.toggle('hidden',profile?.role==='seller'||profile?.role==='admin');
  $('sellerProductPanel').classList.toggle('hidden',!(profile?.role==='seller'&&profile?.is_active===true));
- const checkoutReady=cfg.portposCheckoutEnabled===true;
+ const checkoutReady=MANUAL_PAYMENT_ENABLED||cfg.portposCheckoutEnabled===true;
  $('checkoutAvailabilityNotice')?.classList.toggle('hidden',checkoutReady);
  $('checkoutBillingFields')?.classList.toggle('hidden',!checkoutReady);
  const digitalOption=$('deliveryType')?.querySelector('option[value="digital_file"]');
@@ -52,12 +54,14 @@ async function refresh(){
 }
 async function loadAccountActivity(){
  $('accountActivity').classList.remove('hidden');
- const [applications,listings,files,orders]=await Promise.all([
+ const [applications,listings,files,orders,manualPayments]=await Promise.all([
   db.from('seller_applications').select('shop_name,status,review_note,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(5),
   db.from('products').select('id,title,summary,description,category,status,rejection_note,price_minor,delivery_type').eq('seller_id',user.id).order('created_at',{ascending:false}).limit(20),
   db.from('product_files').select('product_id,original_name').eq('uploaded_by',user.id),
-  db.from('orders').select('id,order_number,status,total_minor,created_at').eq('customer_id',user.id).order('created_at',{ascending:false}).limit(10)
+  db.from('orders').select('id,order_number,status,total_minor,created_at').eq('customer_id',user.id).order('created_at',{ascending:false}).limit(10),
+  db.from('manual_payment_submissions').select('id,method,transaction_reference,amount_minor,status,admin_note,created_at').eq('customer_id',user.id).order('created_at',{ascending:false}).limit(10)
  ]);
+ $('myManualPayments').innerHTML=manualPayments.error?'<p>পেমেন্ট রেফারেন্সের অবস্থা পড়া যায়নি: '+esc(manualPayments.error.message)+'</p>':(manualPayments.data?.length?manualPayments.data.map(x=>'<article class="tile"><b>'+esc(x.method==='bkash'?'bKash Personal':'Nagad Personal')+' · '+money(x.amount_minor)+'</b><p>Transaction ID: '+esc(x.transaction_reference)+' · '+esc(x.status==='submitted'?'যাচাই অপেক্ষমাণ':x.status==='verified'?'যাচাইকৃত':'প্রত্যাখ্যাত')+'</p>'+(x.admin_note?'<p>'+esc(x.admin_note)+'</p>':'')+'<p class="small">'+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p></article>').join(''):'কোনো Manual Payment রেফারেন্স জমা হয়নি।');
  $('mySellerStatus').innerHTML=applications.error?'<p>আবেদনের অবস্থা পড়া যায়নি: '+esc(applications.error.message)+'</p>':(applications.data.length?applications.data.map(x=>'<article class="tile"><b>'+esc(x.shop_name)+'</b><p>অবস্থা: '+esc(x.status)+'</p>'+(x.review_note?'<p>'+esc(x.review_note)+'</p>':'')+'</article>').join(''):'এখনো কোনো বিক্রেতা আবেদন জমা হয়নি।');
  const uploaded=new Map((files.data||[]).map(x=>[x.product_id,x.original_name]));
  if(profile?.role==='seller'){
@@ -278,31 +282,56 @@ function addToCart(productId){const p=catalogProducts.find(x=>x.id===productId);
 async function checkoutCart(){
  if(!user){say('cartMsg','অর্ডার তৈরি করতে আগে লগইন করুন।');location.hash='#account';return;}
  if(profile?.role!=='customer'||profile?.is_active!==true){say('cartMsg','সক্রিয় ক্রেতা অ্যাকাউন্ট প্রয়োজন।');return;}
- if(cfg.portposCheckoutEnabled!==true){say('cartMsg','PortPos merchant approval ও নিরাপদ পেমেন্ট কনফিগারেশন সম্পন্ন না হওয়া পর্যন্ত Checkout বন্ধ আছে। কোনো অর্ডার তৈরি করা হয়নি।');return;}
  const items=[...cart.entries()].map(([product_id,quantity])=>({product_id,quantity}));
  if(!items.length)return;
- if(items.length>20){say('cartMsg','একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে। Cart থেকে কিছু পণ্য বাদ দিন।');return;}
- let billing;try{billing=readCheckoutBilling();}catch(e){say('cartMsg',e.message);return;}
+ if(items.length>20){say('cartMsg','একটি অর্ডারে সর্বোচ্চ ২০ ধরনের পণ্য রাখা যাবে।');return;}
  const signature=checkoutCartSignature();
  if(pendingCheckout?.orderId&&pendingCheckout.userId!==user.id){pendingCheckout=null;try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){}}
- if(pendingCheckout?.orderId&&pendingCheckout.signature!==signature){say('cartMsg','আগের অর্ডারের পেমেন্ট লিংক তৈরি হয়নি। নতুন Cart দিয়ে অর্ডার করার আগে অ্যাকাউন্ট থেকে আগের অপরিশোধিত অর্ডার বাতিল করুন।');return;}
- $('checkoutBtn').disabled=true;say('cartMsg','নিরাপদ পেমেন্ট ইনভয়েস তৈরি হচ্ছে…');
- let orderId=pendingCheckout?.orderId||null;
- if(!orderId){
-  const {data,error}=await db.rpc('create_order',{p_items:items});
-  if(error||!data){say('cartMsg','অর্ডার তৈরি হয়নি: '+(error?.message||'অর্ডার আইডি পাওয়া যায়নি'));$('checkoutBtn').disabled=false;return;}
-  orderId=data;
-  pendingCheckout={orderId,signature,userId:user.id};
-  try{sessionStorage.setItem('takiyahub_pending_checkout_v1',JSON.stringify(pendingCheckout));}catch(_){/* session persistence is optional */}
+ if(pendingCheckout?.orderId&&pendingCheckout.signature!==signature){say('cartMsg','আগের অপরিশোধিত অর্ডার বাতিল না করে নতুন Cart দিয়ে অর্ডার করা যাবে না।');return;}
+ if(MANUAL_PAYMENT_ENABLED){
+  $('checkoutBtn').disabled=true;
+  try{
+   let orderId=pendingCheckout?.orderId||null;
+   if(!orderId){const created=await db.rpc('create_order',{p_items:items});if(created.error||!created.data)throw new Error(created.error?.message||'অর্ডার তৈরি হয়নি');orderId=created.data;pendingCheckout={orderId,signature,userId:user.id};try{sessionStorage.setItem('takiyahub_pending_checkout_v1',JSON.stringify(pendingCheckout));}catch(_){}}
+   const order=await db.from('orders').select('order_number,total_minor,status').eq('id',orderId).eq('customer_id',user.id).maybeSingle();
+   if(order.error||!order.data||order.data.status!=='pending_payment')throw new Error('অর্ডারের অবস্থা যাচাই করা যায়নি');
+   $('manualPaymentOrderNumber').textContent=order.data.order_number;$('manualPaymentAmount').textContent=money(order.data.total_minor);
+   $('manualPaymentFields').classList.remove('hidden');updateManualPaymentReceiver();
+   say('cartMsg','অর্ডার তৈরি হয়েছে। নিচের নম্বরে সঠিক পরিমাণ Send Money করে Transaction ID জমা দিন। Admin নিজের bKash/Nagad হিসাব মিলিয়ে তারপরই Paid করবেন।');
+  }catch(error){say('cartMsg','অর্ডার তৈরি/যাচাই হয়নি: '+error.message);}
+  finally{$('checkoutBtn').disabled=false;}
+  return;
  }
- const {data,error}=await db.functions.invoke('portpos-payment',{body:{order_id:orderId,billing}});
- if(error||!data?.checkout_url){say('cartMsg','অর্ডার তৈরি হয়েছে, কিন্তু পেমেন্ট লিংক তৈরি হয়নি। একই Cart রেখে আবার চেষ্টা করুন; নতুন অর্ডার তৈরি হবে না। '+(error?.message||data?.error||''));$('checkoutBtn').disabled=false;await loadAccountActivity();return;}
- cart.clear();pendingCheckout=null;
- try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){/* optional persistence */}
- renderCart();say('cartMsg','পেমেন্ট পেজে নেওয়া হচ্ছে…');
- window.location.assign(data.checkout_url);
+ if(cfg.portposCheckoutEnabled===true){
+  let billing;try{billing=readCheckoutBilling();}catch(e){say('cartMsg',e.message);return;}
+  $('checkoutBtn').disabled=true;say('cartMsg','নিরাপদ পেমেন্ট ইনভয়েস তৈরি হচ্ছে…');
+  let orderId=pendingCheckout?.orderId||null;
+  if(!orderId){const created=await db.rpc('create_order',{p_items:items});if(created.error||!created.data){say('cartMsg','অর্ডার তৈরি হয়নি: '+(created.error?.message||'অর্ডার আইডি পাওয়া যায়নি'));$('checkoutBtn').disabled=false;return;}orderId=created.data;pendingCheckout={orderId,signature,userId:user.id};try{sessionStorage.setItem('takiyahub_pending_checkout_v1',JSON.stringify(pendingCheckout));}catch(_){}}
+  const {data,error}=await db.functions.invoke('portpos-payment',{body:{order_id:orderId,billing}});
+  if(error||!data?.checkout_url){say('cartMsg','অর্ডার তৈরি হয়েছে, কিন্তু পেমেন্ট লিংক তৈরি হয়নি। একই Cart রেখে আবার চেষ্টা করুন। '+(error?.message||data?.error||''));$('checkoutBtn').disabled=false;await loadAccountActivity();return;}
+  cart.clear();pendingCheckout=null;try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){}renderCart();say('cartMsg','পেমেন্ট পেজে নেওয়া হচ্ছে…');window.location.assign(data.checkout_url);return;
+ }
+ say('cartMsg','Manual Payment Release Gate সম্পন্ন ও অনুমোদিত না হওয়া পর্যন্ত Checkout বন্ধ আছে। কোনো অর্ডার তৈরি হয়নি।');
 }
-
+function updateManualPaymentReceiver(){
+ const method=$('manualPaymentMethod')?.value||'bkash';
+ const receiver=method==='nagad'?cfg.manualPaymentNumbers?.nagad:cfg.manualPaymentNumbers?.bkash;
+ $('manualPaymentReceiver').textContent=receiver||'পেমেন্ট নম্বর কনফিগার করা হয়নি';
+ $('manualPaymentMethodLabel').textContent=method==='nagad'?'Nagad Personal':'bKash Personal';
+}
+async function submitManualPayment(){
+ if(!MANUAL_PAYMENT_ENABLED||!user||profile?.role!=='customer'||profile?.is_active!==true||!pendingCheckout?.orderId){say('cartMsg','Manual Payment সক্রিয় নয় অথবা অর্ডার যাচাই করা যাচ্ছে না।');return;}
+ const method=$('manualPaymentMethod').value,senderPhone=$('manualPaymentSenderPhone').value.trim(),reference=$('manualPaymentReference').value.trim().toUpperCase();
+ if(!/^01[3-9][0-9]{8}$/.test(senderPhone)){say('cartMsg','প্রেরকের ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন।');return;}
+ if(!/^[A-Z0-9-]{4,80}$/.test(reference)){say('cartMsg','Transaction ID ৪–৮০ অক্ষরের সঠিকভাবে লিখুন।');return;}
+ const order=await db.from('orders').select('total_minor,status').eq('id',pendingCheckout.orderId).eq('customer_id',user.id).maybeSingle();
+ if(order.error||!order.data||order.data.status!=='pending_payment'){say('cartMsg','অর্ডারটি যাচাই করা যায়নি বা আর পেমেন্টের অপেক্ষায় নেই।');return;}
+ $('submitManualPaymentBtn').disabled=true;
+ const {error}=await db.rpc('submit_manual_payment',{p_order_id:pendingCheckout.orderId,p_method:method,p_sender_phone:senderPhone,p_transaction_reference:reference,p_amount_minor:order.data.total_minor});
+ if(error){say('cartMsg','পেমেন্ট রেফারেন্স জমা হয়নি: '+error.message);$('submitManualPaymentBtn').disabled=false;return;}
+ cart.clear();pendingCheckout=null;try{sessionStorage.removeItem('takiyahub_pending_checkout_v1');}catch(_){}renderCart();$('manualPaymentFields').classList.add('hidden');$('manualPaymentSenderPhone').value='';$('manualPaymentReference').value='';
+ say('cartMsg','পেমেন্ট রেফারেন্স জমা হয়েছে। অর্ডার এখনো অপরিশোধিত থাকবে; Admin নিজের bKash/Nagad হিসাবের Transaction ID ও পরিমাণ মিলিয়ে অনুমোদন করলেই Paid হবে।');await loadAccountActivity();
+}
 function renderCatalog(){
  const host=$('catalog');
  const term=($('catalogSearch')?.value||'').trim().toLocaleLowerCase('bn-BD');
@@ -584,6 +613,12 @@ async function loadQueues(){
  $('adminPendingPayoutCount').textContent=payouts.error?'!':String(payouts.data?.filter(x=>x.status==='requested').length||0);
  $('adminPayouts').innerHTML=payouts.error?'<p>'+esc(payouts.error.message)+'</p>':(payouts.data?.length?payouts.data.map(x=>'<article class="tile"><b>'+money(x.amount_minor)+'</b><p>বিক্রেতা: '+esc(x.seller_id)+' · '+esc(x.status)+'</p>'+(x.seller_note?'<p>'+esc(x.seller_note)+'</p>':'')+'<input class="field" id="payout-note-'+x.id+'" maxlength="500" placeholder="অ্যাডমিন নোট"><div class="row">'+(x.status==='requested'?'<button class="btn primary" data-payout="'+x.id+'" data-action="approve">অনুমোদন</button><button class="btn" data-payout="'+x.id+'" data-action="reject">প্রত্যাখ্যান</button>':(PAYOUT_SETTLEMENT_ENABLED?'<input class="field" id="transfer-ref-'+x.id+'" maxlength="200" placeholder="বাহ্যিক ট্রান্সফার রেফারেন্স"><button class="btn primary" data-payout="'+x.id+'" data-action="mark_paid">বাহ্যিক পেমেন্ট সম্পন্ন—রেকর্ড করুন</button>':'<p class="muted">দুই-ব্যক্তির অনুমোদন ব্যবস্থা সক্রিয় ও যাচাই না হওয়া পর্যন্ত পেমেন্ট সম্পন্ন রেকর্ড বন্ধ আছে।</p>'))+'</div></article>').join(''):'কোনো অপেক্ষমাণ পেআউট অনুরোধ নেই।');
  if(REFUND_REQUESTS_ENABLED){
+ const manual=await db.from('manual_payment_submissions').select('id,order_id,customer_id,method,sender_phone,transaction_reference,amount_minor,created_at').eq('status','submitted').order('created_at',{ascending:true}).limit(100);
+ const manualOrderIds=(manual.data||[]).map(x=>x.order_id);
+ const manualOrders=manualOrderIds.length?await db.from('orders').select('id,order_number').in('id',manualOrderIds):{data:[],error:null};
+ const manualOrderMap=new Map((manualOrders.data||[]).map(x=>[x.id,x.order_number]));
+ $('adminManualPaymentCount').textContent=manual.error?'!':String(manual.data?.length||0);
+ $('adminManualPayments').innerHTML=manual.error?'<p>Manual Payment queue লোড হয়নি: '+esc(manual.error.message)+'</p>':(manual.data?.length?manual.data.map(x=>'<article class="tile"><b>'+esc(manualOrderMap.get(x.order_id)||x.order_id)+' · '+money(x.amount_minor)+'</b><p>'+esc(x.method==='bkash'?'bKash Personal':'Nagad Personal')+' · প্রেরক: '+esc(x.sender_phone)+'</p><p>Transaction ID: <b>'+esc(x.transaction_reference)+'</b></p><p class="small">Customer ID: '+esc(x.customer_id)+' · '+esc(new Date(x.created_at).toLocaleString('bn-BD'))+'</p><label class="field">প্রত্যাখ্যানের কারণ<input id="manual-payment-note-'+x.id+'" maxlength="500"></label><div class="row"><button class="btn primary" data-manual-review="'+x.id+'" data-approve="true">লেনদেন মিলেছে—Paid নিশ্চিত</button><button class="btn" data-manual-review="'+x.id+'" data-approve="false">প্রত্যাখ্যান</button></div><p class="small">নিজের bKash/Nagad অ্যাকাউন্টে Transaction ID, প্রেরকের নম্বর ও সঠিক পরিমাণ মিলিয়ে নিন।</p></article>').join(''):'কোনো অপেক্ষমাণ Manual Payment নেই।');
  const refunds=await db.from('refund_requests').select('id,order_id,customer_id,payment_record_id,amount_minor,status,review_class,customer_reason,review_reason,approved_by,created_at').in('status',['requested','approved']).order('created_at',{ascending:false}).limit(100);
  $('adminPendingRefundCount').textContent=refunds.error?'!':String(refunds.data?.filter(x=>x.status==='requested').length||0);
  const refundOrderIds=(refunds.data||[]).map(x=>x.order_id);
@@ -611,6 +646,7 @@ $('catalogCategory')?.addEventListener('change',renderCatalog);
 $('catalogSort')?.addEventListener('change',renderCatalog);
 $('catalogClear')?.addEventListener('click',()=>{$('catalogSearch').value='';$('catalogCategory').value='';$('catalogSort').value='newest';renderCatalog();});
 $('catalogMoreBtn')?.addEventListener('click',loadMoreCatalog);
+$('manualPaymentMethod')?.addEventListener('change',updateManualPaymentReceiver);
 document.addEventListener('submit',event=>{if(event.target?.id!=='loginForm')return;event.preventDefault();auth('login');});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -667,6 +703,15 @@ document.addEventListener('click',async e=>{
   return;
  }
 
+ if(b.id==='submitManualPaymentBtn')return submitManualPayment();
+ if(b.dataset.manualReview){
+  const approve=b.dataset.approve==='true',id=b.dataset.manualReview,note=$('manual-payment-note-'+id)?.value.trim()||'';
+  if(!approve&&(note.length<5||note.length>500)){say('adminMsg','প্রত্যাখ্যানের কারণ ৫–৫০০ অক্ষরের মধ্যে লিখুন।');return;}
+  if(approve&&!confirm('নিজের bKash/Nagad অ্যাকাউন্টে Transaction ID, প্রেরকের নম্বর ও সঠিক পরিমাণ মিলিয়ে টাকা পেয়েছেন?'))return;
+  b.disabled=true;const {error}=await db.functions.invoke('manual-payment-review',{body:{action:'review',submission_id:id,approve,note}});
+  say('adminMsg',error?'Manual Payment পর্যালোচনা হয়নি: '+error.message:(approve?'পেমেন্ট যাচাই হয়েছে; অর্ডার Paid এবং Seller NET হিসাব পোস্ট হয়েছে।':'Manual Payment প্রত্যাখ্যাত হয়েছে।'));
+  await loadQueues();await loadAccountActivity();return;
+ }
  if(b.id==='requestRefundBtn'){
   if(!REFUND_REQUESTS_ENABLED){say('refundMsg','Live Database প্রস্তুত ও Release Gate পাস না হওয়া পর্যন্ত Refund request বন্ধ আছে।');return;}
   const paymentId=$('refundPaymentSelect').value;
