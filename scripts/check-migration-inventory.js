@@ -47,6 +47,7 @@ const expected = [
   '20261228150000_lock_submitted_digital_storage.sql',
   '20261228170000_fail_closed_product_file_malware_scan_gate.sql',
   '20270101090000_manual_bkash_nagad_payment.sql',
+  '20270101090500_manual_payment_server_kill_switch.sql',
 ];
 
 const actual = fs.readdirSync(migrationDir).filter(name => name.endsWith('.sql')).sort();
