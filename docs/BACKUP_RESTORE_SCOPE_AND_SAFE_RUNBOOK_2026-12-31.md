@@ -142,3 +142,29 @@ Platform-managed Storage triggers also appeared in the catalog and must not be c
 - Validate the exact nine policy expressions, role targets, permissive mode, and the effective OR behavior after restore.
 - Required isolated tests still outstanding: owner vs other seller, active vs inactive seller, draft/pending_review/rejected/published status, admin vs ordinary authenticated user, anonymous direct Storage API access, signed URL expiry/revocation, and seller-application owner/admin isolation.
 - This is a catalog review, not a security certification. No live access tests, uploads, deletes, policy changes, or trigger changes were performed.
+
+
+## Live Edge Function source/version reconciliation — 2026-12-31
+
+Both active functions were retrieved read-only from the Live project. No function was deployed, changed, invoked, or reconfigured.
+
+| Function | Live state | Live version / bundle SHA-256 | Candidate source comparison |
+|---|---|---|---|
+| `download-digital-product` | ACTIVE; JWT verification enabled; import map disabled | v1; `0a801d91a51fc37fec00ffba054d5bb3c74efd430fafa333638c1eeb0e0097ff` | `index.ts` exactly matches the candidate branch; deployed `handler.ts` does **not** match candidate branch `handler.ts` (Live 182 lines / 9,833 chars; candidate 210 lines / 11,801 chars). |
+| `process-account-deletion` | ACTIVE; JWT verification enabled; import map disabled | v1; `f2eb15ccfbe2aa404befb00d43b3fc3c202649bd24e98a4a34091b02a2fb81b1` | Deployed `index.ts` exactly matches the candidate branch (212 lines / 9,176 chars). |
+
+### Critical download-handler drift
+
+The deployed `download-digital-product/handler.ts` is missing candidate-branch protections:
+- It does not check the explicit `DIGITAL_FILE_TRANSFER_ENABLED === "true"` release flag before processing a download request.
+- It does not validate a fresh, clean malware-scan evidence row bound to the exact Storage object ID, update timestamp, byte size, and scan metadata before issuing access.
+- The candidate branch adds a maximum scan-age check (24 hours) and rejects missing, stale, infected, errored, malformed, or mismatched scan evidence.
+
+This is a release-blocking deployed-code drift, not a proof that a customer file was exposed. At the time of the inventory, `takiya-product-files` contained 0 objects and the Live transaction tables previously inventoried contained 0 orders/payments; no successful download path was demonstrated. However, the deployed Edge Function is ACTIVE and lacks the candidate's explicit server-side kill switch, so do not rely on the UI or the empty bucket as a durable safety control.
+
+### Required remediation gate
+
+- Preserve this exact deployed bundle identity and source comparison in the recovery evidence.
+- Restore and test the candidate branch's handler in an isolated environment first, including feature-flag OFF/ON, valid/invalid/stale malware evidence, object-version changes, customer entitlement, refunds, and signed URL expiry.
+- Independently review the exact candidate commit and environment configuration.
+- Only after backup/restore and all release gates pass may a separately approved Production deployment be considered. No Production function deployment or secret/configuration change was performed in this review.
