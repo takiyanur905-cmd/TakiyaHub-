@@ -91,3 +91,20 @@ A separate candidate branch `feat/manual-payment-bkash-nagad-first-sale` adds a 
 - A PostgreSQL 17 integration fixture/workflow has been added for customer submission, admin review, rejection, ACL, idempotency and Seller NET journal behavior; CI result is pending.
 
 This candidate does not solve digital-file upload/download release gates, backup/restore, scanner hosting, independent review, or Production payment activation. No live payment was collected and no Production project was changed.
+
+
+## Payment-account eligibility check — 2026-12-31
+
+Official provider terms were checked before any payment activation:
+
+- bKash Customer/Personal Account Terms say the App/account is for personal, non-commercial use and prohibit business-related financial transactions. bKash's official PRA page says PRA is a business account for eligible micro/small businesses; an existing personal bKash number cannot be transferred to PRA, and a previously-used bKash number cannot be used for a new PRA. The owner previously confirmed the configured bKash number is a regular Personal account, not PRA/Merchant. Therefore that number must not be used to collect marketplace business payments.
+- Official Nagad Terms prohibit commercial exploitation of services without an agreement; Nagad's official Merchant Pay service describes payment to a merchant account. No evidence of an approved Nagad Merchant receiving account or written commercial acceptance has been obtained.
+- The candidate no longer publishes either personal number as a payment receiver. `manualPaymentEnabled` remains `false`; no manual payment can be collected.
+- Before any activation, obtain a provider-eligible bKash PRA/Merchant or merchant arrangement and a Nagad Merchant arrangement (if both methods are offered), verify the exact receiver account and fees/limits, and retain provider confirmation. If the existing bKash personal number is to be used for public support contact, keep it separate from payment instructions.
+
+Official sources:
+- bKash Personal Account Terms: https://www.bkash.com/en/page/terms-of-use-bkash-app
+- bKash Personal Retail Account: https://www.bkash.com/en/page/personal-retail-account
+- bKash online business payments: https://www.bkash.com/en/business/online-business
+- Nagad Terms: https://www.nagad.com.bd/terms-of-use/
+- Nagad Merchant Pay: https://nagad.com.bd/services/?service=merchant-pay
