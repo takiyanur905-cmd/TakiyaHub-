@@ -75,3 +75,19 @@ Scope limits:
 - The staging database remains test-only and is not production-authorized.
 - The existing 17 SECURITY DEFINER linter warnings remain for review; the critical-severity issue query returned no findings.
 - No backup/restore, malware scanner hosting, payment activation, Production migration, Edge Function deployment, or Production release was performed.
+
+
+## Manual bKash/Nagad payment candidate — 2027-01-01
+
+A separate candidate branch `feat/manual-payment-bkash-nagad-first-sale` adds a manual payment workflow without relying on PortPos:
+
+- Customer submits an exact BDT order amount, payment method (bKash Personal or Nagad Personal), sender phone, and transaction reference through an authenticated database RPC.
+- The customer-supplied reference is unverified and never changes the order to Paid.
+- A JWT-verified Edge Function authenticates the reviewer and requires an active Admin profile before invoking the service-only review RPC.
+- Admin approval rechecks the pending order and posts the existing zero-commission Seller NET accounting journal in the same database transaction; rejection leaves the order unpaid.
+- Duplicate method/reference and duplicate active order submissions are constrained in the database.
+- Public browser config contains the previously approved public receiving numbers, but `manualPaymentEnabled` remains `false`. No checkout/payment activation is performed.
+- The new migration was applied to the existing free Staging project. Read-only checks confirmed the table, customer submission RPC, service-only review RPC, table read-only ACL, RLS, and unique reference index. All six checks returned true.
+- A PostgreSQL 17 integration fixture/workflow has been added for customer submission, admin review, rejection, ACL, idempotency and Seller NET journal behavior; CI result is pending.
+
+This candidate does not solve digital-file upload/download release gates, backup/restore, scanner hosting, independent review, or Production payment activation. No live payment was collected and no Production project was changed.
