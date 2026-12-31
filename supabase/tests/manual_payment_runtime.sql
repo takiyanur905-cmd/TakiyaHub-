@@ -91,13 +91,14 @@ select public.submit_manual_payment(
 reset role;
 set role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',false);
-select public.review_manual_payment(:'rejected_submission_id'::uuid,
+select set_config('test.rejected_submission_id', :'rejected_submission_id',false);
+select public.review_manual_payment(current_setting('test.rejected_submission_id')::uuid,
  '00000000-0000-0000-0000-000000000002',false,'Receiver transaction not found');
 do $rejected$
 begin
  if (select status from public.orders where id='81000000-0000-0000-0000-000000000002')<>'pending_payment'
     or exists(select 1 from public.payment_records where order_id='81000000-0000-0000-0000-000000000002')
-    or (select status from public.manual_payment_submissions where id=:'rejected_submission_id'::uuid)<>'rejected' then
+    or (select status from public.manual_payment_submissions where id=current_setting('test.rejected_submission_id')::uuid)<>'rejected' then
   raise exception 'TEST FAILED: rejected manual payment changed order/payment state';
  end if;
 end
