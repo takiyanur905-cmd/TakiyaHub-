@@ -47,6 +47,8 @@ jobs:
           about.html
           affiliate-disclosure.html
           contact.html
+          fashion/README.md
+          fashion/index.html
           guides/affiliate-basics.html
           guides/choose-ebook.html
           guides/digital-safety.html
@@ -60,7 +62,7 @@ jobs:
           EOF
           (cd cloudflare-public-site && find . -type f -printf '%P\n' | sort) > actual-public-site-files.txt
           diff -u expected-public-site-files.txt actual-public-site-files.txt
-          test "$(wc -l < actual-public-site-files.txt)" -eq 16
+          test "$(wc -l < actual-public-site-files.txt)" -eq 18
       - name: Create upload ZIP
         run: |
           cd cloudflare-public-site
