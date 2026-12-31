@@ -4,7 +4,7 @@ Status: read-only evidence and clone-test procedure. This packet is not a migrat
 
 ## Current known inventory
 
-The canonical Live project `sgtxegownblxckdxlmbs` was read-only inventoried on 2026-12-28: 41 rows in `supabase_migrations.schema_migrations`. The candidate branch contains 44 migration SQL files. The difference is not safely explained by count alone: five Live version/name pairs do not match current repository filenames, and three candidate migrations are not applied on Live.
+The canonical Live project `sgtxegownblxckdxlmbs` was read-only inventoried on 2026-12-28: 41 rows in `supabase_migrations.schema_migrations`. The candidate branch contains 45 migration SQL files. The difference is not safely explained by count alone: five Live version/name pairs do not match current repository filenames, and three candidate migrations are not applied on Live.
 
 ### Five Live history entries with different repository filename versions
 
@@ -23,6 +23,7 @@ The source comparisons above were previously recorded from a read-only Live/cata
 1. `20261225170000_atomic_portpos_ipn_finalization.sql`
 2. `20261228150000_lock_submitted_digital_storage.sql`
 3. `20261228170000_fail_closed_product_file_malware_scan_gate.sql`
+4. `20270101090000_manual_bkash_nagad_payment.sql` (new manual-payment candidate; applied to free Staging only on 2026-12-31; not applied to Live)
 
 These are candidate-only changes. Their absence from the Live history does not by itself prove they are safe to apply.
 
@@ -190,3 +191,12 @@ A new read-only check was performed against the canonical Live project `sgtxegow
 - No duplicate ledger pair or null key was found. No migration was applied, repaired, renamed, replayed, or edited. No Live schema, Storage policy, feature flag, or data was changed.
 
 **Reconciliation status:** the current Live ledger count is now consistently evidenced as 41. This closes only the row-count discrepancy. It does not replace the full restored-clone verification, exact five filename/content mappings, replay of the three candidate-only migrations on a disposable restored clone, catalog/policy comparison, or independent reviewer signoff. The 2026-12-28/29 mapping and restore requirements above remain in force.
+
+
+## Manual bKash/Nagad candidate migration — 2026-12-31
+
+The candidate branch adds `20270101090000_manual_bkash_nagad_payment.sql` as a fourth migration absent from the Live 41-row ledger. It is a new feature migration, not a historical Live migration mapping. It creates a customer-owned submission table, a customer RPC that records only an unverified reference, and a service-role-only review RPC that requires an active Admin identity and atomically invokes the existing Seller NET payment journal on approval.
+
+The migration was applied only to the existing free Staging project after the three previously listed candidate migrations. The staging migration ledger recorded the new migration, and read-only checks confirmed the table, customer submission RPC ACL, service-only review RPC ACL, table read-only grants, RLS and unique reference index. It has not been applied to Live. The public browser config keeps `manualPaymentEnabled=false`; the review Edge Function is not deployed to Staging or Live.
+
+The new migration is intentionally included in the repository's reviewed candidate-file allowlist so the inventory check distinguishes it from an accidental/unreviewed SQL file. This does not mean it is approved for Live, included in the 41-row historical mapping, or authorized for production application. It still requires PostgreSQL 17 runtime CI, independent review, a verified full backup/restore and a separate owner release decision.
