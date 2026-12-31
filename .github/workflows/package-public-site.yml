@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feat/adsense-affiliate-public-site-release
+      - feat/public-affiliate-shopping-hub
     paths:
       - 'cloudflare-public-site/**'
       - '.github/workflows/public-content.yml'
@@ -57,12 +58,13 @@ jobs:
           index.html
           privacy.html
           public.css
+          shopping-guide.html
           robots.txt
           terms.html
           EOF
           (cd cloudflare-public-site && find . -type f -printf '%P\n' | sort) > actual-public-site-files.txt
           diff -u expected-public-site-files.txt actual-public-site-files.txt
-          test "$(wc -l < actual-public-site-files.txt)" -eq 18
+          test "$(wc -l < actual-public-site-files.txt)" -eq 19
       - name: Create upload ZIP
         run: |
           cd cloudflare-public-site
