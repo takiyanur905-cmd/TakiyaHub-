@@ -90,3 +90,10 @@ These are not tasks that an assistant can truthfully complete or sign on the own
 ## 7. Release decision
 
 **Current decision: NO-GO for live marketplace transactions, seller listings, payment collection, or public monetization claims.** Continue internal preparation and automated checks only. Reassess each gate using evidence, not assumptions.
+
+
+## DBID owner-application preparation note — 31 December 2026
+
+The official DBID application page was rechecked: https://dbid.gov.bd/index.php/application-info . It currently states that the application requires a verified MyInfo account using the applicant's NID-linked mobile number; lists applicant photo, signature and NID number, address evidence (where applicable), and available Trade Licence/TIN/VAT/company records; states that the service is free and the published service time is 60 working days. The portal instructs a new digital business to create an active website/page and apply with its link before starting digital-platform business, and requires Bengali purchase/sale terms covering delivery, refunds/returns and after-sales service. These portal instructions and requirements may change; recheck them at submission.
+
+**Owner-only gate:** no application has been submitted. The assistant must not sign into MyInfo, use the owner's NID-linked number, enter identity credentials, attest facts, upload identity documents, or submit the application on the owner's behalf. The site can be prepared, but the owner must personally complete and attest the identity-bound application. Do not start digital commerce transactions until the applicable DBID and other legal gates are satisfied.
