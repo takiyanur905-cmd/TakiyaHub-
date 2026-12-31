@@ -97,7 +97,7 @@ Primary source for counsel to verify: Ministry of Commerce, **Digital Commerce O
 
 ## Brand-name reconciliation — 29 December 2026
 
-The owner-approved current public brand/display name is **TakiyaHub Digital Solutions**. The earlier draft wording “TakiyaHub Digital Solutions” is superseded for this release brief. The legal trade name remains **“সরকার এন্টার প্রাইজ”** (sole proprietorship, owner-verified by QR/online check as reported by the owner). Counsel must advise the exact contracting-party disclosure; this document does not itself establish legal approval.
+The owner-approved current public brand/display name is **TakiyaHub Digital Solutions**. This is the owner-approved public brand/display name; it is distinct from the Trade License business name. The legal trade name remains **“সরকার এন্টার প্রাইজ”** (sole proprietorship, owner-verified by QR/online check as reported by the owner). Counsel must advise the exact contracting-party disclosure; this document does not itself establish legal approval.
 
 
 ## Referral delivery correction — 29 December 2026
