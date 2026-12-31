@@ -157,7 +157,16 @@ try {
   const afterDelete = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, { token: sellerA.token });
   assert.ok([400, 404].includes(afterDelete.response.status), "Deleted object is still readable");
 
-  console.log("PASS: real Supabase Storage API accepted owner upload/update/delete and denied cross-seller, buyer, anonymous, and private-object reads.");
+  // Once a seller submits a digital listing, Storage INSERT must fail closed.
+  // A permissive legacy policy must not OR-expand the newer seller upload policy.
+  await admin(`/rest/v1/products?id=eq.${productA}`, {
+    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "pending_review" },
+  });
+  const submittedUpload = await upload(sellerA, productA, "submitted-orphan.pdf");
+  assert.ok([400, 403].includes(submittedUpload.response.status),
+    `Seller uploaded a new object after submitting the listing: ${submittedUpload.response.status} ${submittedUpload.text}`);
+
+  console.log("PASS: real Supabase Storage API accepted owner draft upload/update/delete, denied post-submission uploads, and denied cross-seller, buyer, anonymous, and private-object reads.");
 } finally {
   // Best-effort cleanup in the disposable local stack only.
   for (const productId of products) {
