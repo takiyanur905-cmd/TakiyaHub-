@@ -227,6 +227,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222203109_account_lifecycle_controls.sql
+      - name: Apply Admin self-deactivation guard migration to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_prevent_admin_self_deactivation.sql
       - name: Apply client table privilege hardening to disposable schema
         env:
           PGPASSWORD: postgres
@@ -327,6 +331,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/ops/drafts/20261223111000_admin_set_account_status_security.sql.draft
+      - name: Reapply Admin self-deactivation guard after legacy draft
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_prevent_admin_self_deactivation.sql
       - name: Verify Admin account-status RPC ACL and non-Admin denial
         env:
           PGPASSWORD: postgres

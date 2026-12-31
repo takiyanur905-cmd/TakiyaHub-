@@ -3,14 +3,14 @@ begin;
 
 insert into auth.users(id,raw_user_meta_data) values
  ('81000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Customer"}'),
- ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Admin"}')
+ ('82000000-0000-0000-0000-000000000001','{"display_name":"Lifecycle Admin"}'),
+ ('82100000-0000-0000-0000-000000000001','{"display_name":"Second Lifecycle Admin"}')
 on conflict(id) do nothing;
 select set_config('request.jwt.claim.role','service_role',true);
 update public.profiles set role='admin',is_active=true
- where id='82000000-0000-0000-0000-000000000001';
--- Keep this synthetic account as the only active Admin for the last-Admin guard test.
-update public.profiles set is_active=false,updated_at=now()
- where role='admin' and id<>'82000000-0000-0000-0000-000000000001' and is_active=true;
+ where id in ('82000000-0000-0000-0000-000000000001','82100000-0000-0000-0000-000000000001');
+-- Keep a second active Admin so the self-deactivation guard is tested independently
+-- of the last-active-Admin safeguard.
 
 -- Customers cannot change their own account status; only an Admin can reactivate.
 update public.profiles set is_active=false
@@ -54,12 +54,17 @@ select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',fa
 select public.admin_set_account_status('81000000-0000-0000-0000-000000000001',true,'Suspension review completed');
 do $$ begin
   begin
-    perform public.admin_set_account_status('82000000-0000-0000-0000-000000000001',false,'Try to disable final Admin');
-    raise exception 'Last active Admin was unexpectedly deactivated';
+    perform public.admin_set_account_status('82000000-0000-0000-0000-000000000001',false,'Try to disable own Admin account');
+    raise exception 'Admin unexpectedly deactivated their own account';
   exception when others then
-    if sqlerrm='Last active Admin was unexpectedly deactivated' then raise; end if;
-    if sqlerrm not like '%last active Admin%' then raise; end if;
+    if sqlerrm='Admin unexpectedly deactivated their own account' then raise; end if;
+    if sqlerrm not like '%cannot deactivate their own account%' then raise; end if;
   end;
+end $$;
+do $$ begin
+  if (select is_active from public.profiles where id='82000000-0000-0000-0000-000000000001') is distinct from true then
+    raise exception 'Self-deactivation guard changed the invoking Admin account status';
+  end if;
 end $$;
 do $$ begin
   if (select is_active from public.profiles where id='81000000-0000-0000-0000-000000000001') is distinct from true then
