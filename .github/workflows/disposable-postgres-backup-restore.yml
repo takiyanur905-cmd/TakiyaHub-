@@ -1,0 +1,149 @@
+name: Disposable PostgreSQL backup and restore gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/disposable-postgres-backup-restore.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: disposable-postgres-backup-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup-restore:
+    name: Dump, restore, and verify isolated PostgreSQL database
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+
+      - name: Create disposable source database and representative objects
+        run: |
+          set -euo pipefail
+          psql -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE restore_owner NOLOGIN;
+          CREATE ROLE app_reader NOLOGIN;
+          CREATE DATABASE backup_source OWNER restore_owner;
+          CREATE DATABASE backup_restore_target OWNER postgres;
+          SQL
+          psql -d backup_source -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE restore_owner;
+          CREATE SCHEMA app AUTHORIZATION restore_owner;
+          CREATE TABLE app.documents (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            label text NOT NULL UNIQUE,
+            payload jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          INSERT INTO app.documents(label, payload) VALUES
+            ('first', '{"kind":"sample","value":1}'),
+            ('second', '{"kind":"sample","value":2}');
+          CREATE VIEW app.document_labels AS
+            SELECT id, label FROM app.documents;
+          GRANT USAGE ON SCHEMA app TO app_reader;
+          GRANT SELECT ON ALL TABLES IN SCHEMA app TO app_reader;
+          RESET ROLE;
+          SQL
+
+      - name: Create and inspect custom-format database backup
+        run: |
+          set -euo pipefail
+          pg_dump --format=custom --file=/tmp/takiyahub-disposable.backup backup_source
+          test -s /tmp/takiyahub-disposable.backup
+          pg_restore --list /tmp/takiyahub-disposable.backup > /tmp/takiyahub-backup-contents.txt
+          grep -q 'TABLE DATA app documents' /tmp/takiyahub-backup-contents.txt
+          sha256sum /tmp/takiyahub-disposable.backup
+
+      - name: Restore backup into a separate empty database
+        run: |
+          set -euo pipefail
+          pg_restore --exit-on-error --single-transaction --dbname=backup_restore_target /tmp/takiyahub-disposable.backup
+
+      - name: Verify restored rows, schema, ownership, grants, and identity sequence
+        run: |
+          set -euo pipefail
+          psql -d backup_restore_target -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          DECLARE
+            row_count bigint;
+            labels text;
+            schema_owner text;
+            table_owner text;
+            reader_can_select boolean;
+            reader_can_insert boolean;
+            identity_sequence text;
+          BEGIN
+            SELECT count(*), string_agg(label, ',' ORDER BY label)
+              INTO row_count, labels FROM app.documents;
+            IF row_count <> 2 OR labels <> 'first,second' THEN
+              RAISE EXCEPTION 'Restored row/data verification failed: count %, labels %', row_count, labels;
+            END IF;
+
+            SELECT pg_get_userbyid(nspowner) INTO schema_owner
+              FROM pg_namespace WHERE nspname = 'app';
+            SELECT pg_get_userbyid(relowner) INTO table_owner
+              FROM pg_class WHERE oid = 'app.documents'::regclass;
+            IF schema_owner <> 'restore_owner' OR table_owner <> 'restore_owner' THEN
+              RAISE EXCEPTION 'Ownership mismatch: schema %, table %', schema_owner, table_owner;
+            END IF;
+
+            reader_can_select := has_table_privilege('app_reader', 'app.documents', 'SELECT');
+            reader_can_insert := has_table_privilege('app_reader', 'app.documents', 'INSERT');
+            IF NOT reader_can_select OR reader_can_insert THEN
+              RAISE EXCEPTION 'Restored grants are incorrect: SELECT %, INSERT %', reader_can_select, reader_can_insert;
+            END IF;
+
+            IF to_regclass('app.document_labels') IS NULL THEN
+              RAISE EXCEPTION 'Restored view is missing';
+            END IF;
+            identity_sequence := pg_get_serial_sequence('app.documents', 'id');
+            IF identity_sequence IS NULL OR to_regclass(identity_sequence) IS NULL THEN
+              RAISE EXCEPTION 'Restored identity sequence is missing';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+               WHERE conrelid = 'app.documents'::regclass
+                 AND contype = 'p'
+            ) THEN
+              RAISE EXCEPTION 'Restored primary key constraint is missing';
+            END IF;
+          END
+          $verify$;
+          SQL
+          echo "Disposable PostgreSQL backup/restore verification passed."
+
+      - name: Confirm no production connection inputs are configured
+        run: |
+          if env | grep -E '^(SUPABASE_URL|DATABASE_URL|SUPABASE_DB_URL)='; then
+            echo "Unexpected production database connection variable is present." >&2
+            exit 1
+          fi
+          echo "No Supabase or production database connection variables are used by this job."
