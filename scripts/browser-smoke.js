@@ -56,7 +56,7 @@ async function main() {
       const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
       page.on('pageerror', error => failures.push(viewport.name + ' uncaught page error: ' + error.message));
       page.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' console error: ' + msg.text()); });
-      await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await page.goto('http://127.0.0.1:4173/index.html?payment=return&order=81000000-0000-0000-0000-000000000001', { waitUntil: 'networkidle' });
       await page.locator('#paymentReturnNotice').waitFor({state:'attached'});
       if (!(await page.locator('#paymentReturnNotice').textContent()).includes('Redirect পেমেন্ট নিশ্চিত করে না')) failures.push(viewport.name + ' payment-return safety notice text was not prepared');
@@ -136,7 +136,7 @@ async function main() {
         window.__takiyaSellerMode = true;
         window.__takiyaSession = {user:{id:'smoke-seller',email:'seller-smoke@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
       });
-      await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerPage.locator('#sellerProductPanel').waitFor({state:'attached'});
       await sellerPage.waitForTimeout(1000);
@@ -183,7 +183,7 @@ async function main() {
         status:200,contentType:'text/javascript',
         body:fs.readFileSync(path.join(root,'config.js'),'utf8').replace('digitalFileUploadEnabled: false','digitalFileUploadEnabled: true')
       }));
-      await sellerEnabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerEnabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerEnabledPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerEnabledPage.locator('#sellerProductPanel').waitFor({state:'visible'});
       await sellerEnabledPage.locator('#productTitle').fill('Enabled Seller Upload Test');

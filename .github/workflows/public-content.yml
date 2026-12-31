@@ -1,0 +1,63 @@
+name: Public Monetization Content Checks
+
+on:
+  pull_request:
+    paths:
+      - 'about.html'
+      - 'app.js'
+      - 'config.js'
+      - 'index.html'
+      - 'affiliate-disclosure.html'
+      - 'contact.html'
+      - 'guides/**'
+      - 'privacy.html'
+      - 'public.css'
+      - 'public.html'
+      - 'robots.txt'
+      - 'sitemap.xml'
+      - 'terms.html'
+      - 'cloudflare-public-site/**'
+      - 'docs/ADSENSE_AFFILIATE_RELEASE_CHECKLIST.md'
+      - 'docs/AFFILIATE_PROGRAM_RESEARCH_2026-12-28.md'
+      - 'docs/PUBLIC_SITE_LEGAL_READINESS_AUDIT_2026-12-28.md'
+      - '.github/workflows/public-content.yml'
+      - 'scripts/check-public-content-pages.js'
+  push:
+    branches:
+      - feat/adsense-affiliate-public-site-release
+    paths:
+      - 'about.html'
+      - 'app.js'
+      - 'config.js'
+      - 'index.html'
+      - 'affiliate-disclosure.html'
+      - 'contact.html'
+      - 'guides/**'
+      - 'privacy.html'
+      - 'public.css'
+      - 'public.html'
+      - 'robots.txt'
+      - 'sitemap.xml'
+      - 'terms.html'
+      - 'cloudflare-public-site/**'
+      - 'docs/ADSENSE_AFFILIATE_RELEASE_CHECKLIST.md'
+      - 'docs/AFFILIATE_PROGRAM_RESEARCH_2026-12-28.md'
+      - 'docs/PUBLIC_SITE_LEGAL_READINESS_AUDIT_2026-12-28.md'
+      - '.github/workflows/public-content.yml'
+      - 'scripts/check-public-content-pages.js'
+
+permissions:
+  contents: read
+
+jobs:
+  public-content:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate public pages, SEO, local links, login boundary and disclosures
+        run: node scripts/check-public-content-pages.js

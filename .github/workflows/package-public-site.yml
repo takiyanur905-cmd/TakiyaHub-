@@ -1,0 +1,82 @@
+name: Package Cloudflare Public Site
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'cloudflare-public-site/**'
+      - '.github/workflows/public-content.yml'
+      - 'scripts/check-public-content-pages.js'
+      - '.github/workflows/package-public-site.yml'
+  push:
+    branches:
+      - feat/adsense-affiliate-public-site-release
+    paths:
+      - 'cloudflare-public-site/**'
+      - '.github/workflows/public-content.yml'
+      - 'scripts/check-public-content-pages.js'
+      - '.github/workflows/package-public-site.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact branch commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate public pages, SEO, links, login boundary and disclosures
+        run: node scripts/check-public-content-pages.js
+      - name: Verify package contents
+        shell: bash
+        run: |
+          test -f cloudflare-public-site/index.html
+          test -f cloudflare-public-site/privacy.html
+          test -f cloudflare-public-site/terms.html
+          test -f cloudflare-public-site/robots.txt
+          test -f cloudflare-public-site/public.css
+          cat > expected-public-site-files.txt <<'EOF'
+          404.html
+          DEPLOYMENT-README.md
+          _headers
+          about.html
+          affiliate-disclosure.html
+          contact.html
+          fashion/README.md
+          fashion/index.html
+          guides/affiliate-basics.html
+          guides/choose-ebook.html
+          guides/digital-safety.html
+          guides/index.html
+          guides/sell-digital-work.html
+          index.html
+          privacy.html
+          public.css
+          robots.txt
+          terms.html
+          EOF
+          (cd cloudflare-public-site && find . -type f -printf '%P\n' | sort) > actual-public-site-files.txt
+          diff -u expected-public-site-files.txt actual-public-site-files.txt
+          test "$(wc -l < actual-public-site-files.txt)" -eq 18
+      - name: Create upload ZIP
+        run: |
+          cd cloudflare-public-site
+          zip -r ../takiya-public-site.zip .
+      - name: Verify ZIP archive
+        run: |
+          unzip -t takiya-public-site.zip
+          unzip -Z1 takiya-public-site.zip | awk 'substr($0,length($0),1)!="/" {print}' | sort > actual-zip-files.txt
+          diff -u expected-public-site-files.txt actual-zip-files.txt
+          test "$(wc -l < actual-zip-files.txt)" -eq 18
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: takiya-public-site
+          path: takiya-public-site.zip
+          if-no-files-found: error
+          retention-days: 7

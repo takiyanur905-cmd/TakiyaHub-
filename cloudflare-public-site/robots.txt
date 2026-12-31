@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# Add a Sitemap directive only after the final public hostname and sitemap URL are confirmed.

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://takiyanur905-cmd.github.io/TakiyaHub-/sitemap.xml
