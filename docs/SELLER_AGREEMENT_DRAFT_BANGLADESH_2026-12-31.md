@@ -69,18 +69,18 @@ For each product, disclose to the buyer the total price and any applicable fees/
 - Platform commission/fee: [rate or amount; owner-approved].
 - Tax/VAT withholding or collection treatment: [counsel/accountant-confirmed].
 - Refund, chargeback, reserve and adjustment allocation.
-- Settlement currency, payment provider and settlement timing.
+- Settlement currency, payment provider and settlement timing; the Digital Commerce Operation Guidelines 2021 clause 3.1.15 states that the marketplace owner must pay the listed seller within a maximum of 10 days after receiving the sale price, after permitted commission/delivery deductions, unless the stated tripartite-agreement exception applies. Any alternative timing must be documented in a legally valid tripartite agreement and reviewed by counsel.
 - Minimum payout and any lawful processing fees.
 - Required invoice/receipt and recordkeeping responsibilities.
 
 No percentage, tax, fee, settlement promise or payment method is agreed until this schedule is completed and signed. The previously discussed 0% commission is an owner preference only and must not be treated as a live contractual term unless formally adopted.
 
-Seller payouts may be made only through a payment channel authorized for the Platform's commercial model and permitted by the provider. Personal-wallet commercial collection must not be enabled unless the provider expressly authorizes it in writing and applicable law is satisfied.
+Seller payouts may be made only through a payment channel authorized for the Platform's commercial model and permitted by the provider. The settlement system must record the date the Platform receives each sale price, the applicable seller payout deadline, permitted deductions, actual payout date and provider reference so compliance with clause 3.1.15 can be evidenced. Personal-wallet commercial collection must not be enabled unless the provider expressly authorizes it in writing and applicable law is satisfied.
 
 ## 7. Orders, delivery and customer support
 
 Seller must provide accurate source files, fulfilment instructions and product support information. Before a product can be sold, the Platform and Seller must agree:
-- What constitutes successful delivery.
+- What constitutes successful delivery; for downloadable files, obtain counsel's interpretation of how the Guidelines' delivery provisions apply before setting a public fulfilment deadline.
 - Supported file types, sizes, versions and compatibility.
 - Download availability and access period.
 - Handling of corrupt, incomplete, inaccessible or misdescribed files.
@@ -177,9 +177,9 @@ Date: [ ]
 - [ ] Seller identity and authority verified; seller record securely stored.
 - [ ] Product IP ownership/licence and prohibited-content declarations finalized.
 - [ ] Product-specific buyer licence template completed.
-- [ ] Commission, tax, settlement, refund and reserve schedule approved.
+- [ ] Commission, tax, settlement, refund and reserve schedule approved, including the clause 3.1.15 seller payout deadline and any valid tripartite-agreement exception.
 - [ ] Authorized payment provider and merchant model confirmed in writing.
-- [ ] Delivery, file validation, malware scanning and complaint process tested.
+- [ ] Digital delivery deadline and evidence model reviewed by Bangladesh counsel; file validation, malware scanning and complaint process tested.
 - [ ] Compliance Officer appointed; 72-hour buyer complaint process operational.
 - [ ] Privacy/data-processing schedule and retention rules approved.
 - [ ] Consumer-facing Terms, refund policy and product checkout disclosures aligned.
