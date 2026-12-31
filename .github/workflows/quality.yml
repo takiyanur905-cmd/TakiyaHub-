@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [main, fix/connect-canonical-takiyahub-supabase]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   static-checks:
     runs-on: ubuntu-latest
