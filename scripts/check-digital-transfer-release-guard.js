@@ -15,6 +15,8 @@ const manualCreateOrder = cartCheckout.indexOf("db.rpc('create_order'");
 if (!/portposCheckoutEnabled:\s*false/.test(config) ||
     !/manualPaymentEnabled:\s*false/.test(config) ||
     !manualPaymentFlag ||
+    !/manualPaymentBusinessAccountsVerified:\s*false/.test(config) ||
+    /manualPaymentNumbers:\s*\{\s*bkash:\s*"01[3-9][0-9]{8}"/.test(config) ||
     manualCheckoutBranch < 0 ||
     manualCreateOrder < 0 ||
     manualCheckoutBranch > manualCreateOrder ||
