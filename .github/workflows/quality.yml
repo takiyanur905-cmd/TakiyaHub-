@@ -18,6 +18,12 @@ jobs:
           deno-version: v2.x
       - name: Type-check account deletion Edge Function
         run: deno check supabase/functions/process-account-deletion/index.ts
+      - name: Type-check scheduled account deletion Edge Function
+        run: deno check supabase/functions/scheduled-account-deletion/handler.ts
+      - name: Type-check scheduled account deletion entrypoint
+        run: deno check supabase/functions/scheduled-account-deletion/index.ts
+      - name: Test scheduled account deletion authentication and request gates
+        run: deno test --allow-env supabase/functions/scheduled-account-deletion/handler.test.ts
       - name: Type-check trusted product-file validation Edge Function
         run: deno check supabase/functions/validate-product-file/index.ts
       - name: Test product-file validation HTTP security gates
@@ -47,6 +53,7 @@ jobs:
           node --check scripts/check-combined-refund-delivery-draft.js
           node --check scripts/check-refund-aware-digital-entitlement.js
           node --check scripts/check-buyer-download-ui.js
+          node --check scripts/check-public-content-pages.js
           bash -n scripts/test-staging-refund-concurrency.sh
           bash -n scripts/test-refund-item-partial-concurrency.sh
           bash -n scripts/test-profile-state-concurrency.sh
@@ -65,6 +72,7 @@ jobs:
           cp index.html app.js navigation.js config.js _site/
           node scripts/check-pages-artifact.js
           rm -rf _site
+          node scripts/check-public-content-pages.js
       - name: Check digital Storage access contract
         run: node scripts/check-storage-contract.js
       - name: Check payout maker-checker draft contract
@@ -440,6 +448,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261223115543_account_deletion_worker_atomic_lease.sql
+      - name: Apply bounded scheduled account deletion queue reader to disposable schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261228153000_add_due_account_deletion_queue_reader.sql
+      - name: Verify scheduled account deletion queue authorization and due-date filters
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_scheduler_queue_runtime.sql
       - name: Apply forward account-deletion lease reconciliation draft to disposable schema
         env:
           PGPASSWORD: postgres
@@ -582,7 +598,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pin a known release so transient GitHub API rate limits cannot block setup.
+          version: 3.8.0
       - name: Isolate local Supabase database ports for parallel CI
         run: |
           cat >> supabase/config.toml <<'EOF'
@@ -622,6 +639,58 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
           SUPABASE_DB_URL="$DB_URL" \
             node scripts/test-product-storage-api.mjs
+      - name: Exercise scheduled account-deletion Edge Function against disposable local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          scheduler_secret="$(openssl rand -hex 32)"
+          umask 077
+          cat > "$RUNNER_TEMP/scheduled-account-deletion.env" <<EOF
+          SUPABASE_URL=http://kong:8000
+          SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
+          ACCOUNT_DELETION_SCHEDULER_SECRET=$scheduler_secret
+          EOF
+          supabase functions serve --env-file "$RUNNER_TEMP/scheduled-account-deletion.env" --no-verify-jwt > "$RUNNER_TEMP/scheduled-account-deletion-functions.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/scheduled-account-deletion-functions.pid"
+          ready=false
+          for attempt in $(seq 1 45); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --header "apikey: $ANON_KEY" \
+              http://127.0.0.1:54321/functions/v1/scheduled-account-deletion || true)"
+            if [ "$status" = "405" ]; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/scheduled-account-deletion-functions.pid")" 2>/dev/null; then
+              cat "$RUNNER_TEMP/scheduled-account-deletion-functions.log"
+              echo "Local scheduled Edge Function server exited before becoming ready." >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "true" ]; then
+            cat "$RUNNER_TEMP/scheduled-account-deletion-functions.log"
+            echo "Local scheduled Edge Function did not become ready." >&2
+            exit 1
+          fi
+          SUPABASE_LOCAL_API_URL="http://127.0.0.1:54321" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          ACCOUNT_DELETION_SCHEDULER_SECRET="$scheduler_secret" \
+            node scripts/test-scheduled-account-deletion-local.mjs
+      - name: Stop local scheduled account-deletion Edge Function server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/scheduled-account-deletion-functions.pid" ]; then
+            server_pid="$(cat "$RUNNER_TEMP/scheduled-account-deletion-functions.pid")"
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          fi
       - name: Stop disposable local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          if ! supabase stop --no-backup; then
+            echo "Supabase stop reported a container shutdown error; retrying once."
+            sleep 2
+            supabase stop --no-backup
+          fi

@@ -8,3 +8,7 @@ verify_jwt = false
 [functions.download-digital-product]
 # The handler verifies the caller JWT itself and records the grant before signing.
 verify_jwt = true
+
+[functions.scheduled-account-deletion]
+# Dedicated machine secret is validated by the function; no user JWT is accepted.
+verify_jwt = false
