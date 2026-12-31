@@ -97,3 +97,48 @@ This section records metadata-only observations from the TakiyaHub Live project.
 
 This inventory is not a backup, restore test, or proof that every platform setting has been captured. Counts can change; repeat at the consistent snapshot point.
 
+
+
+## Live Auth/Storage policy and trigger review — 2026-12-31
+
+Read-only catalog capture was completed against the Live project after the metadata inventory above. No policy, trigger, function, or privilege was changed.
+
+### RLS policy inventory
+
+- No policies were returned for the inspected `auth` schema.
+- Nine policies were returned for `storage.objects`; all target `authenticated`, and none target `anon`:
+  - `seller_app_docs_read` — SELECT from the private `seller-application-documents` bucket for the owner's folder or an active admin (via `is_admin()`).
+  - `seller_app_docs_insert` — INSERT into that bucket only when the first path segment is the caller's UID and the second segment identifies that caller's pending application.
+  - `seller_app_docs_delete` — DELETE under the same owner/application/pending constraints.
+  - `takiyah_private_read` — SELECT from `takiya-product-files` for a product owned by the caller or an active admin.
+  - `takiyah_private_insert` — INSERT only for the caller's own digital-file product in draft/rejected status and an active seller profile.
+  - `takiyah_private_update` — UPDATE only for the caller's own product in draft/rejected status and an active seller profile; both USING and WITH CHECK are present.
+  - `takiyah_private_delete` — DELETE only for the caller's own product in draft/rejected status and an active seller profile.
+  - `takiyah_private_seller_upload` — INSERT for the caller's own digital-file product in draft/pending_review/rejected status and an active seller profile.
+  - `takiyah_private_seller_delete` — DELETE for the caller's own digital-file product in draft/pending_review/rejected status and an active seller profile.
+- These are permissive policies. PostgreSQL combines applicable permissive policies with OR semantics. In particular, the two product-bucket DELETE policies intentionally or unintentionally create a union of their status scopes; verify this behavior with isolated owner/non-owner tests before enabling seller uploads. The product bucket currently had 0 objects, so the inventory did not exercise object-level access.
+- Seller application document access is similarly owner-folder and application-status constrained for write/delete; read also permits `is_admin()`. The bucket had 2 objects, but no object bytes were accessed.
+
+### Auth/Storage trigger classification
+
+Project-owned triggers identified:
+- `auth.users.on_auth_user_created_takiyahub` — AFTER INSERT; calls `public.handle_new_user()`.
+- `storage.objects.submitted_digital_product_storage_immutable` — BEFORE UPDATE OR DELETE; calls `public.prevent_submitted_digital_product_storage_mutation()`.
+
+Platform-managed Storage triggers also appeared in the catalog and must not be copied/restored as project customizations:
+- On `storage.buckets`: `enforce_bucket_name_length_trigger`, `enforce_versioning_status_transition`, `protect_active_lifecycle_states`, `protect_bucket_control_insert`, `protect_bucket_control_update`, `protect_bucket_control_update_role`, `protect_buckets_delete`, `wake_lifecycle_on_policy_write`, `wake_lifecycle_on_versioning_enable`.
+- On `storage.objects`: `protect_objects_delete`, `update_objects_updated_at`.
+
+### Project-owned trigger function review
+
+- `public.handle_new_user()` is SECURITY DEFINER with an empty search_path and inserts only the new Auth UID plus the display_name value into the fully qualified `public.profiles` table. Its EXECUTE privilege was not granted to `anon`, `authenticated`, or `service_role`; it is invoked by its trigger.
+- `public.prevent_submitted_digital_product_storage_mutation()` is SECURITY DEFINER with an empty search_path. It limits its logic to `takiya-product-files`, resolves the product ID from the first object-path segment, and blocks update/delete for digital-file products unless status is draft or rejected. For allowed mutations it removes the corresponding validation row. EXECUTE was not granted to `anon`, `authenticated`, or `service_role`; it is invoked by its trigger.
+- `public.is_admin()` is SECURITY DEFINER with an empty search_path and checks the current `auth.uid()` against an active admin profile. EXECUTE is granted to `authenticated`, not `anon` or `service_role`. Its result is used by the seller-document and product-file read policies.
+
+### Restore/release implications
+
+- Preserve the two project-owned triggers and their function definitions separately from platform-managed Storage triggers.
+- Recreate only reviewed project-owned definitions on a disposable clone; do not replay the platform-managed trigger set.
+- Validate the exact nine policy expressions, role targets, permissive mode, and the effective OR behavior after restore.
+- Required isolated tests still outstanding: owner vs other seller, active vs inactive seller, draft/pending_review/rejected/published status, admin vs ordinary authenticated user, anonymous direct Storage API access, signed URL expiry/revocation, and seller-application owner/admin isolation.
+- This is a catalog review, not a security certification. No live access tests, uploads, deletes, policy changes, or trigger changes were performed.
