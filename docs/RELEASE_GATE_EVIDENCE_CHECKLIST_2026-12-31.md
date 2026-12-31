@@ -88,7 +88,7 @@ A separate candidate branch `feat/manual-payment-bkash-nagad-first-sale` adds a 
 - Duplicate method/reference and duplicate active order submissions are constrained in the database.
 - No personal receiving number is published in browser config. `manualPaymentEnabled` and `manualPaymentBusinessAccountsVerified` both remain `false`, and receiver-number fields are blank. Checkout/payment is fail-closed.
 - The new migration was applied to the existing free Staging project. Read-only checks confirmed the table, customer submission RPC, service-only review RPC, table read-only ACL, RLS, and unique reference index. All six checks returned true.
-- A PostgreSQL 17 integration fixture/workflow has been added for customer submission, admin review, rejection, ACL, idempotency and Seller NET journal behavior; CI result is pending.
+- PostgreSQL 17 integration fixture/workflow passed on commit `b651b2a1a0e487be07f31912505f97f3b0e8df70` (GitHub Actions run `53010147813`, job `manual-payment-postgres`): default-disabled rejection, customer submission, Admin approval, rejection, ACL, idempotency, Seller NET journal, Edge Function type-check and browser JavaScript syntax all succeeded.
 
 This candidate does not solve digital-file upload/download release gates, backup/restore, scanner hosting, independent review, or Production payment activation. No live payment was collected and no Production project was changed.
 
