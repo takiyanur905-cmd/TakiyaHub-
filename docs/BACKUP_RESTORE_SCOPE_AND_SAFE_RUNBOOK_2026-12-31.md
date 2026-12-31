@@ -1,0 +1,62 @@
+# TakiyaHub Backup and Restore Scope — 2026-12-31
+
+Status: planning/runbook only. No backup, restore, download, or production operation was performed.
+
+## Why a database dump alone is not a complete recovery package
+
+The current official Supabase platform-to-self-hosted restore guide states that database dumps include user schemas/data and Auth/Storage data, but do not automatically restore every platform-managed service definition or external object. These require separate handling:
+
+- Storage object bytes (bucket metadata is not the object payload).
+- Custom policies and triggers added to the Auth and Storage schemas.
+- Edge Functions and required configuration/secrets.
+- Auth provider settings, SMTP/email configuration, JWT/API keys, custom domains and project-level settings.
+- Cron jobs and Vault secrets where used.
+- Realtime and other integration settings where used.
+
+The dump can contain password hashes, MFA factor secrets, and active refresh tokens. Treat all dump files as production credentials/data: encrypt at rest, restrict access, never commit to Git, never attach as ordinary CI artifacts, and securely delete temporary plaintext copies after verified recovery.
+
+Official references:
+- https://supabase.com/docs/guides/self-hosting/restore-from-platform
+- https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore
+- https://supabase.com/docs/guides/local-development/restoring-downloaded-backup
+
+## Required recovery package
+
+| Component | Required capture | Verification |
+|---|---|---|
+| PostgreSQL roles/schema/data | Supabase-supported logical dump using CLI; roles, schema, data separated as documented | Successful restore into isolated PostgreSQL 17/Supabase environment; compare key row counts, extensions, grants, policies, functions, triggers, and migration ledger |
+| Auth and Storage custom definitions | Separately capture and review custom policies/triggers on auth and storage; do not restore platform-owned schema definitions wholesale | Compare definitions against Live; apply only reviewed custom definitions to disposable clone; test actual Auth and Storage behavior |
+| Storage object bytes | Export each relevant bucket actual object bytes using an approved supported method | Compare object keys, byte sizes, hashes, MIME metadata and access controls; verify private bucket behavior |
+| Edge Functions | Export exact deployed source/version and dependency/config metadata | Deploy only to isolated clone/staging; test with non-production secrets |
+| Secrets and project settings | Inventory required secret names and settings, never write secret values into Git or this document | Re-enter secrets through secure project settings; verify each integration independently |
+| Auth provider/email settings | Record provider enablement, redirect URLs, SMTP sender/config requirements, session/security settings | Synthetic signup, confirmation, recovery, sign-in, refresh and expiry tests |
+| Cron/Vault/Realtime | Inventory if enabled and capture supported definitions/config separately | Confirm no production jobs or external side effects are triggered during restore tests |
+| Backup integrity | Encrypted archive, SHA-256 manifest, timestamp, project reference, Postgres version, operator and access log | Decrypt only in isolated controlled environment; verify checksums before restore |
+| Recovery proof | Restore log, failures and resolutions, catalog diff, row-count comparison, Storage object comparison | Independent reviewer signs exact snapshot and restore evidence |
+
+## Safe no-cost execution constraints
+
+- Do not create a Supabase hosted branch or project for this work without a fresh cost quote and explicit approval.
+- A local disposable environment or securely controlled ephemeral runner may be considered only after verifying the exact runner, CLI, Docker/container runtime, PostgreSQL 17 image, encrypted output handling, retention, and secret-access controls.
+- GitHub Actions runner availability does not by itself establish that a safe backup pipeline exists. Do not place production database passwords, service-role keys, or decrypted dumps in repository files, workflow logs, ordinary artifacts, or pull-request-accessible contexts.
+- Do not use Google Colab or an unreviewed third-party service for production Auth/Storage dumps or object payloads.
+- If no secure execution environment and encrypted destination are available, stop before export. Do not create a plaintext backup on an uncontrolled device.
+
+## Proposed staged execution
+
+1. Inventory exact project Postgres version, enabled extensions, buckets/object counts, custom Auth/Storage policies and triggers, Edge Functions, Cron/Vault/Realtime use, and project-level Auth/email settings using read-only sources.
+2. Confirm an approved no-cost execution environment and encrypted destination before accessing production credentials or exporting user data.
+3. Capture a consistent backup package using current official Supabase instructions and preserve the exact snapshot timestamp/version.
+4. Restore into a disposable PostgreSQL 17/Supabase environment, then separately restore reviewed custom Auth/Storage policies/triggers and required service configuration.
+5. Transfer Storage object bytes separately and compare key/size/hash/MIME/access metadata.
+6. Verify the 41-row migration ledger, all migration mappings, schema/catalog diffs, key table counts, grants/RLS, functions, triggers, Auth flows, Storage isolation, and Edge Function behavior.
+7. Only after independent review, replay the three candidate-only migrations on a second disposable clone and retain logs/diffs.
+8. Securely destroy temporary plaintext dumps and credentials after the approved retention window.
+
+## Stop conditions
+
+Stop if any dump component is missing, object hashes/counts differ, Auth/Storage custom policy or trigger definitions cannot be identified, the restore changes privileges unexpectedly, secrets are exposed, a paid service is required, or any restore/migration step would touch Production.
+
+## Current state
+
+No backup or restore has been executed. No production database, storage, auth setting, edge function, secret, payment setting, migration ledger, or feature flag was changed.
