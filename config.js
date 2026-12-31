@@ -6,5 +6,9 @@ window.TAKIYAHUB_CONFIG = {
   // Fail closed until hosted Storage + Edge Function release gates pass.
   digitalFileUploadEnabled: false,
   // Enable only after PortPos merchant approval, credentials, live schema and IPN verification.
-  portposCheckoutEnabled: false
+  portposCheckoutEnabled: false,
+  // Disabled until Production backup, security, scanner and release gates are approved.
+  manualPaymentEnabled: false,
+  manualPaymentBusinessAccountsVerified: false,
+  manualPaymentNumbers: { bkash: "", nagad: "" }
 };

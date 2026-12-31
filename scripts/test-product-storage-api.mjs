@@ -12,7 +12,7 @@ const suffix = randomUUID();
 const users = [];
 const products = [];
 const paths = [];
-const pdf = Buffer.from("%PDF-1.7\nTakiyaHub Storage API integration test\n", "utf8");
+const pdf = Buffer.from("%PDF-1.7\\nTakiyaHub Storage API integration test\\n", "utf8");
 
 async function request(path, { key = anon, token, method = "GET", body, headers = {} } = {}) {
   const response = await fetch(`${base}${path}`, {
@@ -88,44 +88,42 @@ try {
 
   const own = await upload(sellerA, productA, "owned.pdf");
   assert.equal(own.response.status, 200, `Seller cannot upload to own draft: ${own.text}`);
+  // A submitted listing must reject both a new object and deletion of its
+  // previously uploaded object. Storage's DELETE API may return 200 with an
+  // empty array when RLS hides the target row, so verify object persistence
+  // rather than assuming a 4xx response is required.
+  await admin(`/rest/v1/products?id=eq.${productA}`, {
+    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "pending_review" },
+  });
+  const lateUpload = await upload(sellerA, productA, "late-after-submit.pdf");
+  assert.ok([400, 403].includes(lateUpload.response.status),
+    `Submitted listing unexpectedly accepted a new Storage object: ${lateUpload.response.status} ${lateUpload.text}`);
+  const submittedDelete = await request(`/storage/v1/object/${bucket}`, {
+    method: "DELETE", token: sellerA.token, body: { prefixes: [`${productA}/owned.pdf`] },
+  });
+  assert.ok([200, 400, 403].includes(submittedDelete.response.status),
+    `Submitted listing delete request failed unexpectedly: ${submittedDelete.response.status} ${submittedDelete.text}`);
+  const objectAfterSubmittedDelete = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, {
+    token: sellerA.token,
+  });
+  assert.equal(objectAfterSubmittedDelete.response.status, 200,
+    `Submitted listing object was deleted despite the Storage DELETE policy: ${objectAfterSubmittedDelete.response.status} ${objectAfterSubmittedDelete.text}`);
+  await admin(`/rest/v1/products?id=eq.${productA}`, {
+    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "draft" },
+  });
   const ownObjectListing = await request(`/storage/v1/object/list/${bucket}`, {
     method: "POST", token: sellerA.token, body: { prefix: productA, limit: 20, offset: 0 },
   });
-  console.log(`DIAGNOSTIC owner object listing after insert: ${ownObjectListing.response.status} ${ownObjectListing.text}`);
   assert.equal(ownObjectListing.response.status, 200, `Seller cannot list own files: ${ownObjectListing.text}`);
   assert.ok(Array.isArray(ownObjectListing.data) && ownObjectListing.data.some((item) => item.name === "owned.pdf"), `Seller own file is missing from Storage listing: ${ownObjectListing.text}`);
-  const ownProductRead = await request(`/rest/v1/products?id=eq.${productA}&select=id,seller_id,status`, { token: sellerA.token });
-  console.log(`DIAGNOSTIC seller product visibility: ${ownProductRead.response.status} ${ownProductRead.text}`);
-  const ownProfileRead = await request(`/rest/v1/profiles?id=eq.${sellerA.id}&select=id,role,is_active`, { token: sellerA.token });
-  console.log(`DIAGNOSTIC seller profile visibility: ${ownProfileRead.response.status} ${ownProfileRead.text}`);
   const ownObjectRead = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, { token: sellerA.token });
-  console.log(`DIAGNOSTIC seller direct object read: ${ownObjectRead.response.status} ${ownObjectRead.text.slice(0,300)}`);
   assert.equal(ownObjectRead.response.status, 200, `Seller cannot read own private draft file: ${ownObjectRead.text}`);
-  const ownObjectListingSlash = await request(`/storage/v1/object/list/${bucket}`, {
-    method: "POST", token: sellerA.token, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
-  });
-  console.log(`DIAGNOSTIC owner object listing with slash: ${ownObjectListingSlash.response.status} ${ownObjectListingSlash.text}`);
-  const adminObjectListing = await request(`/storage/v1/object/list/${bucket}`, {
-    method: "POST", key: service, token: service, body: { prefix: `${productA}/`, limit: 20, offset: 0 },
-  });
-  console.log(`DIAGNOSTIC service object listing: ${adminObjectListing.response.status} ${adminObjectListing.text}`);
-  const dbUrl = process.env.SUPABASE_DB_URL;
-  if (!dbUrl) throw new Error("SUPABASE_DB_URL is required for raw Storage catalog diagnostics.");
-  const sql = "select to_jsonb(o)::text from storage.objects o where o.bucket_id = '" + bucket + "' and o.name = '" + productA + "/owned.pdf';";
-  const rawObjectRow = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { encoding: "utf8" }).trim();
-  console.log("DIAGNOSTIC raw storage.objects row (service database connection): " + (rawObjectRow || "NO ROW"));
-  const policySql = "select coalesce(jsonb_agg(jsonb_build_object('policyname', policyname, 'roles', roles, 'cmd', cmd, 'qual', qual, 'with_check', with_check)), '[]'::jsonb)::text from pg_policies where schemaname = 'storage' and tablename = 'objects';";
-  const policyRows = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", policySql], { encoding: "utf8" }).trim();
-  console.log("DIAGNOSTIC storage.objects policies: " + policyRows);
-  const roleSelectSql = "select json_build_object('auth_uid', auth.uid(), 'can_select_table', has_table_privilege(current_user, 'storage.objects', 'SELECT'), 'visible_rows', (select count(*) from storage.objects where bucket_id = '" + bucket + "' and name = '" + productA + "/owned.pdf'))::text;";
-  const roleResult = execFileSync("psql", [dbUrl, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "set role authenticated", "-c", "set request.jwt.claim.sub = '" + sellerA.id + "'", "-c", roleSelectSql], { encoding: "utf8" }).trim();
-  console.log("DIAGNOSTIC authenticated-role direct RLS evaluation: " + roleResult);
 
   const cross = await upload(sellerA, productB, "cross-owner.pdf");
   assert.ok([400, 403].includes(cross.response.status), `Cross-seller upload unexpectedly allowed: ${cross.response.status} ${cross.text}`);
 
   const buyerUpload = await upload(buyer, productA, "buyer.pdf");
-  assert.ok([400, 403].includes(buyerUpload.response.status), `Non-seller upload unexpectedly allowed: ${buyerUpload.response.status} ${buyerUpload.text}`);
+  assert.ok([400, 403].includes(buyerUpload.response.status), `Non-seller upload unexpectedly allowed: ${buyerUpload.response.status} ${buyerUpload.response.text}`);
 
   const anonymous = await request(`/storage/v1/object/${bucket}/${productA}/anonymous.pdf`, {
     method: "POST", body: pdf, headers: { "Content-Type": "application/pdf" },
@@ -157,7 +155,15 @@ try {
   const afterDelete = await request(`/storage/v1/object/${bucket}/${productA}/owned.pdf`, { token: sellerA.token });
   assert.ok([400, 404].includes(afterDelete.response.status), "Deleted object is still readable");
 
-  console.log("PASS: real Supabase Storage API accepted owner upload/update/delete and denied cross-seller, buyer, anonymous, and private-object reads.");
+  // Once a seller submits a digital listing, Storage INSERT must fail closed.
+  await admin(`/rest/v1/products?id=eq.${productA}`, {
+    method: "PATCH", headers: { Prefer: "return=minimal" }, body: { status: "pending_review" },
+  });
+  const submittedUpload = await upload(sellerA, productA, "submitted-orphan.pdf");
+  assert.ok([400, 403].includes(submittedUpload.response.status),
+    `Seller uploaded a new object after submitting the listing: ${submittedUpload.response.status} ${submittedUpload.text}`);
+
+  console.log("PASS: real Supabase Storage API accepted owner draft upload/update/delete, denied post-submission uploads and deletion, and denied cross-seller, buyer, anonymous, and private-object reads.");
 } finally {
   // Best-effort cleanup in the disposable local stack only.
   for (const productId of products) {

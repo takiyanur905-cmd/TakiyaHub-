@@ -47,7 +47,7 @@ if (uploadDisabledByDefault || !uploadEnabledExplicitly || uploadRejectsStringFl
 if (!app.includes("status:deliveryType==='digital_file'?'draft':'pending_review'")) {
   throw new Error('Digital listings must begin as unpublished drafts');
 }
-if (!app.includes("update({status:'pending_review',rejection_note:null})")) {
+if (!app.includes("update({status:'pending_review'})")) {
   throw new Error('Digital listings may enter review only after trusted byte validation');
 }
 if (!app.includes("if(previous.error){say('productMsg'")) {

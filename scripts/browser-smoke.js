@@ -56,7 +56,7 @@ async function main() {
       const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
       page.on('pageerror', error => failures.push(viewport.name + ' uncaught page error: ' + error.message));
       page.on('console', msg => { if (msg.type() === 'error') failures.push(viewport.name + ' console error: ' + msg.text()); });
-      await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await page.route('**/npm/@supabase/supabase-js@*', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await page.goto('http://127.0.0.1:4173/index.html?payment=return&order=81000000-0000-0000-0000-000000000001', { waitUntil: 'networkidle' });
       await page.locator('#paymentReturnNotice').waitFor({state:'attached'});
       if (!(await page.locator('#paymentReturnNotice').textContent()).includes('Redirect পেমেন্ট নিশ্চিত করে না')) failures.push(viewport.name + ' payment-return safety notice text was not prepared');
@@ -136,7 +136,7 @@ async function main() {
         window.__takiyaSellerMode = true;
         window.__takiyaSession = {user:{id:'smoke-seller',email:'seller-smoke@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}};
       });
-      await sellerPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerPage.route('**/npm/@supabase/supabase-js@*', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerPage.locator('#sellerProductPanel').waitFor({state:'attached'});
       await sellerPage.waitForTimeout(1000);
@@ -183,7 +183,7 @@ async function main() {
         status:200,contentType:'text/javascript',
         body:fs.readFileSync(path.join(root,'config.js'),'utf8').replace('digitalFileUploadEnabled: false','digitalFileUploadEnabled: true')
       }));
-      await sellerEnabledPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
+      await sellerEnabledPage.route('**/npm/@supabase/supabase-js@*', route => route.fulfill({status:200,contentType:'application/javascript',body:supabaseStub}));
       await sellerEnabledPage.goto('http://127.0.0.1:4173/index.html#seller', { waitUntil: 'networkidle' });
       await sellerEnabledPage.locator('#sellerProductPanel').waitFor({state:'visible'});
       await sellerEnabledPage.locator('#productTitle').fill('Enabled Seller Upload Test');
@@ -201,6 +201,20 @@ async function main() {
       const validationAt = successCalls.findIndex(call => call[0] === 'function' && call[1] === 'validate-product-file');
       const reviewAt = successCalls.findIndex(call => call[0] === 'update' && call[1] === 'products' && call[2]?.status === 'pending_review');
       if ([uploadAt,metadataAt,validationAt,reviewAt].some(index => index < 0) || !(uploadAt < metadataAt && metadataAt < validationAt && validationAt < reviewAt)) failures.push(viewport.name + ' enabled seller upload did not follow Storage → metadata → byte validation → pending review order');
+
+      // Buyer transfer stays disabled even when seller draft upload is explicitly enabled.
+      await sellerEnabledPage.evaluate(() => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.downloadProduct = 'release-gate-download-disabled';
+        document.body.append(button);
+        button.click();
+        button.remove();
+      });
+      const transferMessage = await sellerEnabledPage.locator('#catalogMsg').textContent();
+      const transferCalls = await sellerEnabledPage.evaluate(() => window.__takiyaDbCalls);
+      if (!transferMessage.includes('ডিজিটাল ফাইল ডাউনলোড সাময়িকভাবে বন্ধ')) failures.push(viewport.name + ' disabled digital transfer did not show its fail-closed message');
+      if (transferCalls.some(call => call[0] === 'function' && call[1] === 'download-digital-product')) failures.push(viewport.name + ' disabled digital transfer invoked the download Edge Function');
 
       // Metadata-write failure must remove the just-uploaded object and must not call the validator.
       await sellerEnabledPage.evaluate(() => { window.__takiyaMetadataFail = true; window.__takiyaValidationFail = false; window.__takiyaStorageRemoveFail = true; });

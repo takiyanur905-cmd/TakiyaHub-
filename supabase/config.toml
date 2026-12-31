@@ -1,5 +1,22 @@
 project_id = "takiyahub"
 
+# These settings are for the disposable local Supabase stack used by CI only.
+[auth]
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000"]
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+max_frequency = "1s"
+
+[local_smtp]
+enabled = true
+port = 54324
+smtp_port = 54325
+pop3_port = 54326
+
 [functions.portpos-payment]
 # PortPos IPN requests do not carry Supabase JWTs. The function validates
 # customer JWTs itself for invoice creation and validates IPNs server-to-server.
@@ -7,4 +24,7 @@ verify_jwt = false
 
 [functions.download-digital-product]
 # The handler verifies the caller JWT itself and records the grant before signing.
+verify_jwt = true
+
+[functions.manual-payment-review]
 verify_jwt = true
