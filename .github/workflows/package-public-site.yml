@@ -58,8 +58,8 @@ jobs:
           index.html
           privacy.html
           public.css
-          shopping-guide.html
           robots.txt
+          shopping-guide.html
           terms.html
           EOF
           (cd cloudflare-public-site && find . -type f -printf '%P\n' | sort) > actual-public-site-files.txt
