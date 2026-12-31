@@ -74,7 +74,7 @@ jobs:
           unzip -t takiya-public-site.zip
           unzip -Z1 takiya-public-site.zip | awk 'substr($0,length($0),1)!="/" {print}' | sort > actual-zip-files.txt
           diff -u expected-public-site-files.txt actual-zip-files.txt
-          test "$(wc -l < actual-zip-files.txt)" -eq 18
+          test "$(wc -l < actual-zip-files.txt)" -eq 19
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
