@@ -9,12 +9,19 @@ if (!/const\s+DIGITAL_FILE_TRANSFER_ENABLED\s*=\s*false\s*;/.test(app)) {
 }
 const cartCheckout = app.slice(app.indexOf('async function checkoutCart('), app.indexOf('function renderCatalog(', app.indexOf('async function checkoutCart(')));
 const directCheckout = app.slice(app.indexOf('async function placeOrder('), app.indexOf('let catalogProducts=', app.indexOf('async function placeOrder(')));
+const manualPaymentFlag = app.includes('const MANUAL_PAYMENT_ENABLED = cfg.manualPaymentEnabled === true;');
+const manualCheckoutBranch = cartCheckout.indexOf('if(MANUAL_PAYMENT_ENABLED)');
+const manualCreateOrder = cartCheckout.indexOf("db.rpc('create_order'");
 if (!/portposCheckoutEnabled:\s*false/.test(config) ||
-    !cartCheckout.includes('if(cfg.portposCheckoutEnabled!==true)') ||
-    cartCheckout.indexOf('if(cfg.portposCheckoutEnabled!==true)') > cartCheckout.indexOf("db.rpc('create_order'") ||
+    !/manualPaymentEnabled:\s*false/.test(config) ||
+    !manualPaymentFlag ||
+    manualCheckoutBranch < 0 ||
+    manualCreateOrder < 0 ||
+    manualCheckoutBranch > manualCreateOrder ||
+    !cartCheckout.includes('Manual Payment Release Gate') ||
     !directCheckout.includes('if(cfg.portposCheckoutEnabled!==true)') ||
     directCheckout.indexOf('if(cfg.portposCheckoutEnabled!==true)') > directCheckout.indexOf("db.rpc('create_order'")) {
-  failures.push('all customer order creation paths must fail closed before create_order until PortPos is configured');
+  failures.push('manual and PortPos checkout must both remain disabled by default; order creation is allowed only behind the explicit manual-payment flag or PortPos gate');
 }
 if (!/const\s+DIGITAL_FILE_UPLOAD_ENABLED\s*=\s*cfg\.digitalFileUploadEnabled\s*===\s*true\s*;/.test(app) || !/digitalFileUploadEnabled:\s*false/.test(config)) {
   failures.push('seller upload must require an explicit boolean deployment opt-in');
