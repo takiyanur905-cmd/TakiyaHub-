@@ -36,21 +36,27 @@ Do not mix models invisibly. Each listing/order must identify the actual seller 
 
 **No model is selected by this memo.** See the separate Platform Model Decision Memo.
 
-## 3. VAT/BIN — do not use stale thresholds
+## 3. VAT/BIN — current threshold reading and stale NBR pages
 
-Official NBR pages are not fully aligned:
-- NBR's VAT FAQ currently states registration above Tk 8 million and enlistment above Tk 3 million, and explains the VAT-6.3 tax invoice fields.
-- Another NBR VAT compliance page still displays a Tk 30 lakh / Tk 50 lakh turnover-tax/VAT band.
-- The 2025 amendment text published in the official Gazette changes the VAT registration threshold to **Tk 50 lakh** of economic-activity turnover in a 12-month period, effective 9 January 2025, subject to statutory exclusions and special cases.
+The current statutory text located in the official sources gives this general threshold structure, subject to exclusions, activity-based compulsory registration and later Gazette notifications:
+- **Turnover-tax enlistment threshold: Tk 30 lakh** of turnover in a 12-month period.
+- **VAT registration threshold: Tk 50 lakh** of turnover in a 12-month period.
+- A person crossing the enlistment threshold but not the registration threshold must apply through eVAT within 30 days under section 10 as substituted by the Finance Act 2026.
+- Section 63, as substituted by the Finance Act 2026, provides that until the Government publishes sector/area-specific fixed turnover-tax amounts by Gazette (capped at Tk 2 lakh), the enlisted person pays **4% of turnover**. The applicable Gazette notification and any later amendment must be checked before calculating actual liability.
+- The 2025 Gazette amendment lowered the registration threshold from Tk 3 crore to Tk 50 lakh, effective 9 January 2025, and the 2025 amended text shows the enlistment threshold at Tk 30 lakh.
+- NBR FAQ pages still surfaced in this review continue to display older Tk 3 million / Tk 8 million thresholds. They appear stale against the later Gazette/Finance Act text and must not be used as the sole basis for a current decision.
 
-Because the NBR pages and amended legal text are not fully harmonised on the separate turnover-tax enlistment threshold and other exceptions, this paper deliberately does **not** assert a single current turnover-tax threshold or conclude whether TakiyaHub is required to register/enlist. Obtain a written, current NBR/tax-practitioner determination using the actual activity, turnover calculation, exemptions, marketplace role and latest Finance Ordinance/Rules before launch.
+The Finance Act 2026 also added business-use cases where a BIN or turnover-tax enlistment proof must be produced, including current/STD bank account, loan, trade-licence renewal, MFS merchant account, trade-body membership, electricity/gas connection and business vehicle registration. Confirm the operative date and exact statutory wording for the specific transaction before relying on this checklist.
+
+This is a statutory desk-reading, not an NBR ruling or TakiyaHub liability determination. A tax practitioner should calculate taxable turnover correctly for the chosen marketplace/reseller model, verify exclusions and mandatory registration under section 4(2), check any sector/area-specific Gazette order, and confirm the current return/payment cycle under the latest amendments before launch.
 
 Do not assume:
 - that zero current income removes all registration/return obligations;
 - that DBID substitutes for TIN or BIN;
 - that a trade licence alone proves VAT compliance;
 - that every digital product or platform fee has the same VAT classification;
-- that an overseas advertising/affiliate payment is automatically VAT-exempt or income-tax-exempt.
+- that an overseas advertising/affiliate payment is automatically VAT-exempt or income-tax-exempt;
+- that seller gross receipts held as agent are automatically counted as TakiyaHub's own turnover or automatically excluded; this depends on the legally supported model and VAT definition of turnover.
 
 ### Before any VAT registration/enlistment decision
 Record:
@@ -60,7 +66,7 @@ Record:
 4. projected and actual 12-month turnover by category: own-product sales, seller gross sales handled as agent, platform commissions, advertising income, affiliate commissions, other services;
 5. taxable, exempt, zero-rated and out-of-scope supplies separately;
 6. import of services / foreign SaaS or advertising services and any reverse-charge or withholding implications;
-7. latest applicable registration/enlistment thresholds and mandatory-registration exceptions confirmed against the current Act, Ordinances, Rules and NBR instructions.
+7. activity-based compulsory registration, threshold exclusions, applicable sector/area Gazette order and current filing/payment cycle.
 
 ## 4. Tax invoice, receipt and seller settlement evidence
 
@@ -204,7 +210,9 @@ These are not software tasks and must not be simulated or submitted by the maint
 8. Google Publisher Policies: https://support.google.com/adsense/answer/10502938
 9. Google AdSense Program Policies: https://support.google.com/adsense/answer/48182
 10. Bangladesh Digital Commerce Operation Guidelines 2021, official Gazette: https://www.dpp.gov.bd/upload_file/gazettes/40432_35501.pdf
+11. Finance Act 2026 (Act No. 96 of 2026), official BDLaws: https://bdlaws.minlaw.gov.bd/act-1725/act-chapter-print-2815.html
+12. VAT and Supplementary Duty Act amendments in the official Bangladesh Gazette (2025): https://www.dpp.gov.bd/upload_file/gazettes/59282_45242.pdf
 
-**Important source limitation:** NBR's FAQ and compliance-guide pages still display thresholds that appear inconsistent with the 2025 Gazette amendment. This paper flags the discrepancy rather than treating a stale web page as overriding the amended law. Confirm the complete current consolidated Act, subsequent Finance Ordinances, Rules, NBR SROs and applicable circulars before calculating liability or submitting a registration/return.
+**Important source limitation:** NBR's FAQ and compliance-guide pages still display thresholds inconsistent with the 2025 Gazette and 2026 Finance Act text. This paper follows the later statutory text for the general Tk 30 lakh enlistment / Tk 50 lakh registration framework and 4% interim turnover-tax rule, but still requires a current tax-practitioner check of the consolidated law, later Gazette sector orders, compulsory-registration categories, turnover calculation and current return/payment cycle before any action.
 
 **Final status:** Internal preparation only. No tax advice, NBR ruling, registration, return, invoice, payout, AdSense approval, affiliate approval, live payment or revenue is represented.
