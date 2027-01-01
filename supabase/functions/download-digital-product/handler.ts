@@ -7,7 +7,7 @@ const MAX_SIGNATURE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export function isFreshSignatureDatabase(value: unknown, now = Date.now()): boolean {
   if (typeof value !== "string") return false;
   // Worker attestations store: <ClamAV daily database number>/<ISO-8601 database date>.
-  const match = /^\\d{1,12}\\/(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z)$/.exec(value);
+  const match = /^\d{1,12}\/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)$/.exec(value);
   if (!match) return false;
   const timestamp = Date.parse(match[1]);
   return Number.isFinite(timestamp) && timestamp <= now + 5 * 60 * 1000 &&
