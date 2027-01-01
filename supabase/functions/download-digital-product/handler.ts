@@ -7,13 +7,13 @@ const MAX_SIGNATURE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export function isFreshSignatureDatabase(value: unknown, now = Date.now()): boolean {
   if (typeof value !== "string") return false;
   // Worker attestations store: <ClamAV daily database number>/<ISO-8601 database date>.
-  const match = /^\\d{1,12}\\/(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z)$/.exec(value);
+  const match = /^\d{1,12}\/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)$/.exec(value);
   if (!match) return false;
   const timestamp = Date.parse(match[1]);
   if (!Number.isFinite(timestamp)) return false;
   // Date.parse can normalize impossible dates (for example, February 31).
   // Require an exact UTC round-trip before trusting the signature timestamp.
-  const fraction = match[1].match(/\\.(\\d{1,3})Z$/)?.[1] ?? "";
+  const fraction = match[1].match(/\.(\d{1,3})Z$/)?.[1] ?? "";
   const canonical = `${match[1].slice(0, 19)}.${fraction.padEnd(3, "0")}Z`;
   if (new Date(timestamp).toISOString() !== canonical) return false;
   return timestamp <= now + 5 * 60 * 1000 && now - timestamp <= MAX_SIGNATURE_AGE_MS;
