@@ -245,7 +245,8 @@ Deno.test("rejects malformed, future-dated, and stale ClamAV signature database 
   const stale = scenario({ signatureVersion: "28000/2026-12-20T10:00:00.000Z" });
   const future = scenario({ signatureVersion: "28000/2027-01-02T10:00:00.000Z" });
   const malformed = scenario({ signatureVersion: "daily-20261231" });
-  for (const s of [stale, future, malformed]) {
+  const impossibleCalendarDate = scenario({ signatureVersion: "28000/2026-02-31T10:00:00.000Z" });
+  for (const s of [stale, future, malformed, impossibleCalendarDate]) {
     const response = await s.handler(s.request());
     assertEquals(response.status, 423);
     assertEquals(s.grantCalls, 0);
