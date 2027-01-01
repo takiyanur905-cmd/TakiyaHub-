@@ -14,7 +14,7 @@ export function isFreshSignatureDatabase(value: unknown, now = Date.now()): bool
   // Date.parse can normalize impossible dates (for example, February 31).
   // Require an exact UTC round-trip before trusting the signature timestamp.
   const fraction = match[1].match(/\.(\d{1,3})Z$/)?.[1] ?? "";
-  const canonical = `${match[1].slice(0, 19)}.${fraction.padEnd(3, "0")}Z`;
+  const canonical = match[1].slice(0, 19) + "." + fraction.padEnd(3, "0") + "Z";
   if (new Date(timestamp).toISOString() !== canonical) return false;
   return timestamp <= now + 5 * 60 * 1000 && now - timestamp <= MAX_SIGNATURE_AGE_MS;
 }
