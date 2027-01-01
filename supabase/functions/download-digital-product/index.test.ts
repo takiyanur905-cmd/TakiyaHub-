@@ -42,7 +42,7 @@ function scenario(options: { userId?: string; authInvalid?: boolean; orderStatus
               storage_object_updated_at: options.scanUpdatedAt ?? object.updated_at,
               scanner_engine: options.scanEngine ?? "ClamAV",
               scanner_version: options.scanVersion ?? "1.4.0",
-              signature_db_version: options.signatureVersion ?? "daily-20261228",
+              signature_db_version: options.signatureVersion ?? "28000/2026-12-31T10:00:00.000Z",
               scanned_at: options.scannedAt ?? new Date(Date.now() - 60_000).toISOString(),
             }, error: null })
           : ({ data: { id: item.order_id, customer_id: options.itemOwner ?? options.userId ?? "buyer-1", status: options.orderStatus ?? "paid" }, error: null }) };
@@ -239,4 +239,17 @@ Deno.test("rejects unsupported MIME types and oversized file metadata", async ()
   const oversized = scenario({ byteSize: 50 * 1024 * 1024 + 1 });
   assertEquals((await oversized.handler(oversized.request())).status, 409);
   assertEquals(oversized.signedUrlCalls, 0);
+});
+
+Deno.test("rejects malformed, future-dated, and stale ClamAV signature database attestations", async () => {
+  const stale = scenario({ signatureVersion: "28000/2026-12-20T10:00:00.000Z" });
+  const future = scenario({ signatureVersion: "28000/2027-01-02T10:00:00.000Z" });
+  const malformed = scenario({ signatureVersion: "daily-20261231" });
+  const impossibleCalendarDate = scenario({ signatureVersion: "28000/2026-02-31T10:00:00.000Z" });
+  for (const s of [stale, future, malformed, impossibleCalendarDate]) {
+    const response = await s.handler(s.request());
+    assertEquals(response.status, 423);
+    assertEquals(s.grantCalls, 0);
+    assertEquals(s.signedUrlCalls, 0);
+  }
 });
